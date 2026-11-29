@@ -65,7 +65,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   for(const z of [3,20]) {
     member([.2,9.26,z],[35.5,9.26,z],.42,.52,beam);
   }
-  for(const z of [5,12,19]) {
+  for(const z of [5,19]) {
     member([30,1.125,z],[30,6.8,z],.63,.63,0xb2aba0);
     member([30,6.78,z],[31.7,6.78,z],.38,.08,0xffeac8);
   }
@@ -337,6 +337,29 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     block(x,1.19,16.15,.07,.57,.07,0x858780);
     block(x,1.76,16.15,.43,.09,.38,0x9c6355);
   }
+  // West gallery frontage, looking from the court. The door leaves are
+  // provided by the building's proximity sensors. Keep the display fixed.
+  const faceX=37.3, sill=1.125, charcoal=0x393936;
+  // Finish the solid bays in plaster right up to the glazing jambs.
+  for(const [a,b] of [[2.6,9.6],[11.4,11.81],[15.69,16.1],[17.9,21.6]]) {
+    block(faceX-.095,sill,(a+b)/2,.055,2.46,b-a,0xb2ada3);
+  }
+  block(faceX,sill,13.75,.16,.66,3.88,0xb2a99a);
+  block(faceX,sill+2.04,13.75,.16,.44,3.88,0xb2a99a);
+  const displayGlass=new Mesh(new BoxGeometry(.05,1.38,3.88),new MeshStandardMaterial({
+    color:0xdad6c2,transparent:true,opacity:.28,roughness:.2}));
+  displayGlass.position.set(faceX,sill+1.35,13.75);root.add(displayGlass);
+  for(const h of [.66,1.79,2.01]) block(faceX-.04,sill+h,13.75,.09,.055,3.88,charcoal);
+  for(let i=0;i<=4;i++) block(faceX-.045,sill+.66,11.81+i*.97,.09,1.38,.045,charcoal);
+  block(faceX+.42,sill+.66,13.75,.07,1.38,3.88,0xc6ac85);
+  for(let i=0;i<9;i++) block(faceX+.21,sill+.69,12.05+i*.42,.12,.14+(i%3)*.09,.24,
+    [0xb77543,0xd3b76f,0x8e947b][i%3]!);
+  // A closed curtain behind a dark frame marks the inaccessible classroom.
+  block(faceX-.13,sill+.06,7.50,.06,2.05,2.9,charcoal);
+  for(let i=0;i<36;i++) block(faceX-.17,sill+.12,6.12+i*.079,.035,1.92,.079,
+    [0xbdb8a8,0xaaa89c,0xcac6b9][i%3]!);
+  for(const z of [6.1,7.03,7.97,8.90]) block(faceX-.20,sill+.06,z,.045,2.05,.045,charcoal);
+  block(faceX-.20,sill+1.70,7.50,.045,.055,2.86,charcoal);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -415,17 +438,6 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     c.font='bold 85px serif';c.fillText('36',90,98);c.font='44px sans-serif';
     c.fillText('國立雲林科技大學 36 週年校慶',340,55);
     c.fillStyle='#595850';c.fillText('雲起三智・科創六合',370,111);
-  }));
-  panel(6.8,2.9,35.45,2.59,7.8,-Math.PI/2,texture(1024,448,c=>{
-    c.fillStyle='#37393b';c.fillRect(0,0,1024,448);
-    for(let i=0;i<5;i++){
-      const x=9+i*203; c.fillStyle='#cfc9b6';c.fillRect(x,8,194,85);c.fillRect(x,108,194,329);
-      for(let j=0;j<8;j++){c.fillStyle=j%2?'#c4bcaa':'#ded8c7';c.fillRect(x+j*24,111,12,323);}
-      c.fillStyle='#a3c9bf';c.fillRect(x,238,194,15);c.fillStyle='#cf944d';c.fillRect(x,394,194,40);
-      c.save();c.translate(x+96,345);c.rotate((i%2-.5)*.4);
-      c.fillStyle='#44413f';c.beginPath();c.arc(0,-17,9,0,7);c.fill();
-      c.strokeStyle='#44413f';c.lineWidth=8;c.beginPath();c.moveTo(-23,-4);c.lineTo(0,1);c.lineTo(20,-14);c.moveTo(0,1);c.lineTo(3,22);c.lineTo(-12,42);c.moveTo(3,22);c.lineTo(23,36);c.stroke();c.restore();
-    }
   }));
   scene.add(tracker.object(root));
 }

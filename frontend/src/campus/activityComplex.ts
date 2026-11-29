@@ -59,7 +59,10 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     // Photos 14–16 and 23–26: two open ends, galleries down the sides,
     // overhead bridges and a glazed ridge visible from inside the court.
     for (const x of [1, 32]) {
-      for (const z of (x === 1 ? [-4] : [-22,-13,-4])) box(x,x+.65,z,z+.65,0,10.8);
+      for (const z of (x === 1 ? [-4] : [-22,-13,-4])) {
+        const foot=z===-13?3.6:0;
+        box(x,x+.65,z,z+.65,foot,10.8-foot);
+      }
       for (const y of [3.6,7.2]) {
         if (y === 3.6) {
           // Leave headroom over the first treads of the inset return stair.

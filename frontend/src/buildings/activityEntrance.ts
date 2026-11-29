@@ -11,7 +11,7 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   const random = mulberry32(296668597);
   const banner = new TextureLoader().load(new URL('./activity-entrance-sign.webp', import.meta.url).href);
   banner.colorSpace = SRGBColorSpace;
-  const sign = new Mesh(new PlaneGeometry(35.4, 1.55), new MeshStandardMaterial({ map: banner, roughness: 1 }));
+  const sign = new Mesh(new PlaneGeometry(27.4, 1.2), new MeshStandardMaterial({ map: banner, roughness: 1 }));
   sign.position.set(17.8, 9.475, 28.815);
   root.add(sign);
 
