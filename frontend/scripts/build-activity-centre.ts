@@ -35,6 +35,9 @@ for(const [index,[id,base]] of levels.entries()) {
   if(id==='3F') {
     space('三樓連廊','corridor',[[-33,3,0,27],[36,2,68,26]],{group:'hall'});
   } else space('兩翼走廊','corridor',[...west,...east],{group:'hall'});
+  // Carry the street corner back to the existing wing on every level.
+  // Room rectangles below still take precedence over the shared circulation.
+  space('西翼街側轉角','corridor',[[42.08,25,55.28,30.05]],{group:'hall'});
   if(id==='B1') space('地下一樓中央通廊','lobby',[[0,2,36,23]],{group:'hall'});
   if(id==='2F'||id==='3F') {
     space('中庭前後連橋','corridor',[[0,2.5,36,5],[0,17,36,20]],{group:'hall',noCeiling:true});

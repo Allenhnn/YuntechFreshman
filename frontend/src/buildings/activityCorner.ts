@@ -6,8 +6,11 @@ import type { ResourceTracker } from '../core/resources';
 export function addActivityCorner(scene: Scene, tracker: ResourceTracker) {
   const wing = new Group();
   wing.name = 'Student centre poster corner';
-  wing.position.set(81.47, 0, 146.66);
-  wing.rotation.y = Math.atan2(-7.52, -44.13);
+  // Anchor the fixtures on the street face in the activity-centre plan frame.
+  wing.position.set(128.18,0,168.83);
+  wing.rotation.y=Math.atan2(-6.28,-35.17);
+  wing.translateX(42.08);
+  wing.translateZ(30.05);
   const mat = (color: number) => new MeshStandardMaterial({ color, roughness: .94 });
   const cement = mat(0x88867d), casing = mat(0xc2bcb0), vent = mat(0x585954);
   const cube = new BoxGeometry();
@@ -15,33 +18,19 @@ export function addActivityCorner(scene: Scene, tracker: ResourceTracker) {
     const piece = new Mesh(cube, material);
     piece.position.set(x,y,z); piece.scale.set(w,h,d); wing.add(piece);
   };
-  // The shared entrance geometry supplies the curved return up to this straight wing.
-  const height=11.42, wall=mat(0xa9a9a3), glass=mat(0x344650), trim=mat(0x787c79);
-  const width=13.2, bayStart=5.2, bayEnd=12.95, bayHeight=5.2;
-  box(width/2,height/2,.15,width,height,.2,wall);
-  box((bayStart+bayEnd)/2,bayHeight/2,.64,bayEnd-bayStart,bayHeight,.82,wall);
-  box((bayStart+bayEnd)/2,bayHeight,.64,bayEnd-bayStart+.16,.18,.94,cement);
-  for(const x of [2.15,6.55,10.95]) for(const y of [2,5.8,8.95]) {
-    const depth=x>5 && y<3 ? 1.07 : .27;
-    box(x,y,depth,3.58,1.24,.08,trim);
-    box(x,y,depth+.055,3.42,1.07,.04,glass);
-    box(x,y,depth+.09,.07,1.10,.045,trim);
-    if(y<3) for(let j=-3;j<=3;j++) box(x+j*.43,y,depth+.12,.045,1.08,.04,casing);
-  }
-  for(const x of [bayStart,bayEnd]) box(x,bayHeight/2,.64,.14,bayHeight,.82,cement);
-  box((bayStart+bayEnd)/2,bayHeight,.64,bayEnd-bayStart+.16,.18,.94,cement);
-  for(const x of [bayStart,bayStart+2.6,bayStart+5.2,bayEnd]) box(x,bayHeight+.32,1.04,.045,.65,.045,vent);
-  for(const y of [bayHeight+.32,bayHeight+.62]) box((bayStart+bayEnd)/2,y,1.04,bayEnd-bayStart,.045,.045,vent);
-  box(width/2,height-.045,.13,width,.13,.26,cement);
-  box(width-.08,height/2,.12,.16,height,.28,cement);
+  const width=13.2;
+  // The occupied floors start above plaza grade. Wrap the exposed plinth
+  // around the setback below them; the building supplies the walls and roof.
+  box(width/2,.56,0,width,1.12,.18,cement);
+  box(width-.09,.56,-.53,.18,1.12,1.06,cement);
   // The condenser boxes cast real side shadows when seen along the wall.
   const fan = new CylinderGeometry(.26,.26,.04,16);
   for (const x of [.72,7.2,11.7]) {
-    box(x,8.49,.49,1.05,.68,.5,casing);
+    box(x,7.85,.30,1.05,.68,.5,casing);
     const grille=new Mesh(fan,vent);
-    grille.rotation.x=Math.PI/2; grille.position.set(x-.12,8.49,.755); wing.add(grille);
-    for (let row=-2;row<=2;row++) box(x-.12,8.49+row*.078,.784,.40,.018,.018,casing);
-    for (const offset of [-.38,.38]) box(x+offset,8.10,.44,.08,.1,.44,vent);
+    grille.rotation.x=Math.PI/2; grille.position.set(x-.12,7.85,.56); wing.add(grille);
+    for (let row=-2;row<=2;row++) box(x-.12,7.85+row*.078,.59,.40,.018,.018,casing);
+    for (const offset of [-.38,.38]) box(x+offset,7.46,.27,.08,.1,.44,vent);
   }
   // Grey interlocking paving continues from the edge of the brick forecourt.
   const canvas=document.createElement('canvas'); canvas.width=256; canvas.height=128;
