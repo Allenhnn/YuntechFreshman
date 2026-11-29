@@ -60,8 +60,9 @@ for(const [index,[id,base]] of levels.entries()) {
     room('133',[-56,19,-36,28]);row(['135','134'],-55,-40,26,29);
     room('131',[-23,19,-2,28]);room('132',[-21,-6,-7,5]);room('140',[-6,-4,-2,5]);
     row(['137','138'],-33,-25,-4,1);
-    space('中庭拉簾教室','room',[[westEdge,6,42,9]]);
-    room('107',[38,-3,59,6]);room('109',[60,-3,65,6]);
+    room('107',[38,-3,59,6]);
+    space('中庭拉簾教室','room',[[westEdge,2,42,6.8]]);
+    room('109',[60,-3,65,6]);
     room('110',[67,-4,74,1]);room('108',[66,2,82,8]);
     row(['111','112','113','114','115'],66,87,10,14);
     room('106',[65,17,86,25]);room('101',[42,18,54,25]);
@@ -277,16 +278,15 @@ for(const [index,[id,base]] of levels.entries()) {
     open('h',4,-25.35,1.18,'door','無障礙廁所');
     open('h',4,-23.2,1.05,'door','女廁');
     open('h',6.7,-7,8,'open','萊爾富');
-    for(const z of [10.5,17]) {
+    for(const [z,label] of [[8.4,'翼廊'],[17.4,'雲院書城']] as const) {
+      open('v',wingEdge,z,1.8,'exit',label);
       f.openings.push({kind:'exit',a:[westEdge,z-.90],b:[westEdge,z+.90],
         automatic:true,frame:'dark',leafHeight:2.08,label:'中庭入口'});
     }
     // Fixed glazing is recessed into the opening between the two sensors.
-    open('v',westEdge,13.75,3.88,'open','展示窗');
-    extras.colliders.push({c:[westEdge,1.15,13.75],h:[.075,1.15,1.94]});
+    open('v',westEdge,12.9,3.88,'open','展示窗');
+    extras.colliders.push({c:[westEdge,1.15,12.9],h:[.075,1.15,1.94]});
     (f.blankWalls??=[]).push({a:[westEdge,0],b:[westEdge,23]});
-    open('v',wingEdge,17.4,1.8,'exit','雲院書城');
-    open('v',wingEdge,8.4,1.8,'exit','翼廊');
   }
   if(id==='B1') open('h',pondCourt[1],(pondCourt[0]+pondCourt[2])/2,pondCourt[2]-pondCourt[0],'open','湖岸草地');
   if(id==='3F') open('v',36,13,1.4,'door','303');

@@ -341,25 +341,24 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   // provided by the building's proximity sensors. Keep the display fixed.
   const faceX=37.3, sill=1.125, charcoal=0x393936;
   // Finish the solid bays in plaster right up to the glazing jambs.
-  for(const [a,b] of [[2.6,9.6],[11.4,11.81],[15.69,16.1],[17.9,21.6]]) {
+  for(const [a,b] of [[1.65,7.5],[9.3,10.96],[14.84,16.5],[18.3,21.6]]) {
     block(faceX-.095,sill,(a+b)/2,.055,2.46,b-a,0xb2ada3);
   }
-  block(faceX,sill,13.75,.16,.66,3.88,0xb2a99a);
-  block(faceX,sill+2.04,13.75,.16,.44,3.88,0xb2a99a);
+  block(faceX,sill,12.9,.16,.66,3.88,0xb2a99a);
+  block(faceX,sill+2.04,12.9,.16,.44,3.88,0xb2a99a);
   const displayGlass=new Mesh(new BoxGeometry(.05,1.38,3.88),new MeshStandardMaterial({
     color:0xdad6c2,transparent:true,opacity:.28,roughness:.2}));
-  displayGlass.position.set(faceX,sill+1.35,13.75);root.add(displayGlass);
-  for(const h of [.66,1.79,2.01]) block(faceX-.04,sill+h,13.75,.09,.055,3.88,charcoal);
-  for(let i=0;i<=4;i++) block(faceX-.045,sill+.66,11.81+i*.97,.09,1.38,.045,charcoal);
-  block(faceX+.42,sill+.66,13.75,.07,1.38,3.88,0xc6ac85);
-  for(let i=0;i<9;i++) block(faceX+.21,sill+.69,12.05+i*.42,.12,.14+(i%3)*.09,.24,
+  displayGlass.position.set(faceX,sill+1.35,12.9);root.add(displayGlass);
+  for(const h of [.66,1.79,2.01]) block(faceX-.04,sill+h,12.9,.09,.055,3.88,charcoal);
+  for(let i=0;i<=4;i++) block(faceX-.045,sill+.66,10.96+i*.97,.09,1.38,.045,charcoal);
+  block(faceX+.42,sill+.66,12.9,.07,1.38,3.88,0xc6ac85);
+  for(let i=0;i<9;i++) block(faceX+.21,sill+.69,11.2+i*.42,.12,.14+(i%3)*.09,.24,
     [0xb77543,0xd3b76f,0x8e947b][i%3]!);
-  // A closed curtain behind a dark frame marks the inaccessible classroom.
-  block(faceX-.13,sill+.06,7.50,.06,2.05,2.9,charcoal);
-  for(let i=0;i<36;i++) block(faceX-.17,sill+.12,6.12+i*.079,.035,1.92,.079,
-    [0xbdb8a8,0xaaa89c,0xcac6b9][i%3]!);
-  for(const z of [6.1,7.03,7.97,8.90]) block(faceX-.20,sill+.06,z,.045,2.05,.045,charcoal);
-  block(faceX-.20,sill+1.70,7.50,.045,.055,2.86,charcoal);
+  // Black transoms and full-height frames stand proud of the drawn curtains.
+  block(faceX-.16,sill+.02,4.4,.075,2.36,4.8,charcoal);
+  for(let i=0;i<=5;i++) block(faceX-.23,sill+.02,2+i*.96,.07,2.36,.055,charcoal);
+  for(const y of [.04,1.82,2.35]) block(faceX-.23,sill+y,4.4,.07,.06,4.8,charcoal);
+  block(faceX-.63,sill+.023,4.4,.94,.015,4.86,0x454440);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -371,6 +370,33 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
     m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   };
+  const classroomPrint=texture(1000,470,c=>{
+    c.fillStyle='#e1daca';c.fillRect(0,0,1000,470);
+    for(let x=0;x<1000;x+=20){
+      const fold=c.createLinearGradient(x,0,x+20,0);
+      fold.addColorStop(0,'#aaa698');fold.addColorStop(.38,'#dad5c7');fold.addColorStop(.74,'#eee8dc');fold.addColorStop(1,'#c0bbad');
+      c.fillStyle=fold;c.fillRect(x,0,20,470);
+    }
+    c.fillStyle='#a5c9c5';c.fillRect(0,228,1000,12);
+    // Amber lower decals and dark musician silhouettes on four panes;
+    // the fourth pane shows the plain curtain seen beside the lettering.
+    for(const [bay,pose] of [[0,-1],[1,1],[2,-1],[4,1]]){
+      const x=bay*200;
+      c.fillStyle='#cf9648';c.beginPath();c.moveTo(x,470);c.lineTo(x,409);
+      c.bezierCurveTo(x+65,365,x+125,470,x+200,387);c.lineTo(x+200,470);c.fill();
+      c.save();c.translate(x+100,362);c.scale(pose,1);
+      c.fillStyle=c.strokeStyle='#353538';c.lineCap='round';c.lineJoin='round';
+      c.beginPath();c.ellipse(-4,-65,12,15,-.2,0,Math.PI*2);c.fill();
+      c.fillRect(-24,-78,38,4);c.fillRect(-15,-85,20,9);
+      c.beginPath();c.moveTo(-9,-51);c.lineTo(6,-49);c.lineTo(18,-2);c.lineTo(-14,2);c.closePath();c.fill();
+      for(const limb of [[-6,-43,-23,-24,-12,-5],[4,-42,21,-30,32,-42],[-7,0,-21,18,-36,35],[8,0,26,15,16,42]]){
+        c.lineWidth=6;c.beginPath();c.moveTo(limb[0]!,limb[1]!);c.lineTo(limb[2]!,limb[3]!);c.lineTo(limb[4]!,limb[5]!);c.stroke();
+      }
+      c.beginPath();c.ellipse(-6,-12,12,17,.55,0,Math.PI*2);c.fill();
+      c.lineWidth=5;c.beginPath();c.moveTo(-4,-19);c.lineTo(35,-49);c.stroke();c.restore();
+    }
+  });
+  panel(4.76,2.31,faceX-.205,sill+1.205,4.4,-Math.PI/2,classroomPrint);
   for(const [i,x] of [-5,-12,-19].entries()){
     const z=i%2?11.1:14.25;
     const top=10.7-i*.24;

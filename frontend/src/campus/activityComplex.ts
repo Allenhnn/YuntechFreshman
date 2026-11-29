@@ -80,11 +80,12 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     }
     // North facade: exposed coffered soffit, illustrated fascia and square piers.
     const sand: Tint = [.47,.405,.31], shadow: Tint = [.25,.22,.18];
-    box(.1,35.5,-28.8,-21.8,9.53,.24,sand);
-    box(.1,35.5,-28.8,-28.42,8.7,1.55,sand);
+    box(4.1,31.5,-28.8,-21.8,9.53,.24,sand);
+    for(const [a,b] of [[.1,4.1],[31.5,35.5]]) box(a,b,-27.95,-21.8,9.53,.24,sand);
+    box(4.1,31.5,-28.8,-28.42,8.875,1.2,sand);
     for (let bay=0; bay<=12; bay++) {
       const x=.2+bay*2.9;
-      box(x,x+.28,-28.5,-21.8,8.94,.6,sand);
+      box(x,x+.28,x<4.1||x+.28>31.5?-27.95:-28.5,-21.8,8.94,.6,sand);
     }
     for (const z of [-26.2,-23.8]) box(.1,35.5,z,z+.22,9.15,.41,sand);
     for (const x of [2,11.6,23.7,33]) {
