@@ -61,13 +61,13 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     for (const x of [1, 32]) {
       for (const z of (x === 1 ? [-4] : [-22,-13,-4])) box(x,x+.65,z,z+.65,0,10.8);
       for (const y of [3.6,7.2]) {
-        if (x === 1 && y === 3.6) {
+        if (y === 3.6) {
           // Leave headroom over the first treads of the inset return stair.
-          box(-1.3,3.6,-22.5,0,y-.32,.32);
-          box(-1.3,1.25,-24,-22.5,y-.32,.32);
+          box(x===1?-1.3:32.4,x===1?3.6:37.3,-22.5,0,y-.32,.32);
+          box(x===1?-1.3:34.75,x===1?1.25:37.3,-24,-22.5,y-.32,.32);
         } else box(x-1,x+2.6,-24,0,y-.32,.32);
         const inner = x < 10 ? x+2.4 : x-1;
-        box(inner,inner+.16,x === 1 && y === 3.6 ? -22.5 : -24,0,y,.95,edge);
+        box(inner,inner+.16,y === 3.6 ? -22.5 : -24,0,y,.95,edge);
       }
     }
     for (const z of [-23.6,-2.4]) {
@@ -149,160 +149,110 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
         quad(solid,[bottom[i]!,bottom[j]!,top[j]!,top[i]!],c);
       }
     };
-    const front = (x:number) => {
-      const t=Math.min(1,(x-32.5)/3);
-      return -28.8-2.7*Math.sqrt(Math.max(0,1-(1-t)*(1-t)));
-    };
-    for(let i=0;i<18;i++) {
-      const x=32.5+i*.5, next=x+.5, z=front(x), end=front(next);
-      strip(x,next,z,end,1.05,3.28,.32,concrete);
-      strip(x,next,z,end,.18,3.6,.61,concrete);
-      for(const y of [4.31,4.53]) strip(x,next,z+.05,end+.05,.055,y,.055,steel);
-      if(i%3===0) box(x,x+.055,z+.05,z+.11,4.21,.37,steel);
-      strip(x,next,z,end,3.9,7.42,.4,concrete);
-    }
-    box(32.5,33.45,-29.5,-22.4,3.28,.32);
-    box(39.9,41.5,-30.55,-28.7,3.28,.32);
-    // Square opening cut through the high front wall, with deep reveals.
-    const face=-30.0, back=-27.5;
-    box(33.6,41.5,face,back,7.82,1.64);
-    box(33.6,36.1,face,back,9.46,1.85);
-    box(38.0,41.5,face,back,9.46,1.85);
-    box(33.6,41.5,face,back,11.31,1.05);
-    box(33.6,41.5,face+.04,-24.6,12.36,.16,edge);
-    // Recessed walls behind the open balcony mouth, against the adjoining wing.
-    box(37.65,40.65,-27.05,-26.77,0,7.43,edge);
-    box(40.75,41.5,-31.4,-27.0,0,7.82,concrete);
-    box(36.55,37.10,-27.55,-27.05,4.4,.1,steel);
-    box(36.57,37.08,-27.52,-27.08,4.35,.05,[.8,.79,.64]);
-    // Looking in from the forecourt the flight climbs left and away.
-    // Use the central stair's landing elevation for the whole side approach.
-    const platformY = 1.125;
-    const stairAt = (a:number,y:number,t:number) =>
-      at(37.9 + .8*a - .6*t, y, -29.45 + .6*a + .8*t);
-    const count = 7, tread = .43, run = count*tread, halfWidth = .85;
-    for(let i=0;i<count;i++) {
-      section(solid,stairAt,-halfWidth,halfWidth,i*tread,(i+1)*tread,0,0,
-        (i+1)*platformY/count,edge);
-    }
-    // Splay the level landing into the existing slab. The two inside
-    // corners land on its x=32.5 edge, so walking straight reaches the hall.
-    const join = (a:number) => (37.9 + .8*a - 32.5)/.6;
-    const plan = [[-halfWidth,run],[halfWidth,run],[halfWidth,join(halfWidth)],[-halfWidth,join(-halfWidth)]];
-    const lower=plan.map(([a,t])=>stairAt(a!,0,t!));
-    const upper=plan.map(([a,t])=>stairAt(a!,platformY,t!));
-    quad(solid,upper,concrete);
-    for(let i=0;i<4;i++) {
-      const j=(i+1)%4;
-      quad(solid,[lower[i]!,lower[j]!,upper[j]!,upper[i]!],concrete);
-    }
-    // A recessed cheek wall and a continuous handrail frame the small opening.
-    section(solid,stairAt,.94,1.09,0,run+.4,0,0,3.25,concrete);
-    section(solid,stairAt,.79,.85,.12,run,.99,platformY+.88,.055,metal);
-    for(const i of [0,3,6]) {
-      const t=(i+.5)*tread, y=(i+1)*platformY/count;
-      section(solid,stairAt,.79,.85,t,t+.055,y,y,.86,metal);
-    }
-    // The opposite end of the gallery retains its original flight.
-    const eastSteps=16, eastTread=.31;
-    for(let i=0;i<eastSteps;i++) {
-      const z=-20-(eastSteps-i)*eastTread;
-      box(29,30.65,z,z+eastTread,platformY,(i+1)*(3.6-platformY)/eastSteps,edge);
-    }
-    section(solid,at,29,29.06,-20-eastSteps*eastTread,-20,platformY+1.03,4.52,.06,metal);
-    // Plaza-left entrance beside the planter. The straight flight meets the
-    // bookshop door's platform beneath the projecting concrete balcony.
-    const leftFoot=-28.41, leftTop=-25.4, leftSteps=7;
-    const leftTread=(leftTop-leftFoot)/leftSteps;
-    const tile: Tint=[.55,.53,.48], reveal: Tint=[.26,.25,.23];
-    for(let i=0;i<leftSteps;i++) {
-      const z=leftFoot+i*leftTread, top=platformY*(i+1)/leftSteps;
-      box(-1.2,1.12,z,z+leftTread,0,top,tile);
-      box(-1.2,1.12,z,z+.055,top-.025,.032,edge);
-    }
-    box(-1.3,0,leftTop,-25,0,platformY,tile);
-    box(-1.3,0,-25,0,0,platformY,tile);
-    box(-1.48,-1.2,-28.5,-25,0,7.5,tile);
-    box(-1.48,-1.2,-25,-21.4,3.6,3.9,tile);
-    for(const x of [-1.12,1.03]) {
-      section(solid,at,x,x+.055,leftFoot,leftTop,.94,platformY+.94,.055,metal);
-      for(let i=0;i<leftSteps;i+=3) {
-        const z=leftFoot+(i+.5)*leftTread;
-        box(x,x+.055,z,z+.055,platformY*(i+1)/leftSteps,.88,metal);
+    const platformY = 1.125, bottomZ = -22.5, leftTop = -25.4;
+    // The main approach spans 12.5..23.5. Reflect each entrance about its
+    // centre, ordering face endpoints so the normals and collisions face out.
+    for (const right of [false,true]) {
+      const xAt=(x:number)=>right?36-x:x;
+      const bounds=(a:number,b:number):[number,number]=>right?[xAt(b),xAt(a)]:[a,b];
+      const box=(a:number,b:number,z0:number,z1:number,y:number,h:number,c:Tint=concrete)=>
+        section(solid,at,...bounds(a,b),z0,z1,y,y,h,c);
+      const slope=(a:number,b:number,z0:number,z1:number,y0:number,y1:number,h:number,c:Tint)=>
+        section(solid,at,...bounds(a,b),z0,z1,y0,y1,h,c);
+      const fascia=(a:number,b:number,z0:number,z1:number,d:number,y:number,h:number,c:Tint)=>
+        strip(...bounds(a,b),right?z1:z0,right?z0:z1,d,y,h,c);
+      // Plaza-left entrance beside the planter. The straight flight meets the
+      // bookshop door's platform beneath the projecting concrete balcony.
+      const leftFoot=-28.41, leftSteps=7;
+      const leftTread=(leftTop-leftFoot)/leftSteps;
+      const tile: Tint=[.55,.53,.48], reveal: Tint=[.26,.25,.23];
+      for(let i=0;i<leftSteps;i++) {
+        const z=leftFoot+i*leftTread, top=platformY*(i+1)/leftSteps;
+        box(-1.2,1.12,z,z+leftTread,0,top,tile);
+        box(-1.2,1.12,z,z+.055,top-.025,.032,edge);
       }
-    }
-    // Shallow storage bay beside the stairs, beneath the sloping soffit.
-    box(1.12,1.25,leftFoot,leftTop,0,platformY,tile);
-    // Return flight over the blue drums. Enter from the first-floor
-    // platform, climb toward the plaza and turn left onto the balcony.
-    const bottomZ=-22.5, landingZ=-27.05, balconyY=3.86, returnSteps=17;
-    const returnTread=(bottomZ-landingZ)/returnSteps, rise=(balconyY-platformY)/returnSteps;
-    box(3.52,3.75,-28.2,-24.39,0,7.65,tile);
-    for(let i=0;i<returnSteps;i++) {
-      const z=bottomZ-i*returnTread, top=platformY+(i+1)*rise;
-      box(1.25,3.52,z-returnTread,z,top-rise-.14,rise+.14,tile);
-    }
-    section(solid,at,1.25,3.52,landingZ,bottomZ,balconyY-rise-.17,platformY-.17,.07,tile);
-    for(const x of [1.27,3.44]) {
-      section(solid,at,x,x+.055,landingZ,bottomZ,balconyY+.9,platformY+.9,.055,metal);
-      for(let i=1;i<returnSteps;i+=4) {
-        const z=bottomZ-(i+.5)*returnTread, top=platformY+(i+1)*rise;
-        box(x,x+.055,z,z+.055,top,.9,metal);
+      box(-1.3,0,leftTop,-25,0,platformY,tile);
+      box(-1.3,0,-25,0,0,platformY,tile);
+      box(-1.48,-1.2,-28.5,-25,0,7.5,tile);
+      box(-1.48,-1.2,-25,-21.4,3.6,3.9,tile);
+      for(const x of [-1.12,1.03]) {
+        slope(x,x+.055,leftFoot,leftTop,.94,platformY+.94,.055,metal);
+        for(let i=0;i<leftSteps;i+=3) {
+          const z=leftFoot+(i+.5)*leftTread;
+          box(x,x+.055,z,z+.055,platformY*(i+1)/leftSteps,.88,metal);
+        }
       }
-    }
-    // Both curved fascias share the same radius. Between them the
-    // balcony is open, with its rear doorway set back from the rail.
-    const lip=(x:number)=>-28.5+1.15*(1-Math.sqrt(1-Math.min(1,Math.max(0,(x-2.25)/1.5))**2));
-    for(let i=0;i<16;i++) {
-      const x=-1.48+i*5.23/16, next=x+5.23/16;
-      const z=lip(x), end=lip(next);
-      // Extend each curved front panel only to the head of the stairs.
-      strip(x,next,z,end,Math.max(landingZ-z,landingZ-end)+.01,3.58,.28,tile);
-      strip(x,next,z,end,.17,3.86,.90,tile);
-      for(const y of [4.84,4.99]) strip(x,next,z+.04,end+.04,.055,y,.055,metal);
-      if(i%3===0) box(x,x+.055,z+.04,z+.095,4.76,.28,metal);
-      strip(x,next,z,end,7.2,7.12,.38,tile);
-      strip(x,next,z,end,.19,7.5,.52,tile);
-    }
-    box(-1.48,3.75,-28.48,-28.12,7.95,1.68,tile);
-    box(-1.48,.28,-28.48,-28.12,9.63,1.58,tile);
-    box(1.86,3.75,-28.48,-28.12,9.63,1.58,tile);
-    box(-1.48,3.75,-28.48,-28.12,11.21,1.05,tile);
-    box(-1.48,3.75,-28.12,-21.3,12.1,.16,tile);
-    box(-1.48,-1.2,-28.12,-21.3,7.95,4.15,tile);
-    box(-1.48,1.25,landingZ,-22.3,3.58,.28,tile);
-    // Level out onto the existing 2F gallery (3.60 m) through the return.
-    section(solid,at,0,1.25,-22.3,-20.5,3.58,3.32,.28,tile);
-    box(-1.2,0,-21.72,-21.5,balconyY,3.26,reveal);
-    box(1.5,3.5,-21.72,-21.5,balconyY,3.26,reveal);
-    // The adjoining 1F/2F wing ends at x=-6 on the z=-30 street line.
-    // Its curved return meets the tower at x=-1.48, z=-28.5.
-    const cornerX=-6.08, cornerZ=-28.5;
-    for(let i=0;i<20;i++) {
-      const angle=i*Math.PI/40, next=(i+1)*Math.PI/40;
-      const x=cornerX+4.60*Math.sin(angle), xx=cornerX+4.60*Math.sin(next);
-      const z=cornerZ-1.55*Math.cos(angle), zz=cornerZ-1.55*Math.cos(next);
-      strip(x,xx,z,zz,.18,.02,12.24,tile);
-      strip(x,xx,z,zz,3.3,12.10,.16,tile);
-      for(const y of [2.08,5.3]) {
-        strip(x,xx,z-.035,zz-.035,.04,y,1.0,[.16,.20,.21]);
-        strip(x,xx,z-.06,zz-.06,.065,y-.08,.08,edge);
-        if(i%3===0) box(x,x+.05,z-.075,z+.06,y,1.0,edge);
+      // Shallow storage bay beside the stairs, beneath the sloping soffit.
+      box(1.12,1.25,leftFoot,leftTop,0,platformY,tile);
+      // Return flight over the blue drums. Enter from the first-floor
+      // platform, climb toward the plaza and turn left onto the balcony.
+      const landingZ=-27.05, balconyY=3.86, returnSteps=17;
+      const returnTread=(bottomZ-landingZ)/returnSteps, rise=(balconyY-platformY)/returnSteps;
+      box(3.52,3.75,-28.2,-24.39,0,7.65,tile);
+      for(let i=0;i<returnSteps;i++) {
+        const z=bottomZ-i*returnTread, top=platformY+(i+1)*rise;
+        box(1.25,3.52,z-returnTread,z,top-rise-.14,rise+.14,tile);
       }
+      slope(1.25,3.52,landingZ,bottomZ,balconyY-rise-.17,platformY-.17,.07,tile);
+      for(const x of [1.27,3.44]) {
+        slope(x,x+.055,landingZ,bottomZ,balconyY+.9,platformY+.9,.055,metal);
+        for(let i=1;i<returnSteps;i+=4) {
+          const z=bottomZ-(i+.5)*returnTread, top=platformY+(i+1)*rise;
+          box(x,x+.055,z,z+.055,top,.9,metal);
+        }
+      }
+      // Both curved fascias share the same radius. Between them the
+      // balcony is open, with its rear doorway set back from the rail.
+      const lip=(x:number)=>-28.5+1.15*(1-Math.sqrt(1-Math.min(1,Math.max(0,(x-2.25)/1.5))**2));
+      for(let i=0;i<16;i++) {
+        const x=-1.48+i*5.23/16, next=x+5.23/16;
+        const z=lip(x), end=lip(next);
+        // Extend each curved front panel only to the head of the stairs.
+        fascia(x,next,z,end,Math.max(landingZ-z,landingZ-end)+.01,3.58,.28,tile);
+        fascia(x,next,z,end,.17,3.86,.90,tile);
+        for(const y of [4.84,4.99]) fascia(x,next,z+.04,end+.04,.055,y,.055,metal);
+        if(i%3===0) box(x,x+.055,z+.04,z+.095,4.76,.28,metal);
+        fascia(x,next,z,end,7.2,7.12,.38,tile);
+        fascia(x,next,z,end,.19,7.5,.52,tile);
+      }
+      box(-1.48,3.75,-28.48,-28.12,7.95,1.68,tile);
+      box(-1.48,.28,-28.48,-28.12,9.63,1.58,tile);
+      box(1.86,3.75,-28.48,-28.12,9.63,1.58,tile);
+      box(-1.48,3.75,-28.48,-28.12,11.21,1.05,tile);
+      box(-1.48,3.75,-28.12,-21.3,12.1,.16,tile);
+      box(-1.48,-1.2,-28.12,-21.3,7.95,4.15,tile);
+      box(-1.48,1.25,landingZ,-22.3,3.58,.28,tile);
+      // Level out onto the existing 2F gallery (3.60 m) through the return.
+      slope(0,1.25,-22.3,-20.5,3.58,3.32,.28,tile);
+      box(-1.2,0,-21.72,-21.5,balconyY,3.26,reveal);
+      box(1.5,3.5,-21.72,-21.5,balconyY,3.26,reveal);
+      // The adjoining 1F/2F wing ends at x=-6 on the z=-30 street line.
+      // Its curved return meets the tower at x=-1.48, z=-28.5.
+      const cornerX=-6.08, cornerZ=-28.5;
+      for(let i=0;i<20;i++) {
+        const angle=i*Math.PI/40, next=(i+1)*Math.PI/40;
+        const x=cornerX+4.60*Math.sin(angle), xx=cornerX+4.60*Math.sin(next);
+        const z=cornerZ-1.55*Math.cos(angle), zz=cornerZ-1.55*Math.cos(next);
+        fascia(x,xx,z,zz,.18,.02,12.24,tile);
+        fascia(x,xx,z,zz,3.3,12.10,.16,tile);
+        for(const y of [2.08,5.3]) {
+          fascia(x,xx,z-.035,zz-.035,.04,y,1.0,[.16,.20,.21]);
+          fascia(x,xx,z-.06,zz-.06,.065,y-.08,.08,edge);
+          if(i%3===0) box(x,x+.05,z-.075,z+.06,y,1.0,edge);
+        }
+      }
+      // Close the returns up to the recessed top floor and the tower window wall.
+      box(cornerX,cornerX+.16,-30,-26.85,7.2,5.06,tile);
+      box(-1.48,-1.3,cornerZ,-24.85,.02,12.24,tile);
+      box(0,1.25,leftTop,bottomZ,0,platformY);
+      box(0,3.75,bottomZ,.55,0,platformY);
     }
-    // Close the returns up to the recessed top floor and the tower window wall.
-    box(cornerX,cornerX+.16,-30,-26.85,7.2,5.06,tile);
-    box(-1.48,-1.3,cornerZ,-24.85,.02,12.24,tile);
     // Central stair, level side bypasses and the paired stepped planting beds.
     for (let i=0;i<7;i++) box(12.5,23.5,-30.9+i*.43,-30.47+i*.43,.075,(i+1)*.15,edge);
     // Both exterior stairs terminate on one continuous first-floor platform.
-    box(3.75,32.5,-27.89,.55,0,platformY,concrete);
-    box(1.8,3.75,bottomZ,.55,0,platformY,concrete);
-    box(32.5,36,-20,-3,0,1.125,concrete);
-    box(0,1.25,leftTop,bottomZ,0,platformY);
-    box(0,1.8,bottomZ,.55,0,platformY);
+    box(3.75,32.25,-27.89,.55,0,platformY,concrete);
     for(const start of [1.6,24.1]) {
-      const x=start<2?3.78:start, end=start+10.1;
+      const x=start<2?3.78:start, end=start<2?start+10.1:32.22;
       box(x,end,-29.4,-26.1,.08,.65);
       box(x+.15,end-.15,-28.85,-26.3,.73,.52);
       box(x+.24,end-.24,-28.65,-26.45,1.25,.28,[.12,.17,.064]);

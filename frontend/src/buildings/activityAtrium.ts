@@ -27,8 +27,8 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   // Match the platform outline around the storage recess. ShapeGeometry
   // uses metres for UVs, so normalize against the original tile repeat.
   const platform=new Shape();
-  platform.moveTo(-1.3,0).lineTo(0,0).lineTo(0,.55).lineTo(32.5,.55)
-    .lineTo(32.5,-27.89).lineTo(3.75,-27.89).lineTo(3.75,-22.5)
+  platform.moveTo(-1.3,0).lineTo(0,0).lineTo(0,.55).lineTo(37.3,.55).lineTo(37.3,-25.4)
+    .lineTo(34.75,-25.4).lineTo(34.75,-22.5).lineTo(32.25,-22.5).lineTo(32.25,-27.89).lineTo(3.75,-27.89).lineTo(3.75,-22.5)
     .lineTo(1.25,-22.5).lineTo(1.25,-25.4).lineTo(-1.3,-25.4).closePath();
   const surface=new ShapeGeometry(platform);
   const uv=surface.getAttribute('uv');
