@@ -341,58 +341,125 @@ export function createDormG(scene: Scene, physics: RAPIER.World, campus: CampusD
         }
         continue;
       }
-      if (entrance) {
+      /** Distance along this edge of a plan point (for plan-measured openings). */
+      const sOf = (px: number, py: number): number => (lx(px) - ax) * dx + (lz(py) - az) * dz;
+      const span = (a: number, b: number): [number, number] => [Math.min(a, b), Math.max(a, b)];
+      /** Tall narrow window (stair / laundry side). */
+      const smallWin = (s0: number, s1: number, fy: number): void => {
+        const wy0 = fy + 0.85, wy1 = fy + 2.35;
+        eb(M.glass, s0, s1, wy0, wy1, 0.06, 0.1);
+        for (const x of [s0, s1 - 0.05]) eb(M.frame, x, x + 0.05, wy0, wy1, 0.06, 0.13);
+        for (const y of [wy0, wy1 - 0.05, wy0 + 1.5 * 0.62]) eb(M.frame, s0, s1, y, y + 0.05, 0.06, 0.13);
+        eb(M.concrete, s0 - 0.08, s1 + 0.08, wy1 + 0.05, wy1 + 0.17, 0.02, 0.22);
+        eb(M.concrete, s0 - 0.05, s1 + 0.05, wy0 - 0.1, wy0, 0.02, 0.18);
+      };
+      /** Terracotta breeze-block screen (two lattice planes) over s0–s1 × y0–y1. */
+      const screen = (l0: number, l1: number, y0: number, y1: number): void => {
+        const w = l1 - l0, h = y1 - y0, sm = (l0 + l1) / 2;
+        for (const tt of [0.17, 0.23]) {
+          const g = new PlaneGeometry(w, h).rotateY(theta + Math.PI).translate(ax + dx * sm + nx * tt, (y0 + y1) / 2, az + dz * sm + nz * tt);
+          const uv = g.getAttribute('uv');
+          for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 0.5, uv.getY(k) * h / 0.5);
+          put(lattice, g);
+        }
+      };
+      /** Laundry: dark opening behind a terracotta breeze-block screen, in a deep concrete frame. */
+      const laundry = (l0: number, l1: number, fy: number): void => {
+        const y0 = fy + 0.7, y1 = fy + 2.5;
+        eb(M.dark, l0, l1, y0, y1, 0.08, 0.1);
+        screen(l0, l1, y0, y1);
+        for (const [a, c] of [[l0 - 0.15, l0], [l1, l1 + 0.15]] as const) eb(M.concrete, a, c, y0 - 0.15, y1 + 0.15, 0.02, 0.32);
+        eb(M.concrete, l0 - 0.15, l1 + 0.15, y1, y1 + 0.15, 0.02, 0.32);
+        eb(M.concrete, l0 - 0.15, l1 + 0.15, y0 - 0.15, y0, 0.02, 0.36);
+      };
+      /** Room window (glass, mullions, hood, sill, sometimes a split AC), centred at sc. */
+      const WH = 1.5;
+      const roomWin = (sc: number, f: number, ww: number): void => {
+        const s0 = sc - ww / 2, s1 = sc + ww / 2, y0 = f * storey + 0.95, y1 = y0 + WH;
+        eb(M.glass, s0, s1, y0, y1, 0.06, 0.1);
+        for (const x of [s0, sc - 0.025, s1 - 0.05]) eb(M.frame, x, x + 0.05, y0, y1, 0.06, 0.13);
+        for (const y of [y0, y1 - 0.05, y0 + WH * 0.62]) eb(M.frame, s0, s1, y, y + 0.05, 0.06, 0.13);
+        eb(M.concrete, s0 - 0.1, s1 + 0.1, y1 + 0.05, y1 + 0.2, 0.02, 0.32); // concrete hood
+        eb(M.concrete, s0 - 0.05, s1 + 0.05, y0 - 0.1, y0, 0.02, 0.2); // sill
+        if (f > 0 && rnd() < 0.35) { // split AC on the sill
+          const x = s1 - 0.5;
+          eb(M.acWhite, x - 0.4, x + 0.4, y0 - 0.65, y0 - 0.1, 0.06, 0.36);
+          eb(M.frame, x - 0.3, x + 0.3, y0 - 0.57, y0 - 0.18, 0.36, 0.37);
+        }
+      };
+      /** Balcony opening o0–o1: one half terracotta drying-room screen (the o0 half when screenAtStart), the other half an open hole of the same size. */
+      const halfBalcony = (o0: number, o1: number, fy: number, screenAtStart: boolean): void => {
+        const y0 = fy + 0.1, y1 = fy + 2.6, m = (o0 + o1) / 2;
+        eb(M.dark, o0, o1, y0, y1, 0.08, 0.1); // shadowed back of the balcony
+        const [l0, l1] = screenAtStart ? [o0, m - 0.06] : [m + 0.06, o1];
+        screen(l0, l1, y0, y1);
+        eb(M.concrete, m - 0.06, m + 0.06, y0, y1, 0.02, 0.3); // mullion between screen and opening
+        for (const [a, c] of [[o0 - 0.18, o0], [o1, o1 + 0.18]] as const) eb(M.concrete, a, c, y0 - 0.15, y1 + 0.18, 0.02, 0.36);
+        eb(M.concrete, o0 - 0.18, o1 + 0.18, y1, y1 + 0.18, 0.02, 0.36);
+        eb(M.concrete, o0 - 0.18, o1 + 0.18, y0 - 0.15, y0, 0.02, 0.4);
+      };
+      /** Ground-floor steel mesh door with a glass transom and a small hood. */
+      const meshDoor = (s0: number, s1: number): void => {
+        eb(M.dark, s0, s1, 0, 2.3, 0.06, 0.1);
+        for (const x of [s0, s1 - 0.06]) eb(M.frame, x, x + 0.06, 0, 2.9, 0.06, 0.14);
+        for (const y of [2.24, 2.84]) eb(M.frame, s0, s1, y, y + 0.06, 0.06, 0.14);
+        for (let k = 1; k < 6; k++) { const x = s0 + ((s1 - s0) * k) / 6; eb(M.frame, x - 0.01, x + 0.01, 0.05, 2.24, 0.1, 0.12); }
+        for (let y = 0.25; y < 2.2; y += 0.25) eb(M.frame, s0, s1, y - 0.01, y + 0.01, 0.1, 0.12);
+        eb(M.glass, s0, s1, 2.3, 2.84, 0.06, 0.1); // transom
+        eb(M.concrete, s0 - 0.12, s1 + 0.12, 2.9, 3.05, 0.02, 0.25);
+      };
+      const midX = (ax + bx2) / 2, midZ = (az + bz2) / 2;
+      const wingSide = Math.abs(dx) < 0.1 && midZ > lz(722) && (Math.abs(midX - lx(632)) < 0.2 || Math.abs(midX - lx(957)) < 0.2);
+      const wingEnd = Math.abs(dz) < 0.1 && Math.abs(midZ - lz(1080)) < 0.2;
+      // 西端（平面圖 x 1252，正門的對面）：使用者 2026-11-30「跟正面一樣，但沒有門口」→ 同一套洗衣間＋小窗；一樓另做花磚牆＋兩扇鐵網門。
+      const westEnd = Math.abs(dx) < 0.1 && Math.abs(midX - lx(1252)) < 0.2;
+      if (entrance || westEnd) {
         // 正面（使用者 2026-11-30 街景）：北側（照片右邊）一欄紅色洗衣間，左邊兩扇小窗，再往南整片實牆；2F 以上每層一組，一樓是門廳。
         const fromN = (d: number): number => (dz > 0 ? len - d : d); // distance from the north corner → s
-        const span2 = (d0: number, d1: number): [number, number] => { const a = fromN(d0), b = fromN(d1); return [Math.min(a, b), Math.max(a, b)]; };
-        const LAUNDRY: [number, number] = [1.3, 3.2];
-        const SMALL: readonly [number, number][] = [[3.9, 4.7], [5.1, 5.9]];
+        const span2 = (d0: number, d1: number): [number, number] => span(fromN(d0), fromN(d1));
         for (let f = 1; f < levels; f++) {
-          const fy = f * storey;
-          // Laundry: dark opening behind a terracotta breeze-block screen, in a deep concrete frame.
-          const [l0, l1] = span2(...LAUNDRY), y0 = fy + 0.7, y1 = fy + 2.5;
-          eb(M.dark, l0, l1, y0, y1, 0.08, 0.1);
-          const w = l1 - l0, h = y1 - y0, sm = (l0 + l1) / 2;
-          for (const tt of [0.17, 0.23]) {
-            const g = new PlaneGeometry(w, h).rotateY(theta + Math.PI).translate(ax + dx * sm + nx * tt, (y0 + y1) / 2, az + dz * sm + nz * tt);
-            const uv = g.getAttribute('uv');
-            for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 0.5, uv.getY(k) * h / 0.5);
-            put(lattice, g);
-          }
-          for (const [a, c] of [[l0 - 0.15, l0], [l1, l1 + 0.15]] as const) eb(M.concrete, a, c, y0 - 0.15, y1 + 0.15, 0.02, 0.32);
-          eb(M.concrete, l0 - 0.15, l1 + 0.15, y1, y1 + 0.15, 0.02, 0.32);
-          eb(M.concrete, l0 - 0.15, l1 + 0.15, y0 - 0.15, y0, 0.02, 0.36);
-          // Two small windows (tall, narrow) south of it.
-          for (const sw of SMALL) {
-            const [s0, s1] = span2(...sw), wy0 = fy + 0.85, wy1 = fy + 2.35;
-            eb(M.glass, s0, s1, wy0, wy1, 0.06, 0.1);
-            for (const x of [s0, s1 - 0.05]) eb(M.frame, x, x + 0.05, wy0, wy1, 0.06, 0.13);
-            for (const y of [wy0, wy1 - 0.05, wy0 + 1.5 * 0.62]) eb(M.frame, s0, s1, y, y + 0.05, 0.06, 0.13);
-            eb(M.concrete, s0 - 0.08, s1 + 0.08, wy1 + 0.05, wy1 + 0.17, 0.02, 0.22);
-            eb(M.concrete, s0 - 0.05, s1 + 0.05, wy0 - 0.1, wy0, 0.02, 0.18);
-          }
+          laundry(...span2(1.3, 3.2), f * storey);
+          for (const [d0, d1] of [[3.9, 4.7], [5.1, 5.9]]) smallWin(...span2(d0!, d1!), f * storey);
+        }
+        if (westEnd) {
+          // 西端一樓（使用者 2026-11-30 右側街景）：靠北角紅色花磚牆（跟樓上同大小），小窗正下方兩扇鐵網門。
+          laundry(...span2(1.3, 3.2), 0); // 一樓那欄跟樓上同大小（使用者）
+          for (const [d0, d1] of [[3.85, 4.75], [5.05, 5.95]]) meshDoor(...span2(d0!, d1!));
         }
         continue;
       }
-      const BAY = 3.4, WW = 1.8, WH = 1.5;
-      const cols = Math.max(0, Math.floor((len - 0.6) / BAY));
-      const start = (len - cols * BAY) / 2;
-      for (let f = 0; f < levels; f++) {
-        if (entrance) continue; // the front has its own layout (below)
-        const y0 = f * storey + 0.95, y1 = y0 + WH;
-        for (let c = 0; c < cols; c++) {
-          const sc = start + BAY * (c + 0.5), s0 = sc - WW / 2, s1 = sc + WW / 2;
-          eb(M.glass, s0, s1, y0, y1, 0.06, 0.1);
-          for (const x of [s0, sc - 0.025, s1 - 0.05]) eb(M.frame, x, x + 0.05, y0, y1, 0.06, 0.13);
-          for (const y of [y0, y1 - 0.05, y0 + WH * 0.62]) eb(M.frame, s0, s1, y, y + 0.05, 0.06, 0.13);
-          eb(M.concrete, s0 - 0.1, s1 + 0.1, y1 + 0.05, y1 + 0.2, 0.02, 0.32); // concrete hood
-          eb(M.concrete, s0 - 0.05, s1 + 0.05, y0 - 0.1, y0, 0.02, 0.2); // sill
-          if (f > 0 && rnd() < 0.35) { // split AC on the sill
-            const x = s1 - 0.5;
-            eb(M.acWhite, x - 0.4, x + 0.4, y0 - 0.65, y0 - 0.1, 0.06, 0.36);
-            eb(M.frame, x - 0.3, x + 0.3, y0 - 0.57, y0 - 0.18, 0.36, 0.37);
-          }
+      if (wingEnd) {
+        // 北翼末端（使用者 2026-11-30 後面街景）：東角（平面圖 x 632 那角）一欄紅色洗衣間，旁邊兩扇小窗（走廊盡頭），其餘實牆。
+        for (let f = 1; f < levels; f++) {
+          laundry(...span(sOf(655, 1080), sOf(700, 1080)), f * storey);
+          for (const [x0, x1] of [[738, 758], [778, 798]] as const) smallWin(...span(sOf(x0, 1080), sOf(x1, 1080)), f * storey);
         }
+        // 一樓（使用者 2026-11-30「右側一樓」街景）：花磚牆跟樓上同大小，小窗正下方兩扇鐵網門。
+        laundry(...span(sOf(655, 1080), sOf(700, 1080)), 0);
+        for (const [x0, x1] of [[736, 760], [776, 800]] as const) meshDoor(...span(sOf(x0, 1080), sOf(x1, 1080)));
+        continue;
+      }
+      if (wingSide && Math.abs(midX - lx(632)) < 0.2) {
+        // 北翼東面（平面圖 x 632）：走廊端、105、106 各一扇寬窗；靠北角（洗衣間後面）那格陽台，
+        // 使用者 2026-11-30：原本的綠網改成跟主棟東北角一樣（靠角一半紅色花磚、一半鏤空）。
+        for (let f = 0; f < levels; f++) for (const py of [766, 853, 941]) roomWin(sOf(632, py), f, 2.4);
+        const [b0, b1] = span(sOf(632, 988), sOf(632, 1074));
+        const screenAtStart = Math.abs(sOf(632, 1080) - b0) < Math.abs(sOf(632, 1080) - b1);
+        for (let f = 1; f < levels; f++) halfBalcony(b0 + 0.1, b1 - 0.1, f * storey, screenAtStart);
+        continue;
+      }
+      const BAY = 3.4, WW = 1.8;
+      // 北翼西面（平面圖 x 957）：101–104 四間，每間 3.4 m 一扇窗。
+      const cols = wingSide ? 4 : Math.max(0, Math.floor((len - 0.6) / BAY));
+      const start = wingSide ? Math.min(sOf(957, 1075), sOf(957, 735)) : (len - cols * BAY) / 2;
+      // 主棟北面東段（平面圖 y 722、x 345–632）：使用者 2026-11-30 街景「最右邊那一格是陽台」→ 靠東北角那一格 2F 以上是陽台，
+      // 開口一半（靠角）紅色花磚曬衣間、一半直接鏤空。
+      const northEast = Math.abs(dz) < 0.1 && Math.abs(midZ - lz(722)) < 0.2 && midX < lx(632);
+      const cornerC = northEast ? (sOf(345, 722) < len / 2 ? 0 : cols - 1) : -1;
+      for (let f = 0; f < levels; f++) for (let c = 0; c < cols; c++) {
+        const sc = start + BAY * (c + 0.5);
+        if (c !== cornerC || f === 0) { roomWin(sc, f, WW); continue; }
+        halfBalcony(sc - BAY / 2 + 0.35, sc + BAY / 2 - 0.35, f * storey, cornerC === 0);
       }
     }
   }
