@@ -164,6 +164,11 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-11-30（前端：觀雲閣外觀重做）— 分支 `feat/dorm-ef-construction`
+- 需求：照街景照片與塔身平面圖（外寬 865 cm、中段 625 cm、四角各退 120 cm）重做觀雲閣外觀，四面一樣，不做內部。使用者選總高約 45 m、底座 20 × 20 m 正方形。
+- `frontend/src/campus/guanyunTower.ts`（新）：`reshapeGuanyun` 把 OSM 外框（234786948，20 × 22.8 m）改成同中心同方向的 20 × 20 m 正方形並設 `replacedBy = 'guanyun'`（不再自動擠出）；`createGuanyunTower` 手工模型——底座每面兩角柱＋兩中柱、3 個開口（一樓挑空、中間開口有鐵門、二樓實牆帶＋一排開口）、兩階簷口，頂高 10.3 m；塔身照平面圖的三階退角外形（ExtrudeGeometry），每面中間 1.8 m 窗框帶、匾額＋6 扇小窗；上段百葉帶、簷口、鐘樓層每面 3 開口、第二道簷口、女兒牆、頂上小塔屋與避雷針。同材質合併成一個 mesh，底座與塔身有碰撞盒。
+- `frontend/src/main.ts`：`reshapeGuanyun` 接在 `reshapeDormEF` 後，建立／dispose 模型。
+
 ### 2026-11-26（前端：學生宿舍E.F 施工圍籬）— 分支 `feat/dorm-ef-construction`
 - 需求：把 E、F 棟外圍圍起來、寫「施工中」。
 - `frontend/src/campus/constructionFence.ts`（新）：E、F 兩棟合起來的凸包往外 3 m 一圈 2.4 m 鐵皮施工圍籬（白色浪板、底部藍帶、上緣黃黑警示帶、內側每 2.5 m 灰色立柱），外側每約 16 m 一塊黃底「施工中／閒人勿進・注意安全」告示牌；每段一個碰撞盒。`constructionSite` 給導航當沒有門的障礙、`constructionTreeFree` 讓路樹避開圍籬線。

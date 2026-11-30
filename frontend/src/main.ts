@@ -76,6 +76,7 @@ import { constructionSite, constructionTreeFree, createConstructionFence } from 
 import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, WATER_Y, createPonds, pondAt } from './campus/ponds';
 import { createMbLobby } from './buildings/mbLobby';
+import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
@@ -226,6 +227,7 @@ async function boot(): Promise<void> {
   copyDormCToD(campus); // 學生宿舍D：C 區三棟的外環鏡射過去（外觀由 dormCFacade.ts 同一套做）
   reshapeDormB(campus); // 學生宿舍B：照平面圖的外環、封起來（外觀由 dormCFacade.ts site 'B' 做）
   reshapeDormEF(campus); // 學生宿舍E.F：照平面圖的外環
+  reshapeGuanyun(campus); // 觀雲閣：20 × 20 m 正方形底座，外觀由 guanyunTower.ts 手工做
   widenCampusRoads(campus);
   widenCentralAxis(campus);
   streetscapeFixes(campus);
@@ -428,6 +430,7 @@ async function boot(): Promise<void> {
   const sports = createSportsGames(scene, sceneResources, courts, playground?.pitch ?? null);
   addCafeteriaSign(scene, campus, sceneResources);
   const mainGate = createMainGate(scene, physics, campus, sceneResources);
+  const guanyun = createGuanyunTower(scene, physics, campus, sceneResources);
   const onBlockWall = createBlockWallZone(campus);
   const staffGap = staffGateZone(campus);
   addBoundaryZone(scene, campus, sceneResources, (x, z) => inGateZone(x, z) || onBlockWall(x, z) || staffGap(x, z));
@@ -1794,6 +1797,7 @@ async function boot(): Promise<void> {
     sports.dispose();
     courts.dispose();
     mainGate?.dispose();
+    guanyun?.dispose();
     navLine.dispose();
     scooterLots.dispose();
     longtanSidewalks.dispose();
