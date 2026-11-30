@@ -211,6 +211,8 @@ export const CUSTOM_FACADE_EDGES: Readonly<Record<number, readonly number[]>> = 
   [DORM_D.westWing]: [0, 1, 2, 3, 4, 5, 6],
   // 學生宿舍B（dormCFacade.ts site 'B'）：每面都是。
   ...Object.fromEntries(DORM_B_SPECS.map((b) => [b.id, Array.from({ length: b.edges }, (_, i) => i)])),
+  // 學生宿舍G（campus/dormG.ts，使用者 2026-11-30：材質跟 C 棟一樣）：T 字 12 面（含南面凹進去那段）都包洗石子外皮。
+  234786937: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
 };
 
 /**

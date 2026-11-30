@@ -200,7 +200,7 @@ function canvasTexture(tracker: ResourceTracker, w: number, h: number, paint: (g
 
 // ---------------------------------------------------------------- textures
 /** Exposed-aggregate concrete (洗石子): warm grey with dark and light pebbles. */
-function aggregate(g: CanvasRenderingContext2D): void {
+export function aggregate(g: CanvasRenderingContext2D): void {
   const rnd = mulberry32(5922);
   g.fillStyle = '#aaa59b';
   g.fillRect(0, 0, 256, 256);

@@ -164,6 +164,26 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-11-30（前端：學生宿舍G 南面凹段收窄）— 分支 `feat/dorm-ef-construction`
+- 需求：調整中間（凹段）的比例，讓左右兩面各塞下四間房間。
+- `frontend/src/campus/dormG.ts`：`RECESS` 改成平面圖 x 714–883（6.7 m、置中於主棟），左右兩段各 14.5 m；一般窗格的邊距 1.0 → 0.6 m，左右各排四扇窗（每間 3.4 m）。其他各面的窗數不變。
+
+### 2026-11-30（前端：學生宿舍G 南面樓梯間凹段）— 分支 `feat/dorm-ef-construction`
+- 需求：側面（南面，車道那側）中間框起來那段稍微凹進去，左右兩側各有小窗。
+- `frontend/src/campus/dormG.ts`：外環在平面圖 x 695–893（樓梯電梯間）那段往內凹 0.6 m（`RECESS`，外環 8 → 12 個頂點）；凹段整片洗石子實牆，2F 以上每層左右兩端各一扇 0.6 × 1.2 m 樓梯間小窗；凹進去的地面補鋪面。
+- `frontend/src/campus/customFacades.ts`：G 的自訂立面邊改成 0–11。
+
+### 2026-11-30（前端：學生宿舍G 正面照街景修正）— 分支 `feat/dorm-ef-construction`
+- 需求：正面（東端、正門那面）紅色的是洗衣間，洗衣間左邊兩扇小窗，再旁邊就沒有東西。
+- `frontend/src/campus/dormG.ts`：正面不再用一般窗格；2F–9F 每層在北側（面對正門的右邊）離角 1.3–3.2 m 一個洗衣間（深色開口＋C 棟同款紅色花磚鏤空 `latticeRings`＋深混凝土框），南邊 3.9–4.7、5.1–5.9 m 兩扇窄長小窗（灰框、遮簷、窗台），其餘整片洗石子實牆；一樓是門廳。
+- `frontend/src/buildings/dormCFacade.ts`：沿用已 export 的 `latticeRings`。
+
+### 2026-11-30（前端：學生宿舍G 材質改成跟 C 棟一樣）— 分支 `feat/dorm-ef-construction`
+- 需求：G 棟的材質跟 C 棟一樣。
+- `frontend/src/campus/dormG.ts`：T 字 8 面都包一層跟 `dormCFacade.ts` 同一張洗石子貼圖的外皮（離牆 2 cm、高到女兒牆 1 m，頂上壓頂與屋頂線腳），底部較深的勒腳；每層一排 1.8 × 1.5 m 窗（灰框、中梃與橫料、深色玻璃，跟 C 一樣），窗上混凝土遮簷、窗台，約三成窗台掛分離式冷氣；正門那面一樓不開窗。入口雨遮、花台、擋土牆、車道牆、採光井矮牆也改用洗石子。`createDormG` 多收 `campus`。
+- `frontend/src/buildings/dormCFacade.ts`：`aggregate` 改成 export。
+- `frontend/src/campus/customFacades.ts`：`CUSTOM_FACADE_EDGES` 加 G（234786937）8 面，程序立面細節不再穿出外皮。
+
 ### 2026-11-30（前端：學生宿舍G 照平面圖重建）— 分支 `feat/dorm-ef-construction`
 - 需求：舊的 G 棟打掉，照一樓平面圖（3910 × 2890 cm）的比例重新建模；平面圖左側框起來的是室外結構（正門），街景：正面、大門右側、正門與左側夾角（小車道）、左側。這一步只做量體與室外結構，立面照片細節之後再做。
 - 對位：平面圖左＝世界東（正門朝東邊的路）、平面圖下＝北（T 字直條朝池塘），比例 0.0394 m/px，整條（含入口）對齊 OSM 主棟中心。

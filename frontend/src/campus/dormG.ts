@@ -1,11 +1,13 @@
 import {
   BoxGeometry,
+  DoubleSide,
   CanvasTexture,
   Group,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
+  RepeatWrapping,
   SRGBColorSpace,
   Vector3,
   type BufferGeometry,
@@ -15,6 +17,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData, Ring } from './campusTypes';
+import { aggregate, latticeRings } from '../buildings/dormCFacade';
 
 /**
  * 學生宿舍G（使用者 2026-11-30：舊的 G 棟打掉，照一樓平面圖的比例重新建模）。
@@ -58,7 +61,12 @@ function planRing(pts: readonly (readonly [number, number])[]): Ring {
 
 // ---- Plan geometry (pixels) ----
 /** Building outline: main block 345–1252 × 418–722, north wing 632–957 down to 1080. */
-const OUTLINE: readonly (readonly [number, number])[] = [[345, 418], [1252, 418], [1252, 722], [957, 722], [957, 1080], [632, 1080], [632, 722], [345, 722]];
+/**
+ * 南面中間的樓梯電梯間那段稍微凹進去 0.6 m（使用者 2026-11-30 側面街景）。寬度收成 6.7 m、置中，
+ * 讓左右兩邊各 14.5 m 剛好排四間房（每間 3.4 m 一扇窗，使用者：左右兩面各塞下四間房間）。
+ */
+const RECESS = { x0: 714, x1: 883, y: 433 };
+const OUTLINE: readonly (readonly [number, number])[] = [[345, 418], [RECESS.x0, 418], [RECESS.x0, RECESS.y], [RECESS.x1, RECESS.y], [RECESS.x1, 418], [1252, 418], [1252, 722], [957, 722], [957, 1080], [632, 1080], [632, 722], [345, 722]];
 /** Entrance: steps (x 208–245), landing (245–345) across y 548–725, 0.9 m up. */
 const ENT = { x0: 208, xStep: 245, x1: 345, y0: 548, y1: 725, h: 0.9, steps: 6 };
 /** Ramp round the planter: lane A along the building (x 305–345, y 548 → 432), lane B along y 420–450 out to x 208. */
@@ -121,7 +129,18 @@ function signTexture(tracker: ResourceTracker): CanvasTexture {
   return t;
 }
 
-export function createDormG(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker): { dispose(): void } {
+/** Box-projected UVs in metres / `scale` (axis-aligned boxes in the local frame), so the aggregate keeps its size. */
+function uvBox(g: BufferGeometry, scale: number): BufferGeometry {
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = g.getAttribute('uv');
+  if (!uv) return g;
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
+    uv.setXY(i, (ax > 0.5 ? p.getZ(i) : p.getX(i)) / scale, (ay > 0.5 ? p.getZ(i) : p.getY(i)) / scale);
+  }
+  return g;
+}
+
+export function createDormG(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): { dispose(): void } {
   const root = new Group();
   root.name = '學生宿舍G 入口與車道';
   root.position.set(W0[0], 0, W0[1]);
@@ -132,20 +151,45 @@ export function createDormG(scene: Scene, physics: RAPIER.World, tracker: Resour
 
   const std = (color: number, roughness = 0.85, metalness = 0): MeshStandardMaterial =>
     tracker.material(new MeshStandardMaterial({ color, roughness, metalness }));
+  // 材質跟學生宿舍C 一樣（使用者 2026-11-30）：洗石子外皮、灰色窗框、深色玻璃、較深的勒腳。
+  const aggTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    if (g) aggregate(g);
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    return t;
+  })();
+  const agg = (color = 0xffffff): MeshStandardMaterial => tracker.material(new MeshStandardMaterial({ map: aggTex, color, roughness: 0.95 }));
   const M = {
-    concrete: std(0xa9a8a2),
-    wall: std(0xb9b7b0),
+    concrete: agg(),
+    wall: agg(),
+    plinth: agg(0x9a9890),
+    acWhite: std(0xe8e8e4, 0.6),
     paving: std(0x8f8e89, 0.9),
     asphalt: std(0x5d5d5a, 0.95),
-    canopy: std(0xa3a29c),
+    canopy: agg(),
     rail: std(0x3d8fd8, 0.5, 0.3),
-    glass: std(0x2c3a44, 0.25, 0.5),
-    frame: std(0x55595c, 0.5, 0.5),
+    glass: std(0x26323a, 0.12, 0.55),
+    frame: std(0x50555b, 0.5, 0.4),
     dark: std(0x2b2b2a, 0.9),
     green: std(0x5d8a45, 0.95),
     gravel: std(0x6c6a64, 1),
     door: std(0x7d8185, 0.6, 0.4),
   };
+  const lattice = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    if (g) latticeRings(g);
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    return tracker.material(new MeshStandardMaterial({ map: t, alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }));
+  })();
+  const textured = new Set<MeshStandardMaterial>([M.concrete, M.wall, M.plinth, M.canopy]);
   const parts = new Map<MeshStandardMaterial, BufferGeometry[]>();
   const put = (mat: MeshStandardMaterial, g: BufferGeometry): void => {
     const list = parts.get(mat) ?? [];
@@ -248,6 +292,7 @@ export function createDormG(scene: Scene, physics: RAPIER.World, tracker: Resour
   bx(M.green, RETAIN.x0 + 3, RETAIN.x1 - 3, RETAIN.y0 + 4, RETAIN.y1 - 4, RETAIN.h, RETAIN.h + 0.1);
   // Paved strip at grade between the basement door and the east steps of the core (x 681–1105).
   bx(M.paving, DRIVE.x1 + 8, 1105, DRIVE.y0, DRIVE.y1 + 2, 0, 0.06);
+  bx(M.paving, RECESS.x0, RECESS.x1, DRIVE.y1 + 2, RECESS.y, 0, 0.06);
 
   // ---------------- 北側採光井與矮牆 ----------------
   for (const [x0, x1] of WELLS) {
@@ -255,7 +300,105 @@ export function createDormG(scene: Scene, physics: RAPIER.World, tracker: Resour
     bx(M.gravel, x0, x1, WELL.y0, WELL.y1, 0, 0.12);
   }
 
+  // ---------------- 外牆：洗石子外皮＋窗（跟學生宿舍C 同一套材質） ----------------
+  const bld = campus.buildings.find((x) => x.id === DORM_G_ID);
+  if (bld) {
+    const H = bld.height, levels = Math.max(1, bld.levels || Math.round(H / 3.6)), storey = H / levels, PARAPET = 1.0;
+    const r = bld.outer, n = r.length / 2;
+    const loc = (i: number): [number, number] => {
+      const dx = r[i * 2]! - W0[0], dz = r[i * 2 + 1]! - W0[1];
+      return [dx * U[0] + dz * U[1], dx * V[0] + dz * V[1]];
+    };
+    const entranceX = lx(ENT.x1);
+    let seed = 2937;
+    const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < n; i++) {
+      const [ax, az] = loc(i), [bx2, bz2] = loc((i + 1) % n);
+      const len = Math.hypot(bx2 - ax, bz2 - az), dx = (bx2 - ax) / len, dz = (bz2 - az) / len;
+      const nx = dz, nz = -dx; // outward (CCW ring)
+      const theta = Math.atan2(-dz, dx);
+      /** Box in edge coordinates: s along the edge from vertex i, t outward from the wall face. */
+      const eb = (mat: MeshStandardMaterial, s0: number, s1: number, y0: number, y1: number, t0: number, t1: number): void => {
+        const sm = (s0 + s1) / 2, tm = (t0 + t1) / 2;
+        put(mat, new BoxGeometry(s1 - s0, y1 - y0, t1 - t0).rotateY(theta).translate(ax + dx * sm + nx * tm, (y0 + y1) / 2, az + dz * sm + nz * tm));
+      };
+      const entrance = Math.abs((ax + bx2) / 2 - entranceX) < 0.5 && Math.abs(dx) < 0.1;
+      eb(M.wall, -0.08, len + 0.08, -0.3, H + PARAPET, 0.02, 0.08);
+      eb(M.concrete, -0.1, len + 0.1, H + PARAPET, H + PARAPET + 0.12, -0.25, 0.14); // parapet cap
+      eb(M.concrete, -0.1, len + 0.1, H - 0.2, H + 0.05, 0.02, 0.2); // roof band
+      if (!entrance) eb(M.plinth, -0.08, len + 0.08, -0.3, 0.6, 0.02, 0.12);
+      const recess = Math.abs(dz) < 0.1 && Math.abs((az + bz2) / 2 - lz(RECESS.y)) < 0.2;
+      if (recess) {
+        // 凹進去那段：整片實牆，左右兩端每層一扇樓梯間小窗。
+        for (let f = 1; f < levels; f++) {
+          const wy0 = f * storey + 1.0, wy1 = wy0 + 1.2;
+          for (const [s0, s1] of [[0.45, 1.05], [len - 1.05, len - 0.45]] as const) {
+            eb(M.glass, s0, s1, wy0, wy1, 0.06, 0.1);
+            for (const x of [s0, s1 - 0.05]) eb(M.frame, x, x + 0.05, wy0, wy1, 0.06, 0.13);
+            for (const y of [wy0, wy1 - 0.05]) eb(M.frame, s0, s1, y, y + 0.05, 0.06, 0.13);
+            eb(M.concrete, s0 - 0.05, s1 + 0.05, wy0 - 0.1, wy0, 0.02, 0.16);
+          }
+        }
+        continue;
+      }
+      if (entrance) {
+        // 正面（使用者 2026-11-30 街景）：北側（照片右邊）一欄紅色洗衣間，左邊兩扇小窗，再往南整片實牆；2F 以上每層一組，一樓是門廳。
+        const fromN = (d: number): number => (dz > 0 ? len - d : d); // distance from the north corner → s
+        const span2 = (d0: number, d1: number): [number, number] => { const a = fromN(d0), b = fromN(d1); return [Math.min(a, b), Math.max(a, b)]; };
+        const LAUNDRY: [number, number] = [1.3, 3.2];
+        const SMALL: readonly [number, number][] = [[3.9, 4.7], [5.1, 5.9]];
+        for (let f = 1; f < levels; f++) {
+          const fy = f * storey;
+          // Laundry: dark opening behind a terracotta breeze-block screen, in a deep concrete frame.
+          const [l0, l1] = span2(...LAUNDRY), y0 = fy + 0.7, y1 = fy + 2.5;
+          eb(M.dark, l0, l1, y0, y1, 0.08, 0.1);
+          const w = l1 - l0, h = y1 - y0, sm = (l0 + l1) / 2;
+          for (const tt of [0.17, 0.23]) {
+            const g = new PlaneGeometry(w, h).rotateY(theta + Math.PI).translate(ax + dx * sm + nx * tt, (y0 + y1) / 2, az + dz * sm + nz * tt);
+            const uv = g.getAttribute('uv');
+            for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 0.5, uv.getY(k) * h / 0.5);
+            put(lattice, g);
+          }
+          for (const [a, c] of [[l0 - 0.15, l0], [l1, l1 + 0.15]] as const) eb(M.concrete, a, c, y0 - 0.15, y1 + 0.15, 0.02, 0.32);
+          eb(M.concrete, l0 - 0.15, l1 + 0.15, y1, y1 + 0.15, 0.02, 0.32);
+          eb(M.concrete, l0 - 0.15, l1 + 0.15, y0 - 0.15, y0, 0.02, 0.36);
+          // Two small windows (tall, narrow) south of it.
+          for (const sw of SMALL) {
+            const [s0, s1] = span2(...sw), wy0 = fy + 0.85, wy1 = fy + 2.35;
+            eb(M.glass, s0, s1, wy0, wy1, 0.06, 0.1);
+            for (const x of [s0, s1 - 0.05]) eb(M.frame, x, x + 0.05, wy0, wy1, 0.06, 0.13);
+            for (const y of [wy0, wy1 - 0.05, wy0 + 1.5 * 0.62]) eb(M.frame, s0, s1, y, y + 0.05, 0.06, 0.13);
+            eb(M.concrete, s0 - 0.08, s1 + 0.08, wy1 + 0.05, wy1 + 0.17, 0.02, 0.22);
+            eb(M.concrete, s0 - 0.05, s1 + 0.05, wy0 - 0.1, wy0, 0.02, 0.18);
+          }
+        }
+        continue;
+      }
+      const BAY = 3.4, WW = 1.8, WH = 1.5;
+      const cols = Math.max(0, Math.floor((len - 0.6) / BAY));
+      const start = (len - cols * BAY) / 2;
+      for (let f = 0; f < levels; f++) {
+        if (entrance) continue; // the front has its own layout (below)
+        const y0 = f * storey + 0.95, y1 = y0 + WH;
+        for (let c = 0; c < cols; c++) {
+          const sc = start + BAY * (c + 0.5), s0 = sc - WW / 2, s1 = sc + WW / 2;
+          eb(M.glass, s0, s1, y0, y1, 0.06, 0.1);
+          for (const x of [s0, sc - 0.025, s1 - 0.05]) eb(M.frame, x, x + 0.05, y0, y1, 0.06, 0.13);
+          for (const y of [y0, y1 - 0.05, y0 + WH * 0.62]) eb(M.frame, s0, s1, y, y + 0.05, 0.06, 0.13);
+          eb(M.concrete, s0 - 0.1, s1 + 0.1, y1 + 0.05, y1 + 0.2, 0.02, 0.32); // concrete hood
+          eb(M.concrete, s0 - 0.05, s1 + 0.05, y0 - 0.1, y0, 0.02, 0.2); // sill
+          if (f > 0 && rnd() < 0.35) { // split AC on the sill
+            const x = s1 - 0.5;
+            eb(M.acWhite, x - 0.4, x + 0.4, y0 - 0.65, y0 - 0.1, 0.06, 0.36);
+            eb(M.frame, x - 0.3, x + 0.3, y0 - 0.57, y0 - 0.18, 0.36, 0.37);
+          }
+        }
+      }
+    }
+  }
+
   for (const [mat, list] of parts) {
+    if (textured.has(mat)) for (const x of list) uvBox(x, 2);
     const g = mergeGeometries(list.map((x) => { for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') x.deleteAttribute(k); return x; }));
     for (const x of list) x.dispose();
     if (!g) continue;
