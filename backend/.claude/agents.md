@@ -164,6 +164,12 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-11-30（前端：學生宿舍G 照平面圖重建）— 分支 `feat/dorm-ef-construction`
+- 需求：舊的 G 棟打掉，照一樓平面圖（3910 × 2890 cm）的比例重新建模；平面圖左側框起來的是室外結構（正門），街景：正面、大門右側、正門與左側夾角（小車道）、左側。這一步只做量體與室外結構，立面照片細節之後再做。
+- 對位：平面圖左＝世界東（正門朝東邊的路）、平面圖下＝北（T 字直條朝池塘），比例 0.0394 m/px，整條（含入口）對齊 OSM 主棟中心。
+- `frontend/src/campus/dormG.ts`（新）：`reshapeDormG` 把 234786937 的外環換成平面圖的 T 字（主棟 35.7 × 12 m、北翼 12.8 × 14.1 m），sealed＋doorless；`createDormG` 做正門（0.9 m 平台、6 階台階、帶「G」字的雨遮與兩根柱、玻璃門面、南側花台）、繞花台的無障礙坡道（藍色扶手）、南側往西下坡 3 m 的小車道（下沉、地下室捲門、外側整條花台擋土牆）、北側兩排採光井與矮牆；`dormGPit` 是車道的地面開洞，`dormGTreeFree` 讓樹避開。
+- `frontend/src/main.ts`：reshape、建立／dispose、groundHoles／inPit／兩處地面碰撞過濾加上車道、navObstacles 加車道、keepClear 加 dormGTreeFree。
+
 ### 2026-11-30（前端：觀雲閣外觀重做）— 分支 `feat/dorm-ef-construction`
 - 需求：照街景照片與塔身平面圖（外寬 865 cm、中段 625 cm、四角各退 120 cm）重做觀雲閣外觀，四面一樣，不做內部。使用者選總高約 45 m、底座 20 × 20 m 正方形。
 - `frontend/src/campus/guanyunTower.ts`（新）：`reshapeGuanyun` 把 OSM 外框（234786948，20 × 22.8 m）改成同中心同方向的 20 × 20 m 正方形並設 `replacedBy = 'guanyun'`（不再自動擠出）；`createGuanyunTower` 手工模型——底座每面兩角柱＋兩中柱、3 個開口（一樓挑空、中間開口有鐵門、二樓實牆帶＋一排開口）、兩階簷口，頂高 10.3 m；塔身照平面圖的三階退角外形（ExtrudeGeometry），每面中間 1.8 m 窗框帶、匾額＋6 扇小窗；上段百葉帶、簷口、鐘樓層每面 3 開口、第二道簷口、女兒牆、頂上小塔屋與避雷針。同材質合併成一個 mesh，底座與塔身有碰撞盒。
