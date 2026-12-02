@@ -469,6 +469,37 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     for (const x of [bayCentre-bayRadius,bayCentre+bayRadius]) {
       box(x-.07,x+.07,.55,.78,platformY,5.675);
     }
+    // The upper lakeside terrace has solid knee walls topped by two metal rails.
+    for(const [start,end] of [[stairRight,bayCentre-bayRadius],[bayCentre+bayRadius,leftX]]){
+      box(start,end,.28,.50,platformY,.67);
+      box(start,end,.25,.53,platformY+.67,.07,edge);
+      for(const y of [.84,1.02]) box(start,end,.35,.41,platformY+y,.05,metal);
+      const bays=Math.ceil((end-start)/1.8);
+      for(let j=0;j<=bays;j++){
+        const x=start+.03+(end-start-.06)*j/bays;
+        box(x-.025,x+.025,.35,.41,platformY+.74,.30,metal);
+      }
+    }
+    // Low circular stage opposite the central door. The foundation extends
+    // below the sloping pond bed; the level apron is approached from inland.
+    const stageX=bayCentre, stageZ=21.8, stageTop=plazaY+.21;
+    const stagePoint=(i:number,r:number,y:number)=>at(stageX+r*Math.cos(i*Math.PI/32),y,
+      stageZ+r*Math.sin(i*Math.PI/32));
+    for(let i=0;i<64;i++){
+      const ring=(inner:number,outer:number,y:number,tint:Tint)=>{
+        quad(solid,[stagePoint(i,inner,y),stagePoint(i,outer,y),
+          stagePoint(i+1,outer,y),stagePoint(i+1,inner,y)],tint);
+      };
+      const rim=3.35;
+      quad(solid,[stagePoint(i,rim,stageTop),stagePoint(i,rim,plazaY-1.7),
+        stagePoint(i+1,rim,plazaY-1.7),stagePoint(i+1,rim,stageTop)],concrete);
+      ring(3.13,rim,stageTop,metal);
+      ring(1.78,3.13,stageTop,[.62,.60,.53]);
+      ring(1.57,1.78,stageTop,edge);
+      const face=[at(stageX,stageTop,stageZ),stagePoint(i,1.57,stageTop),stagePoint(i+1,1.57,stageTop)];
+      const ids=face.map(([x,y,z])=>solid.vertex(x,y,z,0,1,0,0,0,[.51,.48,.43]));
+      solid.tri(ids[0]!,ids[1]!,ids[2]!);
+    }
     for(let slat=0;slat<5;slat++) box(16.82,18.18,2.98,3.04,5.75+slat*.095,.047,steel);
   } else {
     // Photos 40–44: the east return has a concrete flight against the

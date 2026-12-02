@@ -253,7 +253,7 @@ for(const [index,[id,base]] of levels.entries()) {
     // Flush room fronts along both gallery axes, including the gaps between rooms.
     const left=coop.x-coop.width/2, right=coop.x+coop.width/2;
     space('合作社入口前廊','corridor',[[left,coop.apronFront,right,coop.z]],{group:'hall',noCeiling:true});
-    space('員生消費合作社','room',[[left,coop.z,right,3]]);
+    space('員生消費合作社','corridor',[[left,coop.z,right,7]]);
     space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});
     space('書城下方中庭','lobby',[bookshopWell],{group:'hall',noCeiling:true});
   }
@@ -261,7 +261,7 @@ for(const [index,[id,base]] of levels.entries()) {
   // room (e.g. 134/135) may instead connect through its adjoining parent.
   const grid=rasterize(f.spaces), edges=boundarySegments(grid);
   const connected=new Set(f.spaces.flatMap((s,i)=>s.kind==='corridor'||s.kind==='lobby'?[i]:[]));
-  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'&&s.name!=='員生消費合作社'?[i]:[]));
+  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'?[i]:[]));
   const open=(axis:string,at:number,mid:number,width:number,kind:'door'|'open'|'exit',label:string)=>{
     const pt=(t:number):Vec2=>axis==='v'?[at,t]:[t,at];
     f.openings.push({kind,a:pt(mid-width/2),b:pt(mid+width/2),label});
@@ -299,7 +299,9 @@ for(const [index,[id,base]] of levels.entries()) {
     (f.blankWalls??=[]).push({a:[westEdge,0],b:[westEdge,23]});
   }
   if(id==='B1'){
-    f.openings.push({kind:'exit',a:[coop.x-coop.slidingWidth/2,coop.z],b:[coop.x+coop.slidingWidth/2,coop.z],
+    // The fascia spans the full-height opening above the moving leaves.
+    open('h',7,coop.x,coop.width,'open','中央通廊');
+    f.openings.push({kind:'open',a:[coop.x-coop.slidingWidth/2,coop.z],b:[coop.x+coop.slidingWidth/2,coop.z],
       label:'員生消費合作社',frame:'dark',automatic:true,leafHeight:coop.height});
     const sideWidth=(coop.width-coop.slidingWidth)/2;
     for(const side of [-1,1]){

@@ -273,7 +273,7 @@ async function boot(): Promise<void> {
   const doorSpecs: DoorSpec[] = [];
   for (const b of [library, ...handBuilt]) {
     for (const level of b.source.levels) for (const o of b.source.floors[level.id]?.openings ?? []) {
-      if (o.kind !== 'exit' || (level.elevation !== 0 && !o.automatic)) continue;
+      if (!o.automatic && (o.kind !== 'exit' || level.elevation !== 0)) continue;
       const [ax, az] = b.planToWorld(o.a[0], o.a[1]), [bx, bz] = b.planToWorld(o.b[0], o.b[1]);
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.8) continue;
