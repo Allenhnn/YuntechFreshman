@@ -469,16 +469,50 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     for (const x of [bayCentre-bayRadius,bayCentre+bayRadius]) {
       box(x-.07,x+.07,.55,.78,platformY,5.675);
     }
-    // The upper lakeside terrace has solid knee walls topped by two metal rails.
+    // Each pier lines up with a B1 glazing jamb. The projecting masonry
+    // panels stop short of the piers, exposing the metal rails at their ends.
     for(const [start,end] of [[stairRight,bayCentre-bayRadius],[bayCentre+bayRadius,leftX]]){
-      box(start,end,.28,.50,platformY,.67);
-      box(start,end,.25,.53,platformY+.67,.07,edge);
-      for(const y of [.84,1.02]) box(start,end,.35,.41,platformY+y,.05,metal);
-      const bays=Math.ceil((end-start)/1.8);
-      for(let j=0;j<=bays;j++){
-        const x=start+.03+(end-start-.06)*j/bays;
-        box(x-.025,x+.025,.35,.41,platformY+.74,.30,metal);
+      box(start,end,-2.38,.58,6.76,.12);
+      box(start,end,.22,.58,6.88,1.10);
+      box(start,end,.19,.60,7.94,.09,edge);
+    }
+    for(const x of [7,13,21,27]){
+      box(x-.25,x+.25,-2.07,.42,plazaY,platformY-plazaY);
+      box(x-.24,x+.24,-.12,.43,platformY,6.88-platformY);
+      box(x-.30,x+.30,.40,.47,platformY,6.88-platformY,edge);
+    }
+    for(const [a,b] of [[stairRight,7],[7,13],[13,bayCentre-bayRadius],
+      [bayCentre+bayRadius,21],[21,27],[27,leftX]]){
+      const span=b-a;
+      if(span<.65) continue;
+      box(a,b,.16,.51,platformY,.54);
+      for(const h of [.69,.87,1.05]) box(a,b,.23,.28,platformY+h,.045,steel);
+      const inset=Math.min(.93,span*.20);
+      box(a+inset,b-inset,.11,.55,platformY+.54,.49);
+      box(a+inset-.025,b-inset+.025,.09,.575,platformY+1.03,.065,edge);
+      for(const x of [a+inset,b-inset]) box(x-.025,x+.025,.23,.28,platformY+.54,.55,steel);
+    }
+    // Two picnic tables on the switchback side and three on the cooperative side.
+    const plank:Tint=[.33,.18,.115], lighter:Tint=[.40,.23,.15], leg:Tint=[.23,.14,.10];
+    for(const [x,z] of [[7.7,4.9],[10.5,4.6],[13.3,4.8],[23.1,4.8],[27.2,4.7]]){
+      for(let j=0;j<5;j++){
+        const front=z-.39+j*.158;
+        box(x-1.00,x+1.00,front,front+.148,plazaY+.72,.055,j%2?plank:lighter);
       }
+      for(const side of [-1,1]){
+        const seat=z+side*.78;
+        for(const offset of [-.082,.082])
+          box(x-1.02,x+1.02,seat+offset-.076,seat+offset+.076,plazaY+.40,.055,plank);
+      }
+      for(const foot of [x-.65,x+.65]){
+        box(foot-.065,foot+.065,z-.91,z+.91,plazaY+.31,.09,leg);
+        for(const side of [-1,1]){
+          const lo=side<0?z-.77:z+.27, hi=side<0?z-.27:z+.77;
+          section(solid,at,foot-.065,foot+.065,lo,hi,
+            plazaY+(side<0?0:.62),plazaY+(side<0?.62:0),.10,leg);
+        }
+      }
+      box(x-.71,x+.71,z-.048,z+.048,plazaY+.27,.10,leg);
     }
     // Low circular stage opposite the central door. The foundation extends
     // below the sloping pond bed; the level apron is approached from inland.

@@ -142,6 +142,14 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   }));
   wellFloor.rotation.x=-Math.PI/2;wellFloor.position.set(2,-2.388,13);
   root.add(wellFloor);
+  // Carry the same tile grid through the doorway up to the transverse hall.
+  const aisleLength=7-coop.z, aisleTile=basementTile.clone();
+  aisleTile.repeat.set(coop.width/5.2,aisleLength/5.2);
+  aisleTile.offset.set((coop.x-coop.width/2+36)/5.2,12/5.2);
+  const aisle=new Mesh(new PlaneGeometry(coop.width,aisleLength),
+    new MeshStandardMaterial({map:aisleTile,roughness:.9}));
+  aisle.rotation.x=-Math.PI/2;aisle.position.set(coop.x,wellFloor.position.y,7-aisleLength/2);
+  root.add(aisle);
 
   const eaves=10.8, rise=1.85, halfSpan=2.8, ridgeZ=12.8;
   const roofGlass=new MeshStandardMaterial({
