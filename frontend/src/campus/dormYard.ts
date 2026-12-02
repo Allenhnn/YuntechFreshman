@@ -36,7 +36,7 @@ import { dormBToA, dormCToD } from './customFacades';
  *  - 腳踏車車棚 (blue boxes): open bike sheds after the user's photos (2026-11-26): teal steel columns
  *    and I-beams with exposed ribs under two corrugated roofs at different heights, an asphalt aisle
  *    down the middle with two rows of bikes on each side, and at the entrance (north end) a yellow
- *    hatched 禁止停車 box, a two-step granite threshold between washed-pebble curbs, and shrub beds.
+ *    hatched 禁止停車 box, a two-step granite threshold between washed-pebble curbs (the shrub beds were taken out: 使用者 2026-11-30).
  * Marks were read off the minimap (4.5975 px / m) and converted to campus metres.
  */
 interface GateMark {
@@ -161,15 +161,32 @@ const BIKE_ROWS: readonly (readonly number[])[] = [
   [66.6, 432.6, 97.1, 427.6, 131.9, 421.7],
 ];
 
-/** Bike sheds: four corners each. */
+/**
+ * Bike sheds: four corners each. The first short side (corners 0–1) is the entrance end (hatch, steps,
+ * sign); the C-side pair start at their south side so the entrance faces 學生宿舍C 門口 (使用者 2026-11-30).
+ */
 const SHEDS: readonly Ring[] = [
-  [9.0, 293.8, 23.1, 292.3, 24.4, 311.7, 11.4, 313.4],
-  [27.0, 411.7, 39.4, 409.5, 44.4, 431.3, 32.5, 433.5],
+  // 學生宿舍C 東側：使用者 2026-11-30 俯視圖標線，整個往南平移 5.5 m（原本 z 292.3–313.4）。
+  [24.4, 317.2, 11.4, 318.9, 9.0, 299.3, 23.1, 297.8],
+  // 對面（步道東側、學生宿舍B 西翼前）複製一個一樣的。使用者：西邊壓到中間人行道 → 照藍線往東貼 B 西翼、往北 2 m
+  // （同一個車棚平移 +26.0, −7.7，屋簷不碰 B 外牆）。
+  [50.4, 309.5, 37.4, 311.2, 35.0, 291.6, 49.1, 290.1],
+  // 學生宿舍D 東側（使用者 2026-11-30 地圖藍框）：C 旁那個鏡射過去（dormCToD）再往東 1.8 m 離開 D 外牆，取代原本那個；入口朝 D 門口那頭。
+  [40.6, 402.1, 27.8, 404.8, 32.0, 424.1, 45.8, 420.9],
+  // 學生宿舍B3 東端、B1 北邊（使用者 2026-11-30 地圖藍框）：同一個車棚，順著 B 區的斜角，入口在南端。
+  // 使用者：壓到「學生宿舍B1腳踏車站」(126.9, 283.1) → 往西 7 m、往北 2 m，東邊讓開車站，西邊離 B3 約 3 m，南邊不壓 B3 圍牆。
+  [124.3, 296.1, 111.4, 298.5, 107.7, 279.3, 120.6, 276.9],
+  // 學生宿舍A1／A3 西邊（使用者 2026-11-30 地圖藍框）：同上，順著 A 區的斜角，入口在南端。
+  [159.6, 287.0, 146.7, 289.4, 143.2, 270.2, 156.1, 267.8],
+  // 學生宿舍A3 東端、東邊馬路旁（使用者 2026-12-02 地圖紅框）：A3 東牆到馬路只剩約 12 m，寬縮成 9 m（每邊一排車），
+  // 長度不變、順著 A 區斜角，入口在南端。
+  [231.3, 276.8, 222.4, 278.5, 218.7, 259.2, 227.6, 257.5],
 ];
 
 /** Shed layout across the width (local z): aisle half-width, the bike rows' centres, the column lines. */
 const SHED = { aisle: 1.25, entry: 3.3, step: 0.62, colStep: 4.6 };
-const shedRows = (W: number): number[] => [SHED.aisle + 0.95, W / 2 - 1.2];
+// Narrow sheds (A3 東端 9 m) only fit one row per side, centred in the bay.
+const shedRows = (W: number): number[] => (W < 11 ? [(SHED.aisle + W / 2) / 2] : [SHED.aisle + 0.95, W / 2 - 1.2]);
 const shedColumnsZ = (W: number): number[] => [-W / 2 + 0.35, -SHED.aisle, SHED.aisle, W / 2 - 0.35];
 const shedColumnsX = (L: number): number[] => {
   const n = Math.max(2, Math.round((L - 0.8) / SHED.colStep) + 1);
@@ -205,13 +222,14 @@ export function dormRideables(): { x: number; z: number; yaw: number; kind: 'bik
   for (const sh of SHEDS) {
     const f = shedFrame(sh);
     const toWorld = (a: number, b: number): [number, number] => [f.cx + f.lx * a - f.lz * b, f.cz + f.lz * a + f.lx * b];
-    // Entrance at the north end (local −x): the hatch and shrub beds keep the first metres clear.
+    // Entrance at the ring's first short side (local −x): the hatch keeps the first metres clear.
     const cols = shedColumnsX(f.L);
     for (const side of [-1, 1]) for (const zr of shedRows(f.W)) {
       for (let a = -f.L / 2 + SHED.entry + 0.3; a < f.L / 2 - 0.4; a += SHED.step) {
         if (rnd() < 0.08 || cols.some((c) => Math.abs(c - a) < 0.35)) continue;
         const [x, z] = toWorld(a, side * zr);
-        out.push({ x, z, yaw: Math.atan2(-f.lz, f.lx) + Math.PI / 2 + (side > 0 ? Math.PI : 0), kind: 'bike' });
+        // 使用者 2026-11-30：橫跨車棚寬度（轉 90°），再轉 180° → 車尾朝中間走道、車頭朝外（local +z 的世界方向是 (−lz, lx)）。
+        out.push({ x, z, yaw: Math.atan2(-f.lz, f.lx) + (side > 0 ? 0 : Math.PI), kind: 'bike' });
       }
     }
   }
@@ -267,7 +285,12 @@ export function dormYardClearings(): Ring[] {
     out.push([cx - 13, cz - 13, cx + 13, cz - 13, cx + 13, cz + 13, cx - 13, cz + 13]);
   }
   for (const r of BIKE_ROWS) for (let i = 0; i + 3 < r.length; i += 2) out.push(band(r[i]!, r[i + 1]!, r[i + 2]!, r[i + 3]!, 1.4));
-  out.push(...SHEDS.map((s) => s.slice()));
+  // Sheds plus a 3 m margin: the walkway trees beside them would push their crowns through the roof (使用者 2026-11-30).
+  for (const sh of SHEDS) {
+    const f = shedFrame(sh), a = f.L / 2 + 3, b = f.W / 2 + 3;
+    const p = (u: number, v: number): [number, number] => [f.cx + f.lx * u - f.lz * v, f.cz + f.lz * u + f.lx * v];
+    out.push([...p(-a, -b), ...p(a, -b), ...p(a, b), ...p(-a, b)]);
+  }
   // 學生宿舍C 前門 approach: the walk (gate → courtyard) and the plaza by the east wing.
   out.push(band(9.7, 323.5, -19.2, 331.6, 3.5), C_FRONT.plaza.flatMap(([x, z]) => [x, z]));
   // … and its mirrored copy at 學生宿舍D.
@@ -819,9 +842,6 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     roughness: 0.95,
   }));
   const tube = mat(0xffffff, { emissive: 0xf2fff8, emissiveIntensity: 1.2 });
-  const grass = mat(0x55883c, { roughness: 1 });
-  const shrubGreen = mat(0x3f7c34, { roughness: 0.9, flatShading: true });
-  const shrubRed = mat(0x8a3a3a, { roughness: 0.9, flatShading: true });
   const hatch = tracker.material(new MeshStandardMaterial({
     map: (() => {
       const t = canvas(tracker, 512, 384, (g) => {
@@ -858,13 +878,12 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     }),
     roughness: 0.6,
   }));
-  const shrubGeo = new IcosahedronGeometry(0.4, 0);
   for (const s of SHEDS) {
     const { cx, cz, lx, lz, L, W: Wd } = shedFrame(s);
     const yaw = Math.atan2(-lz, lx);
     const grp = new Group();
     grp.position.set(cx, 0, cz);
-    grp.rotation.y = yaw; // local +x = long axis (south), entrance at −x
+    grp.rotation.y = yaw; // local +x = long axis, entrance at −x (corners 0–1)
     root.add(grp);
     const toW = (a: number, b: number): [number, number] => [cx + lx * a - lz * b, cz + lz * a + lx * b];
     const addM = (parts: BufferGeometry[], m: MeshStandardMaterial, shadow = true): void => {
@@ -874,8 +893,9 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       grp.add(mesh);
     };
     const X0 = -L / 2, xs = shedColumnsX(L), zs = shedColumnsZ(Wd);
-    // Two roofs: the west half lower than the east half (the photo's step between the two sheds).
-    const halves = [{ z0: -Wd / 2, z1: 0, h: 2.75 }, { z0: 0, z1: Wd / 2, h: 3.1 }];
+    // Two roofs: the west half higher than the east half (the photo's step), whichever end the entrance is at.
+    const plusZWest = -lz < 0; // local +z points along world (−lz, lx)
+    const halves = [{ z0: -Wd / 2, z1: 0, h: plusZWest ? 2.75 : 3.1 }, { z0: 0, z1: Wd / 2, h: plusZWest ? 3.1 : 2.75 }];
     const tealParts: BufferGeometry[] = [], darkParts: BufferGeometry[] = [], sheetParts: BufferGeometry[] = [], tubes: BufferGeometry[] = [];
     for (const z of zs) {
       const h = (z < 0 ? halves[0]! : halves[1]!).h;
@@ -912,15 +932,6 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       addM([box(0.9, 0.36, 0.7, X0 + 0.45, 0.18, side * 1.95)], pebble);
       const [wx, wz] = toW(X0 + 0.45, side * 1.95);
       solid(wx, 0.18, wz, 0.45, 0.18, 0.35, yaw);
-      // Shrub beds either side of the hatch: grass, green and red-leaf shrubs.
-      const z0 = 2.4, z1 = Wd / 2 - 0.2, zc = side * (z0 + z1) / 2;
-      addM([box(SHED.entry - 0.3, 0.06, z1 - z0, X0 + SHED.entry / 2, 0.03, zc)], grass, false);
-      const g1: BufferGeometry[] = [], g2: BufferGeometry[] = [];
-      for (let x = X0 + 0.6; x < X0 + SHED.entry - 0.4; x += 0.9) for (let z = z0 + 0.4; z < z1 - 0.2; z += 1.0) {
-        ((Math.round(x * 3 + z * 7) & 1) ? g1 : g2).push(shrubGeo.clone().scale(1, 0.9 + ((x * 13 + z) % 0.4), 1).translate(x, 0.4, side * z));
-      }
-      if (g1.length) addM(g1, shrubGreen);
-      if (g2.length) addM(g2, shrubRed);
     }
     // 「腳踏車停車場」 sign hanging off the front girder.
     const sign = new Mesh(tracker.geometry(new PlaneGeometry(1.4, 0.52).rotateY(-Math.PI / 2).translate(X0 - 0.02 + 0.4 - 0.15, 2.3, -Wd / 4)), signMat);

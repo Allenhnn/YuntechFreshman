@@ -240,7 +240,8 @@ const YELLOW_KERB: readonly [number, number][] = [
   [13.46, 210.25], // 78
 ];
 const PAVED: readonly [number, number][] = [[22.8, 258.0], [144.0, 332.2], [245.51, 315.51]];
-const RED_BRICK: readonly [number, number][] = [[245.51, 315.51]];
+// 32 原本是紅磚路；使用者 2026-12-02 改成宿服中心前的鋪面（dormPaving.ts），不再鋪紅磚。
+const RED_BRICK: readonly [number, number][] = [];
 /** Roads given kerb sidewalks, and on which side (0 both, ±1 one side: +1 left of the polyline). */
 const KERB_SIDEWALK: readonly [number, number, 0 | 1 | -1][] = [[26.5, 281.1, 0], [13.46, 210.25, -1]];
 const NO_KERB: readonly [number, number][] = [[-432.98, -203.75], [-361.62, -207.47], [-373.42, -217.32], [-383.68, -106.24]];
@@ -318,6 +319,34 @@ export function mgmtFrontage(): { ax: number; az: number; bx: number; bz: number
 /** The path between 管理二館 and 管理一館: from the footpath's north edge to behind the buildings. */
 export const MGMT_PATH = { points: [-168.8, -130.3, -168.9, -152] as const, width: 2.4 };
 
+/** 學生宿舍E.F 外圍步道（使用者 2026-12-02）：80 南端往南延伸，沿施工圍籬南邊往東、再沿東邊往北接紅磚路。
+ *  走在 dormPaving.ts 的格網上（鋪面也是那邊畫），這條只給地圖和導航用。 */
+export const EF_LOOP = { points: [52.9, 426.4, 55.8, 436.6, 141.9, 419.9, 126.1, 338.7] as const, width: 4 };
+
+/**
+ * Roads the dorm paving (dormPaving.ts) covers: not drawn by the chunks any more (the paving's grid does not
+ * follow their OSM centrelines exactly, so their edges would show). 80 and 116 are split so only the covered
+ * stretch goes; the pieces keep every flag.
+ */
+const PLAZA_HIDDEN: readonly { first: readonly [number, number]; cuts: readonly (readonly [number, number])[]; hide: readonly number[] }[] = [
+  { first: [22.8, 258.0], cuts: [[26.5, 281.1]], hide: [1] }, // 80：C 東側路口以南
+  { first: [222.8, 200.7], cuts: [[230.3, 242.4], [245.5, 315.5]], hide: [1] }, // 116：A2 東邊那段
+  { first: [245.51, 315.51], cuts: [], hide: [0] }, // 32
+  { first: [144.0, 332.2], cuts: [], hide: [0] }, // 142
+];
+function hideUnderPlaza(campus: CampusData): void {
+  for (const h of PLAZA_HIDDEN) {
+    const at = campus.roads.findIndex((r) => r.kind !== 'walkway' && Math.hypot(r.points[0]! - h.first[0], r.points[1]! - h.first[1]) < 0.5);
+    if (at < 0) continue;
+    const r = campus.roads[at]!, n = r.points.length / 2;
+    const idx = h.cuts.map(([x, z]) => Array.from({ length: n }, (_, i) => i).find((i) => Math.hypot(r.points[i * 2]! - x, r.points[i * 2 + 1]! - z) < 0.5) ?? -1);
+    if (idx.some((i) => i <= 0 || i >= n - 1)) continue;
+    const bounds = [0, ...idx, n - 1];
+    const pieces = bounds.slice(0, -1).map((a, k) => ({ ...r, points: r.points.slice(a * 2, bounds[k + 1]! * 2 + 2), ...(h.hide.includes(k) ? { hidden: true } : {}) }));
+    campus.roads.splice(at, 1, ...pieces);
+  }
+}
+
 export function streetscapeFixes(campus: CampusData): void {
   const added: CampusData['roads'] = [];
   const f = mgmtFrontage();
@@ -343,7 +372,10 @@ export function streetscapeFixes(campus: CampusData): void {
     const sw = KERB_SIDEWALK.find(([x, z]) => Math.hypot(r.points[0]! - x, r.points[1]! - z) < 0.5);
     if (sw) added.push(...kerbSidewalks(campus, r, sw[2] ? [sw[2]] : [-1, 1]));
   }
+  // 學生宿舍E.F 外圍新步道（使用者 2026-12-02 地圖橘線），鋪面在 dormPaving.ts。
+  added.push({ kind: 'walkway', width: EF_LOOP.width, points: [...EF_LOOP.points], sidewalk: true, hidden: true });
   campus.roads.push(...added);
+  hideUnderPlaza(campus);
 }
 
 /**

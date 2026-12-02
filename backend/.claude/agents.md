@@ -164,6 +164,135 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-02（後端：Dockerfile）— 分支 `feat/dorm-ef-construction`
+- 需求：寫後端的 Dockerfile。
+- 新增 `backend/Dockerfile`：兩段式，build 用 `ghcr.io/astral-sh/uv:0.11.19` 照 `uv.lock` `uv sync --frozen --no-dev`，runtime `python:3.11-slim-bookworm` 只帶 `.venv` 和 `app/`；非 root（uid 10001）、TZ Asia/Taipei、`/health` HEALTHCHECK；`uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY:-1} --proxy-headers`（不吃 .env 的 APP_HOST）。
+- 新增 `backend/.dockerignore`（.venv、.env、__pycache__、.claude…）。
+- `docker-compose.yml` 加 `api` service（profile `app`，預設不啟動）：讀 .env（可沒有），POSTGRES_HOST/REDIS_HOST 指到容器，等兩個 healthy 才起。`README.md` 加 Docker 一節。
+- 驗證：`docker compose --profile app up -d` → `/health` {"postgres":true,"redis":true}、`/docs` 200、容器 healthy、映像 439 MB、映像裡沒有 .env。
+### 2026-12-02（前端：宿服鋪面紅色再灰一點）— 分支 `feat/dorm-ef-construction`
+- 需求：紅色再灰一點。
+- `frontend/src/campus/dormPaving.ts` `cellTexture`：紅磚帶從 rgb(112,48,44) 起改成 rgb(106,68,64) 起（亮度差不多、彩度降低）。
+### 2026-12-02（前端：各棟門口都有步道相連）— 分支 `feat/dorm-ef-construction`
+- 需求：各棟的每個門口都要有步道接過去。
+- `frontend/src/campus/dormPaving.ts`：`U_ANCHORS` 加上門的位置（B A 門 58.0、B C 門 120.7、A C 門 169.3、A A 門 231.7 的門牆，B B 門 104.2–108.2、A B 門 181.9–185.9 兩條直欄），每格仍在正方形 8% 內；`BLOCKS` 加一格寬步道：B A 門→80、B C 門→142、B B 門→32、A C 門→142、A A 門→116、A B 門→32、D 前門→80（v 40.1–44.2，接門外原本那段步道）。各區中庭那條走廊（v −41.6…−34.7）剛好容得下 v −39.5…−35.5 那一列。
+- 沒動：C／D 後門門外本來就有水泥步道接校園步道；C／D 側門（鎖著）開在 C、D 之間的紅磚巷；E.F 兩道門在施工圍籬裡。
+### 2026-12-02（前端：宿服鋪面接到 C 前門、宿服中心前不留草皮）— 分支 `feat/dorm-ef-construction`
+- 需求：80 旁那條步道要接到宿舍（學生宿舍C 前門）門口；宿服中心前的廣場跟 80 之間不要有草皮隔開。
+- `frontend/src/campus/dormPaving.ts` `BLOCKS` 加兩塊：u 14.2–34.2、v −39.5…−35.5（一格寬，門在 u 14.6、v −37.2 剛好在格上）鋪到 C 前門；u 14.2–34.2、v −23.7…−4（clip）宿服中心前整塊用同一套格網鋪到建築，蓋過原本 dormFeatures.ts 那塊廣場，不再兩套格網。
+### 2026-12-02（前端：宿服鋪面改單一格網、紅邊、A/B/D 入口花圃前加鋪）— 分支 `feat/dorm-ef-construction`
+- 需求：A、B、D 棟花圃前面也要鋪；格子不管大小都要正方形、邊界都紅色、不能有框框斷掉（路口兩套格網疊在一起）；紅色再暗一點。
+- `frontend/src/campus/dormPaving.ts` 重寫：整區一套格網，a 沿拉直的 32（西端 2.5,362.8 → 東端 245.5,315.5，約 11°）、c 往南；格線在 `U_ANCHORS`（80、142、116 三條南北帶的邊、32 西端）與 `V_ANCHORS`（−71 路 20 路緣、±4 32 兩邊、32 觀雲閣北面、80.65–84.65 E/F 南邊步道）之間平均分（約 4 m，差不到 3%）。每塊鋪面 `BLOCKS` 都是整格；每格自己一圈深紅邊（rgb 112,48,44 起），相鄰格之間是一整條紅帶、外緣也紅。B1、A1、D1 入口花圃前各一塊，整格落在建築裡的不鋪。
+- E/F 東邊步道改成垂直 32（u 123.9–127.9），觀雲閣廣場 u 123.9–171.9、v 4–32；`EF_LOOP`（導航用）跟著改。
+- `campusFixes.ts` `hideUnderPlaza`：32、142 整條，80（C 東側路口以南）、116（A2 東邊那段）切出來那段標 `hidden`；`chunkBuilder.ts` 不畫 hidden 的路面（地圖、導航照舊）。EF_LOOP 步道也 hidden。
+### 2026-12-02（前端：宿舍區步道換成宿服鋪面、E/F 外圍步道、觀雲閣廣場）— 分支 `feat/dorm-ef-construction`
+- 需求：地圖上畫的步道改成跟宿舍服務中心前一樣的鋪面；圍著 E、F 多一條步道；觀雲閣前方一大片步道。A2 東邊那段柏油車道使用者選「整段改成宿服鋪面」。
+- 新檔 `frontend/src/campus/dormPaving.ts`：用 `plazaPaving`（dormFeatures.ts 改成 export）貼在路面上面（y 0.07+、polygonOffset −6，蓋過柏油、標線、灰磚），格網順著每條路：80 從 C 東側路口以南、32 整條、142、116 的 230.3,242.4→245.5,315.5 那段；接柏油路口那端退 4.4 m 留柏油。觀雲閣北面到紅磚路一塊四邊形廣場。
+- `campusFixes.ts`：32 不再是紅磚（RED_BRICK 清空）；新增 `EF_LOOP` 步道（寬 4 m）：80 南端往南延伸，沿 E/F 施工圍籬南、東兩邊（離圍籬 4–6 m）接回紅磚路，地圖、導航也看得到。
+- `main.ts`：`createDormPaving`、`dormPavingClearings`（新步道與廣場不長樹）。
+### 2026-12-02（前端：A3 東端加腳踏車棚）— 分支 `feat/dorm-ef-construction`
+- 需求：地圖紅框（學生宿舍A3 東端、東邊馬路旁）再加一個腳踏車棚。
+- `frontend/src/campus/dormYard.ts`：SHEDS 加一組（x 218.7–231.3、z 257.5–278.5），順著 A 區斜角、入口在南端。A3 東牆到馬路只剩約 12 m，寬從 13.1 m 縮成 9 m，屋簷兩邊都不碰 A3 和馬路。
+- `shedRows`：寬度不到 11 m 的車棚每邊只排一排車，放在走道到邊緣的中間。
+### 2026-11-30（前端：B3 旁車棚讓開腳踏車站）— 分支 `feat/dorm-ef-construction`
+- 需求：B 區另一邊（B3 東端）那個車棚要改，截圖裡它壓在「學生宿舍B1腳踏車站」(126.9, 283.1) 上。
+- `frontend/src/campus/dormYard.ts`：B3 旁車棚往西 7 m、往北 2 m（x 107.7–124.3、z 276.9–298.5）：東邊讓開腳踏車站約 2 m，西邊離 B3 約 3 m，南邊不再壓 B3 圍牆尾端，北邊沒碰到人行道。
+
+### 2026-11-30（前端：D、B3、A 三處加車棚）— 分支 `feat/dorm-ef-construction`
+- 需求：地圖上藍框三處（學生宿舍D 東側、B3 東端／B1 北邊、A1／A3 西邊）都加一樣的腳踏車棚。
+- `frontend/src/campus/dormYard.ts`：`SHEDS` 第三個（D 東側原本那個）換成 C 旁車棚用 `dormCToD` 鏡射過去再往東 1.8 m（x 27.8–45.8、z 402–424），入口朝 D 門口那頭；新增 B3 東端（x 114.7–131.3、z 279–301）和 A1／A3 西邊（x 143.2–159.6、z 268–289）兩個，順著 B／A 區約 10.6° 的斜角，入口在南端，夾在 A、B 之間那條人行道兩側不壓路。腳踏車、碰撞、樹木避讓照 `SHEDS` 自動帶出。
+
+### 2026-11-30（前端：車棚入口換到靠宿舍C 門口那頭）— 分支 `feat/dorm-ef-construction`
+- 需求：禁止停車斜線框移到車棚的另一邊（靠宿舍C 門口那邊），B 棟的也一樣。
+- `frontend/src/campus/dormYard.ts`：`SHEDS` 前兩個（C 旁、B 前）四角從南側短邊開始排，入口那一套（禁止停車框、花崗石台階、洗石子路緣、招牌、前段不停車）整個換到南端；屋頂高低改成照世界方向決定（西半邊高），換頭後外觀不變。E.F 那邊的車棚不動。
+
+### 2026-11-30（前端：C 旁車棚花叢也拿掉）— 分支 `feat/dorm-ef-construction`
+- 需求：C 棟旁那個車棚入口的花叢也拿掉。
+- `frontend/src/campus/dormYard.ts`：兩個車棚入口兩側的草皮＋紅綠花叢都拿掉（刪掉 `SHED_NO_SHRUBS` 和用不到的 shrub／grass 材質）；入口的禁止停車斜線框、花崗石台階、洗石子路緣照舊。
+
+### 2026-11-30（前端：車棚旁的樹與 B 側花叢移除）— 分支 `feat/dorm-ef-construction`
+- 需求：B 棟那個車棚切到樹，把樹移除；還有一些花也拿掉。
+- `frontend/src/campus/dormYard.ts`：`dormYardClearings()` 改成車棚外擴 3 m 的範圍（步道旁的行道樹、散佈的樹、街道小物都避開），兩個車棚都不再有樹冠穿過屋頂；B 側那個（`SHED_NO_SHRUBS`）入口兩側的紅綠花叢拿掉，C 旁的保留。
+
+### 2026-11-30（前端：車棚腳踏車再轉 180°、B 側車棚貼藍線）— 分支 `feat/dorm-ef-construction`
+- 需求：腳踏車都再轉 180°；B 棟那個車棚西邊壓到中間人行道，往後、往左移到使用者畫的藍色邊界（東貼 B 西翼、南邊對齊藍線）。
+- `frontend/src/campus/dormYard.ts`：車棚腳踏車車頭改朝外、車尾朝中間走道；`SHEDS[1]` 改成 x 35.0–50.4、z 290.1–311.2（東移 2.4 m、北移 2 m），西邊離開人行道，屋簷不碰 B 外牆。
+
+### 2026-11-30（前端：B 側車棚西移、車棚腳踏車轉 90°）— 分支 `feat/dorm-ef-construction`
+- 需求：B 棟前面那個車棚稍微往左平移（有點切到圍牆）；兩邊車棚的腳踏車轉 90°，車頭面對走道。
+- `frontend/src/campus/dormYard.ts`：`SHEDS[1]` 再往西 1.5 m（x 32.6–48.0）；`dormRideables()` 車棚裡的腳踏車從順著車棚長向改成橫跨寬度，兩側車頭都朝中間走道（yaw = 車棚方向角，另一側再加 π）。
+
+### 2026-11-30（前端：學生宿舍C 旁車棚平移＋B 側複製）— 分支 `feat/dorm-ef-construction`
+- 需求：C 棟旁邊的腳踏車停車棚平移到使用者標線的位置，並在對面 B 棟複製一個一樣的停車棚（使用者在俯視圖上畫框，比例自己調）。
+- `frontend/src/campus/dormYard.ts`：`SHEDS[0]` 整個往南平移 5.5 m（z 297.8–318.9），尺寸方向不變；新增 `SHEDS[1]`，同一個車棚平移到步道東側、學生宿舍B 西翼前（x 34.1–49.5、z 292.1–313.2）。腳踏車、碰撞、樹木避讓都由 `SHEDS` 帶出，不用另外改。
+
+### 2026-11-30（前端：學生宿舍G 陽台鏤空開口同花磚大小）— 分支 `feat/dorm-ef-construction`
+- 需求：鏤空窗口的大小跟紅色網格一樣大。
+- `frontend/src/campus/dormG.ts`：`halfBalcony()` 拿掉鏤空那半的 1 m 矮牆，鏤空開口跟花磚那半同寬同高（主棟東北角、北翼東面兩處一起變）。
+
+### 2026-11-30（前端：學生宿舍G 北翼東面陽台改花磚）— 分支 `feat/dorm-ef-construction`
+- 需求：北翼東面（平面圖 x 632）靠北角那欄綠網陽台，也改成跟主棟東北角陽台一樣。
+- `frontend/src/campus/dormG.ts`：陽台抽成 `halfBalcony()`（一半紅色花磚、一半鏤空＋1 m 矮牆），主棟東北角跟北翼東面共用；北翼東面靠北角那欄 2F 以上改用它，花磚在靠北翼末端那半；拿掉綠網材質。
+
+### 2026-11-30（前端：學生宿舍G 北面東北角陽台）— 分支 `feat/dorm-ef-construction`
+- 需求：街景「最右邊那一格是陽台，開口一半是曬衣間的紅色網格，另一半直接鏤空」。
+- `frontend/src/campus/dormG.ts`：主棟北面東段（平面圖 y 722、x 345–632）靠東北角那一格 2F 以上改成陽台：深色內牆、靠角一半紅色花磚（抽出 `screen()` 跟洗衣間共用）、中間一根小柱、另一半鏤空加 1 m 矮牆、外圈混凝土框。一樓照舊是窗。
+
+### 2026-11-30（前端：學生宿舍G 北翼末端一樓）— 分支 `feat/dorm-ef-construction`
+- 需求：使用者說的「右側」其實是北翼末端（平面圖 y 1080）那面，一樓沒有建模。
+- `frontend/src/campus/dormG.ts`：北翼末端一樓補上跟樓上同大小的紅色花磚牆，小窗正下方兩扇鐵網門；鐵網門抽成 `meshDoor()`，西端一樓也共用。
+
+### 2026-11-30（前端：學生宿舍G 西端一樓花磚牆改回跟樓上同大小）— 分支 `feat/dorm-ef-construction`
+- 需求：一樓那欄越來越大，改成跟上面一樣的大小。
+- `frontend/src/campus/dormG.ts`：西端一樓花磚牆改成跟樓上洗衣間同一個尺寸（距北角 1.3–3.2 m、樓板上 0.7–2.5 m）；`laundry()` 拿掉上下高度參數。鐵網門不變。
+
+### 2026-11-30（前端：學生宿舍G 西端一樓花磚牆放大）— 分支 `feat/dorm-ef-construction`
+- 需求：一樓的陽台（紅色花磚那欄）比樓上大。
+- `frontend/src/campus/dormG.ts`：西端一樓花磚牆從距北角 0.7–3.4 m、高 0.5–3.1 m 放大成 0.3–3.65 m、高 0.15 m 到樓板下 0.3 m（幾乎整層）。
+
+### 2026-11-30（前端：學生宿舍G 西端一樓）— 分支 `feat/dorm-ef-construction`
+- 需求：使用者給 G 棟右側（西端，平面圖 x 1252）街景。
+- `frontend/src/campus/dormG.ts`：西端 2F 以上照舊（洗衣間＋兩扇小窗）；一樓改成靠北角一大片紅色花磚牆（0.7–3.4 m、高 0.5–3.1 m），小窗正下方兩扇鐵網門（深色門洞＋細網格＋上方氣窗與雨遮）。`laundry()` 多了可選的上下高度參數。
+
+### 2026-11-30（前端：學生宿舍G 西端照正面）— 分支 `feat/dorm-ef-construction`
+- 需求：正門對面那一面（西端，平面圖 x 1252）跟正面一樣，但沒有門口。
+- `frontend/src/campus/dormG.ts`：西端走正面同一套（靠北角 1.3–3.2 m 紅色洗衣間、3.9–4.7 / 5.1–5.9 m 兩扇小窗，其餘實牆），沒有門廳所以一樓也照排。
+
+### 2026-11-30（前端：學生宿舍G 北翼後面）— 分支 `feat/dorm-ef-construction`
+- 需求：使用者給 G 棟後面（北翼末端）的街景，照著做。
+- `frontend/src/campus/dormG.ts`：外牆迴圈抽出 `smallWin` / `laundry` / `roomWin` 共用；北翼末端（平面圖 y 1080）東角一欄紅色洗衣間＋兩扇小窗，其餘實牆；北翼東面（x 632）走廊端、105、106 各一扇 2.4 m 寬窗，靠北角一段凹陽台（深色內牆、樓板、中柱、矮牆、半透明綠色防墜網）；北翼西面（x 957）固定排四間（101–104，每間 3.4 m）。
+
+### 2026-11-30（前端：學生宿舍G 南面凹段收窄）— 分支 `feat/dorm-ef-construction`
+- 需求：調整中間（凹段）的比例，讓左右兩面各塞下四間房間。
+- `frontend/src/campus/dormG.ts`：`RECESS` 改成平面圖 x 714–883（6.7 m、置中於主棟），左右兩段各 14.5 m；一般窗格的邊距 1.0 → 0.6 m，左右各排四扇窗（每間 3.4 m）。其他各面的窗數不變。
+
+### 2026-11-30（前端：學生宿舍G 南面樓梯間凹段）— 分支 `feat/dorm-ef-construction`
+- 需求：側面（南面，車道那側）中間框起來那段稍微凹進去，左右兩側各有小窗。
+- `frontend/src/campus/dormG.ts`：外環在平面圖 x 695–893（樓梯電梯間）那段往內凹 0.6 m（`RECESS`，外環 8 → 12 個頂點）；凹段整片洗石子實牆，2F 以上每層左右兩端各一扇 0.6 × 1.2 m 樓梯間小窗；凹進去的地面補鋪面。
+- `frontend/src/campus/customFacades.ts`：G 的自訂立面邊改成 0–11。
+
+### 2026-11-30（前端：學生宿舍G 正面照街景修正）— 分支 `feat/dorm-ef-construction`
+- 需求：正面（東端、正門那面）紅色的是洗衣間，洗衣間左邊兩扇小窗，再旁邊就沒有東西。
+- `frontend/src/campus/dormG.ts`：正面不再用一般窗格；2F–9F 每層在北側（面對正門的右邊）離角 1.3–3.2 m 一個洗衣間（深色開口＋C 棟同款紅色花磚鏤空 `latticeRings`＋深混凝土框），南邊 3.9–4.7、5.1–5.9 m 兩扇窄長小窗（灰框、遮簷、窗台），其餘整片洗石子實牆；一樓是門廳。
+- `frontend/src/buildings/dormCFacade.ts`：沿用已 export 的 `latticeRings`。
+
+### 2026-11-30（前端：學生宿舍G 材質改成跟 C 棟一樣）— 分支 `feat/dorm-ef-construction`
+- 需求：G 棟的材質跟 C 棟一樣。
+- `frontend/src/campus/dormG.ts`：T 字 8 面都包一層跟 `dormCFacade.ts` 同一張洗石子貼圖的外皮（離牆 2 cm、高到女兒牆 1 m，頂上壓頂與屋頂線腳），底部較深的勒腳；每層一排 1.8 × 1.5 m 窗（灰框、中梃與橫料、深色玻璃，跟 C 一樣），窗上混凝土遮簷、窗台，約三成窗台掛分離式冷氣；正門那面一樓不開窗。入口雨遮、花台、擋土牆、車道牆、採光井矮牆也改用洗石子。`createDormG` 多收 `campus`。
+- `frontend/src/buildings/dormCFacade.ts`：`aggregate` 改成 export。
+- `frontend/src/campus/customFacades.ts`：`CUSTOM_FACADE_EDGES` 加 G（234786937）8 面，程序立面細節不再穿出外皮。
+
+### 2026-11-30（前端：學生宿舍G 照平面圖重建）— 分支 `feat/dorm-ef-construction`
+- 需求：舊的 G 棟打掉，照一樓平面圖（3910 × 2890 cm）的比例重新建模；平面圖左側框起來的是室外結構（正門），街景：正面、大門右側、正門與左側夾角（小車道）、左側。這一步只做量體與室外結構，立面照片細節之後再做。
+- 對位：平面圖左＝世界東（正門朝東邊的路）、平面圖下＝北（T 字直條朝池塘），比例 0.0394 m/px，整條（含入口）對齊 OSM 主棟中心。
+- `frontend/src/campus/dormG.ts`（新）：`reshapeDormG` 把 234786937 的外環換成平面圖的 T 字（主棟 35.7 × 12 m、北翼 12.8 × 14.1 m），sealed＋doorless；`createDormG` 做正門（0.9 m 平台、6 階台階、帶「G」字的雨遮與兩根柱、玻璃門面、南側花台）、繞花台的無障礙坡道（藍色扶手）、南側往西下坡 3 m 的小車道（下沉、地下室捲門、外側整條花台擋土牆）、北側兩排採光井與矮牆；`dormGPit` 是車道的地面開洞，`dormGTreeFree` 讓樹避開。
+- `frontend/src/main.ts`：reshape、建立／dispose、groundHoles／inPit／兩處地面碰撞過濾加上車道、navObstacles 加車道、keepClear 加 dormGTreeFree。
+
+### 2026-11-30（前端：觀雲閣外觀重做）— 分支 `feat/dorm-ef-construction`
+- 需求：照街景照片與塔身平面圖（外寬 865 cm、中段 625 cm、四角各退 120 cm）重做觀雲閣外觀，四面一樣，不做內部。使用者選總高約 45 m、底座 20 × 20 m 正方形。
+- `frontend/src/campus/guanyunTower.ts`（新）：`reshapeGuanyun` 把 OSM 外框（234786948，20 × 22.8 m）改成同中心同方向的 20 × 20 m 正方形並設 `replacedBy = 'guanyun'`（不再自動擠出）；`createGuanyunTower` 手工模型——底座每面兩角柱＋兩中柱、3 個開口（一樓挑空、中間開口有鐵門、二樓實牆帶＋一排開口）、兩階簷口，頂高 10.3 m；塔身照平面圖的三階退角外形（ExtrudeGeometry），每面中間 1.8 m 窗框帶、匾額＋6 扇小窗；上段百葉帶、簷口、鐘樓層每面 3 開口、第二道簷口、女兒牆、頂上小塔屋與避雷針。同材質合併成一個 mesh，底座與塔身有碰撞盒。
+- `frontend/src/main.ts`：`reshapeGuanyun` 接在 `reshapeDormEF` 後，建立／dispose 模型。
+
 ### 2026-11-26（前端：學生宿舍E.F 施工圍籬）— 分支 `feat/dorm-ef-construction`
 - 需求：把 E、F 棟外圍圍起來、寫「施工中」。
 - `frontend/src/campus/constructionFence.ts`（新）：E、F 兩棟合起來的凸包往外 3 m 一圈 2.4 m 鐵皮施工圍籬（白色浪板、底部藍帶、上緣黃黑警示帶、內側每 2.5 m 灰色立柱），外側每約 16 m 一塊黃底「施工中／閒人勿進・注意安全」告示牌；每段一個碰撞盒。`constructionSite` 給導航當沒有門的障礙、`constructionTreeFree` 讓路樹避開圍籬線。

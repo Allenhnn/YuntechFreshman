@@ -670,6 +670,7 @@ export class ChunkBuilder {
     }
     for (const f of this.fields.get(k) ?? []) if (pointInRing(...ringCentroid(f.outer), this.data.boundary)) addPolygon(fields, f.outer, [], Y_FIELD, 6, FIELD_COLORS[f.kind]);
     for (const { road, from, to } of this.roadSegs.get(k) ?? []) {
+      if (road.hidden) continue;
       const pts = road.points.slice(from * 2, to * 2 + 2);
       if (road.kind === 'walkway') addRibbon(walks, pts, road.width, Y_WALK, 2);
       else if (road.paved) addRibbon(walks, trimEnds(pts, from === 0 ? PAVED_TRIM : 0, to === road.points.length / 2 - 1 ? PAVED_TRIM : 0), road.width, Y_ROAD, 2);

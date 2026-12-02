@@ -72,10 +72,13 @@ import { createDormCUnitDecor } from './buildings/dormCUnitDecor';
 import { courtPit, createMgmtCourtyard } from './buildings/mgmtCourtyard';
 import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
+import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
 import { constructionSite, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, WATER_Y, createPonds, pondAt } from './campus/ponds';
 import { createMbLobby } from './buildings/mbLobby';
+import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
+import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dormG';
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
@@ -236,6 +239,8 @@ async function boot(): Promise<void> {
   copyDormCToD(campus); // 學生宿舍D：C 區三棟的外環鏡射過去（外觀由 dormCFacade.ts 同一套做）
   reshapeDormB(campus); // 學生宿舍B：照平面圖的外環、封起來（外觀由 dormCFacade.ts site 'B' 做）
   reshapeDormEF(campus); // 學生宿舍E.F：照平面圖的外環
+  reshapeDormG(campus); // 學生宿舍G：照一樓平面圖的 T 字外環（入口、小車道由 dormG.ts 做）
+  reshapeGuanyun(campus); // 觀雲閣：20 × 20 m 正方形底座，外觀由 guanyunTower.ts 手工做
   widenCampusRoads(campus);
   widenCentralAxis(campus);
   streetscapeFixes(campus);
@@ -248,6 +253,7 @@ async function boot(): Promise<void> {
   const court = mbSrc ? courtPit(mbSrc) : null;
   // 學生宿舍 C / D 之間的下沉中庭: also cut into the ground.
   const dormPit = dormCourtPit();
+  const gPit = dormGPit(); // 學生宿舍G 南側往地下室的小車道
   for (const src of handBuiltSrcs) {
     for (const b of campus.buildings) if (b.name && src.osmReplaces.includes(b.name)) b.replacedBy = src.id;
   }
@@ -265,11 +271,11 @@ async function boot(): Promise<void> {
   remapSplitTraced(traced, campus);
   const bikeStations = placeBikeStations(campus);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree] : []), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...constructionTreeFree(campus), ...PONDS.map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree] : []), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...constructionTreeFree(campus), ...dormGTreeFree(), ...PONDS.map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
-    groundHoles: [...buildingGroundHoles(librarySrc), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, ...PONDS.map((p) => p.ring)],
+    groundHoles: [...buildingGroundHoles(librarySrc), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, ...PONDS.map((p) => p.ring)],
     facades,
     entrances: traced?.entrances,
   });
@@ -364,6 +370,7 @@ async function boot(): Promise<void> {
   const dormBFacade = createDormCFacade(scene, physics, campus, sceneResources, 'B'); // 學生宿舍B：D 區同一套風格
   const dormCourtyard = createDormCourtyard(scene, physics, sceneResources);
   const dormYard = createDormYard(scene, physics, campus, sceneResources);
+  const dormPaving = createDormPaving(scene, campus, sceneResources); // 宿舍區步道換成宿服中心前的鋪面
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
   const constructionArea = constructionSite(campus);
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
@@ -441,6 +448,8 @@ async function boot(): Promise<void> {
   const sports = createSportsGames(scene, sceneResources, courts, playground?.pitch ?? null);
   addCafeteriaSign(scene, campus, sceneResources);
   const mainGate = createMainGate(scene, physics, campus, sceneResources);
+  const guanyun = createGuanyunTower(scene, physics, campus, sceneResources);
+  const dormG = createDormG(scene, physics, campus, sceneResources);
   const onBlockWall = createBlockWallZone(campus);
   const staffGap = staffGateZone(campus);
   addBoundaryZone(scene, campus, sceneResources, (x, z) => inGateZone(x, z) || onBlockWall(x, z) || staffGap(x, z));
@@ -466,11 +475,12 @@ async function boot(): Promise<void> {
     ...PONDS.map((p) => ({ ring: p.ring, door: null })),
     ...dormYard.blockers.map((ring) => ({ ring, door: null })), // dorm courtyard walls: through the gates
     ...(constructionArea ? [{ ring: constructionArea, door: null }] : []), // 學生宿舍E.F 施工圍籬：整區繞開
+    { ring: gPit.ring, door: null }, // 學生宿舍G 小車道（下沉）
   ];
   const navGraph = buildNavGraph(campus, navObstacles);
   const navLine = createNavLine(scene, sceneResources);
   const bikes = createBikeSystem(scene, bikeStations, sceneResources, dormRideables());
-  const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
+  const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
   const traffic = createTraffic(scene, campus, sceneResources, inPit);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
   let raceMode = false;
@@ -814,7 +824,7 @@ async function boot(): Promise<void> {
   const groundHeightAt = (x: number, z: number): number => {
     const ray = new RAPIER.Ray({ x, y: 2.5, z }, { x: 0, y: -1, z: 0 });
     const hit = physics.castRay(ray, 20, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid], undefined,
-      (c) => c.handle !== env.groundCollider.handle || !(library.isOverBasement(x, z) || activity?.isOverBasement(x, z) || !!court?.contains(x, z) || dormPit.contains(x, z) || !!pondAt(x, z)));
+      (c) => c.handle !== env.groundCollider.handle || !(library.isOverBasement(x, z) || activity?.isOverBasement(x, z) || !!court?.contains(x, z) || dormPit.contains(x, z) || gPit.contains(x, z) || !!pondAt(x, z)));
     return hit ? 2.5 - hit.timeOfImpact : 0;
   };
 
@@ -1321,7 +1331,7 @@ async function boot(): Promise<void> {
   // Over a basement the campus ground collider is ignored; the basement's own top slab takes over.
   const groundHandle = env.groundCollider.handle;
   const groundFilter = (c: { handle: number }): boolean =>
-    c.handle !== groundHandle || !(library.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || activity?.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || !!court?.contains(Transform.x[eid]!, Transform.z[eid]!) || dormPit.contains(Transform.x[eid]!, Transform.z[eid]!) || !!pondAt(Transform.x[eid]!, Transform.z[eid]!));
+    c.handle !== groundHandle || !(library.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || activity?.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || !!court?.contains(Transform.x[eid]!, Transform.z[eid]!) || dormPit.contains(Transform.x[eid]!, Transform.z[eid]!) || gPit.contains(Transform.x[eid]!, Transform.z[eid]!) || !!pondAt(Transform.x[eid]!, Transform.z[eid]!));
 
   const cameraFilter = (c: { handle: number }): boolean =>
     groundFilter(c) && !env.isBoundaryCollider(c.handle) && !buildings().some((b) => b.isCameraTransparent(c.handle));
@@ -1816,6 +1826,7 @@ async function boot(): Promise<void> {
     unitDecor?.dispose();
     dormCourtyard.dispose();
     dormYard.dispose();
+    dormPaving.dispose();
     constructionFence.dispose();
     hilife?.dispose();
     ponds.dispose();
@@ -1835,6 +1846,8 @@ async function boot(): Promise<void> {
     sports.dispose();
     courts.dispose();
     mainGate?.dispose();
+    guanyun?.dispose();
+    dormG.dispose();
     navLine.dispose();
     scooterLots.dispose();
     longtanSidewalks.dispose();

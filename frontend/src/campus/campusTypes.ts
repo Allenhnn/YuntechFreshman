@@ -47,6 +47,8 @@ export interface CampusRoad {
   brick?: 'red';
   /** A footpath generated along a road's kerb (not from OSM). */
   sidewalk?: boolean;
+  /** Surface not drawn by the chunks: a hand-laid paving (dormPaving.ts) covers it. Still a road for the map and routing. */
+  hidden?: boolean;
 }
 
 export type FieldKind = 'soccer' | 'court' | 'track' | 'park';
