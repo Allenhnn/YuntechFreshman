@@ -13,6 +13,20 @@ uv run python -m app.main       # API → http://127.0.0.1:8000（文件 /docs�
 設定放在 `backend/.env`（不進版控），例如 `GOOGLE_CLIENT_ID=...`、`JWT_SECRET_KEY=...`、`POSTGRES_PORT=5433`。
 沒設 `GOOGLE_CLIENT_ID` 時，前端只會顯示帳密登入和訪客登入。
 
+## Docker
+
+```bash
+cd backend
+docker compose --profile app up -d --build   # PostgreSQL + Redis + API（http://localhost:8000）
+docker compose --profile app down            # 停掉（資料 volume 保留）
+```
+
+- 不加 `--profile app` 時只起 PostgreSQL、Redis，跟本機開發一樣。
+- 映像（`Dockerfile`）：uv 照 `uv.lock` 裝套件、非 root 執行、`/health` 健康檢查、固定聽 `0.0.0.0:8000`。
+- 設定全走環境變數，`.env` 不會打包進映像；compose 會讀 `.env`，並把 `POSTGRES_HOST` / `REDIS_HOST` 指到容器。
+- 正式環境記得設 `JWT_SECRET_KEY`、資料庫／Redis 密碼；`WEB_CONCURRENCY` 可開多個 worker（預設 1）。
+- 單獨跑映像：`docker build -t yuntech-backend .`，`docker run -p 8000:8000 --env-file .env -e POSTGRES_HOST=… -e REDIS_HOST=… yuntech-backend`。
+
 ## 和前端串接
 
 前端（`frontend/`，`npm run dev`）把 `/api/*` 代理到 `http://127.0.0.1:8000`（`frontend/vite.config.ts`），

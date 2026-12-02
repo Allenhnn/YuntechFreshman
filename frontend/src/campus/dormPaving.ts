@@ -127,8 +127,8 @@ function cellTexture(g: CanvasRenderingContext2D): void {
       const cx = x + 0.1 * m, cy = y + 0.05 * m;
       const inBand = cx < band || cx > S - band || cy < band || cy > S - band;
       const v = Math.floor(r() * 16);
-      // 使用者 2026-12-02：紅色再暗一點。
-      g.fillStyle = inBand ? `rgb(${112 + v},${48 + v / 2},${44 + v / 2})` : `rgb(${148 + v},${148 + v},${144 + v})`;
+      // 使用者 2026-12-02：紅色再暗一點，再灰一點（彩度降低）。
+      g.fillStyle = inBand ? `rgb(${106 + v},${68 + v / 2},${64 + v / 2})` : `rgb(${148 + v},${148 + v},${144 + v})`;
       g.fillRect(x + 1, y + 1, 0.2 * m - 2, 0.1 * m - 2);
     }
   }

@@ -164,6 +164,15 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-02（後端：Dockerfile）— 分支 `feat/dorm-ef-construction`
+- 需求：寫後端的 Dockerfile。
+- 新增 `backend/Dockerfile`：兩段式，build 用 `ghcr.io/astral-sh/uv:0.11.19` 照 `uv.lock` `uv sync --frozen --no-dev`，runtime `python:3.11-slim-bookworm` 只帶 `.venv` 和 `app/`；非 root（uid 10001）、TZ Asia/Taipei、`/health` HEALTHCHECK；`uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY:-1} --proxy-headers`（不吃 .env 的 APP_HOST）。
+- 新增 `backend/.dockerignore`（.venv、.env、__pycache__、.claude…）。
+- `docker-compose.yml` 加 `api` service（profile `app`，預設不啟動）：讀 .env（可沒有），POSTGRES_HOST/REDIS_HOST 指到容器，等兩個 healthy 才起。`README.md` 加 Docker 一節。
+- 驗證：`docker compose --profile app up -d` → `/health` {"postgres":true,"redis":true}、`/docs` 200、容器 healthy、映像 439 MB、映像裡沒有 .env。
+### 2026-12-02（前端：宿服鋪面紅色再灰一點）— 分支 `feat/dorm-ef-construction`
+- 需求：紅色再灰一點。
+- `frontend/src/campus/dormPaving.ts` `cellTexture`：紅磚帶從 rgb(112,48,44) 起改成 rgb(106,68,64) 起（亮度差不多、彩度降低）。
 ### 2026-12-02（前端：各棟門口都有步道相連）— 分支 `feat/dorm-ef-construction`
 - 需求：各棟的每個門口都要有步道接過去。
 - `frontend/src/campus/dormPaving.ts`：`U_ANCHORS` 加上門的位置（B A 門 58.0、B C 門 120.7、A C 門 169.3、A A 門 231.7 的門牆，B B 門 104.2–108.2、A B 門 181.9–185.9 兩條直欄），每格仍在正方形 8% 內；`BLOCKS` 加一格寬步道：B A 門→80、B C 門→142、B B 門→32、A C 門→142、A A 門→116、A B 門→32、D 前門→80（v 40.1–44.2，接門外原本那段步道）。各區中庭那條走廊（v −41.6…−34.7）剛好容得下 v −39.5…−35.5 那一列。
