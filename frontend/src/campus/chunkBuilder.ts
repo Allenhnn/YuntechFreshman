@@ -615,7 +615,7 @@ export class ChunkBuilder {
       if (b.id === STUDENT_CENTRE || b.id === PERFORMANCE_HALL) {
         const vertexStart = details.pos.length / 3;
         const indexStart = details.idx.length;
-        buildActivityComplex(b, details, glass);
+        buildActivityComplex(b, details, glass, slabs);
         // Use the same geometry for the visible steps, galleries and their colliders.
         const indexOffset = slabs.pos.length / 3 - vertexStart;
         for (let i = vertexStart * 3; i < details.pos.length; i++) slabs.pos.push(details.pos[i]!);

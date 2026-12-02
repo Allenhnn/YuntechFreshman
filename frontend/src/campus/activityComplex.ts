@@ -12,6 +12,19 @@ export const ACTIVITY_FORECOURT_RING = [-2, 38].flatMap((x, i) =>
     return [wx,wz];
   }));
 
+// Depth increases towards the lake in this frame (opposite the atrium's local Z).
+const lakeSteps=11, lakeTread=.30, lakeHead=.55;
+export const lakeStair={
+  leftX:30.8, divider:33.15, rightX:35.5, head:lakeHead, steps:lakeSteps, tread:lakeTread,
+  turnZ:lakeHead+lakeSteps*lakeTread, shoulder:.65, segments:24,
+  plazaY:-2.389, turnY:(1.125-2.389)/2
+};
+export function lakeStairEdge(i:number) {
+  const angle=Math.PI*i/lakeStair.segments;
+  return {x:lakeStair.divider-(lakeStair.rightX-lakeStair.leftX)/2*Math.cos(angle),
+    z:lakeStair.turnZ+lakeStair.shoulder+1.65*Math.sin(angle)};
+}
+
 type Point = [number, number, number];
 type Tint = readonly [number, number, number];
 const concrete: Tint = [0.44, 0.43, 0.39];
@@ -49,7 +62,7 @@ function section(g: GeoBuilder, at: ReturnType<typeof frame>, x0: number, x1: nu
   }
 }
 
-export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass: GeoBuilder) {
+export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass: GeoBuilder, stairRamps?: GeoBuilder) {
   const centre = b.id === STUDENT_CENTRE;
   // The centre's open court spans its old east wing to the shared hall wall.
   const at = centre ? frame(128.18,168.83,93.01,175.11) : frame(181.09,123.37,187.55,164.46);
@@ -264,6 +277,56 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     for(const x of [12.45,23.45]) {
       section(solid,at,x,x+.065,-30.78,-27.9,1.08,2.07,.065,metal);
       for(const [z,y] of [[-30.7,.23],[-29.35,.68],[-27.95,1.08]]) box(x,x+.065,z,z+.065,y,.91,metal);
+    }
+    // Looking inland from the lake, the lower flight is on the left.
+    // Both flights meet the same level turning deck at their lake ends.
+    const {plazaY,turnY,head,steps,tread,turnZ,leftX,divider,rightX,shoulder}=lakeStair;
+    const rail:Tint=[.33,.43,.37], tile:Tint=[.49,.44,.36];
+    for(const upper of [true,false]) {
+      const near=upper?platformY:plazaY, rise=(turnY-near)/steps;
+      const a=upper?leftX:divider, b=upper?divider:rightX;
+      for(let i=0;i<steps;i++) {
+        const z=head+i*tread, top=near+rise*(upper?i+1:i);
+        box(a,b,z,z+tread,plazaY-.08,top-plazaY+.08,tile);
+        const nose=upper?z+tread-.034:z;
+        box(a,b,nose,nose+.034,top-.01,.014,edge);
+      }
+      // A continuous foot surface follows the nosings so the capsule can
+      // ascend without catching on the thin contrasting edge of each tread.
+      if(stairRamps) section(stairRamps,at,a,b,head,turnZ,near-.055,turnY-.055,.065,tile);
+      // Open ends lead onto the upper terrace and the paved lower plaza.
+      const rim=upper?leftX:rightX-.12;
+      section(solid,at,rim,rim+.12,head,turnZ,near-.06,turnY-.06,.62,concrete);
+      for(const h of [.72,.92]) section(solid,at,rim+.035,rim+.085,head,turnZ,near+h,turnY+h,.05,rail);
+      for(let i=0;i<=steps;i+=2) {
+        const z=head+i*tread;
+        box(rim+.035,rim+.085,z,z+.05,near+i*rise+.53,.42,rail);
+      }
+    }
+    section(solid,at,divider-.09,divider+.09,head,turnZ,platformY-.12,turnY-.12,.74,concrete);
+    section(solid,at,divider-.04,divider+.04,head,turnZ,platformY+.73,turnY+.73,.06,metal);
+    for(let i=0;i<=steps;i+=2) {
+      box(divider-.025,divider+.025,head+i*tread,head+i*tread+.05,
+        platformY+(turnY-platformY)*i/steps+.61,.15,metal);
+    }
+    // Straight shoulders leave clear turning space before the curved rail.
+    for(let i=0;i<lakeStair.segments;i++) {
+      const a=lakeStairEdge(i), b=lakeStairEdge(i+1);
+      const base=[at(a.x,plazaY-.08,turnZ),at(b.x,plazaY-.08,turnZ),
+        at(b.x,plazaY-.08,b.z),at(a.x,plazaY-.08,a.z)];
+      const deck=base.map(([x,,z]):Point=>[x,turnY,z]);
+      quad(solid,deck,tile);
+      for(const side of [2,...(i===0?[3]:[]),...(i===lakeStair.segments-1?[1]:[])]) {
+        const j=(side+1)%4;
+        quad(solid,[base[side]!,base[j]!,deck[j]!,deck[side]!],concrete);
+      }
+      strip(a.x,b.x,a.z-.10,b.z-.10,.10,turnY,.13,concrete);
+      for(const h of [.28,.50,.72,.94]) strip(a.x,b.x,a.z-.07,b.z-.07,.05,turnY+h,.045,rail);
+      if(i%4===0) box(a.x,a.x+.045,a.z-.08,a.z-.035,turnY+.13,.84,rail);
+    }
+    for(const x of [leftX,rightX-.05]){
+      for(const h of [.28,.50,.72,.94]) box(x,x+.05,turnZ,turnZ+shoulder,turnY+h,.045,rail);
+      box(x,x+.05,turnZ+shoulder-.05,turnZ+shoulder,turnY,.98,rail);
     }
     // Lake elevation: a round-ended bay over the B1 entry. The straight
     // chord is open to the existing platform at the same finished level.

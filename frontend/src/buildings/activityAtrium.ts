@@ -1,3 +1,4 @@
+import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
 import { bookshopExit } from './bookshopExit';
 import { bookshopFlight, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
@@ -35,6 +36,18 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   for(let i=0;i<uv.count;i++) uv.setXY(i,(uv.getX(i)-1.8)/30.7,(uv.getY(i)+27.89)/28.44);
   const floor=new Mesh(surface,new MeshStandardMaterial({map:tile,roughness:.88,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   floor.position.y=1.145; floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; root.add(floor);
+
+  const turnDeck=new Shape();
+  turnDeck.moveTo(lakeStair.leftX,lakeStair.turnZ);
+  for(let i=0;i<=lakeStair.segments;i++) {
+    const edge=lakeStairEdge(i);
+    turnDeck.lineTo(edge.x,edge.z);
+  }
+  turnDeck.lineTo(lakeStair.rightX,lakeStair.turnZ).closePath();
+  const deckTile=tile.clone(); deckTile.repeat.set(.84,.84);
+  const deck=new Mesh(new ShapeGeometry(turnDeck),new MeshStandardMaterial({map:deckTile,roughness:.92}));
+  deck.rotation.x=-Math.PI/2; deck.position.y=lakeStair.turnY+.005;
+  deck.receiveShadow=true; root.add(deck);
 
   const shadeMap=texture(128,8,c=>{
     const shade=c.createLinearGradient(0,0,128,0);
