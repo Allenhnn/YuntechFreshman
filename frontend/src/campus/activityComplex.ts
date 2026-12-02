@@ -1,3 +1,4 @@
+import { cooperativeEntrance } from '../buildings/cooperativeEntrance';
 import type { GeoBuilder } from './chunkBuilder';
 import type { CampusBuilding } from './campusTypes';
 
@@ -332,6 +333,22 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     // beneath the rounded canopy. The centre rail follows the level landing.
     const stairLeft=.20, stairRight=5.00, centreRail=(stairLeft+stairRight)/2;
     const restStart=head+steps*.32, restEnd=restStart+1.48;
+    // Close the basement pocket from the terrace glazing to the stair head.
+    // The shop uses plan Z, measured in the opposite direction to this frame.
+    const jambX=cooperativeEntrance.x+cooperativeEntrance.width/2;
+    const doorDepth=-cooperativeEntrance.z;
+    const terraceWallDepth=-1.84, foundation=cooperativeEntrance.base-.08;
+    box(stairLeft,stairRight,terraceWallDepth,head,foundation,-foundation);
+    box(jambX,stairLeft,terraceWallDepth,doorDepth,foundation,.80-foundation);
+    // The jamb meets the sloping cheek at the door line with a solid return.
+    const firstRise=(platformY-turnY)/steps;
+    for(let i=0;i<steps;i++){
+      const start=head+i*.32, end=Math.min(start+.32,doorDepth);
+      if(start>=end) break;
+      const top=platformY-(i+1)*firstRise;
+      if(top+.65>.80) box(jambX,stairLeft,start,end,.80,top+.65-.80);
+    }
+
     const stoneStep:Tint=[.46,.44,.39];
     for(const [start,high,low] of [[head,platformY,turnY],[restEnd,turnY,plazaY]]) {
       const end=start+steps*.32, rise=(high-low)/steps;
