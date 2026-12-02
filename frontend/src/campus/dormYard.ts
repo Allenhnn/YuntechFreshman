@@ -178,11 +178,15 @@ const SHEDS: readonly Ring[] = [
   [124.3, 296.1, 111.4, 298.5, 107.7, 279.3, 120.6, 276.9],
   // 學生宿舍A1／A3 西邊（使用者 2026-11-30 地圖藍框）：同上，順著 A 區的斜角，入口在南端。
   [159.6, 287.0, 146.7, 289.4, 143.2, 270.2, 156.1, 267.8],
+  // 學生宿舍A3 東端、東邊馬路旁（使用者 2026-12-02 地圖紅框）：A3 東牆到馬路只剩約 12 m，寬縮成 9 m（每邊一排車），
+  // 長度不變、順著 A 區斜角，入口在南端。
+  [231.3, 276.8, 222.4, 278.5, 218.7, 259.2, 227.6, 257.5],
 ];
 
 /** Shed layout across the width (local z): aisle half-width, the bike rows' centres, the column lines. */
 const SHED = { aisle: 1.25, entry: 3.3, step: 0.62, colStep: 4.6 };
-const shedRows = (W: number): number[] => [SHED.aisle + 0.95, W / 2 - 1.2];
+// Narrow sheds (A3 東端 9 m) only fit one row per side, centred in the bay.
+const shedRows = (W: number): number[] => (W < 11 ? [(SHED.aisle + W / 2) / 2] : [SHED.aisle + 0.95, W / 2 - 1.2]);
 const shedColumnsZ = (W: number): number[] => [-W / 2 + 0.35, -SHED.aisle, SHED.aisle, W / 2 - 0.35];
 const shedColumnsX = (L: number): number[] => {
   const n = Math.max(2, Math.round((L - 0.8) / SHED.colStep) + 1);
