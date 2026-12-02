@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { boundarySegments, rasterize } from '../src/buildings/floorGrid';
 import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildings/buildingTypes';
 
+import { cooperativeEntrance as coop } from '../src/buildings/cooperativeEntrance';
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
@@ -250,6 +251,9 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='B1') {
     // Flush room fronts along both gallery axes, including the gaps between rooms.
+    const left=coop.x-coop.width/2, right=coop.x+coop.width/2;
+    space('合作社入口前廊','corridor',[[left,coop.apronFront,right,coop.z]],{group:'hall',noCeiling:true});
+    space('員生消費合作社','room',[[left,coop.z,right,3]]);
     space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});
     space('書城下方中庭','lobby',[bookshopWell],{group:'hall',noCeiling:true});
   }
@@ -257,7 +261,7 @@ for(const [index,[id,base]] of levels.entries()) {
   // room (e.g. 134/135) may instead connect through its adjoining parent.
   const grid=rasterize(f.spaces), edges=boundarySegments(grid);
   const connected=new Set(f.spaces.flatMap((s,i)=>s.kind==='corridor'||s.kind==='lobby'?[i]:[]));
-  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'?[i]:[]));
+  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'&&s.name!=='員生消費合作社'?[i]:[]));
   const open=(axis:string,at:number,mid:number,width:number,kind:'door'|'open'|'exit',label:string)=>{
     const pt=(t:number):Vec2=>axis==='v'?[at,t]:[t,at];
     f.openings.push({kind,a:pt(mid-width/2),b:pt(mid+width/2),label});
@@ -293,6 +297,16 @@ for(const [index,[id,base]] of levels.entries()) {
     open('v',westEdge,12.9,3.88,'open','展示窗');
     extras.colliders.push({c:[westEdge,1.15,12.9],h:[.075,1.15,1.94]});
     (f.blankWalls??=[]).push({a:[westEdge,0],b:[westEdge,23]});
+  }
+  if(id==='B1'){
+    f.openings.push({kind:'exit',a:[coop.x-coop.slidingWidth/2,coop.z],b:[coop.x+coop.slidingWidth/2,coop.z],
+      label:'員生消費合作社',frame:'dark',automatic:true,leafHeight:coop.height});
+    const sideWidth=(coop.width-coop.slidingWidth)/2;
+    for(const side of [-1,1]){
+      const x=coop.x+side*(coop.slidingWidth+sideWidth)/2;
+      open('h',coop.z,x,sideWidth,'open','');
+      extras.colliders.push({c:[x,coop.height/2,coop.z],h:[sideWidth/2,coop.height/2,.04]});
+    }
   }
   if(id==='B1') open('h',pondCourt[1],(pondCourt[0]+pondCourt[2])/2,pondCourt[2]-pondCourt[0],'open','湖岸草地');
   if(id==='3F') open('v',36,13,1.4,'door','303');

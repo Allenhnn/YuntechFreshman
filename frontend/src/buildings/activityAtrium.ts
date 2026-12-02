@@ -1,4 +1,5 @@
 import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
+import { cooperativeEntrance as coop } from './cooperativeEntrance';
 import { bookshopExit } from './bookshopExit';
 import { bookshopFlight, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
@@ -252,6 +253,29 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     const mesh=new Mesh(new PlaneGeometry(w,h),glass);
     mesh.position.set(x,floorY+y,exit.z+.08);root.add(mesh);
   };
+  // The shop threshold sits at the back of the tiled apron, beside the stairs.
+  const apronDepth=coop.z-coop.apronFront;
+  const apronTile=tile.clone(); apronTile.repeat.set(coop.width/3,apronDepth/3);
+  const apron=new Mesh(new PlaneGeometry(coop.width,apronDepth),new MeshStandardMaterial({map:apronTile,roughness:.91}));
+  apron.rotation.x=-Math.PI/2;
+  apron.position.set(coop.x,lakeStair.plazaY+.009,(coop.z+coop.apronFront)/2);root.add(apron);
+  const wingPaneWidth=(coop.width-coop.slidingWidth)/2;
+  for(const side of [-1,1]){
+    const x=coop.x+side*(coop.slidingWidth+wingPaneWidth)/2;
+    const pane=new Mesh(new PlaneGeometry(wingPaneWidth,coop.height),glass);
+    pane.position.set(x,coop.base+coop.height/2,coop.z);root.add(pane);
+    block(x,coop.base+.15,coop.z-.015,wingPaneWidth,.95,.025,0x9faead);
+    block(x,coop.base+1.18,coop.z-.025,wingPaneWidth,.075,.04,0x48817d);
+    for(const offset of [coop.width/2,coop.slidingWidth/2])
+      block(coop.x+side*offset,coop.base,coop.z,.06,coop.height,.08,frame);
+  }
+  block(coop.x,coop.base+coop.height,coop.z,coop.width,.48,.16,0x43423b);
+  const signTop=coop.base+coop.height+.48;
+  block(coop.x,signTop,coop.z,coop.width,.80-signTop,.16,0x99968b);
+  for(const z of [-3.4,-5.6]){
+    block(coop.x,.57,z,coop.width,.17,.24,0x97948a);
+    block(coop.x,.54,z,.78,.03,.15,0xffefcf);
+  }
   const sideWidth=(exit.width-exit.slidingWidth)/2;
   for(const side of [-1,1]){
     const cx=exit.x+side*(exit.slidingWidth+sideWidth)/2;
@@ -383,6 +407,13 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
     m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   };
+  panel(coop.width,.43,coop.x,coop.base+coop.height+.24,coop.z-.091,Math.PI,texture(768,96,c=>{
+    c.fillStyle='#d7c16e';c.fillRect(0,0,768,96);
+    c.fillStyle='#353830';c.font='bold 44px sans-serif';c.fillText('員生消費合作社',35,57);
+    c.font='22px sans-serif';c.fillText('Convenience Store',38,84);
+    c.fillStyle='#354641';c.fillRect(480,0,288,96);
+    c.fillStyle='#faf0cc';c.font='28px sans-serif';c.fillText('合作社入口',530,60);
+  }));
   const classroomPrint=texture(1000,470,c=>{
     c.fillStyle='#e1daca';c.fillRect(0,0,1000,470);
     for(let x=0;x<1000;x+=20){

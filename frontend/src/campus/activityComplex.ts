@@ -415,7 +415,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
         at(x1,3.45,z1-.04),at(x1,1.46,z1-.04)],pane);
       for(const y of [1.46,1.86,2.98,3.39]) strip(x0,x1,z0-.08,z1-.08,.10,y,.06,frameTint);
       box(x0,x0+.075,z0-.10,z0+.035,1.46,1.99,frameTint);
-      if(i%6===2) box(x0,x0+.38,z0-.54,z0-.16,plazaY,.80-plazaY);
+      if(i%6===2 && x0< -6) box(x0,x0+.38,z0-.54,z0-.16,plazaY,.80-plazaY);
     }
     // Lake elevation: a round-ended bay over the B1 entry. The straight
     // chord is open to the existing platform at the same finished level.
