@@ -328,6 +328,66 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       for(const h of [.28,.50,.72,.94]) box(x,x+.05,turnZ,turnZ+shoulder,turnY+h,.045,rail);
       box(x,x+.05,turnZ+shoulder-.05,turnZ+shoulder,turnY,.98,rail);
     }
+    // Opposite end of the terrace: both runs descend towards the plaza,
+    // beneath the rounded canopy. The centre rail follows the level landing.
+    const stairLeft=.20, stairRight=5.00, centreRail=(stairLeft+stairRight)/2;
+    const restStart=head+steps*.32, restEnd=restStart+1.48;
+    const stoneStep:Tint=[.46,.44,.39];
+    for(const [start,high,low] of [[head,platformY,turnY],[restEnd,turnY,plazaY]]) {
+      const end=start+steps*.32, rise=(high-low)/steps;
+      for(let i=0;i<steps;i++) {
+        const z=start+i*.32, top=high-(i+1)*rise;
+        box(stairLeft,stairRight,z,z+.32,plazaY-.10,top-plazaY+.10,stoneStep);
+        box(stairLeft,stairRight,z+.29,z+.32,top-.015,.018,edge);
+      }
+      if(stairRamps) section(stairRamps,at,stairLeft,stairRight,start,end,high-.055,low-.055,.065,stoneStep);
+      for(const x of [stairLeft,stairRight-.14]) {
+        section(solid,at,x,x+.14,start,end,high-.17,low-.17,.82,concrete);
+        section(solid,at,x+.04,x+.095,start,end,high+.87,low+.87,.055,metal);
+      }
+      section(solid,at,centreRail-.035,centreRail+.035,start,end,high+.87,low+.87,.055,metal);
+      for(const x of [stairLeft+.07,centreRail,stairRight-.07]) {
+        for(let k=0;k<=steps;k+=2){
+          const z=start+k*.32, y=high-k*rise;
+          box(x-.025,x+.025,z,z+.05,y-rise,.89+rise,metal);
+        }
+      }
+    }
+    box(stairLeft,stairRight,restStart,restEnd,plazaY-.1,turnY-plazaY+.1,stoneStep);
+    for(const x of [stairLeft,stairRight-.14]) box(x,x+.14,restStart,restEnd,turnY,.65);
+    for(const x of [stairLeft+.07,centreRail,stairRight-.07]) {
+      box(x-.035,x+.035,restStart,restEnd,turnY+.87,.055,metal);
+      box(x-.025,x+.025,restStart,restStart+.05,turnY,.88,metal);
+    }
+
+    // A rectangular soffit joins the gallery, then a semicircular nose
+    // overhangs the lower flight. The outer pier sits beyond the handrail.
+    const roofLeft=-.52, roofRight=5.66, noseStart=6.35, roofBase=3.65;
+    const capR=(roofRight-roofLeft)/2, capX=roofLeft+capR;
+    box(roofLeft,roofRight,-.6,noseStart,roofBase,.78);
+    for(let i=0;i<32;i++) {
+      const point=(j:number,y:number)=>at(capX-capR*Math.cos(j*Math.PI/32),y,
+        noseStart+capR*Math.sin(j*Math.PI/32));
+      const a=point(i,roofBase), b=point(i+1,roofBase);
+      const ta=point(i,roofBase+.78), tb=point(i+1,roofBase+.78);
+      quad(solid,[b,a,ta,tb],concrete);
+      // Each cap triangle uses the same centre on the straight chord.
+      for(const [y,p,q,ny] of [[roofBase,b,a,-1],[roofBase+.78,ta,tb,1]] as const){
+        const ids=[at(capX,y,noseStart),p,q].map(([x,h,z])=>solid.vertex(x,h,z,0,ny,0,0,0,concrete));
+        solid.tri(ids[0]!,ids[2]!,ids[1]!);
+      }
+    }
+    for(const x of [roofLeft,roofRight-.42]) box(x,x+.42,noseStart-.38,noseStart+.08,plazaY,roofBase-plazaY);
+    // Black-framed glazing on the wing side above the open B1 passage.
+    box(roofLeft,roofLeft+.19,.55,noseStart,1.13,.36);
+    box(roofLeft,roofLeft+.19,.55,noseStart,3.26,.39);
+    section(glass,at,roofLeft+.05,roofLeft+.11,.55,noseStart,1.49,1.49,1.77,[.40,.49,.48]);
+    for(let i=0;i<=5;i++){
+      const z=.55+(noseStart-.55)*i/5;
+      box(roofLeft,roofLeft+.19,z-.025,z+.025,1.49,1.77,steel);
+    }
+    box(roofLeft,roofLeft+.19,.55,noseStart,2.81,.05,steel);
+    for(const z of [1.8,4.7,7.15]) box(capX-.36,capX+.36,z,z+.12,roofBase-.04,.04,[.85,.83,.69]);
     // Lake elevation: a round-ended bay over the B1 entry. The straight
     // chord is open to the existing platform at the same finished level.
     const bayCentre = 17.5, bayRadius = 3.1, baySegments = 32;
