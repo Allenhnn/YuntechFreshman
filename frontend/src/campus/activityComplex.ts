@@ -388,6 +388,35 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     }
     box(roofLeft,roofLeft+.19,.55,noseStart,2.81,.05,steel);
     for(const z of [1.8,4.7,7.15]) box(capX-.36,capX+.36,z,z+.12,roofBase-.04,.04,[.85,.83,.69]);
+    // The lake wing sweeps away from the stair pier. Use the same curve for
+    // the soffit, parapet and window frames so the transoms follow the glass.
+    const wingStart=-22, wingEnd=roofLeft;
+    const bayEdges=[...Array.from({length:7},(_,i)=>-22+i),
+      ...Array.from({length:10},(_,i)=>-16+1.1*(i+1)),
+      ...Array.from({length:4},(_,i)=>-5+(wingEnd+5)*(i+1)/4)];
+    const wingDepth=(t:number)=>noseStart+(16.4-noseStart)*Math.sin((1-t)*Math.PI/2)**.85;
+    const frameTint:Tint=[.095,.105,.10];
+    for(let i=0;i<bayEdges.length-1;i++){
+      const x0=bayEdges[i]!, x1=bayEdges[i+1]!;
+      const t=(x0-wingStart)/(wingEnd-wingStart), u=(x1-wingStart)/(wingEnd-wingStart);
+      const z0=wingDepth(t), z1=wingDepth(u);
+      for(const [base,height] of [[.80,.66],[3.45,.98]]){
+        const back=x0< -16?14.98:x0< -5?9.98:4.98;
+        const bottom=[at(x0,base,back),at(x1,base,back),at(x1,base,z1),at(x0,base,z0)];
+        const top=bottom.map(([x,y,z]):Point=>[x,y+height,z]);
+        quad(solid,top,concrete);
+        quad(solid,[...bottom].reverse(),concrete);
+        quad(solid,[bottom[3]!,top[3]!,top[2]!,bottom[2]!],concrete);
+        if(i===0) quad(solid,[bottom[0]!,top[0]!,top[3]!,bottom[3]!],concrete);
+        if(i===bayEdges.length-2) quad(solid,[bottom[1]!,bottom[2]!,top[2]!,top[1]!],concrete);
+      }
+      const pane:Tint=i%4===0?[.26,.31,.30]:[.31,.36,.35];
+      quad(glass,[at(x0,1.46,z0-.04),at(x0,3.45,z0-.04),
+        at(x1,3.45,z1-.04),at(x1,1.46,z1-.04)],pane);
+      for(const y of [1.46,1.86,2.98,3.39]) strip(x0,x1,z0-.08,z1-.08,.10,y,.06,frameTint);
+      box(x0,x0+.075,z0-.10,z0+.035,1.46,1.99,frameTint);
+      if(i%6===2) box(x0,x0+.38,z0-.54,z0-.16,plazaY,.80-plazaY);
+    }
     // Lake elevation: a round-ended bay over the B1 entry. The straight
     // chord is open to the existing platform at the same finished level.
     const bayCentre = 17.5, bayRadius = 3.1, baySegments = 32;

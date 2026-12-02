@@ -135,11 +135,11 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     }
   });
   basementTile.wrapS=basementTile.wrapT=RepeatWrapping;
-  basementTile.repeat.set(5,2);
-  const wellFloor=new Mesh(new PlaneGeometry(26,10.4),new MeshStandardMaterial({
+  basementTile.repeat.set(76/5.2,12/5.2);
+  const wellFloor=new Mesh(new PlaneGeometry(76,12),new MeshStandardMaterial({
     map:basementTile,roughness:.9
   }));
-  wellFloor.rotation.x=-Math.PI/2;wellFloor.position.set(-13,-2.388,12.8);
+  wellFloor.rotation.x=-Math.PI/2;wellFloor.position.set(2,-2.388,13);
   root.add(wellFloor);
 
   const eaves=10.8, rise=1.85, halfSpan=2.8, ridgeZ=12.8;

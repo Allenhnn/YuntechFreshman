@@ -30,6 +30,10 @@ for(const [index,[id,base]] of levels.entries()) {
   // On 1F the bookshop facade continues the inside face of the plaza stair wall.
   const wingEdge=id==='1F'?-1.3:0;
   const east:Rect[]=[[-59,-5,wingEdge,25],[-55,-10,-5,-5],[-40,-15,-16,-10],[-58,25,-6,30]];
+  if(id==='2F'){
+    // Set the upper wing behind the glazed lake bay, retaining the room row at z=-6.
+    east.splice(1,2,[-55,-10,-22,-5],[-40,-15,-22,-10],[-22,-6,-2,-5]);
+  }
   // Lay out the open court first so enclosed rooms and wings keep their footprint.
   if(id==='B1') space('湖側下沉廣場','lobby',[pondCourt],{group:'hall',noCeiling:true});
   if(id==='3F') {
@@ -55,7 +59,7 @@ for(const [index,[id,base]] of levels.entries()) {
     room('B31',[-34,19,-2,27]);row(['B35','B34','B33'],-32,-2,-5,6);
     row(['B32a','B32b'],0,15,2,6);room('B04',[19,2,33,6]);row(['B05','B06','B07'],37,72,-5,5);
     room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
-    column(['B10','B09'],34,39,17,23);row(['B37','B40','B39'],-43,-33,-5,1);
+    column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
   } else if(id==='1F'){
     room('133',[-56,19,-36,28]);row(['135','134'],-55,-40,26,29);
     room('131',[-23,19,-2,28]);room('132',[-21,-6,-7,5]);room('140',[-6,-4,-2,5]);
@@ -158,7 +162,7 @@ for(const [index,[id,base]] of levels.entries()) {
   const galleryCuts:Rect[]=[[-26,7,-11,10],[-26,15.6,-11,19]];
   if(id==='1F') space('挑空走道','corridor',galleryCuts,{group:'hall',noCeiling:true,ceiling:height+.12});
   if(index>=2) space('走道上方挑空','void',galleryCuts,{customEdge:true,noCeiling:true,ceiling:height+.12});
-  space('樓梯後方橫廊','corridor',[[-29,3,-26,23]],{group:'hall'});
+  space('樓梯後方橫廊','corridor',[id==='B1'?[-29,7,-26,19]:[-29,3,-26,23]],{group:'hall'});
   if(id==='1F') {
     // The rear wall turns the bookstore aisle into a single straight exit passage.
     space('書城出口走廊','corridor',[[-29,19,-23,24.5],[-29,24.5,-23,30]],{group:'hall'});
@@ -245,6 +249,8 @@ for(const [index,[id,base]] of levels.entries()) {
     }
   }
   if(id==='B1') {
+    // Flush room fronts along both gallery axes, including the gaps between rooms.
+    space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});
     space('書城下方中庭','lobby',[bookshopWell],{group:'hall',noCeiling:true});
   }
   // Doors on the longest available wall facing circulation. A nested service
