@@ -640,12 +640,17 @@ async function boot(): Promise<void> {
   const ridePose = createPose();
 
   const focus: CameraFocus = { x: 0, y: 0, z: 0, sprinting: false, landingSeq: 0, landingSpeed: 0 };
+  /** 0.6 while lying on a bed (set in sitOn / standUp; declared here because readFocus runs before `seat` exists). */
+  let lyingDrop = 0;
   const readFocus = (): CameraFocus => {
     const obj = objects[eid];
     if (obj) {
       focus.x = obj.position.x;
       focus.y = obj.position.y;
       focus.z = obj.position.z;
+      // Lying on a bed: pivot (focus + 1.1) just above the body, not 1.1 m up — on a C3 loft bed (2.06 m) that put it
+      // above the 3 m ceiling and the spring arm cast started outside the room (使用者 2026-12-03：上床會穿模).
+      focus.y -= lyingDrop;
     }
     focus.sprinting = CharacterMotor.sprinting[eid] === 1 && Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!) > 0.5;
     focus.landingSeq = CharacterMotor.landingSeq[eid]!;
@@ -698,6 +703,7 @@ async function boot(): Promise<void> {
   const sitOn = (st: Seat, stand?: { x: number; y: number; z: number }): void => {
     const up = stand ?? dormBedLadder.get(st) ?? (st.kind === 'bed' ? { ...besideBed(st), y: st.base } : { x: Transform.x[eid]!, y: Transform.y[eid]!, z: Transform.z[eid]! });
     const hx = Math.sin(st.yaw), hz = Math.cos(st.yaw);
+    lyingDrop = st.kind === 'bed' ? 0.6 : 0;
     seat = st.kind === 'bed'
       ? { s: st, x: st.x - hx * 0.25, y: st.y, z: st.z - hz * 0.25, facing: st.yaw + Math.PI, standX: up.x, standY: up.y, standZ: up.z }
       : { s: st, x: st.x, y: st.base, z: st.z, facing: st.yaw, standX: up.x, standY: up.y, standZ: up.z };
@@ -710,6 +716,7 @@ async function boot(): Promise<void> {
     if (!seat) return;
     const s0 = seat;
     seat = null;
+    lyingDrop = 0;
     teleport(s0.standX, s0.standY, s0.standZ, s0.facing + (s0.s.kind === 'bed' ? 0 : Math.PI));
     renderSyncSystem(world, 1);
     storyEvents.stand(s0.s.kind);
