@@ -26,7 +26,9 @@ const HW = 4; // half the road width (campus lane 8 m)
 const R = 10; // fillet radius
 const ARM = 15; // how far the asphalt runs out east / west from the axis
 const TOP = 33; // north end of the patch (bridge's south end)
-const WALK = 2.5; // sidewalk width
+const WALK = 3; // sidewalk width（跟新橋的人行道一樣寬）
+/** 人行道往北一路接到橋頭：79 與 78 的交點（s 23.37）以北順著 78 微微偏西，橋南端在 s 39.35、軸線偏 o −0.58。 */
+const BEND = 23.37, BRIDGE_S = 39.35, BRIDGE_O = -0.58;
 const KERB = 0.15; // 人行道比柏油高一點（使用者：稍微突起）
 
 function arc(co: number, cs: number, r: number, a0: number, a1: number, n = 20): [number, number][] {
@@ -64,12 +66,14 @@ function sidewalk(sg: number, extra = 0): [number, number][] {
   const outer = arc(sg * cs, cs, R - WALK - extra, sg > 0 ? -Math.PI : 0, -Math.PI / 2);
   const inner = arc(sg * cs, cs, R, -Math.PI / 2, sg > 0 ? -Math.PI : 0);
   const pts: [number, number][] = [
-    [sg * HW, TOP + extra],
-    [sg * (HW + WALK + extra), TOP + extra],
+    [sg * HW + BRIDGE_O, BRIDGE_S + extra],
+    [sg * (HW + WALK + extra) + BRIDGE_O, BRIDGE_S + extra],
+    [sg * (HW + WALK + extra), BEND],
     ...outer,
     [sg * (ARM + extra), HW + WALK + extra],
     [sg * (ARM + extra), HW],
     ...inner,
+    [sg * HW, BEND],
   ];
   return pts;
 }

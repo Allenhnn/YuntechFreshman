@@ -164,6 +164,26 @@ function cCourtCells(campus: CampusData): [number, number][][] {
  */
 const RED_BAND = { u: [26.2, 50.2], v: [-72.3, -67.06] } as const; // 北緣往北 1.3 m 貼齊路口的柏油（蓋過人行道一點點）
 
+/**
+ * 通往學生宿舍G 正門的步道（使用者 2026-12-03 街景＋預覽）：從 G 正門台階前（dormG.ts ENT 的台階腳）沿 G 的軸向往東，
+ * 接到 C 東側路口西側的紅磚人行道（dormCJunction.ts，尾端塞在突起的人行道底下）。寬 7 m（跟台階同寬），
+ * 同一款宿服鋪面，3.5 m 正方格 2 × 6。
+ */
+const G_PATH = { o: [-2.2, 265.6] as const, a: [0.98558, -0.16929] as const, len: 21, half: 3.5, nu: 6, nv: 2 };
+const gWorld = (a: number, b: number): [number, number] => {
+  const n = [-G_PATH.a[1], G_PATH.a[0]];
+  return [G_PATH.o[0] + G_PATH.a[0] * a + n[0]! * b, G_PATH.o[1] + G_PATH.a[1] * a + n[1]! * b];
+};
+function gPathCells(): [number, number][][] {
+  const out: [number, number][][] = [];
+  const da = G_PATH.len / G_PATH.nu, db = (2 * G_PATH.half) / G_PATH.nv;
+  for (let i = 0; i < G_PATH.nu; i++) for (let j = 0; j < G_PATH.nv; j++) {
+    const a = i * da, b = -G_PATH.half + j * db;
+    out.push([gWorld(a, b), gWorld(a + da, b), gWorld(a + da, b + db), gWorld(a, b + db)]);
+  }
+  return out;
+}
+
 /** Keep the tree scatter off every block (1.5 m margin). */
 export function dormPavingClearings(): Ring[] {
   return [
@@ -172,6 +192,7 @@ export function dormPavingClearings(): Ring[] {
       return [...world(u0, v0), ...world(u1, v0), ...world(u1, v1), ...world(u0, v1)];
     }),
     [...world(RED_BAND.u[0] - 1.5, RED_BAND.v[0] - 1.5), ...world(RED_BAND.u[1] + 1.5, RED_BAND.v[0] - 1.5), ...world(RED_BAND.u[1] + 1.5, RED_BAND.v[1] + 1.5), ...world(RED_BAND.u[0] - 1.5, RED_BAND.v[1] + 1.5)],
+    [...gWorld(-0.5, -G_PATH.half - 1.5), ...gWorld(G_PATH.len, -G_PATH.half - 1.5), ...gWorld(G_PATH.len, G_PATH.half + 1.5), ...gWorld(-0.5, G_PATH.half + 1.5)],
     ...C_COURT.map((b) => {
       const u0 = b.u[0] - 1.5, u1 = b.u[1] + 1.5, v0 = b.v[0] - 1.5, v1 = b.v[1] + 1.5;
       return [...cWorld(u0, v0), ...cWorld(u1, v0), ...cWorld(u1, v1), ...cWorld(u0, v1)];
@@ -241,7 +262,7 @@ export function createDormPaving(scene: Scene, campus: CampusData, tracker: Reso
     }
     idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
   }
-  for (const q of cCourtCells(campus)) {
+  for (const q of [...cCourtCells(campus), ...gPathCells()]) {
     const b = pos.length / 3;
     for (const [k, [x, z]] of q.entries()) {
       pos.push(x, 0.07, z);
