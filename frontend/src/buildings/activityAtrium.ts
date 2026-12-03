@@ -1,7 +1,7 @@
 import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
 import { cooperativeEntrance as coop } from './cooperativeEntrance';
 import { bookshopExit } from './bookshopExit';
-import { bookshopFlight, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
+import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
 import type { ResourceTracker } from '../core/resources';
 
@@ -353,12 +353,22 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   const galleryFloor=new Mesh(gallerySurface,new MeshStandardMaterial({map:paving,roughness:.86}));
   galleryFloor.rotation.x=-Math.PI/2;galleryFloor.position.y=floorY+.086;
   galleryFloor.receiveShadow=true;root.add(galleryFloor);
+  const westPaving=new Shape().moveTo(37.3,-7).lineTo(65,-7).lineTo(65,-19)
+    .lineTo(37.3,-19).lineTo(37.3,-15.6).lineTo(62,-15.6).lineTo(62,-10).lineTo(37.3,-10).closePath();
+  const westSurface=new ShapeGeometry(westPaving);
+  const westPositions=westSurface.getAttribute('position'),westUV=westSurface.getAttribute('uv');
+  for(let i=0;i<westPositions.count;i++){
+    westUV.setXY(i,(oppositeX(westPositions.getX(i))+29)/(cols*tileSize),1-(-westPositions.getY(i)-4)/(rows*tileSize));
+  }
+  const westFloor=galleryFloor.clone();
+  westFloor.geometry=westSurface;root.add(westFloor);
   // The half landings and their parapets continue around the turn as single curved faces.
   const curvedSlab=(shape:Shape, bottom:number, thickness:number, color:number)=>{
     const geometry=new ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:24});
     geometry.rotateX(-Math.PI/2);
     const mesh=new Mesh(geometry,new MeshStandardMaterial({color,roughness:.88}));
     mesh.position.y=bottom;mesh.receiveShadow=true;root.add(mesh);
+    const west=mesh.clone();west.position.x=oppositeX(0);west.scale.x=-1;root.add(west);
   };
   const landing=(r:number)=>new Shape().moveTo(turn,-axisZ-r).lineTo(nose,-axisZ-r)
     .absarc(nose,-axisZ,r,-Math.PI/2,Math.PI/2,false).lineTo(turn,-axisZ+r).closePath();
@@ -367,6 +377,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     .lineTo(turn,-axisZ+r-width).lineTo(nose,-axisZ+r-width)
     .absarc(nose,-axisZ,r-width,Math.PI/2,-Math.PI/2,true).lineTo(turn,-axisZ-r+width).closePath();
   const stone=0xb8b2a5, metal=0x646965;
+  const stairStart=members.length;
   for(let level=0;level<stairLevels.length-1;level++){
     const base=stairLevels[level]!,height=stairLevels[level+1]!-base,half=base+height/2;
     block((rear+turn)/2,base,axisZ,turn-rear,height,.18,stone);
@@ -400,6 +411,9 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     block(nose+r*Math.cos(angle),ground+.71,axisZ+r*Math.sin(angle),.19,.15+.13*(i%3),.22,i%2?0x70864c:0x849659);
   }
   for(let i=0;i<19;i++) block(rear+(i+.5)*(turn-rear)/19,ground+.67,axisZ+radius+.34,.24,.21+(i%3)*.05,.40,i%2?0x738754:0x849656);
+  for(const {p,q,w,h,color} of members.slice(stairStart)){
+    member([oppositeX(p.x),p.y,p.z],[oppositeX(q.x),q.y,q.z],w,h,color);
+  }
   for(const x of [-6.8,-11.3]) {
     block(x,1.13,16.15,.42,.06,.42,0x767974);
     block(x,1.19,16.15,.07,.57,.07,0x858780);

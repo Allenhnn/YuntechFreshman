@@ -7,7 +7,7 @@ import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildi
 
 import { cooperativeEntrance as coop } from '../src/buildings/cooperativeEntrance';
 import { bookshopExit } from '../src/buildings/bookshopExit';
-import { bookshopFlight, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
+import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
 const bookshopWell: Rect = [-26,10,0,15.6];
 // Pond-side grade cut, ending inland of the curved stone bank of Yunmeng Lake.
@@ -17,7 +17,7 @@ const source: BuildingSource = {
   transform:{angleDeg:Math.atan2(6.28,-35.17)*180/Math.PI,planCentroid:[0,0],worldCentroid:[128.18,168.83]},
   floorHeight:3.6, levels:levels.map(([id,elevation])=>({id,elevation,built:true})),
   floors:{},shell:{},directory:[],undergroundLevel:'B1',style:{clerestory:false,windows:true},
-  groundOpenings:[[-29,6,0,19],[50,9,58,13]],
+  groundOpenings:[[-29,6,0,19],[36,7,65,19]],
 };
 for(const [index,[id,base]] of levels.entries()) {
   const height=(levels[index+1]?.[1]??10.8)-base;
@@ -113,32 +113,7 @@ for(const [index,[id,base]] of levels.entries()) {
       space('Auditorium opening','void',[[-56.8,-3.8,-36.2,14.6]],{noCeiling:true,customEdge:true,ceiling:height+.1,group:'auditorium'});
     }
   }
-  // Open stairwells in both wings. Alternating directions stack consecutive
-  // flights over the same cutout. Walkable treads use exactly their visual size.
-  for(const [left,right] of [[50,58]]) {
-    space('樓梯井','void',[[left,9,right,13]],{noCeiling:true,customEdge:true,ceiling:height+.1});
-    if(index<3){
-      const n=Math.ceil(height/.17), step=(right-left)/n;
-      for(let k=0;k<n;k++){
-        const x=index%2===0?left+(k+.5)*step:right-(k+.5)*step;
-        const top=(k+1)*height/n;
-        box(x,index%2===0?10:12,top-.15,step,.15,2);
-      }
-    }
-  }
-  if(id==='3F') for(const [a,b] of [[38,57]]) space('Open gallery','void',[[a,13.5,b,16]],{noCeiling:true,ceiling:height+.1});
-  if(id==='2F') {
-    space('觀眾席上方挑空','void',[[-57,-4,-36,16]],{noCeiling:false});
-    for(const [a,b] of [[38,57]]) space('翼廊挑空','void',[[a,13.5,b,16]],{noCeiling:true});
-  }
-  for(const [a,b] of [[50,58]]) {
-    space('Stair landings','corridor',[[a-1.6,8.8,a,13.2],[b,8.8,b+1.6,13.2]],{group:'hall'});
-  }
-  // Flight guards follow the shaft edges; its two ends stay open to both landings.
-  for(const [a,b] of [[50,58]]) for(const y of [9.02,12.98]) {
-    box((a+b)/2,y,.86,b-a,.08,.07);
-    for(let x=a+.25;x<b;x+=2) box(x,y,0,.07,.86,.07);
-  }
+  if(id==='2F') space('觀眾席上方挑空','void',[[-57,-4,-36,16]],{noCeiling:false});
   if(id==='B1') {
     // The lakeside lawn continues at plaza level.
     // Glazed bays and structural piers below the original 1F terrace.
@@ -201,8 +176,9 @@ for(const [index,[id,base]] of levels.entries()) {
     f.blankWalls=[{a:[wingEdge,10],b:[wingEdge,15.6]}];
   }
   // Both flights meet the rear gallery at storey height and share a half-storey turn.
-  const stairSolid=(x:number,z:number,bottom:number,w:number,h:number,d:number)=>
-    extras.colliders.push({c:[x,bottom+h/2,z],h:[w/2,h/2,d/2]});
+  const stairSolid=(x:number,z:number,bottom:number,w:number,h:number,d:number)=>{
+    for(const cx of [x,oppositeX(x)]) extras.colliders.push({c:[cx,bottom+h/2,z],h:[w/2,h/2,d/2]});
+  };
   if(index<3){
     const half=height/2;
     stairSolid((rear+turn)/2,axisZ,0,turn-rear,height,.18);
@@ -232,6 +208,8 @@ for(const [index,[id,base]] of levels.entries()) {
       for(let i=0;i<n;i++) concreteBox(x0+(x1-x0)*(i+.5)/n,z0+(z1-z0)*(i+.5)/n,.73,.055,.22,.055);
     };
     for(const [edge,setback] of [[10.03,7],[15.57,19]]){
+      guard(westEdge,edge,oppositeX(rear),edge);
+      guard(oppositeX(rear),edge,oppositeX(rear),axisZ+(edge<axisZ?-radius:radius));
       // Close the exposed rear lip only as far as the outer stair stringer.
       guard(rear,edge,rear,axisZ+(edge<axisZ?-radius:radius));
       if(index===1) guard(rear,edge,wingEdge,edge);
@@ -257,6 +235,12 @@ for(const [index,[id,base]] of levels.entries()) {
     space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});
     space('書城下方中庭','lobby',[bookshopWell],{group:'hall',noCeiling:true});
   }
+  const westRear=oppositeX(rear);
+  space('西翼雙側走廊','corridor',[[westEdge,7,westRear,10],[westEdge,15.6,westRear,19],
+    [westRear,7,westRear+3,19]],{group:'hall'});
+  const westWell:Rect=[westEdge,10,westRear,15.6];
+  if(id==='B1') space('西翼下層中庭','lobby',[westWell],{group:'hall',noCeiling:true});
+  else space('西翼通高樓井','void',[westWell],{noCeiling:true,customEdge:true,ceiling:height+.12});
   // Doors on the longest available wall facing circulation. A nested service
   // room (e.g. 134/135) may instead connect through its adjoining parent.
   const grid=rasterize(f.spaces), edges=boundarySegments(grid);
