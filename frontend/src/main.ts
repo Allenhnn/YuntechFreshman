@@ -12,7 +12,7 @@ import { createPointerLock } from './input/pointerLock';
 import { createSession, type GameApi } from './game/session';
 import { installHotkeys } from './game/hotkeys';
 import { dispatch, drainCommands, type GameCommand } from './state/commands';
-import { IS_TOUCH, deviceClass } from './input/touch';
+import { IS_TOUCH, deviceClass, installLandscapeLock } from './input/touch';
 import { bindStreetView, updateStreetView } from './tools/streetViewSync';
 import { installSurvey } from './tools/svSurvey';
 import { START_MINUTES, actions, gameStore, type GameState } from './state/store';
@@ -204,6 +204,7 @@ function applyDeviceClasses(): void {
 }
 applyDeviceClasses();
 window.addEventListener('resize', applyDeviceClasses);
+installLandscapeLock();
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game');

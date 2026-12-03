@@ -130,20 +130,18 @@ export function TouchControls(): ReactNode {
         <Tap label="⏸" cls="sm" onTap={() => api.pause()} />
       </div>
       {active && mapMode === 'mini' && (
+        // Right-thumb arc around the jump button (slots s1–s7 in ui.css): jump in the corner, interact and
+        // crouch next to it, the held item above, then whatever the moment needs further out.
         <div className="tc-actions">
-          {(race || sport) && <Tap code="KeyQ" label="離開" cls="exit" />}
-          {sport === 'basketball' && (
-            <>
-              <Hold code="KeyJ" label={<><b>J</b>投籃</>} cls="big shoot" />
-              <Tap code="KeyK" label={<><b>K</b>傳球</>} />
-              <Tap code="KeyY" label={<><b>Y</b>要球</>} />
-            </>
-          )}
-          {ballGame && <Hold code="Space" label={<><b>⎵</b>擊球</>} cls="big shoot" />}
-          {!sport && slot && <Tap label={<><b>{hotbarIndex + 1}</b>使用</>} onTap={() => api.useItem(hotbarIndex)} />}
-          <Tap code="KeyE" label={<><b>E</b>互動</>} />
-          <Tap label={<><b>⇩</b>{crouch ? '站起' : '蹲下'}</>} cls={crouch ? 'on' : ''} onTap={() => { if (crouch) releaseKey('ControlLeft'); else pressKey('ControlLeft'); setCrouch(!crouch); }} />
-          {!ballGame && <Hold code="Space" label={<><b>⤒</b>跳</>} cls="big" />}
+          {ballGame ? <Hold code="Space" label={<><b>⎵</b>擊球</>} cls="big shoot s-main" />
+            : sport === 'basketball' ? <Hold code="KeyJ" label={<><b>J</b>投籃</>} cls="big shoot s-main" />
+              : <Hold code="Space" label={<><b>⤒</b>跳</>} cls="big s-main" />}
+          <Tap code="KeyE" label={<><b>E</b>互動</>} cls="s1" />
+          {sport === 'basketball' ? <Tap code="KeyK" label={<><b>K</b>傳球</>} cls="s2" />
+            : <Tap label={<><b>⇩</b>{crouch ? '站起' : '蹲下'}</>} cls={`s2${crouch ? ' on' : ''}`} onTap={() => { if (crouch) releaseKey('ControlLeft'); else pressKey('ControlLeft'); setCrouch(!crouch); }} />}
+          {sport === 'basketball' && <Tap code="KeyY" label={<><b>Y</b>要球</>} cls="s3" />}
+          {!sport && slot && <Tap label={<><b>{hotbarIndex + 1}</b>使用</>} cls="s3" onTap={() => api.useItem(hotbarIndex)} />}
+          {(race || sport) && <Tap code="KeyQ" label="離開" cls="exit s4" />}
         </div>
       )}
     </div>

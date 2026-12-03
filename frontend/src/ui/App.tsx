@@ -40,6 +40,7 @@ function App(): ReactNode {
       {phase === 'playing' && modal === 'story' && <StoryModal />}
       {phase === 'playing' && modal === 'quests' && <QuestLog />}
       {phase === 'playing' && IS_TOUCH && <TouchControls />}
+      {IS_TOUCH && <div className="rotate-lock"><i>📱</i><b>請將手機轉成橫向</b><small>雲寶寶上學趣在手機上只支援橫向畫面</small></div>}
       {phase === 'playing' && <AchievementPopup />}
       {phase === 'playing' && <Celebration />}
       {phase === 'playing' && <BigCountdown />}

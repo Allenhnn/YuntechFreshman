@@ -1182,60 +1182,93 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 @keyframes fx-shake-big { 0%, 100% { transform: translate(0, 0) rotate(0); } 15% { transform: translate(-12px, 6px) rotate(-0.6deg); } 30% { transform: translate(10px, -8px) rotate(0.5deg); } 45% { transform: translate(-8px, 5px) rotate(-0.4deg); } 60% { transform: translate(6px, -4px) rotate(0.3deg); } 80% { transform: translate(-3px, 2px); } }
 @media (prefers-reduced-motion: reduce) { body.fx-shake, body.fx-shake-big { animation: none; } .fx-burst i { display: none; } }
 
-/* ---------- Phones and tablets (touchControls.tsx, input/touch.ts) ---------- */
+/* ---------- Phones and tablets (touchControls.tsx, input/touch.ts) ----------
+ * Landscape layout (phones are landscape only):
+ *   top-left  task card (compact)        top-centre  one glass bar of shortcuts        top-right  minimap, coins under it
+ *   bottom-left  joystick                 bottom-centre  hotbar, the E prompt above it  bottom-right  action arc
+ */
 .touch-ui { display: contents; }
 /* Look / joystick surface: under the HUD and every window (z −1 inside #ui-root), over the 3D view. */
 .tc-pad { position: fixed; inset: 0; z-index: -1; pointer-events: auto; touch-action: none; }
-.tc-stick { position: fixed; width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55); pointer-events: none; }
-.tc-stick.idle { left: calc(96px + env(safe-area-inset-left)); top: calc(100% - 118px - env(safe-area-inset-bottom)); opacity: 0.55; }
-.tc-stick i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
-.tc-top { position: fixed; z-index: 2; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; }
-.tc-actions { position: fixed; z-index: 2; right: calc(14px + env(safe-area-inset-right)); bottom: calc(86px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, auto); gap: 10px; justify-items: center; align-items: end; direction: rtl; pointer-events: none; }
-.tc-btn { pointer-events: auto; touch-action: none; direction: ltr; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 62px; height: 62px; border: 0; border-radius: 50%; background: rgba(20, 40, 30, 0.55); color: #fff; font-size: 12px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25), inset 0 0 0 2px rgba(255, 255, 255, 0.35); -webkit-user-select: none; user-select: none; }
+.tc-stick { position: fixed; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55); pointer-events: none; }
+.tc-stick.idle { left: calc(104px + env(safe-area-inset-left)); top: calc(100% - 104px - env(safe-area-inset-bottom)); opacity: 0.5; }
+.tc-stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
+/* Shortcut bar. */
+.tc-top { position: fixed; z-index: 2; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 14px; background: rgba(255, 253, 246, 0.78); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18); backdrop-filter: blur(6px); pointer-events: auto; }
+/* Buttons. */
+.tc-btn { pointer-events: auto; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 40, 30, 0.55); color: #fff; font-size: 12px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25), inset 0 0 0 2px rgba(255, 255, 255, 0.35); -webkit-user-select: none; user-select: none; }
 #ui-root .tc-btn { color: #fff; }
 .tc-btn b { font-size: 18px; line-height: 1; font-weight: 800; }
 .tc-btn:active { background: rgba(31, 143, 74, 0.8); transform: scale(0.94); }
-.tc-btn.big { width: 78px; height: 78px; background: rgba(31, 143, 74, 0.7); }
-.tc-btn.shoot { background: rgba(232, 119, 34, 0.8); }
+.tc-btn.big { width: 80px; height: 80px; background: rgba(31, 143, 74, 0.72); font-size: 13px; }
+.tc-btn.big b { font-size: 24px; }
+.tc-btn.shoot { background: rgba(232, 119, 34, 0.82); }
 .tc-btn.on { background: rgba(232, 119, 34, 0.75); }
-.tc-btn.exit { background: rgba(198, 40, 40, 0.75); }
-.tc-btn.sm { width: 40px; height: 40px; border-radius: 12px; font-size: 19px; background: rgba(255, 253, 246, 0.82); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
-/* The keyboard hint bar and the P button make no sense on a touch screen (the top bar has the phone). */
-html.is-touch .key-hints, html.is-touch .phone-btn, html.is-touch .relock { display: none; }
-html.is-touch .hotbar { bottom: calc(14px + env(safe-area-inset-bottom)); }
-html.is-touch .interact-prompt { bottom: calc(92px + env(safe-area-inset-bottom)); font-size: 16px; padding: 10px 18px; }
-/* Phones: a smaller HUD so the 3D view stays open; the joystick and buttons need the bottom corners. */
-html.is-phone .slot { width: 46px; height: 46px; border-radius: 12px; font-size: 22px; }
-html.is-phone .hotbar { gap: 5px; }
-html.is-phone .minimap-wrap { width: 112px; height: 112px; top: calc(54px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
-html.is-phone .osm-credit { display: none; }
-html.is-phone .coins { top: calc(54px + env(safe-area-inset-top)); right: calc(132px + env(safe-area-inset-right)); font-size: 14px; padding: 4px 10px 4px 5px; }
-html.is-phone .coin-icon { width: 20px; height: 20px; }
-html.is-phone .qt { top: calc(54px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); width: min(300px, calc(100vw - 300px)); gap: 5px; }
-html.is-phone .qt header { padding: 4px 10px; }
-html.is-phone .qt-objective { padding: 5px 10px 3px; gap: 7px; }
+.tc-btn.exit { background: rgba(198, 40, 40, 0.75); width: 48px; height: 48px; }
+#ui-root .tc-btn.sm { width: 38px; height: 38px; border-radius: 10px; font-size: 18px; background: transparent; box-shadow: none; color: inherit; }
+.tc-btn.sm:active { background: rgba(31, 143, 74, 0.2); }
+/* Action arc: positions measured from the bottom-right corner (s-main = jump / shoot). */
+.tc-actions { position: fixed; z-index: 2; right: calc(16px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 220px; height: 200px; pointer-events: none; }
+.tc-actions > .tc-btn { position: absolute; }
+.tc-actions .s-main { right: 0; bottom: 0; }
+.tc-actions .s1 { right: 92px; bottom: 6px; }
+.tc-actions .s2 { right: 10px; bottom: 92px; }
+.tc-actions .s3 { right: 80px; bottom: 80px; }
+.tc-actions .s4 { right: 158px; bottom: 120px; }
+/* Hide what a touch screen doesn't need. */
+html.is-touch .key-hints, html.is-touch .phone-btn, html.is-touch .relock, html.is-touch .qt footer, html.is-touch .minimap-wrap kbd { display: none; }
+/* Hotbar between the joystick and the arc; the interaction prompt above it. */
+html.is-touch .hotbar { bottom: calc(12px + env(safe-area-inset-bottom)); }
+html.is-touch .interact-prompt { bottom: calc(80px + env(safe-area-inset-bottom)); font-size: 16px; padding: 10px 18px; }
+/* Top-left task card and top-right minimap / coins (both sizes). */
+html.is-touch .qt { top: calc(8px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); width: min(320px, calc(50vw - 170px)); min-width: 220px; gap: 5px; }
+html.is-touch .minimap-wrap { top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+html.is-touch .osm-credit { display: none; }
+html.is-touch .coins { right: calc(10px + env(safe-area-inset-right)); }
+
+/* Phones (landscape): a small HUD so the 3D view stays open. */
+html.is-phone .qt header { padding: 3px 10px; }
+html.is-phone .qt-steps { padding-top: 6px; }
+html.is-phone .qt-objective { padding: 4px 10px 2px; gap: 7px; }
 html.is-phone .qt-objective b { font-size: 13px; }
-html.is-phone .qt-objective small, html.is-phone .qt-side { display: none; }
-html.is-phone .tc-btn { width: 54px; height: 54px; }
-html.is-phone .tc-btn.big { width: 68px; height: 68px; }
-html.is-phone .tc-btn.sm { width: 38px; height: 38px; font-size: 17px; }
-html.is-phone .tc-actions { gap: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); }
-html.is-phone .tc-stick.idle { top: calc(100% - 160px - env(safe-area-inset-bottom)); left: calc(78px + env(safe-area-inset-left)); }
-@media (orientation: landscape) {
-  /* Landscape phone: the height is precious — minimap in the very corner, coins under it, clear of the buttons. */
-  html.is-phone .minimap-wrap { top: calc(8px + env(safe-area-inset-top)); width: 96px; height: 96px; }
-  html.is-phone .coins { top: calc(112px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+html.is-phone .qt-objective small, html.is-phone .qt-side, html.is-phone .qt-icon { display: none; }
+html.is-phone .qt-title { display: none; }
+html.is-phone .qt-chips { flex-wrap: nowrap; overflow: hidden; padding-top: 2px; padding-bottom: 6px; }
+html.is-phone .qt-chips > span { white-space: nowrap; font-size: 11px; }
+html.is-phone .minimap-wrap { width: 96px; height: 96px; }
+html.is-phone .coins { top: calc(110px + env(safe-area-inset-top)); font-size: 14px; padding: 4px 10px 4px 5px; }
+html.is-phone .coin-icon { width: 20px; height: 20px; }
+html.is-phone .slot { width: 44px; height: 44px; border-radius: 12px; font-size: 21px; }
+html.is-phone .hotbar { gap: 5px; }
+html.is-phone .tc-btn { width: 52px; height: 52px; }
+html.is-phone .tc-btn.big { width: 70px; height: 70px; }
+html.is-phone .tc-actions { width: 190px; height: 170px; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
+html.is-phone .tc-actions .s1 { right: 80px; bottom: 4px; }
+html.is-phone .tc-actions .s2 { right: 8px; bottom: 80px; }
+html.is-phone .tc-actions .s3 { right: 68px; bottom: 68px; }
+html.is-phone .tc-actions .s4 { right: 136px; bottom: 104px; }
+html.is-phone .tc-stick.idle { left: calc(90px + env(safe-area-inset-left)); top: calc(100% - 92px - env(safe-area-inset-bottom)); }
+html.is-phone .interact-prompt { bottom: calc(66px + env(safe-area-inset-bottom)); font-size: 14px; padding: 7px 14px; }
+html.is-phone .tc-top { top: calc(6px + env(safe-area-inset-top)); }
+html.is-phone .tc-btn.sm, html.is-phone #ui-root .tc-btn.sm { width: 34px; height: 34px; font-size: 16px; }
+/* Short phones (e.g. 667 × 375): a narrower task card so it stays clear of the shortcut bar. */
+@media (max-width: 720px) {
+  html.is-phone .qt { width: calc(50vw - 150px); min-width: 180px; }
 }
+
+/* Tablets: the same arrangement, a little roomier. */
+html.is-tablet .minimap-wrap { width: 150px; height: 150px; }
+html.is-tablet .coins { top: calc(166px + env(safe-area-inset-top)); }
+
+/* Portrait phone: covered — turn it sideways. */
+.rotate-lock { display: none; }
 @media (orientation: portrait) {
-  /* Portrait phone: coins top-left, the tracker as one full-width line under the minimap. */
-  html.is-phone .coins { right: auto; left: calc(10px + env(safe-area-inset-left)); }
-  html.is-phone .qt { top: calc(172px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: auto; }
-  html.is-phone .qt-steps, html.is-phone .qt-icon { display: none; }
+  html.is-phone .rotate-lock { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; box-sizing: border-box; background: linear-gradient(160deg, #1f8f4a, #146b37); color: #fff; text-align: center; pointer-events: auto; }
+  html.is-phone .rotate-lock i { font-size: 64px; font-style: normal; animation: rotate-hint 2.2s ease-in-out infinite; }
+  html.is-phone .rotate-lock b { font-size: 22px; font-weight: 400; }
+  html.is-phone .rotate-lock small { font-size: 13px; opacity: 0.85; }
 }
-/* Tablets: room enough; just keep clear of the safe areas. */
-html.is-tablet .minimap-wrap { top: calc(56px + env(safe-area-inset-top)); }
-html.is-tablet .coins { top: calc(64px + env(safe-area-inset-top)); }
-html.is-tablet .qt { top: calc(60px + env(safe-area-inset-top)); }
+@keyframes rotate-hint { 0%, 30% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 .dance-pad { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
 .dance-pad .btn { min-width: 56px; height: 56px; font-size: 24px; touch-action: none; }
 .dance-pad .step { min-width: 84px; font-size: 18px; }

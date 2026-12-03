@@ -51,3 +51,22 @@ export function drainTouchLook(out: { dx: number; dy: number }): void {
   look.dx = 0;
   look.dy = 0;
 }
+
+/**
+ * Phones play in landscape only (使用者 2026-12-03：手機僅支援橫向操作、僅接受橫向畫面). On the first tap, go full
+ * screen and lock the orientation where the browser allows it (Android Chrome); elsewhere (iOS Safari) the
+ * portrait cover (.rotate-lock) asks to turn the phone.
+ */
+export function installLandscapeLock(): void {
+  if (deviceClass() !== 'phone') return;
+  const lock = (): void => {
+    window.removeEventListener('pointerup', lock, true);
+    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+    const full = el.requestFullscreen?.bind(el) ?? el.webkitRequestFullscreen?.bind(el);
+    const orient = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+    const tryLock = (): void => { orient?.lock?.('landscape').catch(() => undefined); };
+    if (full && !document.fullscreenElement) Promise.resolve(full()).then(tryLock).catch(() => undefined);
+    else tryLock();
+  };
+  window.addEventListener('pointerup', lock, true);
+}
