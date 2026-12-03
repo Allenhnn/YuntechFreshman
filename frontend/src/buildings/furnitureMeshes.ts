@@ -1,5 +1,8 @@
 import {
   BoxGeometry,
+  DoubleSide,
+  ExtrudeGeometry,
+  Shape,
   CanvasTexture,
   Color,
   CylinderGeometry,
@@ -25,6 +28,8 @@ export interface FurnitureKit {
   material: Record<FurnitureKind, Material | Material[]>;
   /** Hanging-sign face for a text (cached per text). */
   signMaterial(label: string): Material;
+  /** Wall lettering for a text (cached per text). */
+  letteringMaterial(label: string): Material;
 }
 
 function bookSpines(): CanvasTexture {
@@ -497,6 +502,57 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   const atmFace = tracker.material(new MeshStandardMaterial({ map: atmFront, emissive: 0xffffff, emissiveMap: atmFront, emissiveIntensity: 0.25, roughness: 0.4 }));
   const atmBody = tracker.material(new MeshStandardMaterial({ color: 0xd5dade, roughness: 0.4, metalness: 0.3 }));
 
+  // 學生餐廳 from the street photos (2026-12-03): picnic tables in the hall, a gabled canopy over the
+  // south entrance, green awnings over the 學生餐廳 doorways, a red mat, lettering on the walls.
+  // Picnic table: 1 m long (sx), 1.5 m deep with both seats, top at 0.76.
+  const picnicParts: BufferGeometry[] = [unitBox(1, 0.05, 0.76, 0, 0.71, 0)];
+  for (const z of [-0.6, 0.6]) picnicParts.push(unitBox(1, 0.045, 0.28, 0, 0.42, z));
+  for (const x of [-0.4, 0.4]) {
+    picnicParts.push(unitBox(0.06, 0.06, 1.5, x, 0.36, 0));
+    for (const z of [-0.26, 0.26]) picnicParts.push(unitBox(0.06, 0.71, 0.06, x, 0, z));
+    for (const z of [-0.66, 0.66]) picnicParts.push(unitBox(0.06, 0.36, 0.06, x, 0, z));
+  }
+  const picnic = tracker.geometry(mergeGeometries(picnicParts.map((g) => g.toNonIndexed())) ?? unitBox(1, 0.76, 1.5));
+  // Gabled roof: span 1 (x), rise 1 (y) to a ridge along z, length 1.
+  const gable = (() => {
+    const tri = new Shape();
+    tri.moveTo(-0.5, 0);
+    tri.lineTo(0.5, 0);
+    tri.lineTo(0, 1);
+    tri.closePath();
+    return tracker.geometry(new ExtrudeGeometry(tri, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5));
+  })();
+  const roofWhite = tracker.material(new MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.7 }));
+  // Awning: hangs off a wall at z = 0 and slopes out to z = 1, dropping 1 (sy) on the way.
+  const awning = tracker.geometry(new BoxGeometry(1, 0.05, Math.SQRT2).rotateX(Math.PI / 4).translate(0, -0.5, 0.5));
+  const awningGreen = tracker.material(new MeshStandardMaterial({ color: 0x2f8a46, roughness: 0.6, side: DoubleSide }));
+  const matRed = tracker.material(new MeshStandardMaterial({ color: 0xa3332c, roughness: 1 }));
+  // Lettering: a plane 1 x 1 standing on y = 0, its face on −Z.
+  const lettering = tracker.geometry(new PlaneGeometry(1, 1).rotateY(Math.PI).translate(0, 0.5, 0));
+  const letterCache = new Map<string, Material>();
+  const letteringMaterial = (text: string): Material => {
+    let m = letterCache.get(text);
+    if (m) return m;
+    const tex = label(1024, 256, (g) => {
+      g.clearRect(0, 0, 1024, 256);
+      const [big = text, small] = text.split('|');
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.font = "600 150px system-ui, 'Helvetica Neue', sans-serif";
+      g.fillText(big, 514, small ? 104 : 132, 1000);
+      g.fillStyle = '#ffffff';
+      g.fillText(big, 510, small ? 100 : 128, 1000);
+      if (small) {
+        g.font = "700 56px 'PingFang TC', system-ui, sans-serif";
+        g.fillText(small, 510, 214, 1000);
+      }
+    });
+    m = tracker.material(new MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.15 }));
+    letterCache.set(text, m);
+    return m;
+  };
+
   const hangingSign = (text: string): CanvasTexture => label(512, 116, (g) => {
     const metal = g.createLinearGradient(0, 0, 0, 116);
     metal.addColorStop(0, '#eeede9');
@@ -561,7 +617,8 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
 
   return {
     signMaterial,
-    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit },
+    letteringMaterial,
+    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering },
     material: {
       shelf: [wood, wood, wood, wood, books, books], table: laminate, chair: fabric, plinth, stage: stageFloor, riser: tierFloor, screen, bed: [wood, linen, linen],
       whiteboard: [alu, boardFace], bunk: [wood, linen], loft: [wood, linen], student: clothes, teacher: clothes, head: [headSkin, faceInk], podium: [wood, crest], toilet: ceramic, sink: [counter, ceramic, chrome], mirror, partition: panel,
@@ -569,6 +626,7 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
       vending: [vendingBody, vendingBody, vendingTop, vendingTop, vendingBody, vendingFace], // front on −Z
       counter: honey, mic: chrome, woodbox: redwood, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
       atm: [atmBody, atmBody, atmBody, atmBody, atmBody, atmFace], // front on −Z
+      picnic: benchWood, gable: roofWhite, awning: awningGreen, mat: matRed, lettering: roofWhite,
     },
   };
 }
@@ -581,7 +639,7 @@ export function instanceFurniture(items: readonly FurnitureItem[], kit: Furnitur
   // Signs group by their text (one material each); everything else by kind.
   const byKind = new Map<string, FurnitureItem[]>();
   for (const it of items) {
-    const key = it.kind === 'sign' ? `sign:${it.label ?? ''}` : it.kind;
+    const key = it.kind === 'sign' || it.kind === 'lettering' ? `${it.kind}:${it.label ?? ''}` : it.kind;
     const list = byKind.get(key);
     if (list) list.push(it);
     else byKind.set(key, [it]);
@@ -590,7 +648,7 @@ export function instanceFurniture(items: readonly FurnitureItem[], kit: Furnitur
   const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0);
   for (const [key, list] of byKind) {
     const kind = list[0]!.kind;
-    const mesh = new InstancedMesh(kit.geometry[kind], kind === 'sign' ? kit.signMaterial(key.slice(5)) : kit.material[kind], list.length);
+    const mesh = new InstancedMesh(kit.geometry[kind], kind === 'sign' ? kit.signMaterial(key.slice(5)) : kind === 'lettering' ? kit.letteringMaterial(key.slice(10)) : kit.material[kind], list.length);
     list.forEach((it, i) => {
       q.setFromAxisAngle(up, it.ry);
       m.compose(p.set(it.x, it.y, it.z), q, s.set(it.sx, it.sy, it.sz));
