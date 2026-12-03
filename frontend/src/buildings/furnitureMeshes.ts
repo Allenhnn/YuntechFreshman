@@ -460,6 +460,43 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   const vendingTop = tracker.material(new MeshStandardMaterial({ color: 0x8f8f92, roughness: 0.6 }));
   const vendingFace = tracker.material(new MeshStandardMaterial({ map: vendingFront, emissive: 0xffffff, emissiveMap: vendingFront, emissiveIntensity: 0.35, roughness: 0.3 }));
 
+  // 學生餐廳 (使用者手繪 2026-12-03): wooden bench, potted-bed tree, bed soil, ATM.
+  // Bench: 1 m long (scaled by sx), 0.46 deep, seat at 0.45 with a backrest; slats and two leg frames.
+  const benchParts: BufferGeometry[] = [];
+  for (let i = 0; i < 4; i++) benchParts.push(unitBox(1, 0.035, 0.1, 0, 0.42, -0.17 + i * 0.115));
+  for (let i = 0; i < 2; i++) benchParts.push(unitBox(1, 0.09, 0.03, 0, 0.62 + i * 0.13, -0.215));
+  for (const x of [-0.42, 0.42]) {
+    benchParts.push(unitBox(0.05, 0.42, 0.05, x, 0, 0.16), unitBox(0.05, 0.86, 0.05, x, 0, -0.2));
+  }
+  const bench = tracker.geometry(mergeGeometries(benchParts.map((g) => g.toNonIndexed())) ?? unitBox(1, 0.45, 0.46));
+  const benchWood = tracker.material(new MeshStandardMaterial({ color: 0xb98652, roughness: 0.65 }));
+  // Tree: trunk and a two-ball crown, 1 m tall at unit scale (sy = height); groups: trunk, crown.
+  const tree = (() => {
+    const trunk = new CylinderGeometry(0.035, 0.05, 0.5, 8).translate(0, 0.25, 0).toNonIndexed();
+    const c1 = new SphereGeometry(0.26, 10, 8).translate(0, 0.62, 0).toNonIndexed();
+    const c2 = new SphereGeometry(0.19, 10, 8).translate(0.1, 0.82, 0.05).toNonIndexed();
+    const crown = mergeGeometries([c1, c2]);
+    return tracker.geometry(mergeGeometries([trunk, crown!], true) ?? trunk);
+  })();
+  const bark = tracker.material(new MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 }));
+  const leaves = tracker.material(new MeshStandardMaterial({ color: 0x4f8f3e, roughness: 0.85, flatShading: true }));
+  const soil = tracker.material(new MeshStandardMaterial({ color: 0x5a4330, roughness: 1 }));
+  const atmFront = label(256, 512, (g) => {
+    g.fillStyle = '#e9edf0'; g.fillRect(0, 0, 256, 512);
+    g.fillStyle = '#1f5fa8'; g.fillRect(0, 0, 256, 92);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = "900 54px system-ui, sans-serif"; g.fillText('ATM', 128, 38);
+    g.font = "bold 22px 'PingFang TC', system-ui, sans-serif"; g.fillText('自動櫃員機', 128, 74);
+    g.fillStyle = '#20262c'; g.fillRect(48, 122, 160, 120); // screen
+    g.fillStyle = '#5fb3ff'; g.fillRect(56, 130, 144, 104);
+    g.fillStyle = '#ffffff'; g.font = "bold 20px 'PingFang TC', system-ui, sans-serif"; g.fillText('歡迎使用', 128, 182);
+    g.fillStyle = '#9aa3aa';
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) g.fillRect(76 + c * 38, 270 + r * 30, 28, 22); // keypad
+    g.fillStyle = '#2a2f34'; g.fillRect(70, 410, 116, 16); g.fillRect(90, 446, 76, 10); // card and cash slots
+  });
+  const atmFace = tracker.material(new MeshStandardMaterial({ map: atmFront, emissive: 0xffffff, emissiveMap: atmFront, emissiveIntensity: 0.25, roughness: 0.4 }));
+  const atmBody = tracker.material(new MeshStandardMaterial({ color: 0xd5dade, roughness: 0.4, metalness: 0.3 }));
+
   const hangingSign = (text: string): CanvasTexture => label(512, 116, (g) => {
     const metal = g.createLinearGradient(0, 0, 0, 116);
     metal.addColorStop(0, '#eeede9');
@@ -524,13 +561,14 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
 
   return {
     signMaterial,
-    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit },
+    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit },
     material: {
       shelf: [wood, wood, wood, wood, books, books], table: laminate, chair: fabric, plinth, stage: stageFloor, riser: tierFloor, screen, bed: [wood, linen, linen],
       whiteboard: [alu, boardFace], bunk: [wood, linen], loft: [wood, linen], student: clothes, teacher: clothes, head: [headSkin, faceInk], podium: [wood, crest], toilet: ceramic, sink: [counter, ceramic, chrome], mirror, partition: panel,
       hydrant: [red, red, red, red, red, cabinetFront], bins: [binColor(0x6e7275), binColor(0x2c6fd6), binColor(0x2f8f4a)], sign: panel, bracket: mountBlack,
       vending: [vendingBody, vendingBody, vendingTop, vendingTop, vendingBody, vendingFace], // front on −Z
-      counter: honey, mic: chrome, woodbox: redwood, stonebox: granite,
+      counter: honey, mic: chrome, woodbox: redwood, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
+      atm: [atmBody, atmBody, atmBody, atmBody, atmBody, atmFace], // front on −Z
     },
   };
 }

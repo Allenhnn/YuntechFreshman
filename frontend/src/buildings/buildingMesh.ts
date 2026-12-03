@@ -594,6 +594,11 @@ export function buildBuildingMeshes(src: BuildingSource): BuildingMeshes {
     // Stalls and the queue in front of them.
     for (const st of lvl.plan.stalls ?? []) keepOut.push({ x: st.at[0] + st.facing[0] * 1.5, y: st.at[1] + st.facing[1] * 1.5, r: st.width / 2 + 2 });
     for (const o of lvl.plan.openings) keepOut.push({ x: (o.a[0] + o.b[0]) / 2, y: (o.a[1] + o.b[1]) / 2, r: 1.3 });
+    // Hand-placed fittings people walk up to (an ATM, a closed stair's sign, benches, a planted bed) keep generated tables away.
+    for (const it of lvl.plan.extras?.items ?? []) {
+      if (it.kind === 'atm' || it.kind === 'bench' || it.kind === 'soil') keepOut.push({ x: it.x, y: it.z, r: Math.max(it.sx, it.sz) / 2 + 1.4 });
+      else if (it.kind === 'sign') keepOut.push({ x: it.x, y: it.z, r: 2.4 }); // e.g. the closed stair's 禁止上樓
+    }
     for (const st of src.stairs ?? []) {
       if (st.low !== lvl.base && st.high !== lvl.base) continue;
       const [x0, y0, x1, y1] = st.rect;
