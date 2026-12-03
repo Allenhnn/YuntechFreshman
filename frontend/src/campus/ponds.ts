@@ -113,7 +113,36 @@ export function activityLakeBank(src: BuildingSource) {
     return ring[1]!;
   };
   const weight=(x:number)=>Math.max(0,Math.min(1,(x-start)/7,(end-x)/7));
-  const shoreY=(x:number,z:number)=>floorY*weight(x)*Math.max(0,1-Math.max(0,z-northZ(x)-1.5)/4);
+  // Project the centre of the straight stair onto the near bank.
+  const [headX,headZ]=xf.toWorld(2.6,0);
+  const [axisX,axisZ]=xf.toWorld(2.6,-1);
+  const yaw=Math.atan2(axisX-headX,axisZ-headZ);
+  const bridgeX=headX+(northZ(headX)-headZ)*Math.tan(yaw);
+  const bridgeZ=northZ(bridgeX)-.65, deckY=floorY+4*.16;
+  const southZ=(x:number)=>{
+    for(let i=2;i<ring.length;i+=2){
+      const a=ring[i-2]!,b=ring[i]!;
+      if(a>b && b<=x && x<=a)return ring[i-1]!+(ring[i+1]!-ring[i-1]!)*(x-a)/(b-a);
+    }
+    throw Error('Bridge landing outside the southern shoreline');
+  };
+  const landingX=bridgeX+(southZ(bridgeX)-bridgeZ)*Math.tan(yaw);
+  const landingEnd=Math.max(southZ(landingX-2.4),southZ(landingX+2.4))+1.3;
+  const bridgeLength=(landingEnd-bridgeZ)/Math.cos(yaw);
+  const farY=(x:number,z:number)=>deckY*Math.max(0,Math.min(1,(9-Math.abs(x-landingX))/5))*
+    Math.max(0,Math.min(1,(Math.max(landingEnd+2,southZ(x)+1)+8-z)/8));
+  const farRing:Ring=[],farPos:number[]=[],farIdx:number[]=[];
+  const cutsX=[...new Set([landingX-9,landingX-4,landingX+4,landingX+9,
+    ...ring.filter((v,i)=>i%2===0 && v>landingX-9 && v<landingX+9)])].sort((a,b)=>a-b);
+  for(const x of cutsX){
+    const front=southZ(x),flatEnd=Math.max(landingEnd+2,front+1),i=farPos.length/3;
+    farRing.push(x,front);
+    for(const z of [front,flatEnd,flatEnd+8])farPos.push(x,farY(x,z),z);
+    if(i)for(let j=0;j<2;j++)farIdx.push(i-3+j,i-2+j,i+j,i+j,i-2+j,i+j+1);
+  }
+  for(const x of [...cutsX].reverse())farRing.push(x,Math.max(landingEnd+2,southZ(x)+1)+8);
+  const shoreY=(x:number,z:number)=>Math.abs(x-landingX)<9 && z>=southZ(x)-2
+    ? farY(x,z) : floorY*weight(x)*Math.max(0,1-Math.max(0,z-northZ(x)-1.5)/4);
   const cuts=[start,left[0],right[0],end];
   let first=0,last=0;
   for(let i=0;i<ring.length;i+=2){
@@ -146,7 +175,7 @@ export function activityLakeBank(src: BuildingSource) {
   const shore=cuts.filter(x=>x>=left[0] && x<=right[0]).map(x=>[x,northZ(x)] as const);
   const pavingEdge=shore.map(([x,z])=>xf.toPlan(x,z-1.45));
   const [stageX,stageZ]=xf.toWorld(17.5,-21.8);
-  return {shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)};
+  return {bridgeX,bridgeZ,yaw,bridgeLength,deckY,farRing,farPos,farIdx,shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)||inRing(x,z,farRing)};
 }
 type LakeBank=ReturnType<typeof activityLakeBank>;
 export function waterLevel(pond:Pond|null,bank:LakeBank):number {
@@ -203,6 +232,12 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   const grass=new Mesh(tracker.geometry(grassGeo),tracker.material(new MeshStandardMaterial({color:0x84a860,roughness:1,side:DoubleSide})));
   grass.receiveShadow=true;scene.add(grass);meshes.push(grass);
   colliders.push(physics.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(bank.pos),new Uint32Array(bank.indices))));
+  const landing=new BufferGeometry();
+  landing.setAttribute('position',new BufferAttribute(new Float32Array(bank.farPos),3));
+  landing.setIndex(bank.farIdx);landing.computeVertexNormals();
+  const lawn=new Mesh(tracker.geometry(landing),grass.material);
+  lawn.receiveShadow=true;scene.add(lawn);meshes.push(lawn);
+  colliders.push(physics.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(bank.farPos),new Uint32Array(bank.farIdx))));
   // Follow each surveyed shoreline segment, leaving the stage approach open.
   const fenceParts:Matrix4[]=[], blades:number[]=[], bladeColors:number[]=[];
   const green=tracker.material(new MeshStandardMaterial({color:0x345d54,roughness:.76}));
@@ -223,7 +258,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   }
   for(let i=1;i<bank.shore.length;i++){
     const [ax,az]=bank.shore[i-1]!,[bx,bz]=bank.shore[i]!;
-    for(const [lo,hi] of [[ax,Math.min(bx,bank.stageX-3.65)],[Math.max(ax,bank.stageX+3.65),bx]]){
+    for(const [lo,hi] of [[ax,Math.min(bx,bank.stageX-3.65)],[Math.max(ax,bank.stageX+3.65),Math.min(bx,bank.bridgeX-3.9)],[Math.max(ax,bank.bridgeX+3.9),bx]]){
       if(hi<=lo)continue;
       const zAt=(x:number)=>az+(bz-az)*(x-ax)/(bx-ax)-.65;
       const length=railSpan(lo,zAt(lo),hi,zAt(hi));
@@ -263,12 +298,60 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
     stones.push(place(x,y+h/2,z,.16,h,.16));
     colliders.push(physics.createCollider(RAPIER.ColliderDesc.cylinder(h/2,.16).setTranslation(x,y+h/2,z)));
   }
+  // Bridge geometry is in metres along the stair axis; local z=0 is the shore rail.
+  const finish=new Map<number,Matrix4[]>();
+  const rot=new Quaternion().setFromAxisAngle(up,bank.yaw);
+  const toWorld=(x:number,y:number,z:number)=>new Vector3(x,y,z).applyQuaternion(rot)
+    .add(new Vector3(bank.bridgeX,0,bank.bridgeZ));
+  const piece=(x:number,z:number,w:number,d:number,base:number,h:number,color:number,solid=true)=>{
+    const mid=toWorld(x,base+h/2,z);
+    if(!finish.has(color))finish.set(color,[]);
+    finish.get(color)!.push(new Matrix4().compose(mid,rot,new Vector3(w,h,d)));
+    if(solid)colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2)
+      .setTranslation(mid.x,mid.y,mid.z).setRotation(rot)));
+  };
+  const length=bank.bridgeLength,dy=bank.deckY,ground=bank.floorY;
+  for(let i=0;i<4;i++)piece(0,-1.4+(i+.5)*.35,3.3,.35,ground,.16*(i+1),0xc9baa3,false);
+  // Continuous foot surface under the four nosings for the character capsule.
+  const stairRun=1.4, lift=dy-ground, pitch=-Math.atan2(lift,stairRun);
+  const rampRot=rot.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1,0,0),pitch));
+  const rampMid=toWorld(0,ground+lift/2,-stairRun/2).add(new Vector3(0,-.05,0).applyQuaternion(rampRot));
+  colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(1.65,.05,Math.hypot(stairRun,lift)/2)
+    .setTranslation(rampMid.x,rampMid.y,rampMid.z).setRotation(rampRot)));
+  piece(0,length/2,3.3,length,dy-.32,.32,0xbab3a3);
+  // Square pale tiles on the level deck.
+  for(let j=1;j<10;j++)piece(-1.65+j*.33,length/2,.012,length,dy,.004,0x9c9486,false);
+  for(let z=.33;z<length;z+=.33)piece(0,z,3.3,.012,dy,.004,0x9c9486,false);
+  for(const side of [-1,1]){
+    const x=side*1.62;
+    for(const h of [.30,.59,.94])piece(x,length/2,.055,length,dy+h,.055,0x855d47,false);
+    const bays=Math.ceil(length/1.6);
+    for(let i=0;i<=bays;i++)piece(x,i*length/bays,.07,.07,dy,.99,0x79553f,false);
+    const mid=toWorld(x,dy+.48,length/2);
+    colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(.045,.48,length/2)
+      .setTranslation(mid.x,mid.y,mid.z).setRotation(rot)));
+    const bedX=side*2.76;
+    for(const edge of [-1,1])piece(bedX+edge*1.02,-1.18,.18,2.9,ground,.65,0xa69f91);
+    for(const z of [-2.54,.18])piece(bedX,z,1.86,.18,ground,.65,0xa69f91);
+    piece(bedX,-1.18,1.86,2.54,ground,.55,0x705e4b);
+    // The L-shaped side walls continue along the waterfront behind the planters.
+    piece(side*5.15,.18,2.9,.20,ground,.64,0xa69f91);
+  }
   // Tall, tapering crowns made of irregular overlapping sprays along both bankside runs.
   for(const side of [-1,1]){
     for(let distance=7.9;;distance+=8.5+rng()*2.8){
       const x=sx+side*distance;
       if(x<bank.shore[0]![0]+1||x>bank.shore[bank.shore.length-1]![0]-1)break;
-      const z=bank.northZ(x)-1.16,y=bank.floorY,h=6.7+rng()*1.5;
+      if(Math.abs(x-bank.bridgeX)<5)continue;
+      addTree(x,bank.northZ(x)-1.16,bank.floorY);
+    }
+  }
+  for(const side of [-1,1]){
+    const p=toWorld(side*2.76,ground+.55,-1.18);
+    addTree(p.x,p.z,p.y);
+  }
+  function addTree(x:number,z:number,y:number){
+      const h=6.7+rng()*1.5;
       trunks.push(place(x,y+h*.38,z,.19,h*.76,.19));
       colliders.push(physics.createCollider(RAPIER.ColliderDesc.cylinder(h*.38,.19).setTranslation(x,y+h*.38,z)));
       for(let level=0;level<5;level++){
@@ -280,7 +363,6 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
         }
       }
       tips.push(place(x,y+h*.93,z,.52,h*.20,.52));
-    }
   }
   const batch=(geometry:BufferGeometry,items:Matrix4[],color:number,vary=false)=>{
     const mesh=new InstancedMesh(tracker.geometry(geometry),tracker.material(new MeshStandardMaterial({color,roughness:.96})),items.length);
@@ -290,6 +372,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
     });
     mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);
   };
+  for(const [color,items] of finish)batch(new BoxGeometry(),items,color);
   batch(new CylinderGeometry(.90,1,1,10),stones,0x9e998d,true);
   batch(new CylinderGeometry(.63,1,1,9),trunks,0x645447);
   batch(new IcosahedronGeometry(1,1),crowns,0x486c45,true);
@@ -363,6 +446,11 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const len = Math.hypot(dx, dz);
       for (let t = 0; t < len && kn < 2000; t += 0.55) {
         const k = 0.8 + rnd() * 0.5;
+        // Clear the original shoreline stones at both bridge thresholds.
+        const px=ax+dx*t/len-bank.bridgeX,pz=az+dz*t/len-bank.bridgeZ;
+        const across=px*Math.cos(bank.yaw)-pz*Math.sin(bank.yaw);
+        const along=px*Math.sin(bank.yaw)+pz*Math.cos(bank.yaw);
+        if(pond===PONDS[0] && Math.abs(across)<1.95 && along>-2 && along<bank.bridgeLength+1)continue;
         kerb.setMatrixAt(kn++, m4.compose(new Vector3(ax + (dx * t) / len, shore(ax+dx*t/len,az+dz*t/len), az + (dz * t) / len), q.setFromAxisAngle(up, rnd() * 6), s.set(k, 0.8 + rnd() * 0.6, k)));
       }
     }
