@@ -73,6 +73,8 @@ import { courtPit, createMgmtCourtyard } from './buildings/mgmtCourtyard';
 import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
+import { createDormCPlants, dormCPlantsClearings } from './campus/dormCPlants';
+import { createDormCJunction, dormCJunctionClearings } from './campus/dormCJunction';
 import { constructionSite, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, WATER_Y, createPonds, pondAt } from './campus/ponds';
@@ -271,7 +273,7 @@ async function boot(): Promise<void> {
   remapSplitTraced(traced, campus);
   const bikeStations = placeBikeStations(campus);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree] : []), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...constructionTreeFree(campus), ...dormGTreeFree(), ...PONDS.map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree] : []), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...constructionTreeFree(campus), ...dormGTreeFree(), ...PONDS.map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -369,6 +371,8 @@ async function boot(): Promise<void> {
   const dormCourtyard = createDormCourtyard(scene, physics, sceneResources);
   const dormYard = createDormYard(scene, physics, campus, sceneResources);
   const dormPaving = createDormPaving(scene, campus, sceneResources); // 宿舍區步道換成宿服中心前的鋪面
+  const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
+  const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
   const constructionArea = constructionSite(campus);
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
@@ -1183,6 +1187,22 @@ async function boot(): Promise<void> {
           }
           return;
         }
+        if (target?.id.startsWith('dormYard:card:')) {
+          // 學生宿舍C 大門讀卡機（使用者 2026-12-03：刷學生證才能進，要是自己的）：刷的是快捷欄選著的那張卡。
+          const st = gameStore.getState(), held = st.inventory[st.hotbarIndex]?.id;
+          if (held === 'studentCard') {
+            dormYard.unlock(Number(target.id.split(':')[2]));
+            actions.toast('嗶！學生證感應成功');
+            audio.play('click');
+          } else if (held === 'lostCard') {
+            actions.toast('🚫 嗶嗶——這不是你的學生證，刷不開');
+            audio.play('close');
+          } else {
+            actions.toast(actions.hasItem('studentCard') ? '🪪 先在快捷欄選你的學生證，再按 E 刷卡' : '🚫 需要你的學生證才能進宿舍');
+            audio.play('close');
+          }
+          return;
+        }
         if (target?.id === 'dormC-wardrobe') {
           story.openWardrobe();
           return;
@@ -1354,7 +1374,7 @@ async function boot(): Promise<void> {
   const nearestInteractable = (): Interactable | null => {
     let best: Interactable | null = null;
     let bestD = Infinity;
-    for (const it of [...buildings().flatMap((b) => b.interactables), ...toolProps.interactables]) {
+    for (const it of [...buildings().flatMap((b) => b.interactables), ...toolProps.interactables, ...dormYard.interactables]) {
       const d = Math.hypot(Transform.x[eid]! - it.x, Transform.z[eid]! - it.z);
       if (d < it.radius && d < bestD && Math.abs(Transform.y[eid]! - it.y) < 1.5) {
         best = it;
@@ -1843,6 +1863,8 @@ async function boot(): Promise<void> {
     dormCourtyard.dispose();
     dormYard.dispose();
     dormPaving.dispose();
+    dormCPlants.dispose();
+    dormCJunction.dispose();
     constructionFence.dispose();
     hilife?.dispose();
     ponds.dispose();

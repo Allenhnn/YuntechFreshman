@@ -218,7 +218,7 @@ export class RoadMarker {
           quad(s, s + 0.3, 0, road.width - 0.8, WHITE);
         }
       }
-      for (const z of m.zebras) {
+      for (const z of road.plain ? [] : m.zebras) { // plain：連斑馬線都沒有
         if (z < s0 || z >= s1) continue;
         for (let o = -road.width / 2 + 0.6; o <= road.width / 2 - 0.6 + 1e-6; o += 0.8) quad(z - ZEBRA_LEN / 2, z + ZEBRA_LEN / 2, o, 0.4, WHITE);
       }

@@ -239,13 +239,15 @@ const YELLOW_KERB: readonly [number, number][] = [
   [144.0, 332.2], // 142
   [13.46, 210.25], // 78
 ];
-const PAVED: readonly [number, number][] = [[22.8, 258.0], [144.0, 332.2], [245.51, 315.51]];
+// 79 北段（橋那條路接到 C 東側路口）使用者 2026-12-03 街景：是柏油路，跟橋上的路接成一條，不再是鋪面車道。
+const PAVED: readonly [number, number][] = [[144.0, 332.2], [245.51, 315.51]];
 // 32 原本是紅磚路；使用者 2026-12-02 改成宿服中心前的鋪面（dormPaving.ts），不再鋪紅磚。
 const RED_BRICK: readonly [number, number][] = [];
 /** Roads given kerb sidewalks, and on which side (0 both, ±1 one side: +1 left of the polyline). */
 const KERB_SIDEWALK: readonly [number, number, 0 | 1 | -1][] = [[26.5, 281.1, 0], [13.46, 210.25, -1]];
 const NO_KERB: readonly [number, number][] = [[-432.98, -203.75], [-361.62, -207.47], [-373.42, -217.32], [-383.68, -106.24]];
-const PLAIN: readonly [number, number][] = [[-333.34, -80.81]];
+// 78、79（橋那條路到 C 東側路口）：使用者 2026-12-03 衛星圖，柏油上沒有任何標線。
+const PLAIN: readonly [number, number][] = [[-333.34, -80.81], [13.46, 210.25], [22.84, 258.03]];
 const SIDEWALK_WIDTH = 2.2;
 
 const matches = (r: { points: number[] }, list: readonly (readonly number[])[]): boolean =>
@@ -348,6 +350,16 @@ function hideUnderPlaza(campus: CampusData): void {
 }
 
 export function streetscapeFixes(campus: CampusData): void {
+  // G 棟往東那條步道原本斜穿進 C 東側路口的柏油中間（還在路面上種了一排車阻）；使用者 2026-12-03 路口重做後
+  // 改成接到路口西側弧形人行道（dormCJunction.ts）的尾端。
+  for (const r of campus.roads) {
+    const p = r.points, n = p.length / 2;
+    if (r.kind !== 'walkway' || n < 2) continue;
+    if (Math.hypot(p[n * 2 - 2]! - 26.52, p[n * 2 - 1]! - 281.11) < 0.1 && Math.hypot(p[n * 2 - 4]! - 10.28, p[n * 2 - 3]! - 275.69) < 0.1) {
+      p[n * 2 - 2] = 12.85;
+      p[n * 2 - 1] = 277.93;
+    }
+  }
   const added: CampusData['roads'] = [];
   const f = mgmtFrontage();
   for (const r of campus.roads) {

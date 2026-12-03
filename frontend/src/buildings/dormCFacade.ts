@@ -994,10 +994,13 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
       b.put(bushGeo.clone().translate(px, py, pz), leaf);
     }
     // Paving in front, and the red brick band along the middle (the arrow in the photo).
-    const pave = new PlaneGeometry(L + 3, 6).rotateX(-Math.PI / 2).translate(L / 2 - 1, 0.03, reach + 3);
-    pave.getAttribute('uv').array.forEach((_, i, arr) => { (arr as Float32Array)[i] *= i % 2 === 0 ? (L + 3) / 2 : 3; });
-    b.put(pave, paving);
-    b.put(new PlaneGeometry(0.5, 6).rotateX(-Math.PI / 2).translate((C0 + C1) / 2, 0.035, reach + 3), brickBand);
+    // 使用者 2026-12-03：C3 門前改鋪宿服鋪面（dormPaving.ts C_COURT），這塊灰色地坪和紅磚帶只留給 D。
+    if (site !== 'C') {
+      const pave = new PlaneGeometry(L + 3, 6).rotateX(-Math.PI / 2).translate(L / 2 - 1, 0.03, reach + 3);
+      pave.getAttribute('uv').array.forEach((_, i, arr) => { (arr as Float32Array)[i] *= i % 2 === 0 ? (L + 3) / 2 : 3; });
+      b.put(pave, paving);
+      b.put(new PlaneGeometry(0.5, 6).rotateX(-Math.PI / 2).translate((C0 + C1) / 2, 0.035, reach + 3), brickBand);
+    }
     b.done();
   }
 
