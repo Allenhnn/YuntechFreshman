@@ -1,3 +1,5 @@
+import { drainTouchLook } from './touch';
+
 /** Logical actions as bit flags so the whole input state is a single Uint32 and bindings are remappable. */
 export const Action = {
   Forward: 1 << 0,
@@ -98,6 +100,8 @@ export function createInput(target: HTMLElement, bindings: Readonly<Record<strin
       out.dy = mouseDY;
       mouseDX = 0;
       mouseDY = 0;
+      if (enabled) drainTouchLook(out); // phones / tablets: drag on the screen to look
+      else drainTouchLook({ dx: 0, dy: 0 });
     },
     setEnabled(value) {
       enabled = value;

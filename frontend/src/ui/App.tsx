@@ -15,6 +15,8 @@ import { ElevatorModal, Fade, InteractPrompt, ShopModal } from './elevator';
 import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
 import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
+import { TouchControls } from './touchControls';
+import { IS_TOUCH } from '../input/touch';
 import './ui.css';
 
 function App(): ReactNode {
@@ -34,9 +36,10 @@ function App(): ReactNode {
       {phase === 'playing' && modal === 'elevator' && <ElevatorModal />}
       {phase === 'playing' && modal === 'shop' && <ShopModal />}
       {phase === 'playing' && modal === 'chat' && <ChatBox />}
-      {hud && modal !== 'camera' && <QuestTracker />}
+      {hud && modal !== 'camera' && !(IS_TOUCH && modal !== 'none') && <QuestTracker />}{/* touch: windows get the whole small screen */}
       {phase === 'playing' && modal === 'story' && <StoryModal />}
       {phase === 'playing' && modal === 'quests' && <QuestLog />}
+      {phase === 'playing' && IS_TOUCH && <TouchControls />}
       {phase === 'playing' && <AchievementPopup />}
       {phase === 'playing' && <Celebration />}
       {phase === 'playing' && <BigCountdown />}

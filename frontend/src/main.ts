@@ -12,6 +12,7 @@ import { createPointerLock } from './input/pointerLock';
 import { createSession, type GameApi } from './game/session';
 import { installHotkeys } from './game/hotkeys';
 import { dispatch, drainCommands, type GameCommand } from './state/commands';
+import { IS_TOUCH, deviceClass } from './input/touch';
 import { bindStreetView, updateStreetView } from './tools/streetViewSync';
 import { installSurvey } from './tools/svSurvey';
 import { START_MINUTES, actions, gameStore, type GameState } from './state/store';
@@ -193,6 +194,16 @@ function useItem(slot: number, api: GameApi): void {
   if (FOOD.has(stack.id)) actions.consumeItem(slot);
   actions.toast(ITEM_MESSAGES[stack.id]);
 }
+
+/** <html> classes for the phone / tablet layout (ui.css `.is-touch`, `.is-phone`, `.is-tablet`). */
+function applyDeviceClasses(): void {
+  const el = document.documentElement, c = deviceClass();
+  el.classList.toggle('is-touch', IS_TOUCH);
+  el.classList.toggle('is-phone', c === 'phone');
+  el.classList.toggle('is-tablet', c === 'tablet');
+}
+applyDeviceClasses();
+window.addEventListener('resize', applyDeviceClasses);
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game');
@@ -1411,7 +1422,7 @@ async function boot(): Promise<void> {
     dispatch({ type: 'useItem', slot: st.hotbarIndex });
   };
   const onCanvasDown = (e: MouseEvent): void => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || IS_TOUCH) return; // touch: the on-screen 使用 button uses items
     if (lock.isLocked()) useHeld();
     else if (gameStore.getState().lookMode === 'drag') clickStart = { x: e.clientX, y: e.clientY, t: performance.now() };
   };

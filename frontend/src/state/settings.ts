@@ -14,9 +14,12 @@ export interface Settings {
   showDebug: boolean;
 }
 
+import { IS_TOUCH } from '../input/touch';
+
+/** Phones and tablets start lighter: lower render scale, low shadows (until the player changes them). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  renderScale: 1,
-  shadows: 'high',
+  renderScale: IS_TOUCH ? 0.75 : 1,
+  shadows: IS_TOUCH ? 'low' : 'high',
   masterVolume: 0.8,
   sfxVolume: 0.8,
   mouseSensitivity: 1,

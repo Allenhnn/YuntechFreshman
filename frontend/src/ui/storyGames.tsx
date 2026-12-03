@@ -3,6 +3,7 @@ import { EXAM, EXAM_POINTS, PROFESSOR, ROOMMATE, ROOMMATE2, LUNCH_EACH } from '.
 import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
+import { IS_TOUCH, tapKey } from '../input/touch';
 
 /**
  * Story mini-games shown in the story modal:
@@ -609,7 +610,15 @@ export function Dance(): ReactNode {
         <i className="cursor" style={{ left: `${cursor * 100}%` }} />
       </div>
       <div className={`dance-judge ${judge?.cls ?? ''}`} key={`${round}-${judge?.text ?? ''}`}>{judge?.text ?? ''}</div>
-      <small className="awake-hint">方向鍵照著按（按錯會重來），再在游標碰到黃色標記時按 Space。</small>
+      <small className="awake-hint">{IS_TOUCH ? '照著點方向鍵（點錯會重來），再在游標碰到黃色標記時點「踏！」。' : '方向鍵照著按（按錯會重來），再在游標碰到黃色標記時按 Space。'}</small>
+      {IS_TOUCH && (
+        <div className="dance-pad">
+          {(['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'] as const).map((code) => (
+            <button key={code} type="button" className="btn" onPointerDown={() => tapKey(code)}>{({ ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', ArrowRight: '→' } as const)[code]}</button>
+          ))}
+          <button type="button" className="btn primary step" onPointerDown={() => tapKey('Space')}>踏！</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { HOTBAR_SIZE, ITEMS, starterInventory, type ItemId, type ItemStack } from './items';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { IS_TOUCH } from '../input/touch';
 import type { CampusData } from '../campus/campusTypes';
 import type { BikeStation } from '../bikes/bikeStations';
 import { clearProgress, loadProgress, notifySaveChanged, type SaveData } from './saveGame';
@@ -214,7 +215,7 @@ export const gameStore = createStore<GameState>()(() => ({
   menuPanel: 'root',
   modal: 'none',
   mapMode: 'mini',
-  lookMode: 'pointerLock',
+  lookMode: IS_TOUCH ? 'drag' : 'pointerLock', // touch devices never ask for pointer lock
   needsRelock: false,
   menuHint: '',
   coins: 0,
