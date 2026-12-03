@@ -164,6 +164,24 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-03（前端：C3 黑幕擋鏡頭）— 分支 `dorm-area`
+- 需求：從戶廳出來時鏡頭會卡進黑幕裡（在大廳裡面看到黑幕背面），要擋在外面。
+- 原因：黑幕原本沒有碰撞，鏡頭彈簧臂的射線直接穿過去。`dormCFacade.ts` 開著的門那段黑幕加 `b.solid`（厚 0.1 m），鏡頭被擋在門外。
+- 因為人也走不進去了，`main.ts` `inLobbyCurtain` 改成碰到黑幕就傳送：`depth < -curtain + 0.35（膠囊半徑）+ 0.15`。離開宿舍落點仍在門外 2.2 m，不會誤觸。
+
+### 2026-12-03（前端：C3 門上的紙拿掉）— 分支 `dorm-area`
+- 需求：C3 關著的雙開門上那兩張白紙移除。`dormCFacade.ts` 的 `notice` 兩片只在 `site !== 'C'`（D）時放。
+
+### 2026-12-03（前端：C3 門口閃爍、黑幕整面擋住大廳）— 分支 `dorm-area`
+- 需求：C3 門口跟階梯銜接處材質一直交叉閃爍；不要看到大廳，用黑幕整個擋起來且要自然。
+- 閃爍原因：大廳地板（頂 0.56）從室內一路鋪到玻璃線 z=0.6，跟門前平台最上一階（頂也是 0.56，從牆線 z=0.02 開始）重疊。`lobbyRoom` 地板改成只到 z=0.02，之後由平台接手。
+- 黑幕：原本只掛在開著的雙開門裡（皺褶黑布＋橫桿），改成玻璃門線往內 0.15 m（`CURTAIN_INSET`）一整片不受光黑面（`MeshBasicMaterial` 0x050506），從兩側壁柱、地板到門楣，固定玻璃、關著的門、上方氣窗後面全是黑的，看不到大廳。觸發範圍改成 `depth < -(curtain - 0.1)`（往門裡走 5 cm 就傳送）。
+
+### 2026-12-03（前端：C3 大門黑幕傳送）— 分支 `dorm-area`
+- 需求：C3 大門用一片黑幕擋著，人物走進黑幕直接傳送到 2 樓戶廳，取代原本「按 E 進入宿舍」。
+- `dormCFacade.ts`：C 區（`site === 'C'`）開著的雙開門內 0.3 m（`CURTAIN_INSET`）掛一片黑布（12 片交錯皺褶＋上方橫桿，無碰撞）；`dormCLobbyDoor` 多回傳 `halfWidth`、`curtain`。注意這個函式裡 `D` 是立面深度數字，不是 D 棟旗標，要用 `site` 判斷。
+- `main.ts`：拿掉 `dormC-unit:enter` / `enter:lobby` 兩個 E 互動；新增 `dormUnitTravel(entering)`（淡出→傳送→快照相機→存檔點→提示）與 `inLobbyCurtain`，每幀檢查玩家走進黑幕範圍就傳送到 `unit.arrive`；「按 E 離開宿舍」仍在，回到大門外 2.2 m（在觸發範圍外）。
+
 ### 2026-12-02（後端：Dockerfile）— 分支 `feat/dorm-ef-construction`
 - 需求：寫後端的 Dockerfile。
 - 新增 `backend/Dockerfile`：兩段式，build 用 `ghcr.io/astral-sh/uv:0.11.19` 照 `uv.lock` `uv sync --frozen --no-dev`，runtime `python:3.11-slim-bookworm` 只帶 `.venv` 和 `app/`；非 root（uid 10001）、TZ Asia/Taipei、`/health` HEALTHCHECK；`uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY:-1} --proxy-headers`（不吃 .env 的 APP_HOST）。
