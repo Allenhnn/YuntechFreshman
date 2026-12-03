@@ -1,5 +1,6 @@
 import {
   DoubleSide,
+  IcosahedronGeometry,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -144,8 +145,8 @@ export function activityLakeBank(src: BuildingSource) {
   const hole=[...ring.slice(0,first),start,northZ(start),...left,...xf.toWorld(c,d),...xf.toWorld(a,d),...right,end,northZ(end),...ring.slice(last)];
   const shore=cuts.filter(x=>x>=left[0] && x<=right[0]).map(x=>[x,northZ(x)] as const);
   const pavingEdge=shore.map(([x,z])=>xf.toPlan(x,z-1.45));
-  const [stageX]=xf.toWorld(17.5,-21.8);
-  return {shore,pavingEdge,stageX,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)};
+  const [stageX,stageZ]=xf.toWorld(17.5,-21.8);
+  return {shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)};
 }
 type LakeBank=ReturnType<typeof activityLakeBank>;
 export function waterLevel(pond:Pond|null,bank:LakeBank):number {
@@ -206,24 +207,26 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   const fenceParts:Matrix4[]=[], blades:number[]=[], bladeColors:number[]=[];
   const green=tracker.material(new MeshStandardMaterial({color:0x345d54,roughness:.76}));
   const rng=mulberry32(930);
+  function railSpan(ax:number,az:number,bx:number,bz:number,lift=0){
+    const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+    const rotation=new Quaternion().setFromAxisAngle(up,-Math.atan2(dz,dx));
+    const base=bank.floorY+lift;
+    const part=(t:number,h:number,w:number,height:number,d:number)=>
+      fenceParts.push(new Matrix4().compose(new Vector3(ax+dx*t,base+h,az+dz*t),rotation,new Vector3(w,height,d)));
+    for(const h of [.12,.98])part(.5,h,length,.065,.075);
+    const bays=Math.ceil(length/2), rods=Math.max(1,Math.round(length/.23));
+    for(let j=0;j<=bays;j++)part(j/bays,.50,.075,1.04,.075);
+    for(let j=1;j<rods;j++)part(j/rods,.50,.032,.94,.032);
+    colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(length/2,.50,.042)
+      .setTranslation(ax+dx/2,base+.50,az+dz/2).setRotation(rotation)));
+    return length;
+  }
   for(let i=1;i<bank.shore.length;i++){
     const [ax,az]=bank.shore[i-1]!,[bx,bz]=bank.shore[i]!;
     for(const [lo,hi] of [[ax,Math.min(bx,bank.stageX-3.65)],[Math.max(ax,bank.stageX+3.65),bx]]){
       if(hi<=lo)continue;
       const zAt=(x:number)=>az+(bz-az)*(x-ax)/(bx-ax)-.65;
-      const length=Math.hypot(hi-lo,zAt(hi)-zAt(lo));
-      const angle=-Math.atan2(zAt(hi)-zAt(lo),hi-lo);
-      const rotation=new Quaternion().setFromAxisAngle(up,angle);
-      const part=(x:number,h:number,w:number,height:number,d:number)=>
-        fenceParts.push(new Matrix4().compose(new Vector3(x,bank.floorY+h,zAt(x)),rotation,new Vector3(w,height,d)));
-      for(const h of [.12,.98])part((lo+hi)/2,h,length,.065,.075);
-      const bays=Math.ceil(length/2);
-      for(let j=0;j<=bays*8;j++){
-        const x=lo+(hi-lo)*j/(bays*8),post=j%8===0;
-        part(x,.50,post?.075:.032,post?1.04:.94,post?.075:.032);
-      }
-      colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(length/2,.50,.042)
-        .setTranslation((lo+hi)/2,bank.floorY+.50,(zAt(lo)+zAt(hi))/2).setRotation(rotation)));
+      const length=railSpan(lo,zAt(lo),hi,zAt(hi));
       // Clumps of arching strap leaves sit in the soil between the walk and rail.
       for(let t=.25;t<length-.15;t+=.42+rng()*.30){
         const x=lo+(hi-lo)*t/length, z=zAt(x)-.25-rng()*.27;
@@ -239,6 +242,58 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       }
     }
   }
+  // Wrap the waterside half of the stage and return both ends to the straight fence.
+  const sx=bank.stageX,sz=bank.stageZ,rim=3.18;
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/12,b=(i+1)*Math.PI/12;
+    railSpan(sx+rim*Math.cos(a),sz+rim*Math.sin(a),sx+rim*Math.cos(b),sz+rim*Math.sin(b),.21);
+  }
+  for(const side of [-1,1]){
+    const x=sx+side*3.65;
+    railSpan(x,bank.northZ(x)-.65,sx+side*rim,sz);
+  }
+  const trunks:Matrix4[]=[], crowns:Matrix4[]=[], tips:Matrix4[]=[], stones:Matrix4[]=[];
+  const place=(x:number,y:number,z:number,w:number,h:number,d:number,yaw=0)=>
+    new Matrix4().compose(new Vector3(x,y,z),new Quaternion().setFromAxisAngle(up,yaw),new Vector3(w,h,d));
+  // Four posts on the adjoining walk and three on the rear rim leave the front open.
+  for(const offset of [-10.2,-6.5,-2.65,-.75,1.62,5.8,9.5]){
+    const x=sx+offset,onStage=Math.abs(offset)<rim;
+    const z=onStage?sz+Math.sqrt((rim-.41)**2-offset*offset):bank.northZ(x)-1.70;
+    const y=bank.floorY+(onStage?.216:0),h=.72;
+    stones.push(place(x,y+h/2,z,.16,h,.16));
+    colliders.push(physics.createCollider(RAPIER.ColliderDesc.cylinder(h/2,.16).setTranslation(x,y+h/2,z)));
+  }
+  // Tall, tapering crowns made of irregular overlapping sprays along both bankside runs.
+  for(const side of [-1,1]){
+    for(let distance=7.9;;distance+=8.5+rng()*2.8){
+      const x=sx+side*distance;
+      if(x<bank.shore[0]![0]+1||x>bank.shore[bank.shore.length-1]![0]-1)break;
+      const z=bank.northZ(x)-1.16,y=bank.floorY,h=6.7+rng()*1.5;
+      trunks.push(place(x,y+h*.38,z,.19,h*.76,.19));
+      colliders.push(physics.createCollider(RAPIER.ColliderDesc.cylinder(h*.38,.19).setTranslation(x,y+h*.38,z)));
+      for(let level=0;level<5;level++){
+        const radius=1.35-level*.20,cy=y+h*(.38+level*.127);
+        for(let j=0;j<5;j++){
+          const angle=j*Math.PI*2/5+level*.91+rng()*.32;
+          crowns.push(place(x+Math.cos(angle)*radius*.63,cy+rng()*.28,z+Math.sin(angle)*radius*.63,
+            radius*.86,h*.17,radius*.80,angle));
+        }
+      }
+      tips.push(place(x,y+h*.93,z,.52,h*.20,.52));
+    }
+  }
+  const batch=(geometry:BufferGeometry,items:Matrix4[],color:number,vary=false)=>{
+    const mesh=new InstancedMesh(tracker.geometry(geometry),tracker.material(new MeshStandardMaterial({color,roughness:.96})),items.length);
+    items.forEach((matrix,i)=>{
+      mesh.setMatrixAt(i,matrix);
+      if(vary)mesh.setColorAt(i,new Color().setScalar(.70+.30*rng()));
+    });
+    mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);
+  };
+  batch(new CylinderGeometry(.90,1,1,10),stones,0x9e998d,true);
+  batch(new CylinderGeometry(.63,1,1,9),trunks,0x645447);
+  batch(new IcosahedronGeometry(1,1),crowns,0x486c45,true);
+  batch(new ConeGeometry(1,1,9),tips,0x496e47);
   const fence=new InstancedMesh(tracker.geometry(new BoxGeometry()),green,fenceParts.length);
   fenceParts.forEach((m,i)=>fence.setMatrixAt(i,m));fence.castShadow=true;
   const foliage=tracker.geometry(new BufferGeometry());
