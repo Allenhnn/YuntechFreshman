@@ -1,5 +1,6 @@
 import {
   DoubleSide,
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -141,7 +142,10 @@ export function activityLakeBank(src: BuildingSource) {
   }
   for(const x of [...cuts].reverse())grassRing.push(x,northZ(x));
   const hole=[...ring.slice(0,first),start,northZ(start),...left,...xf.toWorld(c,d),...xf.toWorld(a,d),...right,end,northZ(end),...ring.slice(last)];
-  return {hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)};
+  const shore=cuts.filter(x=>x>=left[0] && x<=right[0]).map(x=>[x,northZ(x)] as const);
+  const pavingEdge=shore.map(([x,z])=>xf.toPlan(x,z-1.45));
+  const [stageX]=xf.toWorld(17.5,-21.8);
+  return {shore,pavingEdge,stageX,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)};
 }
 type LakeBank=ReturnType<typeof activityLakeBank>;
 export function waterLevel(pond:Pond|null,bank:LakeBank):number {
@@ -198,6 +202,50 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   const grass=new Mesh(tracker.geometry(grassGeo),tracker.material(new MeshStandardMaterial({color:0x84a860,roughness:1,side:DoubleSide})));
   grass.receiveShadow=true;scene.add(grass);meshes.push(grass);
   colliders.push(physics.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(bank.pos),new Uint32Array(bank.indices))));
+  // Follow each surveyed shoreline segment, leaving the stage approach open.
+  const fenceParts:Matrix4[]=[], blades:number[]=[], bladeColors:number[]=[];
+  const green=tracker.material(new MeshStandardMaterial({color:0x345d54,roughness:.76}));
+  const rng=mulberry32(930);
+  for(let i=1;i<bank.shore.length;i++){
+    const [ax,az]=bank.shore[i-1]!,[bx,bz]=bank.shore[i]!;
+    for(const [lo,hi] of [[ax,Math.min(bx,bank.stageX-3.65)],[Math.max(ax,bank.stageX+3.65),bx]]){
+      if(hi<=lo)continue;
+      const zAt=(x:number)=>az+(bz-az)*(x-ax)/(bx-ax)-.65;
+      const length=Math.hypot(hi-lo,zAt(hi)-zAt(lo));
+      const angle=-Math.atan2(zAt(hi)-zAt(lo),hi-lo);
+      const rotation=new Quaternion().setFromAxisAngle(up,angle);
+      const part=(x:number,h:number,w:number,height:number,d:number)=>
+        fenceParts.push(new Matrix4().compose(new Vector3(x,bank.floorY+h,zAt(x)),rotation,new Vector3(w,height,d)));
+      for(const h of [.12,.98])part((lo+hi)/2,h,length,.065,.075);
+      const bays=Math.ceil(length/2);
+      for(let j=0;j<=bays*8;j++){
+        const x=lo+(hi-lo)*j/(bays*8),post=j%8===0;
+        part(x,.50,post?.075:.032,post?1.04:.94,post?.075:.032);
+      }
+      colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(length/2,.50,.042)
+        .setTranslation((lo+hi)/2,bank.floorY+.50,(zAt(lo)+zAt(hi))/2).setRotation(rotation)));
+      // Clumps of arching strap leaves sit in the soil between the walk and rail.
+      for(let t=.25;t<length-.15;t+=.42+rng()*.30){
+        const x=lo+(hi-lo)*t/length, z=zAt(x)-.25-rng()*.27;
+        for(let n=0;n<9;n++){
+          const a=rng()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+          const h=.35+rng()*.38, reach=.16+rng()*.23,w=.024+rng()*.018, y=bank.floorY+.015;
+          const base=[x,y,z], l=[x+dx*reach*.42-dz*w,y+h,z+dz*reach*.42+dx*w];
+          const r=[x+dx*reach*.42+dz*w,y+h,z+dz*reach*.42-dx*w],tip=[x+dx*reach,y+h*.79,z+dz*reach];
+          blades.push(...base,...l,...r,...r,...l,...tip);
+          const tint=new Color().setHSL(.18+rng()*.07,.33+rng()*.18,.22+rng()*.16);
+          for(let v=0;v<6;v++)bladeColors.push(tint.r,tint.g,tint.b);
+        }
+      }
+    }
+  }
+  const fence=new InstancedMesh(tracker.geometry(new BoxGeometry()),green,fenceParts.length);
+  fenceParts.forEach((m,i)=>fence.setMatrixAt(i,m));fence.castShadow=true;
+  const foliage=tracker.geometry(new BufferGeometry());
+  foliage.setAttribute('position',new BufferAttribute(new Float32Array(blades),3));
+  foliage.setAttribute('color',new BufferAttribute(new Float32Array(bladeColors),3));foliage.computeVertexNormals();
+  const border=new Mesh(foliage,tracker.material(new MeshStandardMaterial({vertexColors:true,side:DoubleSide,roughness:1})));
+  scene.add(fence,border);meshes.push(fence,border);
   for (const pond of PONDS) {
     const r = pond.ring, waterY=waterLevel(pond,bank);
     const shore=(x:number,z:number)=>pond===PONDS[0]?bank.shoreY(x,z):0;

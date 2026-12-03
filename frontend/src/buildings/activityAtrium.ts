@@ -7,7 +7,7 @@ import type { ResourceTracker } from '../core/resources';
 
 /** The interior references use plan-right towards room 107 (local +X)
  * and plan-up away from the north stair (local -Z). */
-export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
+export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, pavingEdge: readonly [number,number][]) {
   const root = new Group();
   root.position.set(128.18,0,168.83);
   root.rotation.y = Math.atan2(-6.28,-35.17);
@@ -88,21 +88,44 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   const block=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>
     member([x,y,z],[x,y+h,z],w,d,color);
   // The lower plaza follows the pond-facing setbacks of the two building wings.
-  const courtOutline=[[-32,-17.5],[56,-17.5],[56,-8],[40,-8],[40,0],[36,0],
+  const courtOutline=[[-32,-17.5],...pavingEdge.slice().reverse(),[56,-17.5],[56,-8],[40,-8],[40,0],[36,0],
     [36,2],[0,2],[0,-5],[-5,-5],[-5,-10],[-16,-10],[-16,-15],[-32,-15]] as const;
   const courtShape=new Shape();
   courtOutline.forEach(([x,z],i)=>{if(i===0) courtShape.moveTo(x,-z);else courtShape.lineTo(x,-z);});
   courtShape.closePath();
-  const brick=texture(256,128,c=>{
-    c.fillStyle='#866e61';c.fillRect(0,0,256,128);
-    for(let j=0;j<8;j++) for(let i=-1;i<8;i++){
-      c.fillStyle=['#ad8070','#a77c69','#ae8570','#a37d6b'][(i+8+3*j)%4]!;
-      c.fillRect(i*32+(j%2)*16+1,j*16+1,31,15);
-    }
-  });
-  brick.wrapS=brick.wrapT=RepeatWrapping;brick.repeat.set(.36,.72);
-  const plaza=new Mesh(new ShapeGeometry(courtShape),new MeshStandardMaterial({map:brick,roughness:.94}));
-  plaza.rotation.x=-Math.PI/2;plaza.position.y=stairLevels[0]+.086;plaza.receiveShadow=true;root.add(plaza);
+  const pavingTexture=(pale:boolean)=>{
+    const map=texture(512,256,c=>{
+      c.fillStyle=pale?'#938b7b':'#967c69';c.fillRect(0,0,512,256);
+      const colors=pale?['#c8bfb0','#c7c0af','#b9b5a5','#c49d8a','#d1c7b7']:
+        ['#bc8979','#c38f7e','#bc8976','#b78c79','#c59684'];
+      for(let row=0;row<8;row++)for(let col=-1;col<16;col++){
+        const x=col*32+(row%2)*16, y=row*32;
+        c.fillStyle=colors[Math.abs(col*11+row*7+col*row)%colors.length]!;
+        c.beginPath();c.moveTo(x+2,y+1);c.lineTo(x+31,y+1);
+        c.lineTo(x+31,y+11);c.lineTo(x+34,y+14);c.lineTo(x+34,y+20);
+        c.lineTo(x+31,y+23);c.lineTo(x+31,y+31);c.lineTo(x+2,y+31);
+        c.lineTo(x+2,y+22);c.lineTo(x+5,y+19);c.lineTo(x+5,y+15);
+        c.lineTo(x+2,y+12);c.closePath();c.fill();
+      }
+      for(let i=0;i<6500;i++){
+        c.fillStyle=i%3?'rgba(89,64,42,.085)':'rgba(255,244,211,.15)';
+        c.fillRect((i*89+i%17*31)%512,(i*43+i%23*13)%256,1.5,1.5);
+      }
+    });
+    map.wrapS=map.wrapT=RepeatWrapping;map.repeat.set(.30,.60);map.anisotropy=4;
+    return map;
+  };
+  const layPavers=(outline:Shape,pale:boolean,lift:number)=>{
+    const mesh=new Mesh(new ShapeGeometry(outline),new MeshStandardMaterial({map:pavingTexture(pale),roughness:.96}));
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=stairLevels[0]+lift;mesh.receiveShadow=true;root.add(mesh);
+  };
+  layPavers(courtShape,false,.092);
+  for(const [left,right] of [[5,15.4],[20,30.5]]){
+    const patio=new Shape();
+    patio.moveTo(left,0).lineTo(right,0).lineTo(right,5.8).lineTo(right-.8,6.6)
+      .lineTo(left+.8,6.6).lineTo(left,5.8).closePath();
+    layPavers(patio,true,.099);
+  }
   for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75]]){
     const mid=(left+right)/2,width=right-left;
     block(mid,-2.39,1.84,width,.53,.17,0xa79d90);

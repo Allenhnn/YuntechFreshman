@@ -256,7 +256,7 @@ async function boot(): Promise<void> {
   const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.95, -2.3] }, { building: ma, at: [76.5, 12.75] }, 3.6) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
   addActivityEntrance(scene, sceneResources);
-  addActivityAtrium(scene, sceneResources);
+  addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   addActivityCorner(scene, sceneResources);
   const yuntayExterior = createYuntayExterior(scene, physics, sceneResources);
   const dormFeatures = createDormFeatures(scene, physics, campus, sceneResources, env.materials);
