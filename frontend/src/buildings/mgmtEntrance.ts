@@ -8,9 +8,12 @@ import {
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  Vector2,
   Vector3,
   type BufferGeometry,
   type Material,
@@ -154,6 +157,21 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     t.repeat.set((x1 - x0) / 3.2, (YS - y0) / 3.2);
     const m = new Mesh(tracker.geometry(new PlaneGeometry(x1 - x0, YS - y0).rotateX(-Math.PI / 2)), mat({ map: t, roughness: 0.9 }));
     m.position.set((x0 + x1) / 2, 0.035, (y0 + YS) / 2);
+    m.receiveShadow = true;
+    g.add(m);
+  }
+
+  // The west court is paved the same way (使用者 2026-12-05): from the passage's west face out to plan X 80, between
+  // the north block's face and the south block's stepped faces.
+  {
+    const ring: [number, number][] = [[41, 48], [80, 46.2], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]];
+    const t = paverTex.clone();
+    tracker.texture(t);
+    t.needsUpdate = true;
+    t.repeat.set(1 / 3.2, 1 / 3.2); // ShapeGeometry's UVs are its coordinates in metres
+    const geo = new ShapeGeometry(new Shape(ring.map(([x, y]) => new Vector2(x, -y)))).rotateX(-Math.PI / 2);
+    const m = new Mesh(tracker.geometry(geo), mat({ map: t, roughness: 0.9 }));
+    m.position.y = 0.035;
     m.receiveShadow = true;
     g.add(m);
   }
