@@ -87,8 +87,11 @@ const COURT: readonly [number, number, number, number] = [-11, -15, 40.5, 42];
  */
 const SX = 10.7;
 const WALK_END = -30;
-/** Footbridge from the colonnade deck's north edge to 管理三館's entrance block (街景 2026-12-04). */
-const BRIDGE = { x0: -12.3, y0: 10.4, y1: 13.6, block: [-16.5, -12.3, 8, 16] as const };
+/** The colonnade's raised deck stops here (使用者 2026-12-04: the upper level is only the west end, round 雲鄉 and the
+ * stair block, and a short run east); its columns and deck no longer reach 管理三館. */
+const DECK_EAST = -2;
+/** 管理三館's entrance block north of the colonnade (街景 2026-12-04; its footbridge was removed, 使用者 2026-12-04). */
+const BRIDGE = { block: [-16.5, -12.3, 8, 16] as const };
 const ARC_SEG = 24;
 
 function inPit(px: number, py: number): boolean {
@@ -737,16 +740,16 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   }
 
   // --- Colonnade: two rows of square columns under a deep slab with a railing, from the plaza east over
-  // the amphitheatre to 管理三館 (SX, WALK_END). Its west end (街景
+  // the amphitheatre as far as DECK_EAST. Its west end (街景
   // 2026-12-04) widens into a wing over the plaza; the stair block beside the kiosk climbs east onto it, and the
   // deck is walkable all along.
-  const CX0 = -12 + SX, CX1 = -6.4 + SX, CY0 = WALK_END, CY1 = 21, H = 4.4, TOP = H + 0.25;
+  const CX0 = -12 + SX, CX1 = -6.4 + SX, CY0 = DECK_EAST, CY1 = 21, H = 4.4, TOP = H + 0.25;
   const WX1 = -0.5 + SX, WY0 = 9.5, WY1 = 15.5; // wing: plan x CX1..WX1, y WY0..WY1
   // Stair block south of 雲鄉 (使用者 2026-12-04: 門口和樓梯面向中庭西側): the flight's foot faces west beside the
   // study room's glazed front and climbs east to a landing that widens the wing.
   const LX1 = WX1 + 2.4, N = 26, RISE = TOP / N, TREAD = 0.28, FY = 22.3, HEAD = FY - N * TREAD;
   const FX0 = WX1 + 0.02, FX1 = LX1 - 0.3;
-  for (let y = CY0 + 0.3; y <= CY1 - 0.3 + 1e-6; y += (CY1 - CY0 - 0.6) / 12) {
+  for (let y = CY0 + 0.3; y <= CY1 - 0.3 + 1e-6; y += (CY1 - CY0 - 0.6) / Math.round((CY1 - CY0 - 0.6) / 4.2)) {
     for (const x of [CX0 + 0.3, CX1 - 0.3]) box(concrete, x - 0.28, x + 0.28, inPit(x, y) ? D - 0.1 : 0, H, y - 0.28, y + 0.28, true);
   }
   for (const x of [SX - 0.78, SX - 3.6]) for (const y of [WY0 + 0.28, 12.8]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
@@ -770,8 +773,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     const along = x1 - x0 > y1 - y0, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
     if (along) steelRail(x0, ym, H + 0.85, x1, ym, H + 0.85); else steelRail(xm, y0, H + 0.85, xm, y1, H + 0.85);
   };
-  parapet(CX0, CX0 + 0.3, CY0, BRIDGE.y0); // north, open to the footbridge
-  parapet(CX0, CX0 + 0.3, BRIDGE.y1, CY1);
+  parapet(CX0, CX0 + 0.3, CY0, CY1); // north
   parapet(CX0 + 0.3, CX1, CY0, CY0 + 0.3); // east end
   parapet(CX0 + 0.3, CX1, CY1 - 0.3, CY1); // west end
   parapet(CX1 - 0.3, CX1, CY0 + 0.3, WY0); // south, either side of the wing
@@ -793,24 +795,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   solid(-0.8 + SX, WX1, 0, TOP + 1.15, 15.5, FY);
   for (const x of [FX0 + 0.06, FX1 - 0.06]) steelRail(x, FY - 0.1, 0, x, HEAD, TOP, 99); // handrails
 
-  // --- Footbridge north to 管理三館 (街景 2026-12-04): a narrow deck between granite-clad parapets with a
-  // stainless handrail, square granite piers at its mouth, landing at a glazed double door in a three-storey
-  // entrance block with a curved parapet. ---------------------------------------------------------------
+  // --- 管理三館's entrance block north of the colonnade: three storeys with a curved parapet. -----------
   {
-    const { x0: BX0, y0: BY0, y1: BY1 } = BRIDGE, BX1 = CX0, PW = 0.3;
-    box(concrete, BX0, BX1, H, TOP, BY0, BY1, true);
-    box(concrete, BX0, BX1, H - 0.6, H, BY0, BY0 + 0.35); // edge beams
-    box(concrete, BX0, BX1, H - 0.6, H, BY1 - 0.35, BY1);
-    for (const x of [BX0 + 4, BX1 - 4]) for (const y of [BY0 + 0.25, BY1 - 0.25]) box(concrete, x - 0.22, x + 0.22, 0, H - 0.6, y - 0.22, y + 0.22, true);
-    for (const [y0, y1] of [[BY0, BY0 + PW], [BY1 - PW, BY1]] as const) {
-      box(granite, BX0, BX1, TOP, TOP + 0.85, y0, y1);
-      box(graniteEdge, BX0, BX1, TOP + 0.85, TOP + 0.9, y0 - 0.02, y1 + 0.02);
-      solid(BX0, BX1, TOP, TOP + 1.15, y0, y1);
-      for (let x = BX0 + 2.2; x < BX1 - 1; x += 2.75) box(granite, x - 0.25, x + 0.25, TOP, TOP + 1.0, y0 - 0.06, y1 + 0.06); // pilasters
-      steelRail(BX1 - 0.4, (y0 + y1) / 2, TOP + 0.15, BX0 + 0.2, (y0 + y1) / 2, TOP + 0.15, 2.75);
-      box(granite, BX1 - 0.6, BX1, TOP, TOP + 1.25, y0 - 0.15, y1 + 0.15, true); // piers at the mouth
-      box(graniteEdge, BX1 - 0.65, BX1 + 0.05, TOP + 1.25, TOP + 1.32, y0 - 0.2, y1 + 0.2);
-    }
     // Entrance block of 管理三館.
     const [EX0, EX1, EY0, EY1] = BRIDGE.block, EH = 10.6, ARC = 0.9;
     box(concrete, EX0, EX1, 0, EH, EY0, EY1, true);
@@ -821,13 +807,6 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       box(concrete, EX1 - 0.4, EX1 + 0.05, EH - 0.2, h, ya, yb);
     }
     box(graniteEdge, EX1, EX1 + 0.08, EH - 0.25, EH - 0.15, EY0, EY1);
-    // Double glass door at deck level under a dark transom.
-    const DY0 = (BY0 + BY1) / 2 - 1.0, DY1 = DY0 + 2.0;
-    box(dark, EX1, EX1 + 0.04, TOP, TOP + 3.0, DY0 - 0.08, DY1 + 0.08);
-    box(glass, EX1 + 0.04, EX1 + 0.06, TOP + 0.05, TOP + 2.3, DY0, DY1);
-    box(frame, EX1 + 0.04, EX1 + 0.09, TOP + 2.3, TOP + 2.38, DY0, DY1);
-    for (const y of [DY0, (DY0 + DY1) / 2, DY1]) box(frame, EX1 + 0.04, EX1 + 0.09, TOP, TOP + 3.0, y - 0.04, y + 0.04);
-    for (const y of [DY0 + 0.75, DY1 - 0.75]) box(steel, EX1 + 0.09, EX1 + 0.12, TOP + 0.9, TOP + 1.3, y - 0.02, y + 0.02);
     // Windows: white-framed on the top floor, a row beside the door, curtained ones on the ground floor.
     const win = (y: number, h0: number, h1: number, w: number, pane = dark): void => {
       box(pane, EX1, EX1 + 0.03, h0, h1, y - w / 2, y + w / 2);
