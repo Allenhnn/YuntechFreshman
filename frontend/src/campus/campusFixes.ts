@@ -247,7 +247,8 @@ const RED_BRICK: readonly [number, number][] = [];
 const KERB_SIDEWALK: readonly [number, number, 0 | 1 | -1][] = [[26.5, 281.1, 0], [13.46, 210.25, -1]];
 const NO_KERB: readonly [number, number][] = [[-432.98, -203.75], [-361.62, -207.47], [-373.42, -217.32], [-383.68, -106.24]];
 // 78、79（橋那條路到 C 東側路口）：使用者 2026-12-03 衛星圖，柏油上沒有任何標線。
-const PLAIN: readonly [number, number][] = [[-333.34, -80.81], [13.46, 210.25], [22.84, 258.03]];
+// 使用者 2026-12-04：管院外面（原汽車停車場西邊）那三段小路（35、33、32）標線全部刪掉，連斑馬線都不要。
+const PLAIN: readonly [number, number][] = [[-333.34, -80.81], [13.46, 210.25], [22.84, 258.03], [-224.72, -109.53], [-188.46, -97.32], [-184.89, -83.24]];
 const SIDEWALK_WIDTH = 2.2;
 
 const matches = (r: { points: number[] }, list: readonly (readonly number[])[]): boolean =>
