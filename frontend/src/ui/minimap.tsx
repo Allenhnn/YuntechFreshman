@@ -277,7 +277,7 @@ const MAX_ZOOM = 14;
 const CLICK_SLOP = 5;
 /** Click distance (CSS px) that counts as hitting a pin. */
 const PIN_HIT_PX = 16;
-/** How far outside a building's wall a map teleport lands (m). */
+/** How far outside a building's wall a map destination (navigation goal) lies (m). */
 const DOORSTEP_M = 2.5;
 /** Zoom the full map opens at, centred on the player. */
 const OPEN_ZOOM = 3.5;
@@ -319,7 +319,7 @@ function centroidOf(r: Ring): [number, number] {
   return [x / n, z / n];
 }
 
-/** Where a scooter park's teleport / navigation lands: the clear strip along its first short side. */
+/** Where navigation to a scooter park ends: the clear strip along its first short side. */
 function lotCentre(r: Ring): { x: number; z: number } {
   const mx = (r[0]! + r[6]!) / 2, mz = (r[1]! + r[7]!) / 2;
   const dx = r[2]! - r[0]!, dz = r[3]! - r[1]!, len = Math.hypot(dx, dz) || 1;
@@ -780,7 +780,6 @@ export function FullMap(): ReactNode {
               {menu.place && (nav?.name === menu.place.name
                 ? <button onClick={() => { api.stopNav(); setMenu(null); }}><Icon name="close" /> 結束導航</button>
                 : <button className="primary" onClick={() => { const p = menu.place!; api.navigateTo(p.x, p.z, p.name); setMenu(null); }}><Icon name="compass" /> 導航到這裡</button>)}
-              {menu.place && <button onClick={() => { const p = menu.place!; api.teleportTo(p.x, p.z, p.name); setMenu(null); }}><Icon name="rocket" /> 傳送到這裡</button>}
               {menu.place && <button onClick={() => { const p = menu.place!; actions.setCustomSpawn({ x: p.x, z: p.z, facing: telemetry.facing }); actions.toast(`重生點已設在 ${p.name}`); setMenu(null); }}><Icon name="home" /> 設為重生點</button>}
               {menu.onCustomSpawn && <button onClick={() => { actions.setCustomSpawn(null); setMenu(null); }}><Icon name="undo" /> 恢復預設重生點</button>}
               <button className="ghost" onClick={() => setMenu(null)}>取消</button>
