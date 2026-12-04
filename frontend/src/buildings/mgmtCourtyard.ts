@@ -486,19 +486,6 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     return std({ map: t, roughness: 0.7 });
   };
   {
-    // Stair block.
-    const X0 = -6.4, X1 = -0.5, Y0 = 9.5, Y1 = 15.5, H2 = 5.6, PH = 2.7; // passage height
-    box(concrete, X0, X1, 0, H2, Y0, Y0 + 0.4, true); // east wall
-    box(concrete, X0, X1, PH, H2, Y0 + 0.4, 11.9, true); // over the passage
-    box(concrete, X0, X1, 0, H2, 11.9, 12.2, true);
-    box(concrete, X0, X1, 0, H2, 15.2, Y1, true);
-    box(concrete, X0, -2, 0, H2, 12.2, 15.2, true); // stair core behind the opening
-    box(concrete, -2, X1, 5.0, H2, 12.2, 15.2); // lintel
-    box(concrete, -0.8, X1, 0, 0.9, 12.2, 15.2); // parapet
-    solid(-2, X1, 0, 5.0, 12.2, 15.2);
-    const n = 10, tread = 3 / n, rise = 3.7 / n; // flight rising west inside the opening
-    for (let i = 0; i < n; i++) box(concrete, -2, -0.8, 0, 0.9 + (i + 1) * rise, 12.2 + i * tread, 15.2);
-    for (let i = 0; i <= n; i += 2) box(steel, -0.86, -0.82, 0.9 + i * rise, 1.85 + i * rise, 12.2 + i * tread - 0.02, 12.2 + i * tread + 0.02);
     // Kiosk.
     const K0 = -6.4, K1 = -0.8, KY0 = 15.5, KY1 = 22, KH = 3.0;
     box(concrete, K0, K1 + 0.3, KH, KH + 0.3, KY0, KY1 + 0.3); // roof slab
@@ -514,7 +501,9 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     solid(K0, K1, 0, KH, KY0, KY1);
     box(wood, K0 + 0.4, K0 + 1.0, 0, 1.0, KY0 + 0.6, KY1 - 1.5); // counter along the back
     box(steel, K0 + 0.3, K0 + 1.0, 0, 1.9, KY1 - 1.3, KY1 - 0.5); // fridge
-    for (const [x, y] of [[-3.6, 17.2], [-2.2, 19.8]] as const) box(wood, x - 0.45, x + 0.45, 0.72, 0.76, y - 0.45, y + 0.45);
+    box(wood, -3.9, -2.9, 0.84, 0.9, 16.3, 21.2); // long timber table (photo), on two legs
+    for (const y of [16.6, 20.9]) box(steel, -3.45, -3.35, 0, 0.84, y - 0.3, y + 0.3);
+    for (let y = 16.7; y < 21; y += 0.9) for (const x of [-4.3, -2.5]) box(wood, x - 0.17, x + 0.17, 0, 0.65, y - 0.17, y + 0.17);
     // Striped awnings over the front and the west side, each with a hanging valance.
     const run = 1.3, drop = 0.45, th = Math.atan2(drop, run), slope = Math.hypot(run, drop);
     const front = KY1 - KY0 + 0.3, side = K1 - K0 + 0.3;
@@ -524,17 +513,60 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     add(new BoxGeometry(side, 0.3, 0.02).translate((K0 + K1 + 0.3) / 2, KH - 0.3 - drop, KY1 + run), stripes(side));
   }
 
-  // --- Colonnade: two rows of square columns under a deep slab with a railing, standing free --------
-  const CX0 = -9.6, CX1 = -6.4, CY0 = -13, CY1 = 21, H = 4.4;
+  // --- Colonnade: two rows of square columns under a deep slab with a railing. Its west end (街景
+  // 2026-12-04) widens into a wing over the plaza whose front lines up with the kiosk: an open straight
+  // flight between the kiosk and the column bays climbs north onto the deck, which is walkable all along.
+  const CX0 = -9.6, CX1 = -6.4, CY0 = -13, CY1 = 21, H = 4.4, TOP = H + 0.25;
+  const WX1 = -0.5, WY0 = 9.5, WY1 = 15.5; // wing: plan x CX1..WX1, y WY0..WY1
+  const SY0 = 13.1, SY1 = 15.2, N = 26, RISE = TOP / N, TREAD = 0.28, FOOT = WX1 - 0.1; // stair, foot at FOOT
+  const STOP = FOOT - N * TREAD; // head of the flight, on the colonnade deck
+  const HOLE = FOOT - ((H - 2.1) / RISE) * TREAD; // the slab is open over the flight from STOP to here
   for (let y = CY0 + 0.3; y <= CY1 - 0.3 + 1e-6; y += (CY1 - CY0 - 0.6) / 8) {
     for (const x of [CX0 + 0.3, CX1 - 0.3]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
   }
-  box(concrete, CX0, CX1, H, H + 0.25, CY0, CY1);
-  for (const x of [CX0, CX1 - 0.3]) box(concrete, x, x + 0.3, H - 0.7, H + 0.9, CY0, CY1); // deep edge beams, upstand
-  box(concrete, CX0, CX1, H - 0.7, H + 0.9, CY0, CY0 + 0.3);
-  box(concrete, CX0, CX1, H - 0.7, H + 0.9, CY1 - 0.3, CY1);
-  for (let y = CY0 + 0.6; y < CY1; y += 1.6) for (const x of [CX0 + 0.15, CX1 - 0.15]) box(steel, x - 0.025, x + 0.025, H + 0.9, H + 1.75, y - 0.025, y + 0.025);
-  for (const x of [CX0 + 0.15, CX1 - 0.15]) box(steel, x - 0.03, x + 0.03, H + 1.72, H + 1.78, CY0, CY1);
+  for (const x of [-0.78, -3.6]) for (const y of [WY0 + 0.28, SY0 - 0.3]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
+  const deck = (x0: number, x1: number, y0: number, y1: number): void => box(concrete, x0, x1, H, TOP, y0, y1, true);
+  deck(CX0, CX1, CY0, SY0); deck(CX0, CX1, SY1, CY1); deck(CX0, STOP, SY0, SY1);
+  deck(CX1, WX1, WY0, SY0); deck(CX1, WX1, SY1, WY1); deck(HOLE, WX1, SY0, SY1);
+  /** Steel railing from (xa, ya) to (xb, yb), its foot at ha → hb; a collider to hip height. */
+  const steelRail = (xa: number, ya: number, ha: number, xb: number, yb: number, hb: number, posts = 1.6): void => {
+    const len = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(len / posts));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = xa + (xb - xa) * t, y = ya + (yb - ya) * t, h = ha + (hb - ha) * t;
+      box(steel, x - 0.025, x + 0.025, h, h + 0.95, y - 0.025, y + 0.025);
+    }
+    add(new BoxGeometry(Math.hypot(len, hb - ha), 0.05, 0.05).rotateZ(Math.atan2(hb - ha, len)).rotateY(-Math.atan2(yb - ya, xb - xa))
+      .translate((xa + xb) / 2, (ha + hb) / 2 + 0.95, (ya + yb) / 2), steel);
+  };
+  /** Deep edge beam rising into an upstand, with a railing on top. */
+  const parapet = (x0: number, x1: number, y0: number, y1: number): void => {
+    box(concrete, x0, x1, H - 0.7, H + 0.9, y0, y1);
+    solid(x0, x1, H - 0.7, TOP + 1.15, y0, y1);
+    const along = x1 - x0 > y1 - y0, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+    if (along) steelRail(x0, ym, H + 0.85, x1, ym, H + 0.85); else steelRail(xm, y0, H + 0.85, xm, y1, H + 0.85);
+  };
+  parapet(CX0, CX0 + 0.3, CY0, CY1); // north
+  parapet(CX0 + 0.3, CX1, CY0, CY0 + 0.3); // east end
+  parapet(CX0 + 0.3, CX1, CY1 - 0.3, CY1); // west end
+  parapet(CX1 - 0.3, CX1, CY0 + 0.3, WY0); // south, either side of the wing
+  parapet(CX1 - 0.3, CX1, WY1, CY1 - 0.3);
+  parapet(WX1 - 0.3, WX1, WY0, WY1); // wing front, over the kiosk front line
+  parapet(CX1, WX1 - 0.3, WY0, WY0 + 0.3); // wing east
+  box(concrete, CX1, WX1, 0, H + 0.9, SY1, WY1, true); // wall between the flight and the kiosk
+  steelRail(CX1, (SY1 + WY1) / 2, TOP + 0.6, WX1 - 0.3, (SY1 + WY1) / 2, TOP + 0.6);
+  // The flight, one solid per tread, granite-edged.
+  for (let k = 0; k < N; k++) {
+    const xa = FOOT - (k + 1) * TREAD, xb = FOOT - k * TREAD, h = (k + 1) * RISE;
+    box(concrete, xa, xb, 0, h, SY0, SY1, true);
+    box(tile, xb - 0.05, xb, h - 0.005, h + 0.002, SY0, SY1);
+    solid(xa, xb, 0, h + 1.0, SY0 - 0.06, SY0); // open east side: guarded
+  }
+  steelRail(FOOT, SY0 - 0.03, 0, STOP, SY0 - 0.03, TOP, 0.85); // handrails
+  steelRail(FOOT, SY1 + 0.03, 0, STOP, SY1 + 0.03, TOP, 99);
+  // Guards round the opening in the deck.
+  steelRail(STOP, SY0, TOP, HOLE, SY0, TOP); solid(STOP, HOLE, TOP, TOP + 1.1, SY0 - 0.03, SY0 + 0.03);
+  steelRail(STOP, SY1, TOP, CX1, SY1, TOP); solid(STOP, CX1, TOP, TOP + 1.1, SY1 - 0.03, SY1 + 0.03);
+  steelRail(HOLE, SY0, TOP, HOLE, SY1, TOP); solid(HOLE - 0.03, HOLE + 0.03, TOP, TOP + 1.1, SY0, SY1);
 
   for (const [m, list] of boxes) add(mergeGeometries(list) ?? list[0]!, m);
 
