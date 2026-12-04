@@ -62,7 +62,7 @@ const WC = { axis: 35.3, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
   const xf = createPlanTransform(src);
-  return [[0, 19], [WC.tree.x + WC.tree.r + 1.5, 19], [WC.tree.x + WC.tree.r + 1.5, 47], [0, 47]].flatMap(([x, y]) => xf.toWorld(x!, y!));
+  return [[0, 19], [80.5, 19], [80.5, 73], [0, 73]].flatMap(([x, y]) => xf.toWorld(x!, y!));
 }
 
 function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -162,9 +162,12 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   }
 
   // The west court is paved the same way (使用者 2026-12-05): from the passage's west face out to plan X 80, between
-  // the north block's face and the south block's stepped faces.
-  {
-    const ring: [number, number][] = [[41, 48], [80, 46.2], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]];
+  // the north block's face and the south block's stepped faces; and the lawn past the north block's west end, under
+  // the 管院中庭 walk, up to the brick plaza (管理二館's plan y −14 to −30, x −9 to the court).
+  for (const ring of [
+    [[41, 48], [80, 46.2], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]],
+    [[62.3, 47.05], [62.3, 72.4], [79.4, 72.6], [79.8, 46.2]],
+  ] as [number, number][][]) {
     const t = paverTex.clone();
     tracker.texture(t);
     t.needsUpdate = true;
