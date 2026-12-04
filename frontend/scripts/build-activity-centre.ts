@@ -275,7 +275,18 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const [z,label] of [[8.4,'翼廊'],[17.4,'雲院書城']] as const) {
       open('v',wingEdge,z,1.8,'exit',label);
       f.openings.push({kind:'exit',a:[westEdge,z-.90],b:[westEdge,z+.90],
-        automatic:true,frame:'dark',leafHeight:2.08,label:'中庭入口'});
+        automatic:true,frame:'dark',leafHeight:2.08,label:z===17.4?'A12出口':'中庭入口'});
+    }
+    // The locker bank covers room 102's gallery wall; use its east jamb in the side passage.
+    const lockerRoomDoor=f.openings.find(o=>o.label==='102 室')!;
+    lockerRoomDoor.a=[41,19.35];lockerRoomDoor.b=[41,20.55];
+    for(const [left,right] of [[43.6,47.25],[48.75,53.7]]){
+      open('h',19,(left+right)/2,right-left,'open','教室窗');
+      extras.colliders.push({c:[(left+right)/2,height/2,19],h:[(right-left)/2,height/2,.045]});
+    }
+    for(const [x,w,z,d,h] of [[39.96,4.80,18.78,.44,1.72],[42.87,.82,18.90,.20,2.05],
+      [51.3,3.9,18.76,.48,.78],[54.7,1.55,18.90,.20,1.25],[57.7,4.1,19,.12,2.4]]){
+      extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
     }
     // Fixed glazing is recessed into the opening between the two sensors.
     open('v',westEdge,12.9,3.88,'open','展示窗');
