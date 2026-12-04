@@ -51,11 +51,10 @@ const BANNERS: readonly [string, string][] = [
 ];
 
 /**
- * The west court (使用者 2026-12-04 sketch, the second, tighter one): broad steps along both wings by the passage, a long
+ * The west court (使用者 2026-12-04 sketch, the second, tighter one; its steps along the wings removed for now): a long
  * flower bed down the middle flanked by two rows of coconut palms, and a small tree in a round planter at its far end.
  */
 const WC = { axis: 35.3, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [32.3, 38.5], tree: { x: 68.6, r: 2.4 } };
-const STEPS = { x: [41.6, 49.5] as const, s: [25, 28] as const, n: [42.5, 45.5] as const, rise: 0.15, count: 3 };
 
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
@@ -349,19 +348,6 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   solidCyl(BP.x, 0.5, BP.y, 0.5, BP.r);
 
   // --- The west court (使用者 2026-12-04 sketch) ---
-  // Broad steps along both wings, rising towards the wing.
-  const stepM = mat({ color: 0xc7c2b8, roughness: 0.85 });
-  const stepEdge = mat({ color: 0x9c968c, roughness: 0.8 });
-  for (const [wall, out] of [[STEPS.s[0], STEPS.s[1]], [STEPS.n[1], STEPS.n[0]]] as const) {
-    const dir = Math.sign(out - wall), depth = Math.abs(out - wall) / STEPS.count;
-    for (let k = 0; k < STEPS.count; k++) {
-      const h = (k + 1) * STEPS.rise, ya = out - dir * k * depth; // each step runs from its nosing back to the wing
-      const y0 = Math.min(ya, wall), y1 = Math.max(ya, wall);
-      box(stepM, STEPS.x[0], STEPS.x[1], 0, h, y0, y1);
-      box(stepEdge, STEPS.x[0], STEPS.x[1], h - 0.03, h + 0.005, Math.min(ya, ya - dir * 0.08), Math.max(ya, ya - dir * 0.08));
-      solid((STEPS.x[0] + STEPS.x[1]) / 2, h / 2, (y0 + y1) / 2, (STEPS.x[1] - STEPS.x[0]) / 2, h / 2, (y1 - y0) / 2);
-    }
-  }
   // The long flower bed down the middle.
   const flowerTex = canvasTex(tracker, 128, 128, (c) => {
     c.fillStyle = '#3d7a34'; c.fillRect(0, 0, 128, 128);
