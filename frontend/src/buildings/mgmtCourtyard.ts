@@ -450,7 +450,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // --- On the plaza: emblem circle, lawns, decks, planters ----------------------------------------
   const disc = add(new CircleGeometry(7.5, 64).rotateX(-Math.PI / 2).translate(22, 0.05, 25), emblem, false);
   disc.renderOrder = 1;
-  for (const [x0, x1, y0, y1] of [[32.5, 40.2, 5, 14.5], [32.5, 40.2, 31, 41.6], [-7, 2, 10, 22]] as const) {
+  for (const [x0, x1, y0, y1] of [[32.5, 40.2, 5, 14.5], [32.5, 40.2, 31, 41.6]] as const) {
     box(concrete, x0, x1, 0, 0.12, y0, y1);
     box(grass, x0 + 0.15, x1 - 0.15, 0.12, 0.14, y0 + 0.15, y1 - 0.15);
   }
@@ -471,6 +471,58 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   box(grating, GX0 + 0.3, GX1, 0.03, 0.045, BRICK_Y - 0.85, BRICK_Y - 0.3);
   for (const x of [14, 26]) box(grating, x, x + 1.2, 0.03, 0.045, -12.6, -11.4);
   add(new CircleGeometry(0.55, 24).rotateX(-Math.PI / 2).translate(20, 0.05, -10), grating, false);
+
+  // --- West end of the colonnade (街景 2026-12-04): a glazed kiosk under a blue-and-white striped
+  // awning, and beside it a tall concrete stair block with the flight seen through a big opening and a
+  // passage through to the colonnade at ground level. -----------------------------------------------
+  const glass = std({ color: 0xbfd8e0, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false });
+  const frame = std({ color: 0x3d4145, roughness: 0.4, metalness: 0.6 });
+  const stripes = (len: number): MeshStandardMaterial => {
+    const t = canvasTex(tracker, 64, 8, (c) => {
+      c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 64, 8);
+      c.fillStyle = '#2e6fc2'; c.fillRect(0, 0, 32, 8);
+    });
+    t.repeat.set(len / 0.9, 1);
+    return std({ map: t, roughness: 0.7 });
+  };
+  {
+    // Stair block.
+    const X0 = -6.4, X1 = -0.5, Y0 = 9.5, Y1 = 15.5, H2 = 5.6, PH = 2.7; // passage height
+    box(concrete, X0, X1, 0, H2, Y0, Y0 + 0.4, true); // east wall
+    box(concrete, X0, X1, PH, H2, Y0 + 0.4, 11.9, true); // over the passage
+    box(concrete, X0, X1, 0, H2, 11.9, 12.2, true);
+    box(concrete, X0, X1, 0, H2, 15.2, Y1, true);
+    box(concrete, X0, -2, 0, H2, 12.2, 15.2, true); // stair core behind the opening
+    box(concrete, -2, X1, 5.0, H2, 12.2, 15.2); // lintel
+    box(concrete, -0.8, X1, 0, 0.9, 12.2, 15.2); // parapet
+    solid(-2, X1, 0, 5.0, 12.2, 15.2);
+    const n = 10, tread = 3 / n, rise = 3.7 / n; // flight rising west inside the opening
+    for (let i = 0; i < n; i++) box(concrete, -2, -0.8, 0, 0.9 + (i + 1) * rise, 12.2 + i * tread, 15.2);
+    for (let i = 0; i <= n; i += 2) box(steel, -0.86, -0.82, 0.9 + i * rise, 1.85 + i * rise, 12.2 + i * tread - 0.02, 12.2 + i * tread + 0.02);
+    // Kiosk.
+    const K0 = -6.4, K1 = -0.8, KY0 = 15.5, KY1 = 22, KH = 3.0;
+    box(concrete, K0, K1 + 0.3, KH, KH + 0.3, KY0, KY1 + 0.3); // roof slab
+    box(concrete, K0, K0 + 0.25, 0, KH, KY0, KY1, true); // back wall
+    box(glass, K1 - 0.02, K1, 0, KH, KY0, KY1); // glazed front and west side
+    box(glass, K0 + 0.25, K1, 0, KH, KY1 - 0.02, KY1);
+    for (let y = KY0 + 0.05; y <= KY1 + 1e-6; y += (KY1 - KY0 - 0.1) / 5) box(frame, K1 - 0.05, K1 + 0.03, 0, KH, y - 0.04, y + 0.04);
+    for (let x = K0 + 0.25; x <= K1 + 1e-6; x += (K1 - K0 - 0.25) / 4) box(frame, x - 0.04, x + 0.04, 0, KH, KY1 - 0.05, KY1 + 0.03);
+    for (const h of [0.05, 2.2]) {
+      box(frame, K1 - 0.05, K1 + 0.03, h, h + 0.06, KY0, KY1);
+      box(frame, K0 + 0.25, K1, h, h + 0.06, KY1 - 0.05, KY1 + 0.03);
+    }
+    solid(K0, K1, 0, KH, KY0, KY1);
+    box(wood, K0 + 0.4, K0 + 1.0, 0, 1.0, KY0 + 0.6, KY1 - 1.5); // counter along the back
+    box(steel, K0 + 0.3, K0 + 1.0, 0, 1.9, KY1 - 1.3, KY1 - 0.5); // fridge
+    for (const [x, y] of [[-3.6, 17.2], [-2.2, 19.8]] as const) box(wood, x - 0.45, x + 0.45, 0.72, 0.76, y - 0.45, y + 0.45);
+    // Striped awnings over the front and the west side, each with a hanging valance.
+    const run = 1.3, drop = 0.45, th = Math.atan2(drop, run), slope = Math.hypot(run, drop);
+    const front = KY1 - KY0 + 0.3, side = K1 - K0 + 0.3;
+    add(new BoxGeometry(front, 0.04, slope).rotateX(th).rotateY(Math.PI / 2).translate(K1 + run / 2, KH - 0.15 - drop / 2, (KY0 + KY1 + 0.3) / 2), stripes(front));
+    add(new BoxGeometry(front, 0.3, 0.02).rotateY(Math.PI / 2).translate(K1 + run, KH - 0.3 - drop, (KY0 + KY1 + 0.3) / 2), stripes(front));
+    add(new BoxGeometry(side, 0.04, slope).rotateX(th).translate((K0 + K1 + 0.3) / 2, KH - 0.15 - drop / 2, KY1 + run / 2), stripes(side));
+    add(new BoxGeometry(side, 0.3, 0.02).translate((K0 + K1 + 0.3) / 2, KH - 0.3 - drop, KY1 + run), stripes(side));
+  }
 
   // --- Colonnade: two rows of square columns under a deep slab with a railing, standing free --------
   const CX0 = -9.6, CX1 = -6.4, CY0 = -13, CY1 = 21, H = 4.4;
