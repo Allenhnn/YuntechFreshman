@@ -1134,6 +1134,10 @@ async function boot(): Promise<void> {
           api.openModal('shop');
           return;
         }
+        if (target?.id.startsWith('mgmt-glass:')) { // 管理學院中央穿廊的玻璃門
+          if (mgmtEntrance.toggle(target.id)) audio.play('click');
+          return;
+        }
         if (target?.id.includes(':door:')) {
           const [buildingId, index] = target.id.split(':door:');
           const refused = buildingById(buildingId ?? '')?.toggleDoor(Number(index), (room) => story.roomGate(buildingId ?? '', room));

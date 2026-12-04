@@ -22,7 +22,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
-import type { HandBuiltBuilding } from './buildingWorld';
+import type { HandBuiltBuilding, Interactable } from './buildingWorld';
 import type { BuildingSource } from './buildingTypes';
 import type { Ring } from '../campus/campusTypes';
 import { createPlanTransform } from './planTransform';
@@ -76,8 +76,8 @@ function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: Ca
   return t;
 }
 
-export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, ma: HandBuiltBuilding | undefined): { dispose(): void } {
-  if (!ma) return { dispose() { /* nothing built */ } };
+export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, ma: HandBuiltBuilding | undefined): { toggle(id: string): boolean; dispose(): void } {
+  if (!ma) return { toggle: () => false, dispose() { /* nothing built */ } };
   const [ox, oz] = ma.planToWorld(0, 0), [px, pz] = ma.planToWorld(1, 0);
   const yaw = -Math.atan2(pz - oz, px - ox);
   const g = new Group();
@@ -468,9 +468,77 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     c.fillText('College of Management', 256, 80);
   });
   const sign = new Mesh(tracker.geometry(new PlaneGeometry(5.2, 0.98)), mat({ map: signTex, roughness: 0.8 }));
-  sign.position.set(X1 - 0.08, 3.05, SCULPT.y);
+  // Out in front of the clad piers and up on the beam over them, on a shallow box (使用者 2026-12-05: 招牌穿模).
+  const SIGN_X = 34.5 - 0.41 - 0.07;
+  sign.position.set(SIGN_X - 0.005, 3.8, SCULPT.y);
   sign.rotation.y = -Math.PI / 2;
   g.add(sign);
+  box(curb, SIGN_X, 34.5, 3.29, 4.31, SCULPT.y - 2.65, SCULPT.y + 2.65);
+
+  // --- Glass doors across the 中央穿廊 where it closes in again, north and south of the open stretch
+  // (使用者 2026-12-05): a full-height aluminium-framed glass screen, a pair of glass leaves in its middle that
+  // swing open towards the open stretch; E by them opens or closes both. ---
+  const glassM = mat({ color: 0xcfe6ee, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: 2 });
+  const alu = mat({ color: 0x9aa3a8, roughness: 0.35, metalness: 0.8 });
+  const DH = 2.4, LEAF = 0.95, TOPY = 3.27, MID = (PX0 + PX1) / 2;
+  const doors: { pivots: { p: Group; sign: number; base: number }[]; colliders: RAPIER.Collider[]; open: boolean; t: number; it: Interactable }[] = [];
+  for (const [i, Y, toOpen] of [[0, PY1 + 0.25, -1], [1, PY0 - 0.15, 1]] as const) {
+    const L0 = MID - LEAF, L1 = MID + LEAF;
+    // Fixed panes either side, the transom over the leaves, the frame.
+    for (const [x0, x1] of [[PX0, L0], [L1, PX1]] as const) {
+      box(glassM, x0, x1, 0.05, TOPY, Y - 0.012, Y + 0.012);
+      solid((x0 + x1) / 2, TOPY / 2, Y, (x1 - x0) / 2, TOPY / 2, 0.06);
+      for (const x of [x0 + 0.04, x1 - 0.04, (x0 + x1) / 2]) box(alu, x - 0.04, x + 0.04, 0, TOPY, Y - 0.05, Y + 0.05);
+    }
+    box(glassM, L0, L1, DH + 0.06, TOPY, Y - 0.012, Y + 0.012);
+    box(alu, PX0, PX1, DH, DH + 0.08, Y - 0.05, Y + 0.05); // transom bar
+    box(alu, PX0, PX1, TOPY - 0.06, TOPY, Y - 0.05, Y + 0.05);
+    box(alu, PX0, PX1, 0, 0.05, Y - 0.05, Y + 0.05);
+    // The two leaves, hinged at the outer edges of the doorway.
+    const leafGeo = tracker.geometry(new BoxGeometry(LEAF - 0.02, DH - 0.04, 0.024).translate((LEAF - 0.02) / 2, (DH - 0.04) / 2 + 0.02, 0));
+    const edgeGeo = tracker.geometry(new BoxGeometry(LEAF - 0.02, 0.06, 0.05).translate((LEAF - 0.02) / 2, 0.05, 0));
+    const stileGeo = tracker.geometry(new BoxGeometry(0.05, DH - 0.04, 0.05).translate(0.025, (DH - 0.04) / 2 + 0.02, 0));
+    const pullGeo = tracker.geometry(new BoxGeometry(0.03, 0.9, 0.16).translate(LEAF - 0.14, 1.05, 0));
+    const pivots: { p: Group; sign: number; base: number }[] = [];
+    const leafColliders: RAPIER.Collider[] = [];
+    for (const side of [-1, 1] as const) {
+      const p = new Group();
+      p.position.set(side < 0 ? L0 : L1, 0, Y);
+      p.rotation.y = side < 0 ? 0 : Math.PI; // local +x runs from the hinge towards the middle
+      const leaf = new Mesh(leafGeo, glassM);
+      const stile = new Mesh(stileGeo, alu), rail = new Mesh(edgeGeo, alu), pull = new Mesh(pullGeo, alu);
+      const stile2 = new Mesh(stileGeo, alu);
+      stile2.position.x = LEAF - 0.07;
+      p.add(leaf, stile, stile2, rail, pull);
+      g.add(p);
+      pivots.push({ p, sign: side * toOpen, base: p.rotation.y });
+    }
+    const [wx, wz] = ma.planToWorld(MID, Y);
+    const c = tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cuboid(LEAF, DH / 2, 0.06).setTranslation(wx, DH / 2, wz).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })));
+    leafColliders.push(c);
+    colliders.push(c);
+    const [ix, iz] = ma.planToWorld(MID, Y);
+    const it: Interactable = { id: `mgmt-glass:${i}`, prompt: '按 E 開門', x: ix, y: 0, z: iz, radius: 2.2 };
+    ma.interactables.push(it);
+    doors.push({ pivots, colliders: leafColliders, open: false, t: 0, it });
+  }
+  let raf = 0, last = 0;
+  const animate = (now: number): void => {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    let moving = false;
+    for (const d of doors) {
+      const target = d.open ? 1 : 0;
+      if (d.t !== target) {
+        d.t = Math.max(0, Math.min(1, d.t + (target > d.t ? 1 : -1) * dt * 1.6));
+        moving = moving || d.t !== target;
+      }
+      const e = d.t * d.t * (3 - 2 * d.t);
+      for (const { p, sign, base } of d.pivots) p.rotation.y = base + sign * e * (Math.PI / 2);
+      for (const c of d.colliders) c.setEnabled(d.t < 0.05);
+    }
+    raf = moving ? requestAnimationFrame(animate) : 0;
+  };
 
   for (const [m, geos] of parts) {
     const mesh = new Mesh(tracker.geometry(mergeGeometries(geos, false)!), m);
@@ -480,7 +548,17 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   }
   scene.add(g);
   return {
+    toggle(id) {
+      const d = doors.find((x) => x.it.id === id);
+      if (!d) return false;
+      d.open = !d.open;
+      d.it.prompt = d.open ? '按 E 關門' : '按 E 開門';
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(animate); }
+      return true;
+    },
     dispose() {
+      if (raf) cancelAnimationFrame(raf);
+      for (const d of doors) { const k = ma.interactables.indexOf(d.it); if (k >= 0) ma.interactables.splice(k, 1); }
       scene.remove(g);
       for (const c of colliders) physics.removeCollider(c, false);
     },
