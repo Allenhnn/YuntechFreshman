@@ -74,7 +74,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     // overhead bridges and a glazed ridge visible from inside the court.
     for (const x of [1, 32]) {
       for (const z of (x === 1 ? [-4] : [-22,-13,-4])) {
-        const foot=z===-13?3.6:0;
+        const foot=x===1||z===-13?3.6:0;
         box(x,x+.65,z,z+.65,foot,10.8-foot);
       }
       for (const y of [3.6,7.2]) {
@@ -138,7 +138,6 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     box(5.65,6,-20,-3,3.6,.57);
     for (const z of [-19.75,-4.05]) {
       box(5.3,6,z,z+.72,1.125,8.18);
-      box(.25,.85,z,z+.62,1.125,2.22);
     }
     for (const y of [4.32,4.54]) box(5.78,5.84,-19.7,-3.3,y,.055,steel);
     for (let z=-19.5;z<-3.3;z+=2) box(5.78,5.84,z,z+.055,4.17,.42,steel);

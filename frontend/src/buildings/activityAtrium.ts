@@ -441,6 +441,26 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   for(let i=0;i<=5;i++) block(faceX-.23,sill+.02,2+i*.96,.07,2.36,.055,charcoal);
   for(const y of [.04,1.82,2.35]) block(faceX-.23,sill+y,4.4,.07,.06,4.8,charcoal);
   block(faceX-.63,sill+.023,4.4,.94,.015,4.86,0x454440);
+  // Court-facing wall on the Hi-Life side. From the entrance, local Z decreases
+  // towards the stair; the thin backing also closes the former basement-style glazing.
+  const muralWidth=7.4, muralHeight=2.46, muralZ=3.78, muralX=-1.12;
+  block(muralX-.04,sill,muralZ,.07,muralHeight,muralWidth,0xb6afa3);
+  // Shallow glazed case set into the patterned green bay.
+  const caseZ=5.34;
+  block(muralX+.025,sill+.86,caseZ,.10,1.02,1.42,0x747e75);
+  block(muralX+.085,sill+.93,caseZ,.025,.88,1.29,0x81938a);
+  block(muralX+.103,sill+1.04,caseZ,.018,.025,1.27,0xbac8bf);
+  const caseGlass=new Mesh(new BoxGeometry(.018,.88,1.29),new MeshStandardMaterial({
+    color:0xcbdcd5,transparent:true,opacity:.38,roughness:.14,metalness:.25}));
+  caseGlass.position.set(muralX+.12,sill+1.37,caseZ);root.add(caseGlass);
+  block(muralX+.045,sill+.12,6.38,.12,.84,.43,0xb33c36);
+  block(muralX+.109,sill+.32,6.38,.012,.34,.26,0xe2d9c8);
+  block(muralX+.111,sill+.83,6.38,.013,.045,.22,0x622f2d);
+  for(const z of [6.83,7.04]){
+    const bottle=new Mesh(new CylinderGeometry(.062,.065,.34,12),new MeshStandardMaterial({color:0xb4322e}));
+    bottle.position.set(muralX+.09,sill+.77,z);root.add(bottle);
+    block(muralX+.09,sill+.94,z,.052,.05,.10,0x47463e);
+  }
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -452,6 +472,42 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
     m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   };
+  panel(muralWidth,muralHeight,muralX,sill+muralHeight/2,muralZ,Math.PI/2,texture(1500,500,c=>{
+    // Small aggregate tiles remain visible on both sides of the applied graphic.
+    c.fillStyle='#aaa599';c.fillRect(0,0,1500,500);
+    const tiles=['#c3bdb0','#c9c4b8','#bcb6aa','#cdc7bb','#b8b3a8'];
+    for(let y=0;y<500;y+=5)for(let x=0;x<1500;x+=5){
+      c.fillStyle=tiles[Math.abs(Math.imul(x+13,y+19)^(x*71+y*29))%tiles.length]!;
+      c.fillRect(x,y,4.5,4.5);
+    }
+    const fill=(points:number[][],color:string)=>{
+      c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x!,y!):c.moveTo(x!,y!));c.closePath();c.fillStyle=color;c.fill();
+    };
+    const emblem=(x:number,y:number,r:number,color:string)=>{
+      c.save();c.translate(x,y);c.strokeStyle=color;c.lineWidth=r*.085;
+      for(let i=0;i<6;i++){
+        c.beginPath();c.moveTo(0,-r*.10);c.lineTo(-r*.31,-r*.46);c.lineTo(-r*.27,-r*.86);
+        c.lineTo(0,-r);c.lineTo(r*.27,-r*.86);c.lineTo(r*.31,-r*.46);c.closePath();c.stroke();c.rotate(Math.PI/3);
+      }
+      c.restore();
+    };
+    fill([[274,0],[676,0],[931,500],[274,500]],'#80b99d');
+    c.save();c.clip();
+    for(let y=12;y<515;y+=30)for(let x=270+(y%60===12?0:15);x<940;x+=30)emblem(x,y,6,'#cce3ce');
+    c.restore();
+    fill([[585,0],[1060,0],[790,368]],'#538f7e');
+    c.fillStyle='#f6efdc';c.font='bold 50px Georgia, serif';c.textAlign='center';c.fillText('YunTech',762,109);
+    emblem(772,167,27,'#f4efdc');
+    for(const [top,bottom,w] of [[910,640,172],[1096,826,79],[1186,916,43]]){
+      fill([[top!+7,0],[top!+w!+7,0],[bottom!+w!+7,500],[bottom!+7,500]],'#87847d');
+      fill([[top!,0],[top!+w!,0],[bottom!+w!,500],[bottom!,500]],'#e5e2d7');
+    }
+    c.fillStyle='#eae5d8';c.fillRect(55,48,118,145);c.strokeStyle='#39699c';c.lineWidth=5;c.strokeRect(59,52,110,137);
+    c.fillStyle='#ba3448';c.beginPath();c.moveTo(114,145);c.bezierCurveTo(20,85,94,54,114,88);
+    c.bezierCurveTo(143,50,202,94,114,145);c.fill();
+    c.fillStyle='white';c.font='bold 22px sans-serif';c.fillText('Hi-Life',114,115);
+    c.fillStyle='#39699c';c.fillRect(62,150,104,36);c.fillStyle='white';c.font='bold 25px sans-serif';c.fillText('萊爾富',114,177);
+  }));
   panel(coop.width,.43,coop.x,coop.base+coop.height+.24,coop.z-.091,Math.PI,texture(768,96,c=>{
     c.fillStyle='#d7c16e';c.fillRect(0,0,768,96);
     c.fillStyle='#353830';c.font='bold 44px sans-serif';c.fillText('員生消費合作社',35,57);
