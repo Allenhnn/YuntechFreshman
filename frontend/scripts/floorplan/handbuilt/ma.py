@@ -214,7 +214,7 @@ f2_open = [
     door_h(43.5, 14), door_h(51.5, 14), door_v(41, 20),
     door_h(12.5, 53), door_h(16.5, 53), door_h(22, 53), door_h(28, 53), door_v(30, 46.5, 0.9),
     door_v(11, 54.5), door_v(11, 61), door_h(17.5, 56), door_v(14, 63.5), door_h(24.5, 56), door_h(29.25, 56), door_h(32.75, 56),
-    door_v(41, 52, 1.8), door_h(46, 48, 1.8),
+    door_v(41, 52, 1.8),  # no 2F door over the 1F one at (46, 48): it opened onto thin air
     {'kind': 'open', 'a': [76.5, 11.6], 'b': [76.5, 13.9], 'label': '往管理二館空橋'},  # skyBridge.ts
     core_open('A'), core_open('B'), core_open('C'),
 ]
