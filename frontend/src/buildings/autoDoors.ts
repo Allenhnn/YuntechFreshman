@@ -1,5 +1,5 @@
 import {
-  BoxGeometry,
+  BoxGeometry, CanvasTexture, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace,
   Color,
   InstancedMesh,
   Matrix4,
@@ -22,12 +22,14 @@ export interface DoorSpec {
   /** Centre of the gap at ground level and the unit direction along the wall. */
   x: number;
   z: number;
+  baseY?: number;
   ux: number;
   uz: number;
   width: number;
   height: number;
   /** Black-anodised frames (default aluminium). */
   dark?: boolean;
+  activityLettering?: boolean;
 }
 
 const OPEN_R = 3;
@@ -64,13 +66,27 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
   }
 
   const m4 = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0);
+  function printedLeaf(width:number,height:number,half:number) {
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;
+    const ctx=canvas.getContext('2d')!;
+    ctx.translate(-half*512,0);
+    ctx.fillStyle='rgba(222,231,225,.82)';ctx.fillRect(0,279,1024,335);
+    ctx.fillStyle='#318d86';ctx.fillRect(0,235,220,25);ctx.fillRect(804,235,220,25);
+    ctx.textAlign='center';ctx.fillStyle='#327d77';ctx.font='bold 57px sans-serif';ctx.fillText('學生活動中心',512,251);
+    ctx.font='22px sans-serif';ctx.fillText('Student Activity Center',512,276);
+    const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;
+    const mesh=tracker.object(new Mesh(new PlaneGeometry(width*.90,height*.90),
+      new MeshStandardMaterial({map,transparent:true,depthWrite:false,side:DoubleSide})));
+    mesh.renderOrder=2;scene.add(mesh);return mesh;
+  }
   const doors = specs.map((d, i) => {
     const yaw = Math.atan2(-d.uz, d.ux); // local +x along the wall
     const collider = tracker.collider(physics.createCollider(
-      RAPIER.ColliderDesc.cuboid(d.width / 2, d.height / 2, 0.08).setTranslation(d.x, d.height / 2, d.z)
+      RAPIER.ColliderDesc.cuboid(d.width / 2, d.height / 2, 0.08).setTranslation(d.x, (d.baseY ?? 0) + d.height / 2, d.z)
         .setRotation((() => { const r = new Quaternion().setFromAxisAngle(up, yaw); return { x: r.x, y: r.y, z: r.z, w: r.w }; })()),
     ));
-    return { d, i, yaw, open: 0, wantOpen: false, collider };
+    const prints=d.activityLettering?[printedLeaf(d.width/2,d.height,0),printedLeaf(d.width/2,d.height,1)]:[];
+    return { d, i, yaw, prints, open: 0, wantOpen: false, collider };
   });
   const place = (door: (typeof doors)[number]): void => {
     const { d, i, yaw } = door;
@@ -79,9 +95,11 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
     for (const side of [-1, 1] as const) {
       // Closed: each leaf fills its half; open: it slides `open` metres outward into the wall.
       const along = side * (leaf / 2 + door.open);
-      p.set(d.x + d.ux * along, 0, d.z + d.uz * along);
+      p.set(d.x + d.ux * along, d.baseY ?? 0, d.z + d.uz * along);
       m4.compose(p, q, s.set(leaf, d.height, DEPTH));
       const k = i * 2 + (side < 0 ? 0 : 1);
+      const print=door.prints[side<0?0:1];
+      if(print){print.position.set(p.x+d.uz*.018,p.y+d.height/2,p.z-d.ux*.018);print.quaternion.copy(q);}
       frames.setMatrixAt(k, m4);
       glass.setMatrixAt(k, m4);
     }
@@ -99,7 +117,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
       let opened = false, dirty = false;
       for (const door of doors) {
         const dist = Math.hypot(px - door.d.x, pz - door.d.z);
-        const near = py < MAX_FLOOR_Y;
+        const near = door.d.baseY === undefined ? py < MAX_FLOOR_Y : Math.abs(py - door.d.baseY) < MAX_FLOOR_Y;
         if (!door.wantOpen && near && dist < OPEN_R) {
           door.wantOpen = true;
           door.collider.setEnabled(false);
@@ -118,7 +136,10 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
       return opened;
     },
     dispose() {
-      for (const door of doors) physics.removeCollider(door.collider, false);
+      for (const door of doors) {
+        physics.removeCollider(door.collider, false);
+        for(const print of door.prints) print.removeFromParent();
+      }
       frames.removeFromParent();
       glass.removeFromParent();
     },
