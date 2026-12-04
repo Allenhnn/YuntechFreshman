@@ -531,6 +531,9 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   // White steelwork (照片四): bars for railings and posts, and an X-braced bridge bay (1 x 1 in the
   // x–y plane, 0.14 deep: frame, two diagonals).
   const steelWhite = tracker.material(new MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.45, metalness: 0.1 }));
+  // Shop-front doors (學生餐廳 doorways): dark anodised aluminium frames and clear glass leaves.
+  const frameDark = tracker.material(new MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.4, metalness: 0.6 }));
+  const doorGlass = tracker.material(new MeshStandardMaterial({ color: 0xbfe0ea, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, side: DoubleSide }));
   const xtruss = (() => {
     const t = 0.09, parts: BufferGeometry[] = [
       unitBox(1, t, 0.14, 0, 0, 0), unitBox(1, t, 0.14, 0, 1 - t, 0),
@@ -631,7 +634,7 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   return {
     signMaterial,
     letteringMaterial,
-    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering, whitebar: unit, xtruss },
+    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering, whitebar: unit, xtruss, doorframe: unit, doorglass: unit },
     material: {
       shelf: [wood, wood, wood, wood, books, books], table: laminate, chair: fabric, plinth, stage: stageFloor, riser: tierFloor, screen, bed: [wood, linen, linen],
       whiteboard: [alu, boardFace], bunk: [wood, linen], loft: [wood, linen], student: clothes, teacher: clothes, head: [headSkin, faceInk], podium: [wood, crest], toilet: ceramic, sink: [counter, ceramic, chrome], mirror, partition: panel,
@@ -639,7 +642,7 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
       vending: [vendingBody, vendingBody, vendingTop, vendingTop, vendingBody, vendingFace], // front on −Z
       counter: honey, mic: chrome, woodbox: redwood, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
       atm: [atmBody, atmBody, atmBody, atmBody, atmBody, atmFace], // front on −Z
-      picnic: benchWood, gable: roofWhite, awning: awningGreen, mat: matRed, lettering: roofWhite, whitebar: steelWhite, xtruss: steelWhite,
+      picnic: benchWood, gable: roofWhite, awning: awningGreen, mat: matRed, lettering: roofWhite, whitebar: steelWhite, xtruss: steelWhite, doorframe: frameDark, doorglass: doorGlass,
     },
   };
 }
