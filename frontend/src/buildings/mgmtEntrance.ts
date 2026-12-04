@@ -230,6 +230,108 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     lamp(x, YN - 2.1, -1);
   }
 
+  // --- Inside the 中央穿廊 (街景 2024-07, 門口正面 / 門口背面): white tiles in a red-brown grid, a ceiling of
+  // white slats running through, the piers clad in brown mosaic with dark bands, and in the middle a planter
+  // wall carrying a lattice screen between two red banners, the college emblem on its east face. ---
+  const PX0 = 34.5, PX1 = 41, PY0 = 24.5, PY1 = 47.7; // the open stretch of the passage
+  const floorTex = canvasTex(tracker, 256, 256, (c) => {
+    c.fillStyle = '#e9e4dc';
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = '#d6cfc4'; // tile joints, 50 cm
+    for (let k = 0; k <= 256; k += 32) { c.fillRect(k - 1, 0, 2, 256); c.fillRect(0, k - 1, 256, 2); }
+    c.fillStyle = '#a5533c'; // a red-brown band round every 2 m square, a darker square at the crossings
+    c.fillRect(0, 0, 256, 18); c.fillRect(0, 0, 18, 256);
+    c.fillStyle = '#7e3c2b';
+    c.fillRect(0, 0, 18, 18);
+    c.fillStyle = '#c98a72';
+    c.fillRect(96, 96, 64, 64);
+  });
+  floorTex.wrapS = floorTex.wrapT = RepeatWrapping;
+  floorTex.repeat.set((PX1 - PX0) / 2, (PY1 - PY0) / 2);
+  const pFloor = new Mesh(tracker.geometry(new PlaneGeometry(PX1 - PX0, PY1 - PY0).rotateX(-Math.PI / 2)), mat({ map: floorTex, roughness: 0.55 }));
+  pFloor.position.set((PX0 + PX1) / 2, 0.06, (PY0 + PY1) / 2);
+  pFloor.receiveShadow = true;
+  g.add(pFloor);
+  const slatTex = canvasTex(tracker, 64, 64, (c) => {
+    c.fillStyle = '#f2f1ec';
+    c.fillRect(0, 0, 64, 64);
+    c.fillStyle = '#b9b8b2';
+    for (let k = 0; k < 64; k += 8) c.fillRect(0, k, 64, 2);
+  });
+  slatTex.wrapS = slatTex.wrapT = RepeatWrapping;
+  slatTex.repeat.set(1, (PY1 - PY0) / 0.8); // 10 cm slats running east–west
+  const pCeil = new Mesh(tracker.geometry(new PlaneGeometry(PX1 - PX0, PY1 - PY0).rotateX(Math.PI / 2)), mat({ map: slatTex, roughness: 0.7 }));
+  pCeil.position.set((PX0 + PX1) / 2, 3.27, (PY0 + PY1) / 2);
+  g.add(pCeil);
+  // Pier cladding: brown mosaic, three dark bands at shoulder height.
+  const mosaicTex = canvasTex(tracker, 64, 256, (c) => {
+    c.fillStyle = '#7b6a5c';
+    c.fillRect(0, 0, 64, 256);
+    let s = 7;
+    const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let y = 0; y < 256; y += 4) for (let x = 0; x < 64; x += 4) {
+      c.fillStyle = `hsl(${24 + r() * 10},${18 + r() * 12}%,${38 + r() * 16}%)`;
+      c.fillRect(x, y, 3, 3);
+    }
+    c.fillStyle = '#2c2622';
+    for (const y of [92, 104, 116]) c.fillRect(0, y, 64, 4);
+  });
+  const mosaic = mat({ map: mosaicTex, roughness: 0.75 });
+  const pierGeo = tracker.geometry(new BoxGeometry(0.82, 3.27, 0.82));
+  for (const [x, ys] of [[PX0, [29.5, 34, 38.5, 43]], [PX1, [29, 33.5, 38, 42.5]]] as [number, number[]][]) {
+    for (const y of ys) {
+      const p = new Mesh(pierGeo, mosaic);
+      p.position.set(x, 3.27 / 2, y);
+      p.castShadow = p.receiveShadow = true;
+      g.add(p);
+    }
+  }
+  // The screen wall across the middle of the passage.
+  const SY = SCULPT.y, SW = 2.3, SXc = (PX0 + PX1) / 2; // centre, half-width
+  box(curb, SXc - 0.5, SXc + 0.5, 0, 0.85, SY - SW, SY + SW);
+  box(hedge, SXc - 0.38, SXc + 0.38, 0.85, 1.15, SY - SW + 0.5, SY + SW - 0.5);
+  const latticeTex = canvasTex(tracker, 128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.strokeStyle = '#5a524c';
+    c.lineWidth = 11;
+    for (let k = -128; k < 256; k += 32) {
+      c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 128, 128); c.stroke();
+      c.beginPath(); c.moveTo(k + 128, 0); c.lineTo(k, 128); c.stroke();
+    }
+  });
+  latticeTex.wrapS = latticeTex.wrapT = RepeatWrapping;
+  latticeTex.repeat.set((SW * 2 - 1.2) / 1.2, 2.1 / 1.2); // 30 cm diamonds
+  const lattice = new Mesh(tracker.geometry(new PlaneGeometry(SW * 2 - 1.2, 2.1)), mat({ map: latticeTex, alphaTest: 0.3, side: 2, roughness: 0.6, metalness: 0.4 }));
+  lattice.position.set(SXc, 0.85 + 1.05, SY);
+  lattice.rotation.y = Math.PI / 2;
+  g.add(lattice);
+  const frameM = mat({ color: 0xdedbd4, roughness: 0.6 });
+  box(frameM, SXc - 0.06, SXc + 0.06, 2.95, 3.05, SY - SW + 0.6, SY + SW - 0.6); // top rail
+  const red = mat({ color: 0xb8322a, roughness: 0.7 });
+  for (const s of [-1, 1]) box(red, SXc - 0.12, SXc + 0.12, 0.85, 3.27, SY + s * (SW - 0.3) - 0.3, SY + s * (SW - 0.3) + 0.3);
+  solid(SXc, 1.6, SY, 0.5, 1.6, SW);
+  // The emblem: a blue disc ringed in white with a gold centre, on the east face of the lattice.
+  const emblemTex = canvasTex(tracker, 128, 128, (c) => {
+    c.fillStyle = '#f4f2ea'; c.beginPath(); c.arc(64, 64, 63, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#2f5fb3'; c.beginPath(); c.arc(64, 64, 54, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#f2c33a'; c.beginPath(); c.arc(64, 64, 26, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#f4f2ea'; c.lineWidth = 3; c.beginPath(); c.arc(64, 64, 40, 0, Math.PI * 2); c.stroke();
+  });
+  const emblem = new Mesh(tracker.geometry(new CylinderGeometry(0.62, 0.62, 0.06, 40).rotateZ(Math.PI / 2)),
+    [mat({ color: 0xe8e6df }), mat({ map: emblemTex, roughness: 0.5 }), mat({ map: emblemTex, roughness: 0.5 })]);
+  emblem.position.set(SXc - 0.08, 2.05, SY);
+  g.add(emblem);
+  // Behind (門口背面): a round planter of shrubs just out in the west court, a pale disc set in it.
+  const BP = { x: PX1 + 2.6, y: SY, r: 1.7 };
+  const bowl = new Mesh(tracker.geometry(new CylinderGeometry(BP.r, BP.r + 0.05, 0.5, 40)), curb);
+  bowl.position.set(BP.x, 0.25, BP.y);
+  const bush = new Mesh(tracker.geometry(new SphereGeometry(BP.r - 0.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1)), hedge);
+  bush.position.set(BP.x, 0.5, BP.y);
+  const plate = new Mesh(tracker.geometry(new CylinderGeometry(0.55, 0.55, 0.05, 32).rotateX(-0.5)), stone);
+  plate.position.set(BP.x + 0.2, 1.05, BP.y);
+  g.add(bowl, bush, plate);
+  solidCyl(BP.x, 0.5, BP.y, 0.5, BP.r);
+
   // --- The 管理學院 sign on the passage's beam, facing the court (east = plan −X). ---
   const signTex = canvasTex(tracker, 512, 96, (c) => {
     c.fillStyle = '#c9c6bf';
