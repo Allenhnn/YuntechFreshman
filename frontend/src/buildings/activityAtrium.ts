@@ -1,10 +1,14 @@
-import { bookshopFlight, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
+import { addA12Gallery } from './activityA12Gallery';
+import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
+import { cooperativeEntrance as coop } from './cooperativeEntrance';
+import { bookshopExit } from './bookshopExit';
+import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
 import type { ResourceTracker } from '../core/resources';
 
 /** The interior references use plan-right towards room 107 (local +X)
  * and plan-up away from the north stair (local -Z). */
-export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
+export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, pavingEdge: readonly [number,number][]) {
   const root = new Group();
   root.position.set(128.18,0,168.83);
   root.rotation.y = Math.atan2(-6.28,-35.17);
@@ -26,14 +30,26 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   // Match the platform outline around the storage recess. ShapeGeometry
   // uses metres for UVs, so normalize against the original tile repeat.
   const platform=new Shape();
-  platform.moveTo(-1.3,0).lineTo(0,0).lineTo(0,.55).lineTo(32.5,.55)
-    .lineTo(32.5,-27.89).lineTo(3.75,-27.89).lineTo(3.75,-22.5)
+  platform.moveTo(-1.3,0).lineTo(0,0).lineTo(0,.55).lineTo(37.3,.55).lineTo(37.3,-25.4)
+    .lineTo(34.75,-25.4).lineTo(34.75,-22.5).lineTo(32.25,-22.5).lineTo(32.25,-27.89).lineTo(3.75,-27.89).lineTo(3.75,-22.5)
     .lineTo(1.25,-22.5).lineTo(1.25,-25.4).lineTo(-1.3,-25.4).closePath();
   const surface=new ShapeGeometry(platform);
   const uv=surface.getAttribute('uv');
   for(let i=0;i<uv.count;i++) uv.setXY(i,(uv.getX(i)-1.8)/30.7,(uv.getY(i)+27.89)/28.44);
   const floor=new Mesh(surface,new MeshStandardMaterial({map:tile,roughness:.88,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   floor.position.y=1.145; floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; root.add(floor);
+
+  const turnDeck=new Shape();
+  turnDeck.moveTo(lakeStair.leftX,lakeStair.turnZ);
+  for(let i=0;i<=lakeStair.segments;i++) {
+    const edge=lakeStairEdge(i);
+    turnDeck.lineTo(edge.x,edge.z);
+  }
+  turnDeck.lineTo(lakeStair.rightX,lakeStair.turnZ).closePath();
+  const deckTile=tile.clone(); deckTile.repeat.set(.84,.84);
+  const deck=new Mesh(new ShapeGeometry(turnDeck),new MeshStandardMaterial({map:deckTile,roughness:.92}));
+  deck.rotation.x=-Math.PI/2; deck.position.y=lakeStair.turnY+.005;
+  deck.receiveShadow=true; root.add(deck);
 
   const shadeMap=texture(128,8,c=>{
     const shade=c.createLinearGradient(0,0,128,0);
@@ -64,7 +80,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   for(const z of [3,20]) {
     member([.2,9.26,z],[35.5,9.26,z],.42,.52,beam);
   }
-  for(const z of [5,12,19]) {
+  for(const z of [5,19]) {
     member([30,1.125,z],[30,6.8,z],.63,.63,0xb2aba0);
     member([30,6.78,z],[31.7,6.78,z],.38,.08,0xffeac8);
   }
@@ -72,6 +88,54 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   // the well side of the counter, copier and glass display case.
   const block=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>
     member([x,y,z],[x,y+h,z],w,d,color);
+  // The lower plaza follows the pond-facing setbacks of the two building wings.
+  const courtOutline=[[-32,-17.5],...pavingEdge.slice().reverse(),[56,-17.5],[56,-8],[40,-8],[40,0],[36,0],
+    [36,2],[0,2],[0,-5],[-5,-5],[-5,-10],[-16,-10],[-16,-15],[-32,-15]] as const;
+  const courtShape=new Shape();
+  courtOutline.forEach(([x,z],i)=>{if(i===0) courtShape.moveTo(x,-z);else courtShape.lineTo(x,-z);});
+  courtShape.closePath();
+  const pavingTexture=(pale:boolean)=>{
+    const map=texture(512,256,c=>{
+      c.fillStyle=pale?'#938b7b':'#967c69';c.fillRect(0,0,512,256);
+      const colors=pale?['#c8bfb0','#c7c0af','#b9b5a5','#c49d8a','#d1c7b7']:
+        ['#bc8979','#c38f7e','#bc8976','#b78c79','#c59684'];
+      for(let row=0;row<8;row++)for(let col=-1;col<16;col++){
+        const x=col*32+(row%2)*16, y=row*32;
+        c.fillStyle=colors[Math.abs(col*11+row*7+col*row)%colors.length]!;
+        c.beginPath();c.moveTo(x+2,y+1);c.lineTo(x+31,y+1);
+        c.lineTo(x+31,y+11);c.lineTo(x+34,y+14);c.lineTo(x+34,y+20);
+        c.lineTo(x+31,y+23);c.lineTo(x+31,y+31);c.lineTo(x+2,y+31);
+        c.lineTo(x+2,y+22);c.lineTo(x+5,y+19);c.lineTo(x+5,y+15);
+        c.lineTo(x+2,y+12);c.closePath();c.fill();
+      }
+      for(let i=0;i<6500;i++){
+        c.fillStyle=i%3?'rgba(89,64,42,.085)':'rgba(255,244,211,.15)';
+        c.fillRect((i*89+i%17*31)%512,(i*43+i%23*13)%256,1.5,1.5);
+      }
+    });
+    map.wrapS=map.wrapT=RepeatWrapping;map.repeat.set(.30,.60);map.anisotropy=4;
+    return map;
+  };
+  const layPavers=(outline:Shape,pale:boolean,lift:number)=>{
+    const mesh=new Mesh(new ShapeGeometry(outline),new MeshStandardMaterial({map:pavingTexture(pale),roughness:.96}));
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=stairLevels[0]+lift;mesh.receiveShadow=true;root.add(mesh);
+  };
+  layPavers(courtShape,false,.092);
+  for(const [left,right] of [[5,15.4],[20,30.5]]){
+    const patio=new Shape();
+    patio.moveTo(left,0).lineTo(right,0).lineTo(right,5.8).lineTo(right-.8,6.6)
+      .lineTo(left+.8,6.6).lineTo(left,5.8).closePath();
+    layPavers(patio,true,.099);
+  }
+  for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75]]){
+    const mid=(left+right)/2,width=right-left;
+    block(mid,-2.39,1.84,width,.53,.17,0xa79d90);
+    block(mid,-1.86,1.84,width,1.99,.09,0x576667);
+    for(let j=0;j<=4;j++) block(left+j*width/4,-1.86,1.77,.055,2,.06,0x423f39);
+    block(mid,-.41,1.77,width,.06,.08,0x423f39);
+    block(mid,.13,1.84,width,.99,.17,0xa79d90);
+  }
+  for(const x of [5,11,17,24,31]) block(x,1.02,1.22,.58,.055,.33,0xffe8c3);
   for(let x=-17;x<=-2;x+=.28) block(x,1.26,18.89,.09,2.14,.09,0x97754f);
   block(-9.5,3.36,18.76,15.2,.07,.20,0xffe2ae);
   block(-4,1.13,18.45,2.8,.92,.78,0xbfa982);
@@ -96,12 +160,20 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     }
   });
   basementTile.wrapS=basementTile.wrapT=RepeatWrapping;
-  basementTile.repeat.set(5,2);
-  const wellFloor=new Mesh(new PlaneGeometry(26,10.4),new MeshStandardMaterial({
+  basementTile.repeat.set(76/5.2,12/5.2);
+  const wellFloor=new Mesh(new PlaneGeometry(76,12),new MeshStandardMaterial({
     map:basementTile,roughness:.9
   }));
-  wellFloor.rotation.x=-Math.PI/2;wellFloor.position.set(-13,-2.388,12.8);
+  wellFloor.rotation.x=-Math.PI/2;wellFloor.position.set(2,-2.388,13);
   root.add(wellFloor);
+  // Carry the same tile grid through the doorway up to the transverse hall.
+  const aisleLength=7-coop.z, aisleTile=basementTile.clone();
+  aisleTile.repeat.set(coop.width/5.2,aisleLength/5.2);
+  aisleTile.offset.set((coop.x-coop.width/2+36)/5.2,12/5.2);
+  const aisle=new Mesh(new PlaneGeometry(coop.width,aisleLength),
+    new MeshStandardMaterial({map:aisleTile,roughness:.9}));
+  aisle.rotation.x=-Math.PI/2;aisle.position.set(coop.x,wellFloor.position.y,7-aisleLength/2);
+  root.add(aisle);
 
   const eaves=10.8, rise=1.85, halfSpan=2.8, ridgeZ=12.8;
   const roofGlass=new MeshStandardMaterial({
@@ -200,12 +272,104 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
   const speaker=new Mesh(new CylinderGeometry(.135,.135,.045,24),new MeshStandardMaterial({color:0x747a76}));
   speaker.rotation.z=Math.PI/2;speaker.position.set(-22.52,floorY+1.98,6.52);root.add(speaker);
   for(let i=-2;i<=2;i++) block(-22.55,floorY+1.98+i*.034,6.52,.012,.011,.18-Math.abs(i)*.022,0x424745);
+  // Waist-high wall finish, casework and lit lintel in the bookstore exit passage.
+  for(const x of [-28.975,-23.14]){
+    block(x,1.13,24.5,.05,1.04,10.96,0xa09e93);
+    block(x,2.17,24.5,.055,.045,10.96,0x786f65);
+  }
+  block(-23.18,2.20,27.0,.07,.97,2.75,0x987e60);
+  block(-28.955,2.38,27.85,.09,.76,1.26,0x9a815f);
+  const exit=bookshopExit, frame=0x2e3030;
+  const glass=new MeshStandardMaterial({color:0x728282,transparent:true,opacity:.5,roughness:.28,side:DoubleSide});
+  const fixedPane=(x:number,y:number,w:number,h:number)=>{
+    const mesh=new Mesh(new PlaneGeometry(w,h),glass);
+    mesh.position.set(x,floorY+y,exit.z+.08);root.add(mesh);
+  };
+  // The shop threshold sits at the back of the tiled apron, beside the stairs.
+  const apronDepth=coop.z-coop.apronFront;
+  const apronTile=tile.clone(); apronTile.repeat.set(coop.width/3,apronDepth/3);
+  const apron=new Mesh(new PlaneGeometry(coop.width,apronDepth),new MeshStandardMaterial({map:apronTile,roughness:.91}));
+  apron.rotation.x=-Math.PI/2;
+  apron.position.set(coop.x,lakeStair.plazaY+.009,(coop.z+coop.apronFront)/2);root.add(apron);
+  const wingPaneWidth=(coop.width-coop.slidingWidth)/2;
+  for(const side of [-1,1]){
+    const x=coop.x+side*(coop.slidingWidth+wingPaneWidth)/2;
+    const pane=new Mesh(new PlaneGeometry(wingPaneWidth,coop.height),glass);
+    pane.position.set(x,coop.base+coop.height/2,coop.z);root.add(pane);
+    block(x,coop.base+.15,coop.z-.015,wingPaneWidth,.95,.025,0x9faead);
+    block(x,coop.base+1.18,coop.z-.025,wingPaneWidth,.075,.04,0x48817d);
+    for(const offset of [coop.width/2,coop.slidingWidth/2])
+      block(coop.x+side*offset,coop.base,coop.z,.06,coop.height,.08,frame);
+  }
+  block(coop.x,coop.base+coop.height,coop.z,coop.width,.48,.16,0x43423b);
+  const signTop=coop.base+coop.height+.48;
+  block(coop.x,signTop,coop.z,coop.width,.80-signTop,.16,0x99968b);
+  for(const z of [-3.4,-5.6]){
+    block(coop.x,.57,z,coop.width,.17,.24,0x97948a);
+    block(coop.x,.54,z,.78,.03,.15,0xffefcf);
+  }
+  const sideWidth=(exit.width-exit.slidingWidth)/2;
+  for(const side of [-1,1]){
+    const cx=exit.x+side*(exit.slidingWidth+sideWidth)/2;
+    fixedPane(cx,exit.slidingHeight/2,sideWidth,exit.slidingHeight);
+    block(cx,floorY+1.04,exit.z+.055,sideWidth,.075,.018,0xb2bfbc);
+    for(const offset of [exit.width/2,exit.slidingWidth/2])
+      block(exit.x+side*offset,floorY,exit.z+.08,.055,exit.glazingHeight,.075,frame);
+  }
+  const transom=exit.glazingHeight-exit.slidingHeight;
+  fixedPane(exit.x,exit.slidingHeight+transom/2,exit.width,transom);
+  for(const h of [0,exit.slidingHeight,exit.glazingHeight])
+    block(exit.x,floorY+h,exit.z+.08,exit.width,.045,.075,frame);
+  for(const dx of [-.94,0,.94]) block(exit.x+dx,floorY+exit.slidingHeight,exit.z+.08,.04,transom,.065,frame);
+  block(exit.x,3.41,29.94,.45,.12,.075,0x90e7b0);
+  // Trace the connected 1F galleries around the open stairwell. The two ends
+  // of the cross passage include the restroom foyer and the A10 exit hall.
+  const galleryOutline=[
+    [-29,4],[-22.2,4],[-22.2,6.7],[-1.3,6.7],[-1.3,10],[-26,10],
+    [-26,15.6],[-1.3,15.6],[-1.3,19],[-23,19],[-23,30],[-29,30]
+  ] as const;
+  const galleryShape=new Shape();
+  galleryOutline.forEach(([x,z],i)=>{
+    if(i===0) galleryShape.moveTo(x,-z); else galleryShape.lineTo(x,-z);
+  });
+  galleryShape.closePath();
+
+  // Lay out equal square tiles on one plan grid so grout lines meet at the turns.
+  const tileSize=.6, cols=48, rows=44, pixels=32;
+  const paving=texture(cols*pixels,rows*pixels,c=>{
+    c.fillStyle='#9a9188';c.fillRect(0,0,cols*pixels,rows*pixels);
+    for(let row=0;row<rows;row++) for(let col=0;col<cols;col++){
+      const x=-29+(col+.5)*tileSize, z=4+(row+.5)*tileSize;
+      const crossPassage=x<-26 || z>=19 || z<6.7;
+      const stripe=crossPassage ? row%14===7 : col%14===8;
+      c.fillStyle=stripe?'#607574':(col+3*row)%7===0?'#b99680':'#c9bbae';
+      c.fillRect(col*pixels+1,row*pixels+1,pixels-1,pixels-1);
+    }
+  });
+  const gallerySurface=new ShapeGeometry(galleryShape);
+  const positions=gallerySurface.getAttribute('position'), tileUV=gallerySurface.getAttribute('uv');
+  for(let i=0;i<positions.count;i++){
+    tileUV.setXY(i,(positions.getX(i)+29)/(cols*tileSize),1-(-positions.getY(i)-4)/(rows*tileSize));
+  }
+  const galleryFloor=new Mesh(gallerySurface,new MeshStandardMaterial({map:paving,roughness:.86}));
+  galleryFloor.rotation.x=-Math.PI/2;galleryFloor.position.y=floorY+.086;
+  galleryFloor.receiveShadow=true;root.add(galleryFloor);
+  const westPaving=new Shape().moveTo(37.3,-7).lineTo(65,-7).lineTo(65,-19)
+    .lineTo(37.3,-19).lineTo(37.3,-15.6).lineTo(62,-15.6).lineTo(62,-10).lineTo(37.3,-10).closePath();
+  const westSurface=new ShapeGeometry(westPaving);
+  const westPositions=westSurface.getAttribute('position'),westUV=westSurface.getAttribute('uv');
+  for(let i=0;i<westPositions.count;i++){
+    westUV.setXY(i,(oppositeX(westPositions.getX(i))+29)/(cols*tileSize),1-(-westPositions.getY(i)-4)/(rows*tileSize));
+  }
+  const westFloor=galleryFloor.clone();
+  westFloor.geometry=westSurface;root.add(westFloor);
   // The half landings and their parapets continue around the turn as single curved faces.
   const curvedSlab=(shape:Shape, bottom:number, thickness:number, color:number)=>{
     const geometry=new ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:24});
     geometry.rotateX(-Math.PI/2);
     const mesh=new Mesh(geometry,new MeshStandardMaterial({color,roughness:.88}));
     mesh.position.y=bottom;mesh.receiveShadow=true;root.add(mesh);
+    const west=mesh.clone();west.position.x=oppositeX(0);west.scale.x=-1;root.add(west);
   };
   const landing=(r:number)=>new Shape().moveTo(turn,-axisZ-r).lineTo(nose,-axisZ-r)
     .absarc(nose,-axisZ,r,-Math.PI/2,Math.PI/2,false).lineTo(turn,-axisZ+r).closePath();
@@ -214,6 +378,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     .lineTo(turn,-axisZ+r-width).lineTo(nose,-axisZ+r-width)
     .absarc(nose,-axisZ,r-width,Math.PI/2,-Math.PI/2,true).lineTo(turn,-axisZ-r+width).closePath();
   const stone=0xb8b2a5, metal=0x646965;
+  const stairStart=members.length;
   for(let level=0;level<stairLevels.length-1;level++){
     const base=stairLevels[level]!,height=stairLevels[level+1]!-base,half=base+height/2;
     block((rear+turn)/2,base,axisZ,turn-rear,height,.18,stone);
@@ -247,11 +412,57 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     block(nose+r*Math.cos(angle),ground+.71,axisZ+r*Math.sin(angle),.19,.15+.13*(i%3),.22,i%2?0x70864c:0x849659);
   }
   for(let i=0;i<19;i++) block(rear+(i+.5)*(turn-rear)/19,ground+.67,axisZ+radius+.34,.24,.21+(i%3)*.05,.40,i%2?0x738754:0x849656);
+  for(const {p,q,w,h,color} of members.slice(stairStart)){
+    member([oppositeX(p.x),p.y,p.z],[oppositeX(q.x),q.y,q.z],w,h,color);
+  }
   for(const x of [-6.8,-11.3]) {
     block(x,1.13,16.15,.42,.06,.42,0x767974);
     block(x,1.19,16.15,.07,.57,.07,0x858780);
     block(x,1.76,16.15,.43,.09,.38,0x9c6355);
   }
+  // West gallery frontage, looking from the court. The door leaves are
+  // provided by the building's proximity sensors. Keep the display fixed.
+  const faceX=37.3, sill=1.125, charcoal=0x393936;
+  // Finish the solid bays in plaster right up to the glazing jambs.
+  for(const [a,b] of [[1.65,7.5],[9.3,10.96],[14.84,16.5],[18.3,21.6]]) {
+    block(faceX-.095,sill,(a+b)/2,.055,2.46,b-a,0xb2ada3);
+  }
+  block(faceX,sill,12.9,.16,.66,3.88,0xb2a99a);
+  block(faceX,sill+2.04,12.9,.16,.44,3.88,0xb2a99a);
+  const displayGlass=new Mesh(new BoxGeometry(.05,1.38,3.88),new MeshStandardMaterial({
+    color:0xdad6c2,transparent:true,opacity:.28,roughness:.2}));
+  displayGlass.position.set(faceX,sill+1.35,12.9);root.add(displayGlass);
+  for(const h of [.66,1.79,2.01]) block(faceX-.04,sill+h,12.9,.09,.055,3.88,charcoal);
+  for(let i=0;i<=4;i++) block(faceX-.045,sill+.66,10.96+i*.97,.09,1.38,.045,charcoal);
+  block(faceX+.42,sill+.66,12.9,.07,1.38,3.88,0xc6ac85);
+  for(let i=0;i<9;i++) block(faceX+.21,sill+.69,11.2+i*.42,.12,.14+(i%3)*.09,.24,
+    [0xb77543,0xd3b76f,0x8e947b][i%3]!);
+  // Black transoms and full-height frames stand proud of the drawn curtains.
+  block(faceX-.16,sill+.02,4.4,.075,2.36,4.8,charcoal);
+  for(let i=0;i<=5;i++) block(faceX-.23,sill+.02,2+i*.96,.07,2.36,.055,charcoal);
+  for(const y of [.04,1.82,2.35]) block(faceX-.23,sill+y,4.4,.07,.06,4.8,charcoal);
+  block(faceX-.63,sill+.023,4.4,.94,.015,4.86,0x454440);
+  // Court-facing wall on the Hi-Life side. From the entrance, local Z decreases
+  // towards the stair; the thin backing also closes the former basement-style glazing.
+  const muralWidth=7.4, muralHeight=2.46, muralZ=3.78, muralX=-1.12;
+  block(muralX-.04,sill,muralZ,.07,muralHeight,muralWidth,0xb6afa3);
+  // Shallow glazed case set into the patterned green bay.
+  const caseZ=5.34;
+  block(muralX+.025,sill+.86,caseZ,.10,1.02,1.42,0x747e75);
+  block(muralX+.085,sill+.93,caseZ,.025,.88,1.29,0x81938a);
+  block(muralX+.103,sill+1.04,caseZ,.018,.025,1.27,0xbac8bf);
+  const caseGlass=new Mesh(new BoxGeometry(.018,.88,1.29),new MeshStandardMaterial({
+    color:0xcbdcd5,transparent:true,opacity:.38,roughness:.14,metalness:.25}));
+  caseGlass.position.set(muralX+.12,sill+1.37,caseZ);root.add(caseGlass);
+  block(muralX+.045,sill+.12,6.38,.12,.84,.43,0xb33c36);
+  block(muralX+.109,sill+.32,6.38,.012,.34,.26,0xe2d9c8);
+  block(muralX+.111,sill+.83,6.38,.013,.045,.22,0x622f2d);
+  for(const z of [6.83,7.04]){
+    const bottle=new Mesh(new CylinderGeometry(.062,.065,.34,12),new MeshStandardMaterial({color:0xb4322e}));
+    bottle.position.set(muralX+.09,sill+.77,z);root.add(bottle);
+    block(muralX+.09,sill+.94,z,.052,.05,.10,0x47463e);
+  }
+  addA12Gallery(root,block);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -263,6 +474,76 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
     m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   };
+  panel(muralWidth,muralHeight,muralX,sill+muralHeight/2,muralZ,Math.PI/2,texture(1500,500,c=>{
+    // Small aggregate tiles remain visible on both sides of the applied graphic.
+    c.fillStyle='#aaa599';c.fillRect(0,0,1500,500);
+    const tiles=['#c3bdb0','#c9c4b8','#bcb6aa','#cdc7bb','#b8b3a8'];
+    for(let y=0;y<500;y+=5)for(let x=0;x<1500;x+=5){
+      c.fillStyle=tiles[Math.abs(Math.imul(x+13,y+19)^(x*71+y*29))%tiles.length]!;
+      c.fillRect(x,y,4.5,4.5);
+    }
+    const fill=(points:number[][],color:string)=>{
+      c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x!,y!):c.moveTo(x!,y!));c.closePath();c.fillStyle=color;c.fill();
+    };
+    const emblem=(x:number,y:number,r:number,color:string)=>{
+      c.save();c.translate(x,y);c.strokeStyle=color;c.lineWidth=r*.085;
+      for(let i=0;i<6;i++){
+        c.beginPath();c.moveTo(0,-r*.10);c.lineTo(-r*.31,-r*.46);c.lineTo(-r*.27,-r*.86);
+        c.lineTo(0,-r);c.lineTo(r*.27,-r*.86);c.lineTo(r*.31,-r*.46);c.closePath();c.stroke();c.rotate(Math.PI/3);
+      }
+      c.restore();
+    };
+    fill([[274,0],[676,0],[931,500],[274,500]],'#80b99d');
+    c.save();c.clip();
+    for(let y=12;y<515;y+=30)for(let x=270+(y%60===12?0:15);x<940;x+=30)emblem(x,y,6,'#cce3ce');
+    c.restore();
+    fill([[585,0],[1060,0],[790,368]],'#538f7e');
+    c.fillStyle='#f6efdc';c.font='bold 50px Georgia, serif';c.textAlign='center';c.fillText('YunTech',762,109);
+    emblem(772,167,27,'#f4efdc');
+    for(const [top,bottom,w] of [[910,640,172],[1096,826,79],[1186,916,43]]){
+      fill([[top!+7,0],[top!+w!+7,0],[bottom!+w!+7,500],[bottom!+7,500]],'#87847d');
+      fill([[top!,0],[top!+w!,0],[bottom!+w!,500],[bottom!,500]],'#e5e2d7');
+    }
+    c.fillStyle='#eae5d8';c.fillRect(55,48,118,145);c.strokeStyle='#39699c';c.lineWidth=5;c.strokeRect(59,52,110,137);
+    c.fillStyle='#ba3448';c.beginPath();c.moveTo(114,145);c.bezierCurveTo(20,85,94,54,114,88);
+    c.bezierCurveTo(143,50,202,94,114,145);c.fill();
+    c.fillStyle='white';c.font='bold 22px sans-serif';c.fillText('Hi-Life',114,115);
+    c.fillStyle='#39699c';c.fillRect(62,150,104,36);c.fillStyle='white';c.font='bold 25px sans-serif';c.fillText('萊爾富',114,177);
+  }));
+  panel(coop.width,.43,coop.x,coop.base+coop.height+.24,coop.z-.091,Math.PI,texture(768,96,c=>{
+    c.fillStyle='#d7c16e';c.fillRect(0,0,768,96);
+    c.fillStyle='#353830';c.font='bold 44px sans-serif';c.fillText('員生消費合作社',35,57);
+    c.font='22px sans-serif';c.fillText('Convenience Store',38,84);
+    c.fillStyle='#354641';c.fillRect(480,0,288,96);
+    c.fillStyle='#faf0cc';c.font='28px sans-serif';c.fillText('合作社入口',530,60);
+  }));
+  const classroomPrint=texture(1000,470,c=>{
+    c.fillStyle='#e1daca';c.fillRect(0,0,1000,470);
+    for(let x=0;x<1000;x+=20){
+      const fold=c.createLinearGradient(x,0,x+20,0);
+      fold.addColorStop(0,'#aaa698');fold.addColorStop(.38,'#dad5c7');fold.addColorStop(.74,'#eee8dc');fold.addColorStop(1,'#c0bbad');
+      c.fillStyle=fold;c.fillRect(x,0,20,470);
+    }
+    c.fillStyle='#a5c9c5';c.fillRect(0,228,1000,12);
+    // Amber lower decals and dark musician silhouettes on four panes;
+    // the fourth pane shows the plain curtain seen beside the lettering.
+    for(const [bay,pose] of [[0,-1],[1,1],[2,-1],[4,1]]){
+      const x=bay*200;
+      c.fillStyle='#cf9648';c.beginPath();c.moveTo(x,470);c.lineTo(x,409);
+      c.bezierCurveTo(x+65,365,x+125,470,x+200,387);c.lineTo(x+200,470);c.fill();
+      c.save();c.translate(x+100,362);c.scale(pose,1);
+      c.fillStyle=c.strokeStyle='#353538';c.lineCap='round';c.lineJoin='round';
+      c.beginPath();c.ellipse(-4,-65,12,15,-.2,0,Math.PI*2);c.fill();
+      c.fillRect(-24,-78,38,4);c.fillRect(-15,-85,20,9);
+      c.beginPath();c.moveTo(-9,-51);c.lineTo(6,-49);c.lineTo(18,-2);c.lineTo(-14,2);c.closePath();c.fill();
+      for(const limb of [[-6,-43,-23,-24,-12,-5],[4,-42,21,-30,32,-42],[-7,0,-21,18,-36,35],[8,0,26,15,16,42]]){
+        c.lineWidth=6;c.beginPath();c.moveTo(limb[0]!,limb[1]!);c.lineTo(limb[2]!,limb[3]!);c.lineTo(limb[4]!,limb[5]!);c.stroke();
+      }
+      c.beginPath();c.ellipse(-6,-12,12,17,.55,0,Math.PI*2);c.fill();
+      c.lineWidth=5;c.beginPath();c.moveTo(-4,-19);c.lineTo(35,-49);c.stroke();c.restore();
+    }
+  });
+  panel(4.76,2.31,faceX-.205,sill+1.205,4.4,-Math.PI/2,classroomPrint);
   for(const [i,x] of [-5,-12,-19].entries()){
     const z=i%2?11.1:14.25;
     const top=10.7-i*.24;
@@ -292,6 +573,24 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     c.fillStyle='#d2cfbe';c.fillRect(0,0,384,128);c.fillStyle='#475069';
     c.textAlign='center';c.font='42px serif';c.fillText('雲林科技大學',192,81);
   }));
+  panel(2.62,.85,-23.23,2.685,27,-Math.PI/2,texture(640,208,c=>{
+    c.fillStyle='#47716b';c.fillRect(0,0,640,208);
+    c.fillStyle='#e6dfc9';c.fillRect(34,136,58,65);
+    c.fillStyle='#ab9b6d';c.fillRect(58,134,12,6);
+  }));
+  panel(1.12,.63,-28.90,2.76,27.85,Math.PI/2,texture(384,216,c=>{
+    c.fillStyle='#d2c7aa';c.fillRect(0,0,384,216);
+    c.fillStyle='#a6b4ac';c.fillRect(12,12,360,192);
+    for(const [ridge,color] of [[80,'#81958e'],[121,'#657d70'],[151,'#53695f']] as const){
+      c.fillStyle=color;c.beginPath();c.moveTo(12,204);
+      for(let x=12;x<=372;x+=12)c.lineTo(x,ridge+13*Math.sin(x/42+ridge)+8*Math.cos(x/24));
+      c.lineTo(372,204);c.fill();
+    }
+  }));
+  panel(.56,.13,exit.x,floorY+exit.slidingHeight+.04,29.945,Math.PI,texture(320,80,c=>{
+    c.fillStyle='#38383d';c.fillRect(0,0,320,80);c.fillStyle='#f2eee1';
+    c.textAlign='center';c.font='bold 51px sans-serif';c.fillText('A10出口',160,60);
+  }));
   // Display glazing beside the corridor mouth, facing the landing.
   panel(5.6,1.18,-1.12,2.28,12.9,Math.PI/2,texture(512,128,c=>{
     c.fillStyle='#494740'; c.fillRect(0,0,512,128);
@@ -312,17 +611,6 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker) {
     c.font='bold 85px serif';c.fillText('36',90,98);c.font='44px sans-serif';
     c.fillText('國立雲林科技大學 36 週年校慶',340,55);
     c.fillStyle='#595850';c.fillText('雲起三智・科創六合',370,111);
-  }));
-  panel(6.8,2.9,35.45,2.59,7.8,-Math.PI/2,texture(1024,448,c=>{
-    c.fillStyle='#37393b';c.fillRect(0,0,1024,448);
-    for(let i=0;i<5;i++){
-      const x=9+i*203; c.fillStyle='#cfc9b6';c.fillRect(x,8,194,85);c.fillRect(x,108,194,329);
-      for(let j=0;j<8;j++){c.fillStyle=j%2?'#c4bcaa':'#ded8c7';c.fillRect(x+j*24,111,12,323);}
-      c.fillStyle='#a3c9bf';c.fillRect(x,238,194,15);c.fillStyle='#cf944d';c.fillRect(x,394,194,40);
-      c.save();c.translate(x+96,345);c.rotate((i%2-.5)*.4);
-      c.fillStyle='#44413f';c.beginPath();c.arc(0,-17,9,0,7);c.fill();
-      c.strokeStyle='#44413f';c.lineWidth=8;c.beginPath();c.moveTo(-23,-4);c.lineTo(0,1);c.lineTo(20,-14);c.moveTo(0,1);c.lineTo(3,22);c.lineTo(-12,42);c.moveTo(3,22);c.lineTo(23,36);c.stroke();c.restore();
-    }
   }));
   scene.add(tracker.object(root));
 }

@@ -11,7 +11,7 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   const random = mulberry32(296668597);
   const banner = new TextureLoader().load(new URL('./activity-entrance-sign.webp', import.meta.url).href);
   banner.colorSpace = SRGBColorSpace;
-  const sign = new Mesh(new PlaneGeometry(35.4, 1.55), new MeshStandardMaterial({ map: banner, roughness: 1 }));
+  const sign = new Mesh(new PlaneGeometry(27.4, 1.2), new MeshStandardMaterial({ map: banner, roughness: 1 }));
   sign.position.set(17.8, 9.475, 28.815);
   root.add(sign);
 
@@ -45,11 +45,14 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   tiles.wrapS=tiles.wrapT=RepeatWrapping;tiles.repeat.set(32,33);
   const apron=new Mesh(new PlaneGeometry(12.4,12.9),new MeshStandardMaterial({map:tiles,roughness:1}));
   apron.rotation.x=-Math.PI/2;apron.position.set(-2.45,.085,32.05);root.add(apron);
+  const rightProps = new Group();
+  rightProps.position.x=36; rightProps.scale.x=-1;
+  root.add(rightProps);rightProps.add(apron.clone());
   const drum=new CylinderGeometry(.31,.30,.95,16), lid=new CylinderGeometry(.325,.325,.055,16);
   const blue=new MeshStandardMaterial({color:0x304e86}), rimBlue=new MeshStandardMaterial({color:0x283e66});
   for(const z of [23.55,24.25]) for(const x of [1.68,2.37,3.06]) {
     const bin=new Mesh(drum,blue),cap=new Mesh(lid,rimBlue);
-    bin.position.set(x,.565,z);cap.position.set(x,1.05,z);root.add(bin,cap);
+    bin.position.set(x,.565,z);cap.position.set(x,1.05,z);root.add(bin,cap);rightProps.add(bin.clone(),cap.clone());
   }
   const welcome=document.createElement('canvas');welcome.width=256;welcome.height=384;
   const art=welcome.getContext('2d')!;
@@ -66,6 +69,11 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
     new MeshStandardMaterial({map:print,roughness:.95,side:DoubleSide}));
   poster.scale.set(4.66,1,1.66);poster.position.set(-6.08,3.75,28.5);root.add(poster);
 
+  const rightPoster=poster.clone();
+  const printGeometry=poster.geometry.clone(), uv=printGeometry.getAttribute('uv');
+  for(let i=0;i<uv.count;i++) uv.setX(i,1-uv.getX(i));
+  rightPoster.geometry=printGeometry;rightProps.add(rightPoster);
+
   // Clusters of narrow, pointed cordyline leaves above the clipped green hedge.
   const leaf = new PlaneGeometry(1,1,1,2);
   const pos = leaf.attributes.position!;
@@ -80,7 +88,7 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   let index=0;
   for (const start of [2,24.5]) {
     for(let plant=0; plant<40; plant++) {
-      const x=(start===2?4.15:start)+(plant%20)*(start===2?.37:.48), z=27.5+Math.floor(plant/20)*.5;
+      const x=(start===2?4.15:start)+(plant%20)*.37, z=27.5+Math.floor(plant/20)*.5;
       for(let k=0;k<9;k++) {
         const yaw=random()*Math.PI*2, spread=.25+random()*.18;
         transform.position.set(x+Math.sin(yaw)*spread,1.78+random()*.4,z+Math.cos(yaw)*spread);
@@ -111,6 +119,7 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
     bar(-.18,.84,.37,.82); bar(0,.4,.37,.82); bar(.56,.35,.33,1.02);
     bar(-.31,.88,-.07,.88,tyre); bar(.24,1.03,.45,1.03,tyre);
     root.add(bike);
+    if(x===2.42) rightProps.add(bike.clone());
   }
   scene.add(tracker.object(root));
 }

@@ -59,6 +59,10 @@ export interface Opening {
   label?: string;
   /** Exit only: black-framed sliding leaves instead of aluminium. */
   frame?: 'dark';
+  /** Sensor-operated exit on a raised entrance level. */
+  automatic?: boolean;
+  /** Moving leaf height beneath a fixed transom. */
+  leafHeight?: number;
 }
 
 export interface Sign {
