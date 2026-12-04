@@ -69,7 +69,7 @@ import { createDormFeatures, dormTreeFree } from './buildings/dormFeatures';
 import { createDormCFacade, dormCFacadeTreeFree, dormCLobbyDoor } from './buildings/dormCFacade';
 import { DORM_C_LOFT_TOP, DORM_C_ROOMS, DORM_C_ROOMS_FLOOR, DORM_C_UNIT_FLOOR, dormCRoomBeds, dormCUnit } from './buildings/dormCUnit';
 import { createDormCUnitDecor } from './buildings/dormCUnitDecor';
-import { courtPit, createMgmtCourtyard } from './buildings/mgmtCourtyard';
+import { courtPit, createMgmtCourtyard, yunxiangMark } from './buildings/mgmtCourtyard';
 import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
@@ -252,6 +252,10 @@ async function boot(): Promise<void> {
   const lakeBank=activityLakeBank(handBuiltSrcs.find(s=>s.id==='activity-centre')!);
   const mbSrc = handBuiltSrcs.find((s) => s.id === 'mb');
   const court = mbSrc ? courtPit(mbSrc) : null;
+  if (mbSrc) { // 雲鄉（管院中庭西端的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
+    campus.buildings.push(yunxiangMark(mbSrc));
+    actions.setMapData({ ...campus });
+  }
   // 學生宿舍 C / D 之間的下沉中庭: also cut into the ground.
   const dormPit = dormCourtPit();
   const gPit = dormGPit(); // 學生宿舍G 南側往地下室的小車道

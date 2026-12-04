@@ -25,7 +25,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
-import type { Ring } from '../campus/campusTypes';
+import type { CampusBuilding, Ring } from '../campus/campusTypes';
 import type { BuildingSource } from './buildingTypes';
 import type { HandBuiltBuilding } from './buildingWorld';
 import { createPlanTransform } from './planTransform';
@@ -108,6 +108,26 @@ export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: numb
     walkwayFree: [-13 + SX, WALK_END - 1, -5.4 + SX, WALK_END - 1, -5.4 + SX, y0 + 1, -13 + SX, y0 + 1].reduce<number[]>(
       (out, v, i, a) => (i % 2 ? out : [...out, ...xf.toWorld(v, a[i + 1]!)]), []),
   };
+}
+
+/** 雲鄉 (the glazed study room at the colonnade's west end) as a map-only campus building: named on the map,
+ *  searchable and shown in the area banner, never extruded (it is drawn by this file). */
+export const YUNXIANG = '雲鄉';
+export function yunxiangMark(src: BuildingSource): CampusBuilding {
+  const xf = createPlanTransform(src);
+  const K0 = -6.4 + SX, K1 = -0.5 + SX, Y0 = 15.5, Y1 = 22.3;
+  const outer = ([[K0, Y0], [K1, Y0], [K1, Y1], [K0, Y1]] as const).flatMap(([x, y]) => xf.toWorld(x, y));
+  let a = 0;
+  for (let i = 0, n = outer.length / 2; i < n; i++) {
+    const j = (i + 1) % n;
+    a += outer[i * 2]! * outer[j * 2 + 1]! - outer[j * 2]! * outer[i * 2 + 1]!;
+  }
+  if (a < 0) { // keep the ring CCW in x/z like every other campus building
+    const pts: number[] = [];
+    for (let i = outer.length - 2; i >= 0; i -= 2) pts.push(outer[i]!, outer[i + 1]!);
+    outer.splice(0, outer.length, ...pts);
+  }
+  return { id: -4101, name: YUNXIANG, outer, holes: [], height: 3, levels: 1, inCampus: true, replacedBy: 'mb', sealed: true };
 }
 
 /** Triangle soup in group-local coordinates (x = plan x, y up, z = plan y), shared by meshes and trimesh colliders. */
@@ -551,7 +571,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   for (const x of [14, 26]) box(grating, x, x + 1.2, 0.03, 0.045, -12.6, -11.4);
   add(new CircleGeometry(0.55, 24).rotateX(-Math.PI / 2).translate(20, 0.05, -10), grating, false);
 
-  // --- West end of the colonnade (街景 2026-12-04): a glazed study room (自修空間) under a blue-and-white striped
+  // --- West end of the colonnade (街景 2026-12-04): a glazed study room (雲鄉) under a blue-and-white striped
   // awning, and beside it a tall concrete stair block with the flight seen through a big opening and a
   // passage through to the colonnade at ground level. -----------------------------------------------
   const glass = std({ color: 0xbfd8e0, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false });
@@ -607,7 +627,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     const signTex = canvasTex(tracker, 512, 128, (c) => {
       c.fillStyle = '#f2f1ec'; c.fillRect(0, 0, 512, 128);
       c.fillStyle = '#23466e'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = 'bold 60px "PingFang TC","Noto Sans TC",sans-serif'; c.fillText('自修空間', 256, 52);
+      c.font = 'bold 60px "PingFang TC","Noto Sans TC",sans-serif'; c.fillText('雲鄉', 256, 52);
       c.font = '26px "Helvetica Neue",Arial,sans-serif'; c.fillText('STUDY ROOM', 256, 104);
     });
     signTex.wrapS = signTex.wrapT = ClampToEdgeWrapping;
