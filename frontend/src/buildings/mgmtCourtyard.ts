@@ -596,7 +596,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     // Above the shop front a deep concrete frame up to the deck parapet, closed by a skylight of white
     // glass panels in a 4 × 5 grid (空拍照 2026-12-04).
     const RH = 4.4 + 0.9, GL = 4.4 + 0.5;
-    box(concrete, K1, K1 + 0.3, KH, RH, KY0, KY1 + 0.3, true);
+    box(concrete, K1, K1 + 0.3, 0, RH, KY0, KY1 + 0.3, true); // south wall, shared with the stair block
     box(concrete, K0 + 0.25, K1, KH, RH, KY1, KY1 + 0.3, true);
     box(concrete, K0, K0 + 0.25, 4.4 - 0.7, RH, 21 - 0.3, KY1 + 0.3, true); // past the colonnade's west end
     box(concrete, K0 + 0.25, K1, KH - 0.05, KH + 0.25, KY0, KY0 + 0.3);
@@ -605,29 +605,25 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     for (let i = 0; i <= 4; i++) { const x = K0 + 0.25 + ((K1 - K0 - 0.25) * i) / 4; box(concrete, x - 0.07, x + 0.07, GL - 0.12, GL + 0.06, KY0 + 0.3, KY1); }
     for (let i = 0; i <= 5; i++) { const y = KY0 + 0.3 + ((KY1 - KY0 - 0.3) * i) / 5; box(concrete, K0 + 0.25, K1, GL - 0.12, GL + 0.06, y - 0.07, y + 0.07); }
     solid(K0, K1 + 0.3, GL - 0.12, GL, KY0, KY1 + 0.3);
-    // Glazed front (south) and west side. The front has a doorway in its middle bay with the two glass
-    // leaves slid open behind the fixed panes (使用者 2026-12-04: 這是自修空間，有門口可以進入).
-    const BAY = (KY1 - KY0 - 0.1) / 5, DY0 = KY0 + 0.05 + 2 * BAY, DY1 = DY0 + BAY, DH = 2.2;
-    box(glass, K1 - 0.02, K1, 0, KH, KY0, DY0);
-    box(glass, K1 - 0.02, K1, 0, KH, DY1, KY1);
-    box(glass, K1 - 0.02, K1, DH, KH, DY0, DY1); // transom over the door
-    box(glass, K0 + 0.25, K1, 0, KH, KY1 - 0.02, KY1);
-    for (let y = KY0 + 0.05; y <= KY1 + 1e-6; y += BAY) box(frame, K1 - 0.05, K1 + 0.03, 0, KH, y - 0.04, y + 0.04);
-    for (let x = K0 + 0.25; x <= K1 + 1e-6; x += (K1 - K0 - 0.25) / 4) box(frame, x - 0.04, x + 0.04, 0, KH, KY1 - 0.05, KY1 + 0.03);
-    box(frame, K1 - 0.05, K1 + 0.03, 0.05, 0.11, KY0, DY0);
-    box(frame, K1 - 0.05, K1 + 0.03, 0.05, 0.11, DY1, KY1);
-    box(frame, K1 - 0.05, K1 + 0.03, DH, DH + 0.06, KY0, KY1);
-    for (const h of [0.05, DH]) box(frame, K0 + 0.25, K1, h, h + 0.06, KY1 - 0.05, KY1 + 0.03);
-    for (const [y0, y1] of [[DY0 - BAY / 2 - 0.02, DY0 + 0.02], [DY1 - 0.02, DY1 + BAY / 2 + 0.02]] as const) { // open leaves
-      box(glass, K1 - 0.12, K1 - 0.1, 0.02, DH - 0.02, y0, y1);
-      box(frame, K1 - 0.13, K1 - 0.09, 0.02, DH - 0.02, y0, y0 + 0.05);
-      box(frame, K1 - 0.13, K1 - 0.09, 0.02, DH - 0.02, y1 - 0.05, y1);
-      box(steel, K1 - 0.2, K1 - 0.17, 0.9, 1.2, y0 + 0.08, y0 + 0.11); // pull handle
+    // Glazed front facing west over the plaza, with a doorway in its middle bay: the two glass leaves slid
+    // open behind the fixed panes (使用者 2026-12-04: 有門口可以進入；門口面向中庭西側).
+    const BW = (K1 - K0 - 0.25) / 4, DX0 = K0 + 0.25 + 2 * BW, DX1 = DX0 + BW, DH = 2.2;
+    box(glass, K0 + 0.25, DX0, 0, KH, KY1 - 0.02, KY1);
+    box(glass, DX1, K1, 0, KH, KY1 - 0.02, KY1);
+    box(glass, DX0, DX1, DH, KH, KY1 - 0.02, KY1); // transom over the door
+    for (let x = K0 + 0.25; x <= K1 + 1e-6; x += BW) box(frame, x - 0.04, x + 0.04, 0, KH, KY1 - 0.05, KY1 + 0.03);
+    box(frame, K0 + 0.25, DX0, 0.05, 0.11, KY1 - 0.05, KY1 + 0.03);
+    box(frame, DX1, K1, 0.05, 0.11, KY1 - 0.05, KY1 + 0.03);
+    box(frame, K0 + 0.25, K1, DH, DH + 0.06, KY1 - 0.05, KY1 + 0.03);
+    for (const [x0, x1] of [[DX0 - BW / 2 - 0.02, DX0 + 0.02], [DX1 - 0.02, DX1 + BW / 2 + 0.02]] as const) { // open leaves
+      box(glass, x0, x1, 0.02, DH - 0.02, KY1 - 0.12, KY1 - 0.1);
+      box(frame, x0, x0 + 0.05, 0.02, DH - 0.02, KY1 - 0.13, KY1 - 0.09);
+      box(frame, x1 - 0.05, x1, 0.02, DH - 0.02, KY1 - 0.13, KY1 - 0.09);
+      box(steel, x0 + 0.08, x0 + 0.11, 0.9, 1.2, KY1 - 0.2, KY1 - 0.17); // pull handle
     }
-    solid(K1 - 0.05, K1 + 0.03, 0, KH, KY0, DY0);
-    solid(K1 - 0.05, K1 + 0.03, 0, KH, DY1, KY1);
-    solid(K1 - 0.05, K1 + 0.03, DH, KH, DY0, DY1);
-    solid(K0 + 0.25, K1, 0, KH, KY1 - 0.05, KY1 + 0.03);
+    solid(K0 + 0.25, DX0, 0, KH, KY1 - 0.05, KY1 + 0.03);
+    solid(DX1, K1, 0, KH, KY1 - 0.05, KY1 + 0.03);
+    solid(DX0, DX1, DH, KH, KY1 - 0.05, KY1 + 0.03);
     // Sign on the frame over the door.
     const signTex = canvasTex(tracker, 512, 128, (c) => {
       c.fillStyle = '#f2f1ec'; c.fillRect(0, 0, 512, 128);
@@ -636,7 +632,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       c.font = '26px "Helvetica Neue",Arial,sans-serif'; c.fillText('STUDY ROOM', 256, 104);
     });
     signTex.wrapS = signTex.wrapT = ClampToEdgeWrapping;
-    add(new PlaneGeometry(2.4, 0.6).rotateY(Math.PI / 2).translate(K1 + 0.31, KH + 0.75, (DY0 + DY1) / 2), std({ map: signTex, roughness: 0.6 }), false);
+    add(new PlaneGeometry(2.4, 0.6).translate((DX0 + DX1) / 2, KH + 0.75, KY1 + 0.31), std({ map: signTex, roughness: 0.6 }), false);
     // Inside: a long study table with chairs and desk lamps, a counter of single desks along the west
     // glass, bookshelves on the back wall.
     const TX0 = SX - 3.9, TX1 = SX - 2.9, TY0 = 16.3, TY1 = 20.4;
@@ -657,8 +653,10 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       chair(TX0 - 0.4, y, -1); chair(TX1 + 0.4, y, 1);
       lamp(TX0 + 0.2, y + 0.3); lamp(TX1 - 0.2, y - 0.3);
     }
-    box(wood, K0 + 0.6, K1 - 0.4, 0.72, 0.78, KY1 - 0.65, KY1 - 0.1, true); // counter desk along the west glass
-    for (let x = K0 + 1.1; x < K1 - 0.6; x += 1.1) { chair(x, KY1 - 1.0, 0); box(frame, x - 0.2, x + 0.2, 0.48, 0.9, KY1 - 1.22, KY1 - 1.18); }
+    for (const [x0, x1] of [[K0 + 0.6, DX0 - 0.3], [DX1 + 0.3, K1 - 0.3]] as const) { // counter desks along the west glass
+      box(wood, x0, x1, 0.72, 0.78, KY1 - 0.65, KY1 - 0.1, true);
+      for (let x = x0 + 0.5; x < x1 - 0.2; x += 1.1) { chair(x, KY1 - 1.0, 0); box(frame, x - 0.2, x + 0.2, 0.48, 0.9, KY1 - 1.22, KY1 - 1.18); }
+    }
     for (let y = KY0 + 0.2; y < KY1 - 1.6; y += 1.15) { // bookshelves
       box(wood, K0 + 0.25, K0 + 0.6, 0, 2.0, y, y + 1.05, true);
       const spines = [terracotta, steel, redSteel, frame, nosing];
@@ -667,31 +665,30 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         for (let j = 0; j < 5; j++) box(spines[(j + k) % 5]!, K0 + 0.6, K0 + 0.63, h - 0.36 + (j % 2) * 0.04, h - 0.05, y + 0.07 + j * 0.18, y + 0.22 + j * 0.18);
       }
     }
-    // Striped awnings over the front and the west side, each with a hanging valance.
+    // Striped awning over the glazed front, with a hanging valance.
     const run = 1.3, drop = 0.45, th = Math.atan2(drop, run), slope = Math.hypot(run, drop);
-    const front = KY1 - KY0 + 0.3, side = K1 - K0 + 0.3;
-    add(new BoxGeometry(front, 0.04, slope).rotateX(th).rotateY(Math.PI / 2).translate(K1 + run / 2, KH - 0.15 - drop / 2, (KY0 + KY1 + 0.3) / 2), stripes(front));
-    add(new BoxGeometry(front, 0.3, 0.02).rotateY(Math.PI / 2).translate(K1 + run, KH - 0.3 - drop, (KY0 + KY1 + 0.3) / 2), stripes(front));
+    const side = K1 - K0 + 0.3;
     add(new BoxGeometry(side, 0.04, slope).rotateX(th).translate((K0 + K1 + 0.3) / 2, KH - 0.15 - drop / 2, KY1 + run / 2), stripes(side));
     add(new BoxGeometry(side, 0.3, 0.02).translate((K0 + K1 + 0.3) / 2, KH - 0.3 - drop, KY1 + run), stripes(side));
   }
 
   // --- Colonnade: two rows of square columns under a deep slab with a railing, from the plaza east over
   // the amphitheatre to 管理三館 (SX, WALK_END). Its west end (街景
-  // 2026-12-04) widens into a wing over the plaza whose front lines up with the kiosk: an open straight
-  // flight between the kiosk and the column bays climbs north onto the deck, which is walkable all along.
+  // 2026-12-04) widens into a wing over the plaza; the stair block beside the kiosk climbs east onto it, and the
+  // deck is walkable all along.
   const CX0 = -12 + SX, CX1 = -6.4 + SX, CY0 = WALK_END, CY1 = 21, H = 4.4, TOP = H + 0.25;
   const WX1 = -0.5 + SX, WY0 = 9.5, WY1 = 15.5; // wing: plan x CX1..WX1, y WY0..WY1
-  const SY0 = 13.1, SY1 = 15.2, N = 26, RISE = TOP / N, TREAD = 0.28, FOOT = WX1 - 0.1; // stair, foot at FOOT
-  const STOP = FOOT - N * TREAD; // head of the flight, on the colonnade deck
-  const HOLE = FOOT - ((H - 2.1) / RISE) * TREAD; // the slab is open over the flight from STOP to here
+  // Stair block south of 雲鄉 (使用者 2026-12-04: 門口和樓梯面向中庭西側): the flight's foot faces west beside the
+  // study room's glazed front and climbs east to a landing that widens the wing.
+  const LX1 = WX1 + 2.4, N = 26, RISE = TOP / N, TREAD = 0.28, FY = 22.3, HEAD = FY - N * TREAD;
+  const FX0 = WX1 + 0.02, FX1 = LX1 - 0.3;
   for (let y = CY0 + 0.3; y <= CY1 - 0.3 + 1e-6; y += (CY1 - CY0 - 0.6) / 12) {
     for (const x of [CX0 + 0.3, CX1 - 0.3]) box(concrete, x - 0.28, x + 0.28, inPit(x, y) ? D - 0.1 : 0, H, y - 0.28, y + 0.28, true);
   }
-  for (const x of [SX - 0.78, SX - 3.6]) for (const y of [WY0 + 0.28, SY0 - 0.3]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
+  for (const x of [SX - 0.78, SX - 3.6]) for (const y of [WY0 + 0.28, 12.8]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
+  for (const y of [WY0 + 0.28, HEAD - 0.3]) box(concrete, LX1 - 0.5, LX1 - 0.06, 0, H, y - 0.22, y + 0.22, true);
   const deck = (x0: number, x1: number, y0: number, y1: number): void => box(concrete, x0, x1, H, TOP, y0, y1, true);
-  deck(CX0, CX1, CY0, SY0); deck(CX0, CX1, SY1, CY1); deck(CX0, STOP, SY0, SY1);
-  deck(CX1, WX1, WY0, SY0); deck(CX1, WX1, SY1, WY1); deck(HOLE, WX1, SY0, SY1);
+  deck(CX0, CX1, CY0, CY1); deck(CX1, WX1, WY0, WY1); deck(WX1, LX1, WY0, HEAD);
   /** Steel railing from (xa, ya) to (xb, yb), its foot at ha → hb; a collider to hip height. */
   const steelRail = (xa: number, ya: number, ha: number, xb: number, yb: number, hb: number, posts = 1.6): void => {
     const len = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(len / posts));
@@ -715,23 +712,22 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   parapet(CX0 + 0.3, CX1, CY1 - 0.3, CY1); // west end
   parapet(CX1 - 0.3, CX1, CY0 + 0.3, WY0); // south, either side of the wing
   parapet(CX1 - 0.3, CX1, WY1, CY1 - 0.3);
-  parapet(WX1 - 0.3, WX1, WY0, WY1); // wing front, over the kiosk front line
-  parapet(CX1, WX1 - 0.3, WY0, WY0 + 0.3); // wing east
-  box(concrete, CX1, WX1, 0, H + 0.9, SY1, WY1, true); // wall between the flight and the kiosk
-  steelRail(CX1, (SY1 + WY1) / 2, TOP + 0.6, WX1 - 0.3, (SY1 + WY1) / 2, TOP + 0.6);
-  // The flight, one solid per tread, granite-edged.
+  parapet(LX1 - 0.3, LX1, WY0, HEAD); // landing front
+  parapet(CX1, LX1 - 0.3, WY0, WY0 + 0.3); // wing east
+  box(concrete, CX1, WX1, 0, H + 0.9, WY1 - 0.3, WY1, true); // kiosk's east wall, a guard over its roof
+  steelRail(CX1, WY1 - 0.15, TOP + 0.6, WX1, WY1 - 0.15, TOP + 0.6);
+  // The flight, one solid per tread, granite-edged, between the kiosk's south wall and the block's own
+  // side wall; a deep lintel over the big opening at its foot.
   for (let k = 0; k < N; k++) {
-    const xa = FOOT - (k + 1) * TREAD, xb = FOOT - k * TREAD, h = (k + 1) * RISE;
-    box(concrete, xa, xb, 0, h, SY0, SY1, true);
-    box(tile, xb - 0.05, xb, h - 0.005, h + 0.002, SY0, SY1);
-    solid(xa, xb, 0, h + 1.0, SY0 - 0.06, SY0); // open east side: guarded
+    const ya = FY - (k + 1) * TREAD, yb = FY - k * TREAD, h = (k + 1) * RISE;
+    box(concrete, FX0, FX1, 0, h, ya, yb, true);
+    box(tile, FX0, FX1, h - 0.005, h + 0.002, yb - 0.05, yb);
   }
-  steelRail(FOOT, SY0 - 0.03, 0, STOP, SY0 - 0.03, TOP, 0.85); // handrails
-  steelRail(FOOT, SY1 + 0.03, 0, STOP, SY1 + 0.03, TOP, 99);
-  // Guards round the opening in the deck.
-  steelRail(STOP, SY0, TOP, HOLE, SY0, TOP); solid(STOP, HOLE, TOP, TOP + 1.1, SY0 - 0.03, SY0 + 0.03);
-  steelRail(STOP, SY1, TOP, CX1, SY1, TOP); solid(STOP, CX1, TOP, TOP + 1.1, SY1 - 0.03, SY1 + 0.03);
-  steelRail(HOLE, SY0, TOP, HOLE, SY1, TOP); solid(HOLE - 0.03, HOLE + 0.03, TOP, TOP + 1.1, SY0, SY1);
+  box(concrete, LX1 - 0.3, LX1, 0, TOP + 0.9, HEAD, FY, true); // south side wall
+  box(concrete, WX1, LX1, 3.4, TOP + 0.9, FY - 0.3, FY); // lintel over the opening
+  box(concrete, -0.8 + SX, WX1, 5.3, TOP + 0.9, 15.5, FY); // the kiosk's south wall topped up to parapet height
+  solid(-0.8 + SX, WX1, 0, TOP + 1.15, 15.5, FY);
+  for (const x of [FX0 + 0.06, FX1 - 0.06]) steelRail(x, FY - 0.1, 0, x, HEAD, TOP, 99); // handrails
 
   // --- Footbridge north to 管理三館 (街景 2026-12-04): a narrow deck between granite-clad parapets with a
   // stainless handrail, square granite piers at its mouth, landing at a glazed double door in a three-storey
