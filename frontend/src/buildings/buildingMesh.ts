@@ -335,7 +335,7 @@ function buildModelledFloor(
       const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside))
         && y0 <= base + 0.01 && y1 >= base + WINDOW[1] + 0.1 && b - a > 0.5;
       // Floor-to-ceiling glazing in black frames: posts every ~1 m and a transom at door height.
-      if (exterior && !kind && glassWall(p, a, b) && y0 <= base + 0.01) {
+      if (!kind && glassWall(p, a, b) && y0 <= base + 0.01) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
         for (const side of [-1, 1] as const) wallFace(part.glass, p, a + 0.05, b - 0.05, y0, y1, side, false, floorH, base);
         for (const [m0, m1] of [[a, a + 0.05], [b - 0.05, b]] as const) {
           for (const side of [-1, 1] as const) wallFace(part.curtain, p, m0, m1, y0, y1, side, false, floorH, base);

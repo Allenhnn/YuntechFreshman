@@ -6,6 +6,7 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
+  Euler,
   SphereGeometry,
   InstancedMesh,
   Matrix4,
@@ -527,6 +528,18 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   const awning = tracker.geometry(new BoxGeometry(1, 0.05, Math.SQRT2).rotateX(Math.PI / 4).translate(0, -0.5, 0.5));
   const awningGreen = tracker.material(new MeshStandardMaterial({ color: 0x2f8a46, roughness: 0.6, side: DoubleSide }));
   const matRed = tracker.material(new MeshStandardMaterial({ color: 0xa3332c, roughness: 1 }));
+  // White steelwork (照片四): bars for railings and posts, and an X-braced bridge bay (1 x 1 in the
+  // x–y plane, 0.14 deep: frame, two diagonals).
+  const steelWhite = tracker.material(new MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.45, metalness: 0.1 }));
+  const xtruss = (() => {
+    const t = 0.09, parts: BufferGeometry[] = [
+      unitBox(1, t, 0.14, 0, 0, 0), unitBox(1, t, 0.14, 0, 1 - t, 0),
+      unitBox(t, 1, 0.14, -0.5 + t / 2, 0, 0), unitBox(t, 1, 0.14, 0.5 - t / 2, 0, 0),
+    ];
+    const len = Math.hypot(1, 1);
+    for (const sgn of [1, -1]) parts.push(new BoxGeometry(len, t, 0.12).rotateZ(sgn * Math.PI / 4).translate(0, 0.5, 0));
+    return tracker.geometry(mergeGeometries(parts.map((g) => g.toNonIndexed())) ?? unitBox(1, 1, 0.14));
+  })();
   // Lettering: a plane 1 x 1 standing on y = 0, its face on −Z.
   const lettering = tracker.geometry(new PlaneGeometry(1, 1).rotateY(Math.PI).translate(0, 0.5, 0));
   const letterCache = new Map<string, Material>();
@@ -618,7 +631,7 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   return {
     signMaterial,
     letteringMaterial,
-    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering },
+    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering, whitebar: unit, xtruss },
     material: {
       shelf: [wood, wood, wood, wood, books, books], table: laminate, chair: fabric, plinth, stage: stageFloor, riser: tierFloor, screen, bed: [wood, linen, linen],
       whiteboard: [alu, boardFace], bunk: [wood, linen], loft: [wood, linen], student: clothes, teacher: clothes, head: [headSkin, faceInk], podium: [wood, crest], toilet: ceramic, sink: [counter, ceramic, chrome], mirror, partition: panel,
@@ -626,7 +639,7 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
       vending: [vendingBody, vendingBody, vendingTop, vendingTop, vendingBody, vendingFace], // front on −Z
       counter: honey, mic: chrome, woodbox: redwood, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
       atm: [atmBody, atmBody, atmBody, atmBody, atmBody, atmFace], // front on −Z
-      picnic: benchWood, gable: roofWhite, awning: awningGreen, mat: matRed, lettering: roofWhite,
+      picnic: benchWood, gable: roofWhite, awning: awningGreen, mat: matRed, lettering: roofWhite, whitebar: steelWhite, xtruss: steelWhite,
     },
   };
 }
@@ -645,12 +658,13 @@ export function instanceFurniture(items: readonly FurnitureItem[], kit: Furnitur
     else byKind.set(key, [it]);
   }
   const out: InstancedMesh[] = [];
-  const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0);
+  const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0), e = new Euler(0, 0, 0, 'YXZ');
   for (const [key, list] of byKind) {
     const kind = list[0]!.kind;
     const mesh = new InstancedMesh(kit.geometry[kind], kind === 'sign' ? kit.signMaterial(key.slice(5)) : kind === 'lettering' ? kit.letteringMaterial(key.slice(10)) : kit.material[kind], list.length);
     list.forEach((it, i) => {
-      q.setFromAxisAngle(up, it.ry);
+      if (it.rx) q.setFromEuler(e.set(it.rx, it.ry, 0));
+      else q.setFromAxisAngle(up, it.ry);
       m.compose(p.set(it.x, it.y, it.z), q, s.set(it.sx, it.sy, it.sz));
       mesh.setMatrixAt(i, m);
       if (kind === 'chair') mesh.setColorAt(i, CHAIR_TINTS[Math.floor(it.tint * CHAIR_TINTS.length) % CHAIR_TINTS.length]!);
