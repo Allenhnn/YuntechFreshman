@@ -35,8 +35,6 @@ export interface GameApi {
   elevatorTo(level: string): void;
   closeModal(): void;
   toggleMap(): void;
-  /** Map teleport (campus metres); closes the full map. */
-  teleportTo(x: number, z: number, label: string): void;
   selectHotbar(index: number): void;
   clickSlot(index: number): void;
   /** Drag and drop in the inventory. */
@@ -217,12 +215,6 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
       closeModal();
     },
     toggleMap,
-    teleportTo(x, z, label) {
-      if (get().phase !== 'playing') return;
-      audio.play('click');
-      dispatch({ type: 'teleport', x, z, label });
-      if (get().mapMode === 'full') toggleMap();
-    },
     selectHotbar(index) {
       actions.selectHotbar(index);
       audio.play('click', 0.6);

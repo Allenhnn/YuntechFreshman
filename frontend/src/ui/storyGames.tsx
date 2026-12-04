@@ -72,6 +72,24 @@ export function drum(k: number): void {
   }
 }
 
+/** A short synth note: the arrow keys in 熱舞社 (a rising pentatonic step when right, a low buzz when wrong). */
+function blip(freq: number, wrong = false): void {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = wrong ? 'sawtooth' : 'triangle';
+  o.frequency.setValueAtTime(freq, t);
+  if (wrong) o.frequency.exponentialRampToValueAtTime(freq * 0.7, t + 0.18);
+  o.connect(g).connect(c.destination);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(wrong ? 0.18 : 0.28, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.001, t + (wrong ? 0.22 : 0.16));
+  o.start(t);
+  o.stop(t + 0.25);
+}
+
 /** Keyboard listener bound to the latest handler. */
 export function useKeys(fn: (e: KeyboardEvent) => void, up?: (e: KeyboardEvent) => void): void {
   const ref = useRef(fn);
@@ -563,8 +581,11 @@ export function Dance(): ReactNode {
     if (a >= 0) {
       e.preventDefault();
       if (L.hit || L.typed >= L.seq.length) return;
-      if (L.seq[L.typed] === a) { L.typed++; setTyped(L.typed); }
-      else { L.typed = 0; setTyped(0); setShake((s) => s + 1); }
+      if (L.seq[L.typed] === a) {
+        // Each direction has its own note (C5 G4 A4 D5), an octave up from the sixth key on.
+        blip([523.25, 392, 440, 587.33][a] * (L.typed >= 5 ? 2 : 1));
+        L.typed++; setTyped(L.typed);
+      } else { blip(140, true); L.typed = 0; setTyped(0); setShake((s) => s + 1); }
       return;
     }
     if (e.code === 'Space') {

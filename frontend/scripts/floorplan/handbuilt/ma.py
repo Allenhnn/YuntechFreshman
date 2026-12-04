@@ -162,7 +162,10 @@ f1_open = [
     {'kind': 'exit', 'a': [11.3, 66.5], 'b': [13.7, 66.5], 'label': '入口'},
     core_open('A'), core_open('B'), core_open('C'),
 ]
-# (No open arcades: on site these corridors are glazed, not open to the courtyards.)
+# (No open arcades along the classroom corridors: on site they are glazed.) The 中央穿廊 is the
+# 管理學院 gateway (site photo): open on both courtyard sides between its piers, so you see and walk
+# straight through from the east court (the entrance plaza) to the west one.
+f1_open += arcade_v(34.5, 25, 45.5) + arcade_v(41, 24.5, 48)
 
 # ---------------------------------------------------------------- 2F (page D1-3: 8.0 px/m across, 8.5 down)
 f2_spaces = [
