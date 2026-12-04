@@ -75,6 +75,8 @@ import { courtPit, createMgmtCourtyard } from './buildings/mgmtCourtyard';
 import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
+import { createDormCPlants, dormCPlantsClearings } from './campus/dormCPlants';
+import { createDormCJunction, dormCJunctionClearings } from './campus/dormCJunction';
 import { constructionSite, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
@@ -274,9 +276,10 @@ async function boot(): Promise<void> {
         .catch(() => undefined)
     : undefined;
   remapSplitTraced(traced, campus);
-  const bikeStations = placeBikeStations(campus);
+  // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
+  const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree] : []), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...constructionTreeFree(campus), ...dormGTreeFree(), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree] : []), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...constructionTreeFree(campus), ...dormGTreeFree(), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -297,7 +300,7 @@ async function boot(): Promise<void> {
   const handBuilt = handBuiltSrcs.map((src) => createHandBuiltBuilding(src, scene, physics, renderer, env.materials, sceneResources, {
     facadeStyle: facadeStyleOf(facades, campus, src.osmReplaces[0] ?? src.name),
   }));
-  // 學生宿舍C 的一戶寢室（buildings/dormCUnit.ts，中段 2 樓 C3 正上方）: entered from the C3 lobby with 「進入宿舍」, left with 「離開宿舍」.
+  // 學生宿舍C 的一戶寢室（buildings/dormCUnit.ts，中段 2 樓 C3 正上方）: entered through the black curtain in the C3 door, left with 「離開宿舍」.
   const unit = dormCUnit(campus);
   const lobbyDoor = dormCLobbyDoor(campus);
   const unitBuilding = unit ? createHandBuiltBuilding(unit.source, scene, physics, renderer, env.materials, sceneResources, {
@@ -306,9 +309,7 @@ async function boot(): Promise<void> {
   if (unitBuilding && unit && lobbyDoor) {
     handBuilt.push(unitBuilding);
     unitBuilding.interactables.push(
-      { id: 'dormC-unit:enter', prompt: '按 E 進入宿舍', x: lobbyDoor.x + lobbyDoor.outX * 1.0, y: lobbyDoor.floor, z: lobbyDoor.z + lobbyDoor.outZ * 1.0, radius: 2.4 },
-      // Inside the C3 lobby too (使用者：進入門後就無法進入宿舍): the whole 4.2 m deep lobby offers it.
-      { id: 'dormC-unit:enter:lobby', prompt: '按 E 進入宿舍', x: lobbyDoor.x - lobbyDoor.outX * 2.4, y: lobbyDoor.floor, z: lobbyDoor.z - lobbyDoor.outZ * 2.4, radius: 3.2 },
+      // 進去不用按 E：C3 大門裡那片黑幕，走進去就到戶廳（使用者 2026-12-03，見下面 dormUnitTravel / 每幀的 curtain 判斷）。
       (() => { const [x, z] = unitBuilding.planToWorld(unit.leave[0], unit.leave[1]); return { id: 'dormC-unit:leave', prompt: '按 E 離開宿舍', x, y: DORM_C_UNIT_FLOOR, z, radius: 1.0 }; })(),
       // Bedroom doors don't open: E at one walks you through (使用者：門不要做開關，靠近門按 E 進入房間).
       // The bedrooms are a building of their own (underground): E at a door on the flat's corridor takes you in, E inside by
@@ -378,6 +379,8 @@ async function boot(): Promise<void> {
   const dormCourtyard = createDormCourtyard(scene, physics, sceneResources);
   const dormYard = createDormYard(scene, physics, campus, sceneResources);
   const dormPaving = createDormPaving(scene, campus, sceneResources); // 宿舍區步道換成宿服中心前的鋪面
+  const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
+  const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
   const constructionArea = constructionSite(campus);
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
@@ -649,12 +652,17 @@ async function boot(): Promise<void> {
   const ridePose = createPose();
 
   const focus: CameraFocus = { x: 0, y: 0, z: 0, sprinting: false, landingSeq: 0, landingSpeed: 0 };
+  /** 0.6 while lying on a bed (set in sitOn / standUp; declared here because readFocus runs before `seat` exists). */
+  let lyingDrop = 0;
   const readFocus = (): CameraFocus => {
     const obj = objects[eid];
     if (obj) {
       focus.x = obj.position.x;
       focus.y = obj.position.y;
       focus.z = obj.position.z;
+      // Lying on a bed: pivot (focus + 1.1) just above the body, not 1.1 m up — on a C3 loft bed (2.06 m) that put it
+      // above the 3 m ceiling and the spring arm cast started outside the room (使用者 2026-12-03：上床會穿模).
+      focus.y -= lyingDrop;
     }
     focus.sprinting = CharacterMotor.sprinting[eid] === 1 && Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!) > 0.5;
     focus.landingSeq = CharacterMotor.landingSeq[eid]!;
@@ -707,6 +715,7 @@ async function boot(): Promise<void> {
   const sitOn = (st: Seat, stand?: { x: number; y: number; z: number }): void => {
     const up = stand ?? dormBedLadder.get(st) ?? (st.kind === 'bed' ? { ...besideBed(st), y: st.base } : { x: Transform.x[eid]!, y: Transform.y[eid]!, z: Transform.z[eid]! });
     const hx = Math.sin(st.yaw), hz = Math.cos(st.yaw);
+    lyingDrop = st.kind === 'bed' ? 0.6 : 0;
     seat = st.kind === 'bed'
       ? { s: st, x: st.x - hx * 0.25, y: st.y, z: st.z - hz * 0.25, facing: st.yaw + Math.PI, standX: up.x, standY: up.y, standZ: up.z }
       : { s: st, x: st.x, y: st.base, z: st.z, facing: st.yaw, standX: up.x, standY: up.y, standZ: up.z };
@@ -719,6 +728,7 @@ async function boot(): Promise<void> {
     if (!seat) return;
     const s0 = seat;
     seat = null;
+    lyingDrop = 0;
     teleport(s0.standX, s0.standY, s0.standZ, s0.facing + (s0.s.kind === 'bed' ? 0 : Math.PI));
     renderSyncSystem(world, 1);
     storyEvents.stand(s0.s.kind);
@@ -758,6 +768,38 @@ async function boot(): Promise<void> {
   storyStore.subscribe((s, prev) => {
     if (s.progress.day !== prev.progress.day || s.progress.step !== prev.progress.step) takeCheckpoint(2500);
   });
+  /** 學生宿舍C: into the flat's living room by its front door (the C3 curtain), or back out in front of the C3 lobby. */
+  const dormUnitTravel = (entering: boolean): void => {
+    if (!unit || !unitBuilding || !lobbyDoor || gameStore.getState().fading) return;
+    actions.setFading(true);
+    window.setTimeout(() => {
+      let x: number, y: number, z: number, facing: number;
+      if (entering) {
+        [x, z] = unitBuilding.planToWorld(unit.arrive.at[0], unit.arrive.at[1]);
+        y = DORM_C_UNIT_FLOOR;
+        facing = unitBuilding.planFacing(unit.arrive.facing);
+      } else {
+        x = lobbyDoor.x + lobbyDoor.outX * 2.2;
+        z = lobbyDoor.z + lobbyDoor.outZ * 2.2;
+        y = lobbyDoor.floor;
+        facing = Math.atan2(lobbyDoor.outX, lobbyDoor.outZ);
+      }
+      teleport(x, y, z, facing);
+      renderSyncSystem(world, 1);
+      rig.snap(readFocus(), facing + Math.PI);
+      actions.setFading(false);
+      takeCheckpoint();
+      actions.toast(entering ? '回到宿舍了' : '離開宿舍');
+    }, 350);
+  };
+  /** Walked into the black curtain hung just inside the C3 lobby's open door (使用者：走進黑幕直接傳送到戶廳). */
+  const inLobbyCurtain = (px: number, py: number, pz: number): boolean => {
+    if (!lobbyDoor) return false;
+    const dx = px - lobbyDoor.x, dz = pz - lobbyDoor.z;
+    const depth = dx * lobbyDoor.outX + dz * lobbyDoor.outZ; // + toward the courtyard, − into the lobby
+    const side = dx * -lobbyDoor.outZ + dz * lobbyDoor.outX;
+    return depth < -lobbyDoor.curtain + 0.35 + 0.15 && depth > -2.5 && Math.abs(side) < lobbyDoor.halfWidth + 0.3 && Math.abs(py - lobbyDoor.floor) < 1.2;
+  };
   // --- Bumping into people and vehicles; knocked down by a car --------------------------------
   /** Knocked down: thrown along (dx, dz), sliding until `speed` dies out or a wall stops it. */
   let knock: { t: number; total: number; dx: number; dz: number; speed: number; facing: number } | null = null;
@@ -1153,6 +1195,22 @@ async function boot(): Promise<void> {
           }
           return;
         }
+        if (target?.id.startsWith('dormYard:card:')) {
+          // 學生宿舍C 大門讀卡機（使用者 2026-12-03：刷學生證才能進，要是自己的）：刷的是快捷欄選著的那張卡。
+          const st = gameStore.getState(), held = st.inventory[st.hotbarIndex]?.id;
+          if (held === 'studentCard') {
+            dormYard.unlock(Number(target.id.split(':')[2]));
+            actions.toast('嗶！學生證感應成功');
+            audio.play('click');
+          } else if (held === 'lostCard') {
+            actions.toast('🚫 嗶嗶——這不是你的學生證，刷不開');
+            audio.play('close');
+          } else {
+            actions.toast(actions.hasItem('studentCard') ? '🪪 先在快捷欄選你的學生證，再按 E 刷卡' : '🚫 需要你的學生證才能進宿舍');
+            audio.play('close');
+          }
+          return;
+        }
         if (target?.id === 'dormC-wardrobe') {
           story.openWardrobe();
           return;
@@ -1178,30 +1236,8 @@ async function boot(): Promise<void> {
           }, 300);
           return;
         }
-        if ((target?.id.startsWith('dormC-unit:enter') || target?.id === 'dormC-unit:leave') && unit && unitBuilding && lobbyDoor) {
-          // 學生宿舍C: into the flat's living room by its front door, or back out in front of the C3 lobby.
-          if (gameStore.getState().fading) return;
-          const entering = target.id.startsWith('dormC-unit:enter');
-          actions.setFading(true);
-          window.setTimeout(() => {
-            let x: number, y: number, z: number, facing: number;
-            if (entering) {
-              [x, z] = unitBuilding.planToWorld(unit.arrive.at[0], unit.arrive.at[1]);
-              y = DORM_C_UNIT_FLOOR;
-              facing = unitBuilding.planFacing(unit.arrive.facing);
-            } else {
-              x = lobbyDoor.x + lobbyDoor.outX * 2.2;
-              z = lobbyDoor.z + lobbyDoor.outZ * 2.2;
-              y = lobbyDoor.floor;
-              facing = Math.atan2(lobbyDoor.outX, lobbyDoor.outZ);
-            }
-            teleport(x, y, z, facing);
-            renderSyncSystem(world, 1);
-            rig.snap(readFocus(), facing + Math.PI);
-            actions.setFading(false);
-            takeCheckpoint();
-            actions.toast(entering ? '回到宿舍了' : '離開宿舍');
-          }, 350);
+        if (target?.id === 'dormC-unit:leave') {
+          dormUnitTravel(false);
           return;
         }
         if (target?.id.includes(':stairs:')) {
@@ -1346,7 +1382,7 @@ async function boot(): Promise<void> {
   const nearestInteractable = (): Interactable | null => {
     let best: Interactable | null = null;
     let bestD = Infinity;
-    for (const it of [...buildings().flatMap((b) => b.interactables), ...toolProps.interactables]) {
+    for (const it of [...buildings().flatMap((b) => b.interactables), ...toolProps.interactables, ...dormYard.interactables]) {
       const d = Math.hypot(Transform.x[eid]! - it.x, Transform.z[eid]! - it.z);
       if (d < it.radius && d < bestD && Math.abs(Transform.y[eid]! - it.y) < 1.5) {
         best = it;
@@ -1584,6 +1620,7 @@ async function boot(): Promise<void> {
     navLine.update(dt, time);
     if (autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!) && playing) audio.play('click', 0.4);
     if (dormYard.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!) && playing) audio.play('click', 0.4);
+    if (playing && !ui.fading && inLobbyCurtain(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!)) dormUnitTravel(true);
     const gateEvent = sensorGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, ui.inventory.some((s) => s?.id === 'studentCard'));
     if (playing && gateEvent === 'opened') { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
     else if (playing && gateEvent === 'noCard') actions.toast('🚫 需要學生證感應才能通過');
@@ -1852,6 +1889,8 @@ async function boot(): Promise<void> {
     dormCourtyard.dispose();
     dormYard.dispose();
     dormPaving.dispose();
+    dormCPlants.dispose();
+    dormCJunction.dispose();
     constructionFence.dispose();
     hilife?.dispose();
     ponds.dispose();

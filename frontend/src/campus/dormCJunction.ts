@@ -1,0 +1,160 @@
+import { BufferAttribute, BufferGeometry, CanvasTexture, ExtrudeGeometry, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, Vector2, type Scene } from 'three';
+import { RAPIER } from '../physics/physics';
+import type { ResourceTracker } from '../core/resources';
+import { brickTexture } from './dormPaving';
+
+/**
+ * C 東側路口（往 G、往橋那個路口，使用者 2026-12-03 衛星圖＋街景）：橋那條路（78／79）下來後左右對稱地用弧形喇叭口張開，
+ * 右邊接往東的宿舍路（19），左邊鏡像一小段往 G 棟、盡頭直接是草地；南緣貼著紅磚帶（dormPaving.ts RED_BAND）。
+ * 整片柏油沒有任何標線（蓋在原本的路面與標線上面；78／79 也設成 plain）。兩邊弧形人行道都是紅磚，比柏油高 15 cm、側面灰色緣石。
+ *
+ * 座標：J = 79 與 19 的交點，s 沿 79 往北（往橋），o 往東。
+ */
+const J = [26.52, 281.11] as const;
+const D = [-0.1575, -0.9875] as const; // north, along 79
+const E = [0.9875, -0.1575] as const; // east
+const F = (o: number, s: number): [number, number] => [J[0] + E[0] * o + D[0] * s, J[1] + E[1] * o + D[1] * s];
+/** Frame (o, s) of a world point. */
+const toF = (x: number, z: number): [number, number] => {
+  const rx = x - J[0], rz = z - J[1];
+  return [rx * E[0] + rz * E[1], rx * D[0] + rz * D[1]];
+};
+/** Dorm paving grid (dormPaving.ts) → world, for the brick band's north edge. */
+const grid = (u: number, v: number): [number, number] => [2.5 + 0.9815 * u + 0.191 * v, 362.8 - 0.191 * u + 0.9815 * v];
+
+const HW = 4; // half the road width (campus lane 8 m)
+const R = 10; // fillet radius
+const ARM = 15; // how far the asphalt runs out east / west from the axis
+const TOP = 33; // north end of the patch (bridge's south end)
+const WALK = 3; // sidewalk width（跟新橋的人行道一樣寬）
+/** 人行道往北一路接到橋頭：79 與 78 的交點（s 23.37）以北順著 78 微微偏西，橋南端在 s 39.35、軸線偏 o −0.58。 */
+const BEND = 23.37, BRIDGE_S = 39.35, BRIDGE_O = -0.58;
+const KERB = 0.15; // 人行道比柏油高一點（使用者：稍微突起）
+
+function arc(co: number, cs: number, r: number, a0: number, a1: number, n = 20): [number, number][] {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [co + r * Math.cos(a), cs + r * Math.sin(a)] as [number, number];
+  });
+}
+
+/** Asphalt outline (o, s), counter-clockwise-ish, mirrored about o = 0. */
+function asphalt(): [number, number][] {
+  // South edge: the brick band's north edge in the middle, the arms' south kerbs (s = −HW) outside it.
+  const b0 = toF(...grid(26.2, -72.3)), b1 = toF(...grid(50.2, -72.3));
+  const cs = HW + R; // fillet centres at (±(HW + R), HW + R)
+  return [
+    [-HW, TOP],
+    ...arc(-cs, cs, R, 0, -Math.PI / 2).slice(0, -1), // left fillet: down the road edge, out to the west arm's north kerb
+    [-cs, HW],
+    [-ARM, HW],
+    [-ARM, -HW],
+    [b0[0], -HW],
+    b0,
+    b1,
+    [ARM, -HW],
+    [ARM, HW],
+    [cs, HW],
+    ...arc(cs, cs, R, -Math.PI / 2, -Math.PI).slice(1), // right fillet
+    [HW, TOP],
+  ];
+}
+
+/** One curved sidewalk (o, s): outside the fillet on side `sg` (−1 west, +1 east); `extra` widens it outwards (tree clearings). */
+function sidewalk(sg: number, extra = 0): [number, number][] {
+  const cs = HW + R;
+  const outer = arc(sg * cs, cs, R - WALK - extra, sg > 0 ? -Math.PI : 0, -Math.PI / 2);
+  const inner = arc(sg * cs, cs, R, -Math.PI / 2, sg > 0 ? -Math.PI : 0);
+  const pts: [number, number][] = [
+    [sg * HW + BRIDGE_O, BRIDGE_S + extra],
+    [sg * (HW + WALK + extra) + BRIDGE_O, BRIDGE_S + extra],
+    [sg * (HW + WALK + extra), BEND],
+    ...outer,
+    [sg * (ARM + extra), HW + WALK + extra],
+    [sg * (ARM + extra), HW],
+    ...inner,
+    [sg * HW, BEND],
+  ];
+  return pts;
+}
+
+/** Keep the campus tree scatter and street props off the asphalt and the sidewalks (1.5 m margin), world rings. */
+export function dormCJunctionClearings(): number[][] {
+  const m = 1.5;
+  const deck: [number, number][] = [[-ARM - m, HW], [-ARM - m, -HW - m], [ARM + m, -HW - m], [ARM + m, HW], [HW, HW + R], [HW, TOP + m], [-HW, TOP + m], [-HW, HW + R]];
+  return [deck, sidewalk(-1, m), sidewalk(1, m)].map((r) => r.flatMap(([o, s]) => F(o, s)));
+}
+
+/** A raised slab over an (o, s) outline: top 0 → `h` above `y0`, UVs in world metres / `uvScale`. */
+function slabGeo(pts: readonly [number, number][], y0: number, h: number, uvScale: number): BufferGeometry {
+  const shape = new Shape(pts.map(([o, s]) => {
+    const [x, z] = F(o, s);
+    return new Vector2(x, -z);
+  }));
+  const g = new ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 1 }).rotateX(-Math.PI / 2).translate(0, y0, 0);
+  const pos = g.attributes.position!, uv = g.attributes.uv!;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + pos.getY(i) * 0.7) / uvScale, (pos.getZ(i) + pos.getY(i) * 0.7) / uvScale);
+  g.computeVertexNormals();
+  return g;
+}
+
+function shapeGeo(pts: readonly [number, number][], y: number, uvScale: number): BufferGeometry {
+  const world = pts.map(([o, s]) => F(o, s));
+  const shape = new Shape(world.map(([x, z]) => new Vector2(x, -z)));
+  const g = new ShapeGeometry(shape).rotateX(-Math.PI / 2);
+  const pos = g.attributes.position!;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, y);
+    uv[i * 2] = pos.getX(i) / uvScale;
+    uv[i * 2 + 1] = pos.getZ(i) / uvScale;
+  }
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+export function createDormCJunction(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, road: MeshStandardMaterial): { dispose(): void } {
+  // Same asphalt as the roads, pulled further forward so it hides the roads' markings and kerb lines under it.
+  const asphaltMat = tracker.material(road.clone());
+  asphaltMat.polygonOffset = true;
+  asphaltMat.polygonOffsetFactor = -6;
+  asphaltMat.polygonOffsetUnits = -12;
+  const deck = new Mesh(tracker.geometry(shapeGeo(asphalt(), 0.07, 6)), asphaltMat);
+  deck.receiveShadow = true;
+  deck.name = 'C 東側路口柏油';
+  scene.add(deck);
+
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  if (g) brickTexture(g);
+  const tex = tracker.texture(new CanvasTexture(c));
+  tex.colorSpace = SRGBColorSpace;
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.anisotropy = 8;
+  const brick = tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  const kerbSide = tracker.material(new MeshStandardMaterial({ color: 0xa9a7a0, roughness: 0.9 })); // 側面灰色緣石
+  const colliders: RAPIER.Collider[] = [];
+  const walks = [-1, 1].map((sg) => {
+    const geo = tracker.geometry(slabGeo(sidewalk(sg), 0.02, KERB, 2));
+    const m = new Mesh(geo, [brick, kerbSide]);
+    m.receiveShadow = true;
+    m.castShadow = true;
+    m.name = 'C 東側路口人行道';
+    scene.add(m);
+    // Walkable top (the character autosteps the 15 cm kerb).
+    const v = new Float32Array(geo.attributes.position!.array);
+    const idx = geo.index ? new Uint32Array(geo.index.array) : new Uint32Array(v.length / 3).map((_, i) => i);
+    colliders.push(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, idx)));
+    return m;
+  });
+
+  return {
+    dispose(): void {
+      scene.remove(deck);
+      for (const m of walks) scene.remove(m);
+      for (const c of colliders) physics.removeCollider(c, false);
+    },
+  };
+}

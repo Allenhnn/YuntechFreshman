@@ -77,6 +77,13 @@ interface GateMark {
    * barred double gate, fixed shut (`portal` must be set too).
    */
   barred?: boolean;
+  /**
+   * 使用者 2026-12-03：C 棟大門要刷自己的學生證才進得去。從外面走近不會自己開，要在讀卡機前按 E 刷卡（main.ts
+   * 看快捷欄選的是不是自己的學生證）；從中庭那側出去照樣靠近就開。
+   */
+  card?: boolean;
+  /** 使用者 2026-12-03：D 棟的門不用能開——同一個淡藍色門，但永遠關著、一直擋著。 */
+  shut?: boolean;
 }
 
 const BASE_GATES: readonly GateMark[] = [
@@ -84,8 +91,8 @@ const BASE_GATES: readonly GateMark[] = [
   // 西北角（不是從兩棟中間穿過）；門在中間。ends: C3 end, C2 end.
   // 使用者照片（2026-11-24）：門的樣式跟前門一樣（奶油色門樓、花磚牆、淡藍色門），牆腳外側一條紅色消防水管、門外水泥步道。
   // `a` on the courtyard side (east), so the gate swings in and the pipe runs outside.
-  { name: '學生宿舍C 後門', a: [-30.9, 333.8], b: [-54.6, 337.3], portal: true, firePipe: true, ends: [[-44.47, 323.98], [-41.0, 347.1]] },
-  { name: '學生宿舍C 前門', a: [1.8, 327.5], b: [27.9, 319.9], portal: true, approach: true, ends: [[10.92, 327.66], [8.57, 319.27]] },
+  { name: '學生宿舍C 後門', a: [-30.9, 333.8], b: [-54.6, 337.3], portal: true, firePipe: true, card: true, ends: [[-44.47, 323.98], [-41.0, 347.1]] },
+  { name: '學生宿舍C 前門', a: [1.8, 327.5], b: [27.9, 319.9], portal: true, approach: true, card: true, ends: [[10.92, 327.66], [8.57, 319.27]] },
   // 使用者照片（2026-11-24）：C1–C2 之間不是素面牆，是同款門樓＋花磚牆，門打不開。ends: C2 corner, C1 wall (the old
   // CLOSED_GAPS segment); `a` on the courtyard side (north).
   // 使用者 C2 背面照（2026-11-24）：牆從 C2 樓梯間（凸出 1.6 m，dormCFacade.ts C2.tower）正面的東角接到 C1 西面；門樓靠 C1，
@@ -119,7 +126,7 @@ export const DORM_GATES: readonly GateMark[] = [
     ...(g.ends ? { ends: [toA(g.ends[0]), toA(g.ends[1])] as const } : {}),
   })),
   ...BASE_GATES.filter((g) => g.name.startsWith('學生宿舍C')).map((g): GateMark => ({
-    ...g, name: g.name.replace(/C/g, 'D'), a: toD(g.a), b: toD(g.b), site: 'D',
+    ...g, name: g.name.replace(/C/g, 'D'), a: toD(g.a), b: toD(g.b), site: 'D', card: false, shut: true, // 刷卡只有 C 棟；D 棟的門都不開
     ...(g.ends ? { ends: [toD(g.ends[0]), toD(g.ends[1])] as const } : {}),
   })),
 ];
@@ -328,6 +335,10 @@ export interface DormYard {
   readonly blockers: number[][];
   /** Per frame (sensor gates); returns true on the frame a gate starts to open (for a sound). */
   update(dt: number, px: number, py: number, pz: number): boolean;
+  /** Card readers on the outside of the card gates (`dormYard:card:<gate index>`), for 「按 E 刷學生證」. */
+  readonly interactables: { id: string; prompt: string; x: number; y: number; z: number; radius: number }[];
+  /** A good swipe at card gate `index`: it opens while you stay near, and locks again once you have gone. */
+  unlock(index: number): void;
   dispose(): void;
 }
 
@@ -346,8 +357,10 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
   const sensorRed = mat(0xc62828, { emissive: 0xff3030, emissiveIntensity: 0.9 });
   const sensorGreen = mat(0x2e7d32, { emissive: 0x30ff60, emissiveIntensity: 0.9 });
   /** `swing` (swing gates) sets the leaves for 0..1 open; sliding gates move `leaf` by `travel` instead. */
-  interface SensorGate { x: number; z: number; leaf: Mesh; light: Mesh; block: RAPIER.Collider; open: number; target: number; travel: number; swing: ((t: number) => void) | null }
+  /** `card`: opens from outside only after `unlock` (inX/inZ: unit normal toward the courtyard, from the gate centre cx/cz). */
+  interface SensorGate { x: number; z: number; leaf: Mesh; light: Mesh; block: RAPIER.Collider; open: number; target: number; travel: number; swing: ((t: number) => void) | null; shut?: boolean; card?: { cx: number; cz: number; inX: number; inZ: number; unlocked: boolean } }
   const gates: SensorGate[] = [];
+  const readers: DormYard['interactables'] = [];
   const pavers = tracker.material(new MeshStandardMaterial({
     map: canvas(tracker, 128, 128, (g) => {
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
@@ -475,9 +488,12 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     const lx = -mz, lz = mx; // across the walk
     const at = (t: number, l: number): [number, number] => [cx + mx * t + lx * l, cz + mz * t + lz * l];
     // UVs across (u) and along (v) the walk so the red bands run crosswise.
-    decal([at(walk.from, -walk.half), at(walk.to, -walk.half), at(walk.to, walk.half), at(walk.from, walk.half)], 0.036, walkPavers,
-      (x, z) => [(x - cx) * lx + (z - cz) * lz, (x - cx) * mx + (z - cz) * mz]);
-    decal(FR.plaza, 0.03, plazaPavers);
+    // 使用者 2026-12-03：C 區中庭改鋪宿服鋪面（dormPaving.ts C_COURT），原本這條斜步道和深紅磚廣場拿掉、改草地；D 照舊。
+    if (FR !== C_FRONT) {
+      decal([at(walk.from, -walk.half), at(walk.to, -walk.half), at(walk.to, walk.half), at(walk.from, walk.half)], 0.036, walkPavers,
+        (x, z) => [(x - cx) * lx + (z - cz) * lz, (x - cx) * mx + (z - cz) * mz]);
+      decal(FR.plaza, 0.03, plazaPavers);
+    }
     // Entrance platform along the two faces, three steps round the free sides (outline offset by d).
     const [f0, f1, f2] = FR.faces;
     const unit = (a: readonly [number, number], b: readonly [number, number]): [number, number] => {
@@ -806,7 +822,15 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       .setRotation((() => { const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw); return { x: q.x, y: q.y, z: q.z, w: q.w }; })()));
     colliders.push(block);
     // Swing leaves travel about a quarter circle at their tips.
-    gates.push({ x: g.portal ? world(-GW / 4, 0)[0] : cx, z: g.portal ? world(-GW / 4, 0)[1] : cz, leaf, light, block, open: 0, target: 0, travel: swing ? (GW / 2) * SWING : GW + 0.55, swing });
+    let card: SensorGate['card'];
+    if (g.card) {
+      const nx = -uz, nz = ux, sgn = (g.a[0] - cx) * nx + (g.a[1] - cz) * nz > 0 ? 1 : -1; // local +z → courtyard?
+      card = { cx, cz, inX: nx * sgn, inZ: nz * sgn, unlocked: false };
+      // The reader by the door leaf, on the street face of the gatehouse; E within reach of the doorway in front of it.
+      const [rx, rz] = world(-GW / 4, -sgn * (PORTAL.depth / 2 + 0.6));
+      readers.push({ id: `dormYard:card:${gates.length}`, prompt: '按 E 刷學生證', x: rx, y: 0, z: rz, radius: 2.4 });
+    }
+    gates.push({ x: g.portal ? world(-GW / 4, 0)[0] : cx, z: g.portal ? world(-GW / 4, 0)[1] : cz, leaf, light, block, open: 0, target: 0, travel: swing ? (GW / 2) * SWING : GW + 0.55, swing, ...(card ? { card } : {}), ...(g.shut ? { shut: true } : {}) });
     // Pavers through the gate (both sides); the portal gate's walk runs through instead.
     if (!g.portal) {
       const path = new Mesh(tracker.geometry(new PlaneGeometry(GATE_W - 0.4, 14).rotateX(-Math.PI / 2).translate(0, 0.035, 0)), pavers);
@@ -944,7 +968,12 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       let started = false;
       for (const g of gates) {
         const d = Math.hypot(px - g.x, pz - g.z);
-        const want = py < 1.5 && d < OPEN_R ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
+        // Card gate: from the street it opens only after a swipe (and locks again once you have gone); from the
+        // courtyard it opens as you come, like the others.
+        const c = g.card;
+        if (c && (d > CLOSE_R || py >= 1.5)) c.unlocked = false;
+        const allowed = !g.shut && (!c || c.unlocked || (px - c.cx) * c.inX + (pz - c.cz) * c.inZ > 0.3);
+        const want = py < 1.5 && d < OPEN_R && allowed ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
         if (want === 1 && g.target === 0) started = true;
         g.target = want;
         if (g.open === g.target) continue;
@@ -956,6 +985,11 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         g.block.setEnabled(g.open < 0.6);
       }
       return started;
+    },
+    interactables: readers,
+    unlock(index) {
+      const c = gates[index]?.card;
+      if (c) c.unlocked = true;
     },
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

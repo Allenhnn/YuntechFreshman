@@ -7,6 +7,7 @@ import {
   ExtrudeGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
@@ -93,6 +94,8 @@ const FLANK = { depth: 0.45, pier: 0.6, bay: 3.4, shade: 0.8 };
 const HALL_WINDOW = 2.4;
 /** The C3 storefront split across the lobby (正面照): fixed | shut double door | open double door | fixed. */
 const STOREFRONT = [0.157, 0.482, 0.813] as const;
+/** C3 大門裡那片黑幕離玻璃門線往裡的距離（m）。 */
+const CURTAIN_INSET = 0.15;
 /** Wing faces: frame depth, pier, lattice bay width (incl. its open slot), slot width, window bay, hood depth, plinth top. */
 const WING = { depth: 0.5, pier: 0.6, lattice: 3.0, slot: 0.7, bay: 2.6, hood: 0.6, plinth: 0.9 };
 /** Entrance terrace in front of the centre bay: depth from the wall, steps (count, rise, tread). */
@@ -372,6 +375,7 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
   // Lobby (正面照): clear glass you can see into, dark brown frames, green dado, dark polished floor.
   const clearGlass = mat(0xa9bfc6, { transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false });
   const brownFrame = mat(0x3d2c22, { metalness: 0.3, roughness: 0.5 });
+  const curtainBlack = tracker.material(new MeshBasicMaterial({ color: 0x050506 }));
   const dado = mat(0x7fb83a, { roughness: 0.6 });
   const lobbyFloor = mat(0x3c3f42, { roughness: 0.25, metalness: 0.1 });
   const boardGreen = mat(0x2f6b4f, { roughness: 0.8 });
@@ -538,7 +542,9 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
    */
   const lobbyRoom = (b: ReturnType<typeof build>, x0: number, x1: number, f0: number, top: number, SF: number): void => {
     const zb = -LOBBY.depth, mid = (x0 + x1) / 2, Wd = x1 - x0;
-    b.put(span(x0, x1, -0.3, f0, zb, SF), lobbyFloor);
+    // Stops at the wall line: from there out the terrace's top step is the floor (same height, 0.56) — overlapping
+    // the two made the doorway flicker (使用者 2026-12-03：門口跟階梯的銜接處材質一直交叉).
+    b.put(span(x0, x1, -0.3, f0, zb, 0.02), lobbyFloor);
     b.solid(x0, x1, 0, f0, zb, SF);
     b.put(span(x0, x1, top, top + 0.12, zb, SF), paint, 2);
     b.put(span(x0, x1, f0, top, zb - 0.1, zb), paint, 2);
@@ -932,8 +938,10 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
       bar(x0, x1, f0, f0 + 0.1); bar(x0, x1, f0 + 1.0, f0 + 1.08);
     }
     for (const s of [-1, 1]) bar(dm + s * 0.12 - 0.02, dm + s * 0.12 + 0.02, f0 + 0.85, f0 + 1.5, SF + 0.07, 0.04);
-    b.put(span(dm - 0.45, dm - 0.2, f0 + 1.25, f0 + 1.55, SF + 0.02, SF + 0.025), notice);
-    b.put(span(dm + 0.06, dm + 0.3, f0 + 1.2, f0 + 1.5, SF + 0.02, SF + 0.025), notice);
+    if (site !== 'C') { // 使用者 2026-12-03：C3 關著的門上那兩張紙拿掉（後面是黑幕）。
+      b.put(span(dm - 0.45, dm - 0.2, f0 + 1.25, f0 + 1.55, SF + 0.02, SF + 0.025), notice);
+      b.put(span(dm + 0.06, dm + 0.3, f0 + 1.2, f0 + 1.5, SF + 0.02, SF + 0.025), notice);
+    }
     b.solid(lob0, dr0, f0, top, SF - 0.05, SF + 0.05);
     b.solid(dr1, lob1, f0, top, SF - 0.05, SF + 0.05);
     // Open double door: both leaves swung right out, standing square to the front at the jambs.
@@ -945,6 +953,13 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
       b.solid(x - 0.04, x + 0.04, f0, dTop, SF, SF + leafW);
     }
     lobbyRoom(b, lob0, lob1, f0, top, SF);
+    if (site === 'C') {
+      // 使用者 2026-12-03：C3 大門裡用黑幕整個擋起來（看不到大廳），走進黑幕直接傳送到 2 樓戶廳（觸發在 main.ts，位置見 dormCLobbyDoor）。
+      // 一整片不受光的黑面，從左右壁柱、地板一路到門楣，緊貼在玻璃與門框後面，像門廳裡沒開燈。
+      // 開著的門那段有碰撞：人碰到黑幕就傳送（main.ts `inLobbyCurtain`），從戶廳出來時鏡頭也被擋在外面，不會卡進黑幕裡（使用者 2026-12-03）。
+      b.put(span(lob0, lob1, f0, top, SF - CURTAIN_INSET - 0.01, SF - CURTAIN_INSET), curtainBlack);
+      b.solid(dr0, dr1, f0, top, SF - CURTAIN_INSET - 0.1, SF - CURTAIN_INSET);
+    }
     // Notice board on the left pier (photo: white box by the lobby).
     b.put(span(C0 + E - 0.75, C0 + E - 0.25, 1.3, 1.75, D, D + 0.03), notice);
     // Top band and parapet over the whole bay (starts where the top-floor screen ends).
@@ -979,10 +994,13 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
       b.put(bushGeo.clone().translate(px, py, pz), leaf);
     }
     // Paving in front, and the red brick band along the middle (the arrow in the photo).
-    const pave = new PlaneGeometry(L + 3, 6).rotateX(-Math.PI / 2).translate(L / 2 - 1, 0.03, reach + 3);
-    pave.getAttribute('uv').array.forEach((_, i, arr) => { (arr as Float32Array)[i] *= i % 2 === 0 ? (L + 3) / 2 : 3; });
-    b.put(pave, paving);
-    b.put(new PlaneGeometry(0.5, 6).rotateX(-Math.PI / 2).translate((C0 + C1) / 2, 0.035, reach + 3), brickBand);
+    // 使用者 2026-12-03：C3 門前改鋪宿服鋪面（dormPaving.ts C_COURT），這塊灰色地坪和紅磚帶只留給 D。
+    if (site !== 'C') {
+      const pave = new PlaneGeometry(L + 3, 6).rotateX(-Math.PI / 2).translate(L / 2 - 1, 0.03, reach + 3);
+      pave.getAttribute('uv').array.forEach((_, i, arr) => { (arr as Float32Array)[i] *= i % 2 === 0 ? (L + 3) / 2 : 3; });
+      b.put(pave, paving);
+      b.put(new PlaneGeometry(0.5, 6).rotateX(-Math.PI / 2).translate((C0 + C1) / 2, 0.035, reach + 3), brickBand);
+    }
     b.done();
   }
 
@@ -1512,9 +1530,9 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
 
 /**
  * The C3 lobby's open double door (正面照), world: its middle on the storefront line, and the outward
- * unit normal (toward the courtyard). For the 「進入宿舍」 prompt and where 「離開宿舍」 puts you back.
+ * unit normal (toward the courtyard). For the black curtain that takes you up (走進去就到戶廳) and where 「離開宿舍」 puts you back.
  */
-export function dormCLobbyDoor(campus: CampusData): { x: number; z: number; outX: number; outZ: number; floor: number } | null {
+export function dormCLobbyDoor(campus: CampusData): { x: number; z: number; outX: number; outZ: number; floor: number; halfWidth: number; curtain: number } | null {
   const f = edgeFrame(campus, EDGES.centre);
   if (!f) return null;
   const E = CENTRE.endPier, L = f.len;
@@ -1522,5 +1540,6 @@ export function dormCLobbyDoor(campus: CampusData): { x: number; z: number; outX
   const lob0 = C0 + E, W = C1 - E - lob0;
   const mid = lob0 + W * (STOREFRONT[1] + STOREFRONT[2]) / 2; // the open double door
   const [x, z] = f.world(mid, 0.6);
-  return { x, z, outX: f.nx, outZ: f.nz, floor: LOBBY.floor };
+  // halfWidth: half the open door; curtain: how far inside the door line the black curtain hangs.
+  return { x, z, outX: f.nx, outZ: f.nz, floor: LOBBY.floor, halfWidth: (W * (STOREFRONT[2] - STOREFRONT[1])) / 2, curtain: CURTAIN_INSET };
 }

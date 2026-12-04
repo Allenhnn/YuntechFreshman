@@ -14,7 +14,7 @@ import { layoutFurniture, type FurnitureItem, type KeepOut } from './furniture';
  */
 export { WALL_T } from './wallConst';
 import { WALL_T } from './wallConst';
-const DOOR_H = 2.4;
+export const DOOR_H = 2.4;
 const RAIL_H = 1.1;
 const FLOOR_Y = 0.08; // above campus walkway ribbons (0.06)
 const SLAB_T = 0.3;

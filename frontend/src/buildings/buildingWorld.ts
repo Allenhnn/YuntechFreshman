@@ -24,7 +24,7 @@ import { stampFacadeStyle } from '../campus/chunkBuilder';
 import { toGeometry } from '../campus/campusWorld';
 import { DEFAULT_CAMPUS_STYLE, type FacadeStyle } from '../campus/facadeTypes';
 import type { BuildingSource, Stall, Vec2 } from './buildingTypes';
-import { buildBuildingMeshes, type BuildingMeshes, type BuildingPart, type ColliderBox, type StairPortal } from './buildingMesh';
+import { buildBuildingMeshes, DOOR_H, type BuildingMeshes, type BuildingPart, type ColliderBox, type StairPortal } from './buildingMesh';
 import { OUTSIDE, rasterize, regionRects } from './floorGrid';
 import { WALL_T } from './wallConst';
 import { createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
@@ -432,9 +432,12 @@ export function createHandBuiltBuilding(
           swings.push(door);
           continue;
         }
-        const leaf = new Mesh(tracker.geometry(new BoxGeometry(d.axis === 'h' ? len : 0.08, 2.3, d.axis === 'h' ? 0.08 : len)), d.kind === 'elevator' ? imats.elevatorDoor : imats.door);
+        // Fills the whole opening: as tall as it (the wall above starts at DOOR_H) and as thick as the wall — walls are two
+        // faces with no end caps, so a thin leaf left a 10 cm slot over it and the hollow jambs showing beside it
+        // (使用者 2026-12-03：宿舍戶廳大門沒有銜接好、還是有縫).
+        const leaf = new Mesh(tracker.geometry(new BoxGeometry(d.axis === 'h' ? len : WALL_T, DOOR_H, d.axis === 'h' ? WALL_T : len)), d.kind === 'elevator' ? imats.elevatorDoor : imats.door);
         const mid = (d.from + d.to) / 2;
-        leaf.position.set(d.axis === 'h' ? mid : d.at, d.base + 1.15, d.axis === 'h' ? d.at : mid);
+        leaf.position.set(d.axis === 'h' ? mid : d.at, d.base + DOOR_H / 2, d.axis === 'h' ? d.at : mid);
         group.add(leaf);
       }
       const plates = buildPlates(lvl.plates, tracker);
