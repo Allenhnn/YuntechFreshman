@@ -6,6 +6,7 @@ import { boundarySegments, rasterize } from '../src/buildings/floorGrid';
 import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildings/buildingTypes';
 
 import { cooperativeEntrance as coop } from '../src/buildings/cooperativeEntrance';
+import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
@@ -306,6 +307,18 @@ for(const [index,[id,base]] of levels.entries()) {
     // side wall from the back of its room to the end wall of the building.
     concreteBox(60,28,0,.14,height,2);
     concreteBox(65,27,0,.14,height,4);
+    const {exitX,exitZ,exitWidth,scaleX,scaleZ}=healthCenter;
+    f.openings.push({kind:'exit',a:[exitX-exitWidth/2,exitZ],b:[exitX+exitWidth/2,exitZ],
+      frame:'dark',automatic:true,leafHeight:2.08,label:'A6出口'});
+    for(const side of [-1,1]){
+      const a=exitX+side*exitWidth/2,b=exitX+side*2.45;
+      open('h',exitZ,(a+b)/2,Math.abs(b-a),'open','');
+      extras.colliders.push({c:[(a+b)/2,1.18,exitZ],h:[Math.abs(b-a)/2,1.18,.055]});
+    }
+    concreteBox(exitX,exitZ+.55,-base,4.9,base,1.10);
+    for(let i=0;i<7;i++)concreteBox(exitX,exitZ+1.10+(i+.5)*.34,-base,4.9,base*(7-i)/8,.34);
+    extras.colliders.push({c:[scaleX,.045,scaleZ],h:[.29,.045,.26]});
+    extras.colliders.push({c:[64.20,.88,25.62],h:[.54,.88,.54]});
     for(const x of [44.4,51.6]){
       for(const z of [21,23.5]){
         extras.items.push({kind:'table',x,y:0,z,ry:0,sx:1.75,sy:.75,sz:.84,tint:.32});

@@ -1,3 +1,4 @@
+import { addHealthCenter } from './healthCenter';
 import { addCounselingCorner } from './counselingCorner';
 import { addGA107Frontage } from './ga107Frontage';
 import { addA12Gallery } from './activityA12Gallery';
@@ -356,7 +357,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   const galleryFloor=new Mesh(gallerySurface,new MeshStandardMaterial({map:paving,roughness:.86}));
   galleryFloor.rotation.x=-Math.PI/2;galleryFloor.position.y=floorY+.086;
   galleryFloor.receiveShadow=true;root.add(galleryFloor);
-  const westPaving=new Shape().moveTo(37.3,-7).lineTo(65,-7).lineTo(65,-19)
+  const westPaving=new Shape().moveTo(37.3,-7).lineTo(65,-7).lineTo(65,-29).lineTo(60,-29).lineTo(60,-19)
     .lineTo(37.3,-19).lineTo(37.3,-15.6).lineTo(62,-15.6).lineTo(62,-10).lineTo(37.3,-10).closePath();
   const westSurface=new ShapeGeometry(westPaving);
   const westPositions=westSurface.getAttribute('position'),westUV=westSurface.getAttribute('uv');
@@ -465,6 +466,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     block(muralX+.09,sill+.94,z,.052,.05,.10,0x47463e);
   }
   addCounselingCorner(root,block,texture);
+  const measure=addHealthCenter(root,block,texture);
   addA12Gallery(root,block);
   addGA107Frontage(root,block,texture);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
@@ -617,4 +619,5 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     c.fillStyle='#595850';c.fillText('雲起三智・科創六合',370,111);
   }));
   scene.add(tracker.object(root));
+  return measure;
 }

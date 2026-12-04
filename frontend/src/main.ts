@@ -1,3 +1,4 @@
+import { healthCenter } from './buildings/healthCenterLayout';
 import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { createPhoneCamera } from './game/phoneCamera';
 import { addPhoto } from './state/album';
@@ -256,7 +257,11 @@ async function boot(): Promise<void> {
   const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.95, -2.3] }, { building: ma, at: [76.5, 12.75] }, 3.6) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
   addActivityEntrance(scene, sceneResources);
-  addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
+  const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
+  if(activity){
+    const [x,z]=activity.planToWorld(healthCenter.scaleX,healthCenter.scaleZ);
+    activity.interactables.push({id:healthCenter.scaleId,prompt:'按 E 量身高體重',x,z,y:healthCenter.floor,radius:1.25});
+  }
   addActivityCorner(scene, sceneResources);
   const yuntayExterior = createYuntayExterior(scene, physics, sceneResources);
   const dormFeatures = createDormFeatures(scene, physics, campus, sceneResources, env.materials);
@@ -794,6 +799,9 @@ async function boot(): Promise<void> {
         }
         if (seat) { standUp(); return; }
         const target = nearestInteractable();
+        if (target?.id===healthCenter.scaleId){
+          actions.toast(measureMascot());audio.play('click');return;
+        }
         if (target?.id.includes(':stall:')) {
           const [buildingId, , levelId, index] = target.id.split(':');
           const stall = buildingById(buildingId ?? '')?.source.floors[levelId ?? '']?.stalls?.[Number(index)];
