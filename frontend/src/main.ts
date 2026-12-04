@@ -1725,7 +1725,9 @@ async function boot(): Promise<void> {
     rig.setFirstPerson(playing && sports.firstPerson);
     rig.update(dt, f, colliders[eid], cameraFilter);
     // In a tight spot the camera sits right behind the character: hide it rather than fill the view.
-    model.root.visible = !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || !!seat); // seated in a small room: keep it on screen
+    // Seated in a small room: keep it on screen. Lying in a loft bed the arm is cramped under the ceiling and
+    // would sit inside the body (使用者：躺上床破圖), so it hides like when standing against a wall.
+    model.root.visible = !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || (!!seat && seat.s.kind !== 'bed'));
     // Phone camera: first person, the character turns with the view; hidden from the main camera.
     if (ui.phase === 'playing' && ui.modal === 'camera' && objects[eid]) {
       if (!inCameraMode) {

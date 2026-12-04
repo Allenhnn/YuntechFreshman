@@ -48,6 +48,17 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
   const pivot = new Vector3();
   const probe = new RAPIER.Ball(CAMERA.probeRadius);
   const dir = { x: 0, y: 0, z: 0 };
+  let lastIgnore: RAPIER.Collider | undefined;
+  let lastFilter: ((collider: RAPIER.Collider) => boolean) | undefined;
+  const upRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
+  /** Pivot height above the feet, kept under a low ceiling (lying in a loft bed under the dorm ceiling):
+   *  above it the spring arm starts outside the room and the view breaks up. */
+  const pivotHeightAt = (focus: CameraFocus): number => {
+    const from = 0.2, want = CAMERA.pivotHeight, margin = CAMERA.probeRadius + 0.02;
+    upRay.origin = { x: focus.x, y: focus.y + from, z: focus.z };
+    const hit = physics.castRay(upRay, want - from + margin, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, lastIgnore, undefined, lastFilter);
+    return hit ? Math.max(from, Math.min(want, from + hit.timeOfImpact - margin)) : want;
+  };
 
   const place = (): void => {
     const cp = Math.cos(pitch);
@@ -90,11 +101,13 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
       if (newYaw !== undefined) targetYaw = newYaw;
       yaw = targetYaw;
       pitch = targetPitch;
-      pivot.set(focus.x, focus.y + CAMERA.pivotHeight, focus.z);
+      pivot.set(focus.x, focus.y + pivotHeightAt(focus), focus.z);
       lastLandingSeq = focus.landingSeq;
       place();
     },
     update(dt, focus, ignore, filter) {
+      lastIgnore = ignore;
+      lastFilter = filter;
       yaw = dampAngle(yaw, targetYaw, CAMERA.rotationSharpness, dt);
       pitch = damp(pitch, targetPitch, CAMERA.rotationSharpness, dt);
 
@@ -108,7 +121,9 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
 
       pivot.x = damp(pivot.x, focus.x, CAMERA.followSharpnessXZ, dt);
       pivot.z = damp(pivot.z, focus.z, CAMERA.followSharpnessXZ, dt);
-      pivot.y = damp(pivot.y, focus.y + CAMERA.pivotHeight, CAMERA.followSharpnessY, dt);
+      const ph = pivotHeightAt(focus);
+      pivot.y = damp(pivot.y, focus.y + ph, CAMERA.followSharpnessY, dt);
+      if (ph < CAMERA.pivotHeight) pivot.y = Math.min(pivot.y, focus.y + ph); // never rise through the ceiling
       const pivotY = pivot.y;
       pivot.y += dip;
 
