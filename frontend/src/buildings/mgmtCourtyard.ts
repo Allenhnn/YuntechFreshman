@@ -11,6 +11,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   Path,
+  PlaneGeometry,
   Quaternion,
   RepeatWrapping,
   RingGeometry,
@@ -550,7 +551,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   for (const x of [14, 26]) box(grating, x, x + 1.2, 0.03, 0.045, -12.6, -11.4);
   add(new CircleGeometry(0.55, 24).rotateX(-Math.PI / 2).translate(20, 0.05, -10), grating, false);
 
-  // --- West end of the colonnade (街景 2026-12-04): a glazed kiosk under a blue-and-white striped
+  // --- West end of the colonnade (街景 2026-12-04): a glazed study room (自修空間) under a blue-and-white striped
   // awning, and beside it a tall concrete stair block with the flight seen through a big opening and a
   // passage through to the colonnade at ground level. -----------------------------------------------
   const glass = std({ color: 0xbfd8e0, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false });
@@ -579,20 +580,68 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     for (let i = 0; i <= 4; i++) { const x = K0 + 0.25 + ((K1 - K0 - 0.25) * i) / 4; box(concrete, x - 0.07, x + 0.07, GL - 0.12, GL + 0.06, KY0 + 0.3, KY1); }
     for (let i = 0; i <= 5; i++) { const y = KY0 + 0.3 + ((KY1 - KY0 - 0.3) * i) / 5; box(concrete, K0 + 0.25, K1, GL - 0.12, GL + 0.06, y - 0.07, y + 0.07); }
     solid(K0, K1 + 0.3, GL - 0.12, GL, KY0, KY1 + 0.3);
-    box(glass, K1 - 0.02, K1, 0, KH, KY0, KY1); // glazed front and west side
+    // Glazed front (south) and west side. The front has a doorway in its middle bay with the two glass
+    // leaves slid open behind the fixed panes (使用者 2026-12-04: 這是自修空間，有門口可以進入).
+    const BAY = (KY1 - KY0 - 0.1) / 5, DY0 = KY0 + 0.05 + 2 * BAY, DY1 = DY0 + BAY, DH = 2.2;
+    box(glass, K1 - 0.02, K1, 0, KH, KY0, DY0);
+    box(glass, K1 - 0.02, K1, 0, KH, DY1, KY1);
+    box(glass, K1 - 0.02, K1, DH, KH, DY0, DY1); // transom over the door
     box(glass, K0 + 0.25, K1, 0, KH, KY1 - 0.02, KY1);
-    for (let y = KY0 + 0.05; y <= KY1 + 1e-6; y += (KY1 - KY0 - 0.1) / 5) box(frame, K1 - 0.05, K1 + 0.03, 0, KH, y - 0.04, y + 0.04);
+    for (let y = KY0 + 0.05; y <= KY1 + 1e-6; y += BAY) box(frame, K1 - 0.05, K1 + 0.03, 0, KH, y - 0.04, y + 0.04);
     for (let x = K0 + 0.25; x <= K1 + 1e-6; x += (K1 - K0 - 0.25) / 4) box(frame, x - 0.04, x + 0.04, 0, KH, KY1 - 0.05, KY1 + 0.03);
-    for (const h of [0.05, 2.2]) {
-      box(frame, K1 - 0.05, K1 + 0.03, h, h + 0.06, KY0, KY1);
-      box(frame, K0 + 0.25, K1, h, h + 0.06, KY1 - 0.05, KY1 + 0.03);
+    box(frame, K1 - 0.05, K1 + 0.03, 0.05, 0.11, KY0, DY0);
+    box(frame, K1 - 0.05, K1 + 0.03, 0.05, 0.11, DY1, KY1);
+    box(frame, K1 - 0.05, K1 + 0.03, DH, DH + 0.06, KY0, KY1);
+    for (const h of [0.05, DH]) box(frame, K0 + 0.25, K1, h, h + 0.06, KY1 - 0.05, KY1 + 0.03);
+    for (const [y0, y1] of [[DY0 - BAY / 2 - 0.02, DY0 + 0.02], [DY1 - 0.02, DY1 + BAY / 2 + 0.02]] as const) { // open leaves
+      box(glass, K1 - 0.12, K1 - 0.1, 0.02, DH - 0.02, y0, y1);
+      box(frame, K1 - 0.13, K1 - 0.09, 0.02, DH - 0.02, y0, y0 + 0.05);
+      box(frame, K1 - 0.13, K1 - 0.09, 0.02, DH - 0.02, y1 - 0.05, y1);
+      box(steel, K1 - 0.2, K1 - 0.17, 0.9, 1.2, y0 + 0.08, y0 + 0.11); // pull handle
     }
-    solid(K0, K1, 0, KH, KY0, KY1);
-    box(wood, K0 + 0.4, K0 + 1.0, 0, 1.0, KY0 + 0.6, KY1 - 1.5); // counter along the back
-    box(steel, K0 + 0.3, K0 + 1.0, 0, 1.9, KY1 - 1.3, KY1 - 0.5); // fridge
-    box(wood, SX - 3.9, SX - 2.9, 0.84, 0.9, 16.3, 21.2); // long timber table (photo), on two legs
-    for (const y of [16.6, 20.9]) box(steel, SX - 3.45, SX - 3.35, 0, 0.84, y - 0.3, y + 0.3);
-    for (let y = 16.7; y < 21; y += 0.9) for (const x of [SX - 4.3, SX - 2.5]) box(wood, x - 0.17, x + 0.17, 0, 0.65, y - 0.17, y + 0.17);
+    solid(K1 - 0.05, K1 + 0.03, 0, KH, KY0, DY0);
+    solid(K1 - 0.05, K1 + 0.03, 0, KH, DY1, KY1);
+    solid(K1 - 0.05, K1 + 0.03, DH, KH, DY0, DY1);
+    solid(K0 + 0.25, K1, 0, KH, KY1 - 0.05, KY1 + 0.03);
+    // Sign on the frame over the door.
+    const signTex = canvasTex(tracker, 512, 128, (c) => {
+      c.fillStyle = '#f2f1ec'; c.fillRect(0, 0, 512, 128);
+      c.fillStyle = '#23466e'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = 'bold 60px "PingFang TC","Noto Sans TC",sans-serif'; c.fillText('自修空間', 256, 52);
+      c.font = '26px "Helvetica Neue",Arial,sans-serif'; c.fillText('STUDY ROOM', 256, 104);
+    });
+    signTex.wrapS = signTex.wrapT = ClampToEdgeWrapping;
+    add(new PlaneGeometry(2.4, 0.6).rotateY(Math.PI / 2).translate(K1 + 0.31, KH + 0.75, (DY0 + DY1) / 2), std({ map: signTex, roughness: 0.6 }), false);
+    // Inside: a long study table with chairs and desk lamps, a counter of single desks along the west
+    // glass, bookshelves on the back wall.
+    const TX0 = SX - 3.9, TX1 = SX - 2.9, TY0 = 16.3, TY1 = 20.4;
+    box(wood, TX0, TX1, 0.72, 0.78, TY0, TY1, true);
+    for (const y of [TY0 + 0.3, TY1 - 0.3]) box(steel, (TX0 + TX1) / 2 - 0.05, (TX0 + TX1) / 2 + 0.05, 0, 0.72, y - 0.3, y + 0.3);
+    box(wood, (TX0 + TX1) / 2 - 0.02, (TX0 + TX1) / 2 + 0.02, 0.78, 1.08, TY0 + 0.1, TY1 - 0.1); // low divider
+    const chair = (x: number, y: number, back: number): void => {
+      box(frame, x - 0.2, x + 0.2, 0.44, 0.48, y - 0.2, y + 0.2);
+      for (const dx of [-0.17, 0.17]) for (const dy of [-0.17, 0.17]) box(steel, x + dx - 0.015, x + dx + 0.015, 0, 0.44, y + dy - 0.015, y + dy + 0.015);
+      box(frame, x + back * 0.18, x + back * 0.22, 0.48, 0.9, y - 0.2, y + 0.2);
+    };
+    const lamp = (x: number, y: number): void => {
+      box(steel, x - 0.08, x + 0.08, 0.78, 0.8, y - 0.08, y + 0.08);
+      box(steel, x - 0.01, x + 0.01, 0.8, 1.15, y - 0.01, y + 0.01);
+      box(frame, x - 0.1, x + 0.1, 1.12, 1.18, y - 0.06, y + 0.12);
+    };
+    for (let y = TY0 + 0.55; y < TY1 - 0.3; y += 1.0) {
+      chair(TX0 - 0.4, y, -1); chair(TX1 + 0.4, y, 1);
+      lamp(TX0 + 0.2, y + 0.3); lamp(TX1 - 0.2, y - 0.3);
+    }
+    box(wood, K0 + 0.6, K1 - 0.4, 0.72, 0.78, KY1 - 0.65, KY1 - 0.1, true); // counter desk along the west glass
+    for (let x = K0 + 1.1; x < K1 - 0.6; x += 1.1) { chair(x, KY1 - 1.0, 0); box(frame, x - 0.2, x + 0.2, 0.48, 0.9, KY1 - 1.22, KY1 - 1.18); }
+    for (let y = KY0 + 0.2; y < KY1 - 1.6; y += 1.15) { // bookshelves
+      box(wood, K0 + 0.25, K0 + 0.6, 0, 2.0, y, y + 1.05, true);
+      const spines = [terracotta, steel, redSteel, frame, nosing];
+      for (const [k, h] of [0.45, 0.9, 1.35, 1.8].entries()) { // rows of book spines on the open front
+        box(wood, K0 + 0.25, K0 + 0.64, h - 0.04, h, y, y + 1.05);
+        for (let j = 0; j < 5; j++) box(spines[(j + k) % 5]!, K0 + 0.6, K0 + 0.63, h - 0.36 + (j % 2) * 0.04, h - 0.05, y + 0.07 + j * 0.18, y + 0.22 + j * 0.18);
+      }
+    }
     // Striped awnings over the front and the west side, each with a hanging valance.
     const run = 1.3, drop = 0.45, th = Math.atan2(drop, run), slope = Math.hypot(run, drop);
     const front = KY1 - KY0 + 0.3, side = K1 - K0 + 0.3;
