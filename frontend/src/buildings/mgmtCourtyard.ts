@@ -72,6 +72,8 @@ const COURT: readonly [number, number, number, number] = [-11, -15, 40.5, 42];
  */
 const SX = 10.7;
 const WALK_END = -30;
+/** Footbridge from the colonnade deck's north edge to 管理三館's entrance block (街景 2026-12-04). */
+const BRIDGE = { x0: -12.3, y0: 10.4, y1: 13.6, block: [-16.5, -12.3, 8, 16] as const };
 const ARC_SEG = 24;
 
 function inPit(px: number, py: number): boolean {
@@ -94,7 +96,7 @@ function pitOutlines(): [number, number][][] {
 }
 
 /** World-space opening for the campus ground, a point test for the ground collider, and the no-tree ring. */
-export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: number, z: number): boolean; treeFree: Ring; walkwayFree: Ring } {
+export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: number, z: number): boolean; treeFree: Ring; walkwayFree: Ring; bridgeFree: Ring } {
   const xf = createPlanTransform(src);
   const [x0, y0, x1, y1] = COURT;
   return {
@@ -107,6 +109,9 @@ export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: numb
     // The colonnade's run beyond the courtyard to 管理三館.
     walkwayFree: [-13 + SX, WALK_END - 1, -5.4 + SX, WALK_END - 1, -5.4 + SX, y0 + 1, -13 + SX, y0 + 1].reduce<number[]>(
       (out, v, i, a) => (i % 2 ? out : [...out, ...xf.toWorld(v, a[i + 1]!)]), []),
+    // The footbridge to 管理三館 and its entrance block.
+    bridgeFree: [BRIDGE.block[0] - 0.5, BRIDGE.block[2] - 1, -12 + SX, BRIDGE.block[2] - 1, -12 + SX, BRIDGE.block[3] + 1, BRIDGE.block[0] - 0.5, BRIDGE.block[3] + 1]
+      .reduce<number[]>((out, v, i, a) => (i % 2 ? out : [...out, ...xf.toWorld(v, a[i + 1]!)]), []),
   };
 }
 
@@ -704,7 +709,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     const along = x1 - x0 > y1 - y0, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
     if (along) steelRail(x0, ym, H + 0.85, x1, ym, H + 0.85); else steelRail(xm, y0, H + 0.85, xm, y1, H + 0.85);
   };
-  parapet(CX0, CX0 + 0.3, CY0, CY1); // north
+  parapet(CX0, CX0 + 0.3, CY0, BRIDGE.y0); // north, open to the footbridge
+  parapet(CX0, CX0 + 0.3, BRIDGE.y1, CY1);
   parapet(CX0 + 0.3, CX1, CY0, CY0 + 0.3); // east end
   parapet(CX0 + 0.3, CX1, CY1 - 0.3, CY1); // west end
   parapet(CX1 - 0.3, CX1, CY0 + 0.3, WY0); // south, either side of the wing
@@ -726,6 +732,54 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   steelRail(STOP, SY0, TOP, HOLE, SY0, TOP); solid(STOP, HOLE, TOP, TOP + 1.1, SY0 - 0.03, SY0 + 0.03);
   steelRail(STOP, SY1, TOP, CX1, SY1, TOP); solid(STOP, CX1, TOP, TOP + 1.1, SY1 - 0.03, SY1 + 0.03);
   steelRail(HOLE, SY0, TOP, HOLE, SY1, TOP); solid(HOLE - 0.03, HOLE + 0.03, TOP, TOP + 1.1, SY0, SY1);
+
+  // --- Footbridge north to 管理三館 (街景 2026-12-04): a narrow deck between granite-clad parapets with a
+  // stainless handrail, square granite piers at its mouth, landing at a glazed double door in a three-storey
+  // entrance block with a curved parapet. ---------------------------------------------------------------
+  {
+    const { x0: BX0, y0: BY0, y1: BY1 } = BRIDGE, BX1 = CX0, PW = 0.3;
+    box(concrete, BX0, BX1, H, TOP, BY0, BY1, true);
+    box(concrete, BX0, BX1, H - 0.6, H, BY0, BY0 + 0.35); // edge beams
+    box(concrete, BX0, BX1, H - 0.6, H, BY1 - 0.35, BY1);
+    for (const x of [BX0 + 4, BX1 - 4]) for (const y of [BY0 + 0.25, BY1 - 0.25]) box(concrete, x - 0.22, x + 0.22, 0, H - 0.6, y - 0.22, y + 0.22, true);
+    for (const [y0, y1] of [[BY0, BY0 + PW], [BY1 - PW, BY1]] as const) {
+      box(granite, BX0, BX1, TOP, TOP + 0.85, y0, y1);
+      box(graniteEdge, BX0, BX1, TOP + 0.85, TOP + 0.9, y0 - 0.02, y1 + 0.02);
+      solid(BX0, BX1, TOP, TOP + 1.15, y0, y1);
+      for (let x = BX0 + 2.2; x < BX1 - 1; x += 2.75) box(granite, x - 0.25, x + 0.25, TOP, TOP + 1.0, y0 - 0.06, y1 + 0.06); // pilasters
+      steelRail(BX1 - 0.4, (y0 + y1) / 2, TOP + 0.15, BX0 + 0.2, (y0 + y1) / 2, TOP + 0.15, 2.75);
+      box(granite, BX1 - 0.6, BX1, TOP, TOP + 1.25, y0 - 0.15, y1 + 0.15, true); // piers at the mouth
+      box(graniteEdge, BX1 - 0.65, BX1 + 0.05, TOP + 1.25, TOP + 1.32, y0 - 0.2, y1 + 0.2);
+    }
+    // Entrance block of 管理三館.
+    const [EX0, EX1, EY0, EY1] = BRIDGE.block, EH = 10.6, ARC = 0.9;
+    box(concrete, EX0, EX1, 0, EH, EY0, EY1, true);
+    const AN = 10;
+    for (let i = 0; i < AN; i++) { // curved parapet: higher at the middle
+      const ya = EY0 + ((EY1 - EY0) * i) / AN, yb = EY0 + ((EY1 - EY0) * (i + 1)) / AN;
+      const u = ((ya + yb) / 2 - (EY0 + EY1) / 2) / ((EY1 - EY0) / 2), h = EH + ARC * (1 - u * u);
+      box(concrete, EX1 - 0.4, EX1 + 0.05, EH - 0.2, h, ya, yb);
+    }
+    box(graniteEdge, EX1, EX1 + 0.08, EH - 0.25, EH - 0.15, EY0, EY1);
+    // Double glass door at deck level under a dark transom.
+    const DY0 = (BY0 + BY1) / 2 - 1.0, DY1 = DY0 + 2.0;
+    box(dark, EX1, EX1 + 0.04, TOP, TOP + 3.0, DY0 - 0.08, DY1 + 0.08);
+    box(glass, EX1 + 0.04, EX1 + 0.06, TOP + 0.05, TOP + 2.3, DY0, DY1);
+    box(frame, EX1 + 0.04, EX1 + 0.09, TOP + 2.3, TOP + 2.38, DY0, DY1);
+    for (const y of [DY0, (DY0 + DY1) / 2, DY1]) box(frame, EX1 + 0.04, EX1 + 0.09, TOP, TOP + 3.0, y - 0.04, y + 0.04);
+    for (const y of [DY0 + 0.75, DY1 - 0.75]) box(steel, EX1 + 0.09, EX1 + 0.12, TOP + 0.9, TOP + 1.3, y - 0.02, y + 0.02);
+    // Windows: white-framed on the top floor, a row beside the door, curtained ones on the ground floor.
+    const win = (y: number, h0: number, h1: number, w: number, pane = dark): void => {
+      box(pane, EX1, EX1 + 0.03, h0, h1, y - w / 2, y + w / 2);
+      box(graniteEdge, EX1, EX1 + 0.06, h0 - 0.08, h0, y - w / 2 - 0.05, y + w / 2 + 0.05);
+      box(graniteEdge, EX1, EX1 + 0.05, h0, h1, y - 0.03, y + 0.03);
+    };
+    for (let k = 0; k < 4; k++) win(EY0 + 1.2 + k * ((EY1 - EY0 - 2.4) / 3), 8.1, 9.5, 1.1);
+    for (const y of [EY0 + 1.0, EY1 - 1.0]) win(y, 5.3, 6.6, 1.0);
+    const curtain = std({ color: 0xc9a248, roughness: 0.8, emissive: 0x3a2a08 });
+    for (const y of [EY0 + 1.5, EY0 + 3.2]) win(y, 0.9, 2.7, 1.5, curtain);
+    for (const y of [EY1 - 0.8, EY1 - 2.0]) box(steel, EX1, EX1 + 0.5, 2.9, 3.5, y - 0.4, y + 0.4); // AC units
+  }
 
   for (const [m, list] of boxes) add(mergeGeometries(list) ?? list[0]!, m);
 
