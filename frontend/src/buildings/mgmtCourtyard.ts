@@ -57,6 +57,21 @@ const BRICK_Y = -6;
  */
 const BR = { x: 23, half: 2.6, stair: 2.3, h: -0.9, landing: 1.0, approach: 5 };
 /**
+ * The raised deck the red stair climbs to (site photo: the stair rises a full flight above the brick
+ * plaza): a strip behind the moat wall, UP above the street, from plan y 3.3 to DECK_Y1, over the
+ * moat's length; the red stair cuts into it up to RED_TOP; two flights lead down its north edge.
+ */
+const UP = 1.5;
+const DECK_Y1 = 11;
+const RED_N = 14, RED_TREAD = 0.3;
+const RED_TOP = BR.landing + RED_N * RED_TREAD;
+const DOWN_N = 9, DOWN_TREAD = 0.3;
+/** The deck's flight down its north edge to the plaza [x0, x1], and one down its west end [y0, y1]
+ * (between the colonnade's columns). */
+const DOWN_NORTH: readonly [number, number] = [20, 26];
+const DOWN_WEST: readonly [number, number] = [4.6, 7.6];
+const WEST_TREAD = 0.25;
+/**
  * Semicircular sunken court west of the pavilion (空拍照 2026-12-04): centre (x, y), its flat side on
  * plan x = SUN.x facing the plaza, the round side bulging north; seating steps from r0 out to the rim
  * wall at r (outer face r + 0.3), floor at d.
@@ -368,8 +383,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   slab([[GX0, PIT[1]], [GX1, PIT[1]], [GX1, 3], [GX0, 3]], D + 0.01, tile); // moat paving
   // West wall under the plaza (with parapet), open where the red stair climbs through.
   const SX0 = BR.x - BR.stair, SX1 = BR.x + BR.stair;
-  box(concrete, GX0 - 0.3, SX0 - 0.3, D, 0.95, 3, 3.3, true);
-  box(concrete, SX1 + 0.3, GX1 + 0.3, D, 0.95, 3, 3.3, true);
+  box(concrete, GX0 - 0.3, SX0 - 0.3, D, UP + 0.95, 3, 3.3, true);
+  box(concrete, SX1 + 0.3, GX1 + 0.3, D, UP + 0.95, 3, 3.3, true);
   // Undercroft: dark glazed bays in the wall on both sides of the stair.
   for (const x of [11.5, 15.5, 30.5, 34.5]) {
     const m = add(new BoxGeometry(3.2, 2.3, 0.02).translate(x, D + 1.25, 2.985), dark, false);
@@ -426,7 +441,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     }
   }
   // Red stair from the landing up through the wall to the plaza, between planted cheek walls.
-  const RN = 6, RTREAD = (3.3 - LY1) / RN, RRISE = -BR.h / RN;
+  const RN = RED_N, RTREAD = RED_TREAD, RRISE = (UP - BR.h) / RN;
   for (let i = 0; i < RN; i++) {
     const ya = LY1 + i * RTREAD, h = BR.h + (i + 1) * RRISE;
     box(concrete, SX0, SX1, D, h - 0.06, ya, ya + RTREAD);
@@ -435,15 +450,60 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     riser(SX0, SX1, ya, h - RRISE, h);
     flat(SX0, SX1, ya, ya + RTREAD, h);
   }
-  box(terracotta, SX0, SX1, -0.06, 0.03, 3.3, 3.9); // top landing into the plaza
+  box(terracotta, SX0, SX1, UP - 0.06, UP + 0.03, RED_TOP, RED_TOP + 0.6); // top landing onto the deck
+  // Cheek walls: over the moat they stand a rail's height above the stair; in the deck they are its edge.
   for (const x of [SX0 - 0.3, SX1]) {
     box(concrete, x, x + 0.3, D, 0.95, LY1, 3.3, true);
-    box(concrete, x, x + 0.3, 0, 0.95, 3.3, 4.6, true);
+    box(concrete, x, x + 0.3, 0, UP + 0.05, 3.3, RED_TOP, true);
   }
   for (const [x0, x1] of [[SX0 - 2.4, SX0 - 0.3], [SX1 + 0.3, SX1 + 2.4]] as const) {
-    box(concrete, x0, x1, 0, 0.7, 3.3, 4.6, true);
-    box(grass, x0 + 0.12, x1 - 0.12, 0.7, 0.72, 3.42, 4.48);
+    box(concrete, x0, x1, UP, UP + 0.7, 3.3, 4.6, true);
+    box(grass, x0 + 0.12, x1 - 0.12, UP + 0.7, UP + 0.72, 3.42, 4.48);
   }
+
+  // The deck: a solid concrete block (the undercroft's roof), tiled on top, open where the red stair
+  // comes up, a railing along its north edge between the two flights down.
+  const DX0 = GX0 - 0.3, DX1 = GX1 + 0.3;
+  for (const [x0, x1, y0] of [[DX0, SX0 - 0.3, 3.3], [SX1 + 0.3, DX1, 3.3], [SX0 - 0.3, SX1 + 0.3, RED_TOP]] as const) {
+    box(concrete, x0, x1, 0, UP, y0, DECK_Y1, true);
+  }
+  slab([[DX0, 3.3], [SX0 - 0.3, 3.3], [SX0 - 0.3, RED_TOP], [SX1 + 0.3, RED_TOP], [SX1 + 0.3, 3.3], [DX1, 3.3], [DX1, DECK_Y1], [DX0, DECK_Y1]], UP + 0.02, tile);
+  const dRise = UP / DOWN_N;
+  {
+    const [x0, x1] = DOWN_NORTH;
+    for (let i = 0; i < DOWN_N; i++) {
+      const ya = DECK_Y1 + i * DOWN_TREAD, h = UP - (i + 1) * dRise;
+      box(granite, x0, x1, 0, h, ya, ya + DOWN_TREAD);
+      box(graniteEdge, x0, x1, h - 0.04, h + 0.003, ya, ya + 0.1);
+      steps.quad([x0, h + dRise, ya], [x1, h + dRise, ya], [x1, h, ya], [x0, h, ya]);
+      steps.quad([x0, h, ya], [x0, h, ya + DOWN_TREAD], [x1, h, ya + DOWN_TREAD], [x1, h, ya]);
+    }
+  }
+  {
+    const [y0, y1] = DOWN_WEST;
+    for (let i = 0; i < DOWN_N; i++) {
+      const xb = DX0 - i * WEST_TREAD, xa = xb - WEST_TREAD, h = UP - (i + 1) * dRise;
+      box(granite, xa, xb, 0, h, y0, y1);
+      box(graniteEdge, xb - 0.1, xb, h - 0.04, h + 0.003, y0, y1);
+      steps.quad([xb, h + dRise, y0], [xb, h + dRise, y1], [xb, h, y1], [xb, h, y0]);
+      steps.quad([xa, h, y0], [xa, h, y1], [xb, h, y1], [xb, h, y0]);
+    }
+  }
+  // Railing posts and top rail along the deck's open north edge and its west end, beside the flights.
+  const edges: [number, number][] = [[DX0, DOWN_NORTH[0]], [DOWN_NORTH[1], DX1]];
+  const deckRail = (xa: number, ya: number, xb: number, yb: number): void => {
+    const len = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(len / 1.5));
+    for (let i = 0; i <= n; i++) {
+      const x = xa + ((xb - xa) * i) / n, y = ya + ((yb - ya) * i) / n;
+      box(steel, x - 0.025, x + 0.025, UP, UP + 1.0, y - 0.025, y + 0.025);
+    }
+    box(steel, Math.min(xa, xb) - 0.03, Math.max(xa, xb) + 0.03, UP + 0.97, UP + 1.03, Math.min(ya, yb) - 0.03, Math.max(ya, yb) + 0.03);
+    solid(Math.min(xa, xb) - 0.05, Math.max(xa, xb) + 0.05, UP, UP + 1.0, Math.min(ya, yb) - 0.05, Math.max(ya, yb) + 0.05);
+  };
+  for (const [x0, x1] of edges) if (x1 - x0 > 0.3) deckRail(x0 + 0.1, DECK_Y1 - 0.1, x1 - 0.1, DECK_Y1 - 0.1);
+  deckRail(DX0 + 0.1, 3.4, DX0 + 0.1, DOWN_WEST[0]);
+  deckRail(DX0 + 0.1, DOWN_WEST[1], DX0 + 0.1, DECK_Y1 - 0.1);
+  deckRail(DX1 - 0.1, 3.4, DX1 - 0.1, DECK_Y1 - 0.1);
   trimesh(steps);
   // Red handrails: both sides of the red stair, the landing's open edges and the side stairs.
   const rail = (xa: number, ya: number, ha: number, xb: number, yb: number, hb: number): void => {
@@ -456,7 +516,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       .rotateZ(Math.atan2(hb - ha, run)).rotateY(-Math.atan2(yb - ya, xb - xa)).translate((xa + xb) / 2, (ha + hb) / 2 + 0.95, (ya + yb) / 2);
     add(geo, redSteel);
   };
-  for (const x of [SX0 + 0.1, SX1 - 0.1]) rail(x, LY1, BR.h, x, 3.3, 0);
+  for (const x of [SX0 + 0.1, SX1 - 0.1]) rail(x, LY1, BR.h, x, RED_TOP, UP);
   for (const dir of [-1, 1] as const) {
     const x0 = dir < 0 ? BX0 : BX1, x1 = x0 + dir * SIDE.n * SIDE.tread;
     rail(x0, LY1 - 0.05, BR.h, x0, SIDE.y1, BR.h); // landing edge beyond the side stair
@@ -554,20 +614,24 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   disc.renderOrder = 1;
   const ring = add(new RingGeometry(8.5, 9.8, 64).rotateX(-Math.PI / 2).translate(22, 0.045, 25), graniteEdge, false);
   ring.renderOrder = 1;
-  for (const [x0, x1, y0, y1] of [[32.5, 40.2, 6, 24], [14, 24, 37.5, 41.6]] as const) {
+  for (const [x0, x1, y0, y1] of [[32.5, 40.2, DECK_Y1 + 0.6, 24], [14, 24, 37.5, 41.6]] as const) {
     box(concrete, x0, x1, 0, 0.12, y0, y1);
     box(grass, x0 + 0.15, x1 - 0.15, 0.12, 0.14, y0 + 0.15, y1 - 0.15);
   }
-  for (const [x0, x1, y0, y1, h] of [[10.5, 15.5, 3.4, 7.4, 0.3], [15.5, 17.8, 3.4, 6.2, 0.18], [33, 40.2, 26, 36, 0.15], [26, 32, 36.5, 41, 0.3], [14.5, 17.5, 9, 12, 0.2]] as const) {
+  for (const [x0, x1, y0, y1, h] of [[33, 40.2, 26, 36, 0.15], [26, 32, 36.5, 41, 0.3], [13, 16, 12.2, 15, 0.2]] as const) {
     box(wood, x0, x1, 0, h, y0, y1, true);
+  }
+  // Timber decks on the raised deck.
+  for (const [x0, x1, y0, y1, h] of [[10.5, 15.5, 4.8, 8.8, 0.3], [15.5, 17.8, 4.8, 7.6, 0.18]] as const) {
+    box(wood, x0, x1, UP, UP + h, y0, y1, true);
   }
   // Planters with shrubs along the garden parapet (south end, as in the photos).
   const shrubGeo = new IcosahedronGeometry(0.55, 0);
   const shrubs: BufferGeometry[] = [];
   for (let x = 27.8; x < 37.5; x += 4.2) {
-    box(concrete, x, x + 3.6, 0, 0.7, 3.3, 4.6, true);
-    box(grass, x + 0.12, x + 3.48, 0.7, 0.72, 3.42, 4.48);
-    for (let k = 0; k < 3; k++) shrubs.push(shrubGeo.clone().scale(1.1, 0.8, 1).translate(x + 0.65 + k * 1.15, 1.0, 3.95));
+    box(concrete, x, x + 3.6, UP, UP + 0.7, 3.3, 4.6, true);
+    box(grass, x + 0.12, x + 3.48, UP + 0.7, UP + 0.72, 3.42, 4.48);
+    for (let k = 0; k < 3; k++) shrubs.push(shrubGeo.clone().scale(1.1, 0.8, 1).translate(x + 0.65 + k * 1.15, UP + 1.0, 3.95));
   }
   add(mergeGeometries(shrubs) ?? shrubGeo, shrub);
 

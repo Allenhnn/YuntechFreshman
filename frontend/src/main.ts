@@ -61,6 +61,7 @@ import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
 import { DOOR_HEIGHT, DOOR_WIDTH, buildingEntrance, hasInterior } from './campus/entrances';
 import { SHELL_WALL } from './interiors/generateInterior';
 import { createMgmtFeatures } from './buildings/mgmtFeatures';
+import { createMgmtEntrance } from './buildings/mgmtEntrance';
 import { addActivityCorner } from './buildings/activityCorner';
 import { addActivityAtrium } from './buildings/activityAtrium';
 import { addActivityEntrance } from './buildings/activityEntrance';
@@ -350,6 +351,7 @@ async function boot(): Promise<void> {
   const ma = byId('ma'), mb = byId('mb');
   const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.95, -2.3] }, { building: ma, at: [76.5, 12.75] }, 3.6) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
+  const mgmtEntrance = createMgmtEntrance(scene, physics, sceneResources, ma);
   // 管理一館 工具室 (every floor): a broom and a mop to pick up, a bucket.
   const toolProps = (() => {
     const spots: ToolSpot[] = [];
@@ -1824,6 +1826,7 @@ async function boot(): Promise<void> {
     skyBridge?.dispose();
     autoDoors.dispose();
     mgmtFeatures.dispose();
+    mgmtEntrance.dispose();
     yuntayExterior.dispose();
     dormFeatures.dispose();
     dormCFacade.dispose();

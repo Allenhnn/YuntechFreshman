@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   CanvasTexture,
+  DoubleSide,
   Group,
   InstancedMesh,
   Mesh,
@@ -32,6 +33,8 @@ import { buildPlates, paintDirectory, paintEntranceSign } from './signs';
 import { createFurnitureKit, instanceFurniture, type FurnitureKit } from './furnitureMeshes';
 
 /** Classroom doors open and close with E within this distance of the doorway. */
+/** Buildings whose outside windows are tinted (管理學院: from outside you see the facade, not the rooms). */
+const TINTED_WINDOWS = new Set(['ma', 'mb']);
 const DOOR_REACH = 1.7;
 const SWING_SPEED = 1.6; // fraction of the swing per second
 const SWING_ANGLE = 1.6; // rad (≈ 92°)
@@ -299,21 +302,21 @@ export function createHandBuiltBuilding(
     }
   };
 
-  const addPart = (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean): void => {
+  const addPart = (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean, glass: Material = imats.glass): void => {
     const entries: [MeshBuffers | null, Material][] = [
       [part.facade, campus.facade],
       [part.paint, imats.paint],
       [part.roof, campus.roof],
       [part.floor, imats.floor],
       [part.ceiling, imats.ceiling],
-      [part.glass, imats.glass],
+      [part.glass, glass],
       [part.curtain, imats.curtain],
     ];
     if (part.facade) stampFacadeStyle(part.facade, facadeStyle);
     for (const [buf, mat] of entries) {
       if (!buf) continue;
       const mesh = new Mesh(tracker.geometry(toGeometry(buf)), mat);
-      mesh.castShadow = castShadow && mat !== imats.glass;
+      mesh.castShadow = castShadow && mat !== glass;
       mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -322,8 +325,12 @@ export function createHandBuiltBuilding(
   // --- Exterior: always present (unless the campus shell stands in for it) --------------------
   const exteriorGroup = placeGroup(`${src.id}:exterior`);
   const exteriorColliders: RAPIER.Collider[] = [];
+  // 管理學院: the outside windows read as tinted glass, not a clear view into the rooms behind.
+  const outerGlass = TINTED_WINDOWS.has(src.id)
+    ? sceneTracker.material(new MeshStandardMaterial({ color: 0x3d4f5c, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.55, side: DoubleSide, depthWrite: false }))
+    : imats.glass;
   if (!interiorOnly) {
-    addPart(meshes.exterior, exteriorGroup, sceneTracker, true);
+    addPart(meshes.exterior, exteriorGroup, sceneTracker, true, outerGlass);
     addColliders(meshes.exterior.colliders, exteriorColliders);
   }
   for (const floor of interiorOnly ? [] : Object.values(src.floors)) {
