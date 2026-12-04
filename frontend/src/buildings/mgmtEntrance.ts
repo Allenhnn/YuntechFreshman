@@ -51,11 +51,11 @@ const BANNERS: readonly [string, string][] = [
 ];
 
 /**
- * The west court and on beyond it (使用者 2026-12-04 sketch): broad steps along both wings by the passage, a long
+ * The west court (使用者 2026-12-04 sketch, the second, tighter one): broad steps along both wings by the passage, a long
  * flower bed down the middle flanked by two rows of coconut palms, and a small tree in a round planter at its far end.
  */
-const WC = { axis: 35.2, bed: [51, 77] as const, bedHalf: 2, palms: [55, 62, 69, 76], palmY: [30, 40.4], tree: { x: 83.5, r: 3 } };
-const STEPS = { x: [41.6, 56] as const, s: [25, 28] as const, n: [42.5, 45.5] as const, rise: 0.15, count: 3 };
+const WC = { axis: 35.3, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [32.3, 38.5], tree: { x: 68.6, r: 2.4 } };
+const STEPS = { x: [41.6, 49.5] as const, s: [25, 28] as const, n: [42.5, 45.5] as const, rise: 0.15, count: 3 };
 
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
