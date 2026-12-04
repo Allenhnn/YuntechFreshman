@@ -8,6 +8,7 @@ import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { useApi } from './api';
+import { useEscape } from './escape';
 import { Icon, Rich } from './icons';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
@@ -319,6 +320,31 @@ export function QuestLog(): ReactNode {
 }
 
 // ---------- Story modal: dialogs and mini-games ----------
+/** Scenes that are mini-games: they get a 離開 button (and Esc) that ends them without a result. */
+const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club']);
+
+function QuitGame(): ReactNode {
+  const [ask, setAsk] = useState(false);
+  useEscape(() => { setAsk((a) => !a); return true; });
+  return (
+    <>
+      <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開 <kbd>Esc</kbd></button>
+      {ask && (
+        <div className="game-quit-ask">
+          <div>
+            <b>要離開這個小遊戲嗎？</b>
+            <span>這次的成績不會算，之後可以再回來挑戰。</span>
+            <div className="game-quit-btns">
+              <button className="btn" onClick={() => setAsk(false)}>繼續玩</button>
+              <button className="btn primary" onClick={() => storyEvents.quitScene()}>離開遊戲</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function StoryModal(): ReactNode {
   const scene = useStory((s) => s.scene);
   if (!scene) return null;
@@ -344,6 +370,7 @@ export function StoryModal(): ReactNode {
         {scene.kind === 'club' && scene.club === 'boxing' && <Boxing />}
         {scene.kind === 'club' && scene.club === 'poker' && <Poker />}
         {scene.kind === 'club' && scene.club === 'pingpong' && <PingPong />}
+        {GAME_SCENES.has(scene.kind) && <QuitGame key={scene.kind} />}
       </div>
     </div>
   );

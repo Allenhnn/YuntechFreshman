@@ -1257,3 +1257,15 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .quiz-options .btn.wrong { background: #c62828; border-color: #c62828; color: #fff; }
 .exam-verdict { text-align: center; font-size: 22px; font-weight: 900; animation: rps-pop 0.25s ease-out; }
 .exam-verdict.ok { color: #2e7d32; } .exam-verdict.bad { color: #c62828; }
+
+/* ---------- Mini-games: 離開 ---------- */
+.story-card { position: relative; }
+.game-quit { position: absolute; top: -46px; right: 0; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border: none; border-radius: 999px; background: rgba(20, 28, 24, 0.78); color: #fff; font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
+.game-quit:hover { background: rgba(176, 48, 48, 0.9); }
+.game-quit kbd { color: var(--ink); font-size: 11px; }
+.game-quit-ask { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; border-radius: inherit; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(3px); }
+.game-quit-ask > div { display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; padding: 18px 22px; border-radius: 16px; background: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.2); }
+.game-quit-ask b { font-size: 18px; }
+.game-quit-ask span { font-size: 13px; color: var(--ink-soft); }
+.game-quit-btns { display: flex; gap: 10px; margin-top: 6px; }
+.story-card .game-quit-btns .btn.primary { align-self: auto; }

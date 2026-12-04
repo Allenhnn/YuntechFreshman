@@ -145,13 +145,14 @@ function TesterBadge(): ReactNode {
 }
 
 function SportPanel(): ReactNode {
+  const api = useApi();
   const s = useGame((st) => st.sport);
   if (!s) return null;
   return (
     <>
     {s.fp && <div className="crosshair"><i /><b /></div>}
     <div className={`sport-hud${s.fp ? ' big' : ''}`}>
-      <div className="sport-head"><b><Rich t={s.title} /></b><span className="sport-score">{s.score}</span></div>
+      <div className="sport-head"><b><Rich t={s.title} /></b><span className="sport-score">{s.score}</span><button className="race-leave interactive" onClick={api.leaveSport}><Icon name="close" /> 離開 <kbd>Q</kbd></button></div>
       {s.vs && <div className="sport-vs"><span>你 <b>{s.vs.you}</b></span><i>VS</i><span><b>{s.vs.them}</b> {s.vs.name}</span></div>}
       <div className="sport-info">{s.info}　最佳 {s.best}</div>
       {s.charge !== null && (

@@ -58,7 +58,6 @@ import { createCourts } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
 import { addCafeteriaSign } from './buildings/cafeteriaSign';
 import { createSkyBridge } from './buildings/skyBridge';
-import { createMgmtPathSteps } from './buildings/mgmtPathSteps';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
 import { DOOR_HEIGHT, DOOR_WIDTH, buildingEntrance, hasInterior } from './campus/entrances';
 import { SHELL_WALL } from './interiors/generateInterior';
@@ -351,7 +350,6 @@ async function boot(): Promise<void> {
   const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.95, -2.3] }, { building: ma, at: [76.5, 12.75] }, 3.6) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
   // The path under the sky bridge is a terrace: two flights up from the street, a wide flight down to the courtyard.
-  const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources);
   // 管理一館 工具室 (every floor): a broom and a mop to pick up, a bucket.
   const toolProps = (() => {
     const spots: ToolSpot[] = [];
@@ -1840,7 +1838,6 @@ async function boot(): Promise<void> {
     library.dispose();
     for (const b of handBuilt) b.dispose();
     skyBridge?.dispose();
-    mgmtSteps.dispose();
     autoDoors.dispose();
     mgmtFeatures.dispose();
     yuntayExterior.dispose();

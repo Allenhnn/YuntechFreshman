@@ -164,7 +164,8 @@ export interface GameState {
   /** Inventory slot picked up for moving, or null. */
   heldSlot: number | null;
   /** Item being looked at in the hand (inspect view), by inventory slot. */
-  inspect: { slot: number; id: ItemId } | null;
+  /** The item being looked at; `fromInventory`: Esc / 收起 go back to the backpack. */
+  inspect: { slot: number; id: ItemId; fromInventory?: boolean } | null;
   toast: Toast | null;
   areaBanner: AreaBanner | null;
   nav: NavState | null;
