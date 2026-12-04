@@ -71,6 +71,8 @@ const DOWN_N = 9, DOWN_TREAD = 0.3;
 const DOWN_NORTH: readonly [number, number] = [20, 26];
 const DOWN_WEST: readonly [number, number] = [4.6, 7.6];
 const WEST_TREAD = 0.25;
+/** West of this plan x the deck's west flight comes down (the raised deck's west edge, less a margin). */
+const DOWN_WEST_X = 7 - 0.3 + 0.5;
 /**
  * Semicircular sunken court west of the pavilion (空拍照 2026-12-04): centre (x, y), its flat side on
  * plan x = SUN.x facing the plaza, the round side bulging north; seating steps from r0 out to the rim
@@ -87,9 +89,10 @@ const COURT: readonly [number, number, number, number] = [-11, -15, 40.5, 42];
  */
 const SX = 10.7;
 const WALK_END = -30;
-/** The colonnade's raised deck stops here (使用者 2026-12-04: the upper level is only the west end, round 雲鄉 and the
- * stair block, and a short run east); its columns and deck no longer reach 管理三館. */
-const DECK_EAST = -2;
+/** The colonnade's own deck stops at the wing (使用者 2026-12-04); from there the walk east to 管理三館 runs as wide as
+ * the wing and the stair landing, plan x EAST_X0..EAST_X1. */
+const DECK_EAST = 9.5;
+const EAST_X0 = -6.4 + SX, EAST_X1 = -0.5 + SX + 2.4;
 /** 管理三館's entrance block north of the colonnade (街景 2026-12-04; its footbridge was removed, 使用者 2026-12-04). */
 const BRIDGE = { block: [-16.5, -12.3, 8, 16] as const };
 const ARC_SEG = 24;
@@ -125,7 +128,7 @@ export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: numb
     },
     treeFree: [...xf.toWorld(x0, y0), ...xf.toWorld(x1, y0), ...xf.toWorld(x1, y1), ...xf.toWorld(x0, y1)],
     // The colonnade's run beyond the courtyard to 管理三館.
-    walkwayFree: [-13 + SX, WALK_END - 1, -5.4 + SX, WALK_END - 1, -5.4 + SX, y0 + 1, -13 + SX, y0 + 1].reduce<number[]>(
+    walkwayFree: [EAST_X0 - 1, WALK_END - 1, EAST_X1 + 1, WALK_END - 1, EAST_X1 + 1, y0 + 1, EAST_X0 - 1, y0 + 1].reduce<number[]>(
       (out, v, i, a) => (i % 2 ? out : [...out, ...xf.toWorld(v, a[i + 1]!)]), []),
     // The footbridge to 管理三館 and its entrance block.
     bridgeFree: [BRIDGE.block[0] - 0.5, BRIDGE.block[2] - 1, -12 + SX, BRIDGE.block[2] - 1, -12 + SX, BRIDGE.block[3] + 1, BRIDGE.block[0] - 0.5, BRIDGE.block[3] + 1]
@@ -740,7 +743,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   }
 
   // --- Colonnade: two rows of square columns under a deep slab with a railing, from the plaza east over
-  // the amphitheatre as far as DECK_EAST. Its west end (街景
+  // the amphitheatre as far as DECK_EAST, where the wide walk east to 管理三館 takes over. Its west end (街景
   // 2026-12-04) widens into a wing over the plaza; the stair block beside the kiosk climbs east onto it, and the
   // deck is walkable all along.
   const CX0 = -12 + SX, CX1 = -6.4 + SX, CY0 = DECK_EAST, CY1 = 21, H = 4.4, TOP = H + 0.25;
@@ -756,6 +759,19 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   for (const y of [WY0 + 0.28, HEAD - 0.3]) box(concrete, LX1 - 0.5, LX1 - 0.06, 0, H, y - 0.22, y + 0.22, true);
   const deck = (x0: number, x1: number, y0: number, y1: number): void => box(concrete, x0, x1, H, TOP, y0, y1, true);
   deck(CX0, CX1, CY0, CY1); deck(CX1, WX1, WY0, WY1); deck(WX1, LX1, WY0, HEAD);
+  // The walk east (使用者 2026-12-04): from the wing and the landing straight to 管理三館's west wall, over the raised
+  // deck and the moat; no column where the deck's west flight comes down.
+  deck(EAST_X0, EAST_X1, WALK_END, WY0);
+  {
+    const n = Math.round((WY0 - 0.6 - (WALK_END + 0.3)) / 4.2), step = (WY0 - 0.6 - (WALK_END + 0.3)) / n;
+    for (let k = 0; k <= n; k++) {
+      const y = WALK_END + 0.3 + k * step;
+      for (const x of [EAST_X0 + 0.3, EAST_X1 - 0.3]) {
+        if (x < DOWN_WEST_X && y > DOWN_WEST[0] - 0.4 && y < DOWN_WEST[1] + 0.4) continue;
+        box(concrete, x - 0.28, x + 0.28, inPit(x, y) ? D - 0.1 : 0, H, y - 0.28, y + 0.28, true);
+      }
+    }
+  }
   /** Steel railing from (xa, ya) to (xb, yb), its foot at ha → hb; a collider to hip height. */
   const steelRail = (xa: number, ya: number, ha: number, xb: number, yb: number, hb: number, posts = 1.6): void => {
     const len = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(len / posts));
@@ -776,10 +792,10 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   parapet(CX0, CX0 + 0.3, CY0, CY1); // north
   parapet(CX0 + 0.3, CX1, CY0, CY0 + 0.3); // east end
   parapet(CX0 + 0.3, CX1, CY1 - 0.3, CY1); // west end
-  parapet(CX1 - 0.3, CX1, CY0 + 0.3, WY0); // south, either side of the wing
-  parapet(CX1 - 0.3, CX1, WY1, CY1 - 0.3);
+  parapet(CX1 - 0.3, CX1, WY1, CY1 - 0.3); // south, west of the wing
   parapet(LX1 - 0.3, LX1, WY0, HEAD); // landing front
-  parapet(CX1, LX1 - 0.3, WY0, WY0 + 0.3); // wing east
+  parapet(EAST_X0, EAST_X0 + 0.3, WALK_END, WY0); // the walk east: north side
+  parapet(EAST_X1 - 0.3, EAST_X1, WALK_END, WY0); // south side
   box(concrete, CX1, WX1, 0, H + 0.9, WY1 - 0.3, WY1, true); // kiosk's east wall, a guard over its roof
   steelRail(CX1, WY1 - 0.15, TOP + 0.6, WX1, WY1 - 0.15, TOP + 0.6);
   // The flight, one solid per tread, granite-edged, between the kiosk's south wall and the block's own
