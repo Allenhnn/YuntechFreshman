@@ -231,9 +231,12 @@ export function dormRideables(): { x: number; z: number; yaw: number; kind: 'bik
     const toWorld = (a: number, b: number): [number, number] => [f.cx + f.lx * a - f.lz * b, f.cz + f.lz * a + f.lx * b];
     // Entrance at the ring's first short side (local −x): the hatch keeps the first metres clear.
     const cols = shedColumnsX(f.L);
+    // 使用者 2026-12-05：每座車棚移除一半的腳踏車 — every other slot along each row stays empty.
     for (const side of [-1, 1]) for (const zr of shedRows(f.W)) {
+      let slot = 0;
       for (let a = -f.L / 2 + SHED.entry + 0.3; a < f.L / 2 - 0.4; a += SHED.step) {
         if (rnd() < 0.08 || cols.some((c) => Math.abs(c - a) < 0.35)) continue;
+        if (slot++ % 2) continue;
         const [x, z] = toWorld(a, side * zr);
         // 使用者 2026-11-30：橫跨車棚寬度（轉 90°），再轉 180° → 車尾朝中間走道、車頭朝外（local +z 的世界方向是 (−lz, lx)）。
         out.push({ x, z, yaw: Math.atan2(-f.lz, f.lx) + (side > 0 ? 0 : Math.PI), kind: 'bike' });
