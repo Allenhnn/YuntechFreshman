@@ -475,53 +475,72 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   g.add(sign);
   box(curb, SIGN_X, 34.5, 3.29, 4.31, SCULPT.y - 2.65, SCULPT.y + 2.65);
 
-  // --- Glass doors across the 中央穿廊 where it closes in again, north and south of the open stretch
-  // (使用者 2026-12-05): a full-height aluminium-framed glass screen, a pair of glass leaves in its middle that
-  // swing open towards the open stretch; E by them opens or closes both. ---
+  // --- Glass doors (使用者 2026-12-05): a full-height aluminium-framed glass screen with a pair of glass leaves
+  // in its middle; E by them opens or closes both. One across the 中央穿廊 at the south end of the open stretch,
+  // swinging into it; one across the mouth of the south corridor (the one past the restrooms) where it leaves
+  // the 穿廊, swinging out into the 穿廊. Each is drawn along local u at v = 0 and placed by its own transform:
+  // axis 'x' runs it along plan X at Y = at, axis 'y' along plan Y at X = at (local v then points to −X). ---
   const glassM = mat({ color: 0xcfe6ee, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: 2 });
   const alu = mat({ color: 0x9aa3a8, roughness: 0.35, metalness: 0.8 });
-  const DH = 2.4, LEAF = 0.95, TOPY = 3.27, MID = (PX0 + PX1) / 2;
+  const DH = 2.4, TOPY = 3.27;
   const doors: { pivots: { p: Group; sign: number; base: number }[]; colliders: RAPIER.Collider[]; open: boolean; t: number; it: Interactable }[] = [];
-  for (const [i, Y, toOpen] of [[0, PY1 + 0.25, -1], [1, PY0 - 0.15, 1]] as const) {
-    const L0 = MID - LEAF, L1 = MID + LEAF;
+  const glassDoor = (id: string, axis: 'x' | 'y', at: number, u0: number, u1: number, LEAF: number, toOpen: 1 | -1): void => {
+    const toPlan = (u: number, v: number): [number, number] => (axis === 'x' ? [u, at + v] : [at - v, u]);
+    const dbox = (m: Material, a0: number, a1: number, y0: number, y1: number, v0: number, v1: number): void => {
+      const geo = new BoxGeometry(a1 - a0, y1 - y0, v1 - v0).translate((a0 + a1) / 2, (y0 + y1) / 2, (v0 + v1) / 2);
+      if (axis === 'x') geo.translate(0, 0, at); else geo.rotateY(-Math.PI / 2).translate(at, 0, 0);
+      put(m, geo);
+    };
+    const dsolid = (u: number, y: number, hu: number, hh: number, hv: number): void => {
+      const [x, z] = toPlan(u, 0);
+      if (axis === 'x') solid(x, y, z, hu, hh, hv); else solid(x, y, z, hv, hh, hu);
+    };
+    const MIDU = (u0 + u1) / 2, L0 = MIDU - LEAF, L1 = MIDU + LEAF;
     // Fixed panes either side, the transom over the leaves, the frame.
-    for (const [x0, x1] of [[PX0, L0], [L1, PX1]] as const) {
-      box(glassM, x0, x1, 0.05, TOPY, Y - 0.012, Y + 0.012);
-      solid((x0 + x1) / 2, TOPY / 2, Y, (x1 - x0) / 2, TOPY / 2, 0.06);
-      for (const x of [x0 + 0.04, x1 - 0.04, (x0 + x1) / 2]) box(alu, x - 0.04, x + 0.04, 0, TOPY, Y - 0.05, Y + 0.05);
+    for (const [a0, a1] of [[u0, L0], [L1, u1]] as const) {
+      dbox(glassM, a0, a1, 0.05, TOPY, -0.012, 0.012);
+      dsolid((a0 + a1) / 2, TOPY / 2, (a1 - a0) / 2, TOPY / 2, 0.06);
+      for (const a of [a0 + 0.04, a1 - 0.04]) dbox(alu, a - 0.04, a + 0.04, 0, TOPY, -0.05, 0.05);
+      if (a1 - a0 > 0.6) dbox(alu, (a0 + a1) / 2 - 0.04, (a0 + a1) / 2 + 0.04, 0, TOPY, -0.05, 0.05);
     }
-    box(glassM, L0, L1, DH + 0.06, TOPY, Y - 0.012, Y + 0.012);
-    box(alu, PX0, PX1, DH, DH + 0.08, Y - 0.05, Y + 0.05); // transom bar
-    box(alu, PX0, PX1, TOPY - 0.06, TOPY, Y - 0.05, Y + 0.05);
-    box(alu, PX0, PX1, 0, 0.05, Y - 0.05, Y + 0.05);
-    // The two leaves, hinged at the outer edges of the doorway.
+    dbox(glassM, L0, L1, DH + 0.06, TOPY, -0.012, 0.012);
+    dbox(alu, u0, u1, DH, DH + 0.08, -0.05, 0.05); // transom bar
+    dbox(alu, u0, u1, TOPY - 0.06, TOPY, -0.05, 0.05);
+    dbox(alu, u0, u1, 0, 0.05, -0.05, 0.05);
+    // The two leaves, hinged at the outer edges of the doorway, in a frame group placed like the boxes above.
+    const frame = new Group();
+    if (axis === 'x') frame.position.set(0, 0, at); else { frame.position.set(at, 0, 0); frame.rotation.y = -Math.PI / 2; }
+    g.add(frame);
     const leafGeo = tracker.geometry(new BoxGeometry(LEAF - 0.02, DH - 0.04, 0.024).translate((LEAF - 0.02) / 2, (DH - 0.04) / 2 + 0.02, 0));
     const edgeGeo = tracker.geometry(new BoxGeometry(LEAF - 0.02, 0.06, 0.05).translate((LEAF - 0.02) / 2, 0.05, 0));
     const stileGeo = tracker.geometry(new BoxGeometry(0.05, DH - 0.04, 0.05).translate(0.025, (DH - 0.04) / 2 + 0.02, 0));
     const pullGeo = tracker.geometry(new BoxGeometry(0.03, 0.9, 0.16).translate(LEAF - 0.14, 1.05, 0));
     const pivots: { p: Group; sign: number; base: number }[] = [];
-    const leafColliders: RAPIER.Collider[] = [];
     for (const side of [-1, 1] as const) {
       const p = new Group();
-      p.position.set(side < 0 ? L0 : L1, 0, Y);
+      p.position.set(side < 0 ? L0 : L1, 0, 0);
       p.rotation.y = side < 0 ? 0 : Math.PI; // local +x runs from the hinge towards the middle
       const leaf = new Mesh(leafGeo, glassM);
       const stile = new Mesh(stileGeo, alu), rail = new Mesh(edgeGeo, alu), pull = new Mesh(pullGeo, alu);
       const stile2 = new Mesh(stileGeo, alu);
       stile2.position.x = LEAF - 0.07;
       p.add(leaf, stile, stile2, rail, pull);
-      g.add(p);
-      pivots.push({ p, sign: side * toOpen, base: p.rotation.y });
+      frame.add(p);
+      pivots.push({ p, sign: side * toOpen, base: p.rotation.y }); // the leaves swing towards v = toOpen
     }
-    const [wx, wz] = ma.planToWorld(MID, Y);
-    const c = tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cuboid(LEAF, DH / 2, 0.06).setTranslation(wx, DH / 2, wz).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })));
-    leafColliders.push(c);
-    colliders.push(c);
-    const [ix, iz] = ma.planToWorld(MID, Y);
-    const it: Interactable = { id: `mgmt-glass:${i}`, prompt: '按 E 開門', x: ix, y: 0, z: iz, radius: 2.2 };
+    const n = colliders.length;
+    dsolid(MIDU, DH / 2, LEAF, DH / 2, 0.06);
+    const leafColliders = colliders.slice(n);
+    const [px, pz] = toPlan(MIDU, 0);
+    const [ix, iz] = ma.planToWorld(px, pz);
+    const it: Interactable = { id, prompt: '按 E 開門', x: ix, y: 0, z: iz, radius: 2.2 };
     ma.interactables.push(it);
     doors.push({ pivots, colliders: leafColliders, open: false, t: 0, it });
-  }
+  };
+  // South: across the 穿廊, opening north (+Y = +v) into the open stretch.
+  glassDoor('mgmt-glass:1', 'x', PY0 - 0.15, PX0, PX1, 0.95, 1);
+  // The south corridor's mouth on the 穿廊's east wall (plan X 34.5, Y 56–58.5), opening out into the 穿廊 (+X = −v).
+  glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 56, 58.5, 0.9, -1);
   let raf = 0, last = 0;
   const animate = (now: number): void => {
     const dt = Math.min(0.1, (now - last) / 1000);
