@@ -1181,3 +1181,79 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 @keyframes fx-shake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
 @keyframes fx-shake-big { 0%, 100% { transform: translate(0, 0) rotate(0); } 15% { transform: translate(-12px, 6px) rotate(-0.6deg); } 30% { transform: translate(10px, -8px) rotate(0.5deg); } 45% { transform: translate(-8px, 5px) rotate(-0.4deg); } 60% { transform: translate(6px, -4px) rotate(0.3deg); } 80% { transform: translate(-3px, 2px); } }
 @media (prefers-reduced-motion: reduce) { body.fx-shake, body.fx-shake-big { animation: none; } .fx-burst i { display: none; } }
+
+/* ---------- 社團博覽會 booth games ---------- */
+.club-game { display: flex; flex-direction: column; gap: 10px; }
+.club-game .speaker small { margin-left: auto; font-weight: 600; opacity: 0.8; }
+.gt-neck { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; height: 300px; padding: 6px; border-radius: 12px; background: linear-gradient(#4a2f1c, #2c1b10); overflow: hidden; }
+.gt-string { position: relative; border-radius: 8px; background: linear-gradient(90deg, transparent 47%, rgba(255, 255, 255, 0.55) 48%, rgba(255, 255, 255, 0.55) 52%, transparent 53%); transition: background-color 0.08s; }
+.gt-string.lit { background-color: color-mix(in srgb, var(--c) 35%, transparent); }
+.gt-string kbd { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); }
+.gt-note { position: absolute; left: 50%; width: 38px; height: 18px; margin: -9px 0 0 -19px; border-radius: 9px; background: var(--c); box-shadow: 0 0 10px var(--c); border: 2px solid #fff; }
+.gt-line { position: absolute; left: 6px; right: 6px; top: calc(6px + 88% * (300px - 12px) / 300px); height: 4px; background: #fff; box-shadow: 0 0 8px #fff; pointer-events: none; }
+.bx-ring { position: relative; height: 230px; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #4a4f63, #23252f); overflow: hidden; transition: background 0.15s; }
+.bx-ring.danger { background: radial-gradient(circle at 50% 30%, #8a2b2b, #2f1717); }
+.bx-coach { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); font-size: 96px; }
+.bx-cue { position: absolute; top: 34px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; animation: bx-in 0.15s ease-out; }
+@keyframes bx-in { from { opacity: 0; } }
+.bx-cue span { font-size: 54px; }
+.bx-cue b { font-size: 34px; line-height: 1; }
+.bx-cue em { font-style: normal; font-weight: 800; }
+.bx-cue i { display: block; height: 5px; width: 100%; min-width: 0; background: #ffd54f; border-radius: 3px; }
+.bx-cue.left { left: 12%; } .bx-cue.right { right: 12%; }
+.bx-cue.up { left: 50%; transform: translateX(-50%); top: 120px; }
+.bx-cue.duck { left: 50%; transform: translateX(-50%); top: 110px; }
+.bx-cue.duck span { font-size: 80px; }
+.bx-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pk-table { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 80px / 50px; background: radial-gradient(#2e8b57, #17583a); border: 6px solid #6b4423; }
+.pk-row { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 66px; }
+.pk-who { width: 40px; color: #fff; font-weight: 700; font-size: 13px; }
+.pk-card { width: 44px; height: 62px; border-radius: 6px; background: #fff; color: #222; font-weight: 800; font-size: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
+.pk-card small { font-size: 18px; }
+.pk-card.red { color: #d32f2f; }
+.pk-card.back { background: repeating-linear-gradient(45deg, #b71c1c 0 6px, #e53935 6px 12px); color: transparent; border: 3px solid #fff; }
+.pk-made { color: #ffe082; font-style: normal; font-weight: 800; margin-left: 8px; }
+.pp-canvas { align-self: center; width: 300px; max-width: 100%; border-radius: 10px; touch-action: none; cursor: none; }
+
+/* ---------- 路跑 HUD (two item slots and your place) ---------- */
+.rc-slots { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px; pointer-events: auto; }
+.rc-slot { position: relative; width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; background: radial-gradient(circle at 35% 30%, #5b6cff, #22287a); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), inset 0 0 0 3px rgba(255, 255, 255, 0.25); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.rc-slot.first { width: 96px; height: 96px; background: radial-gradient(circle at 35% 30%, #ff9a3d, #c2410c); }
+.rc-slot .item-icon, .rc-slot img, .rc-slot svg { width: 56%; height: 56%; }
+.rc-slot.full { animation: rps-pop 0.3s ease-out; }
+.rc-slot small { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+.rc-key { position: absolute; top: -6px; left: -6px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #222; font-weight: 900; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.rc-empty { font-size: 34px; font-weight: 900; color: rgba(255, 255, 255, 0.35); }
+.rc-place { position: absolute; right: 22px; bottom: 96px; padding: 4px 16px 6px; border-radius: 18px; background: linear-gradient(135deg, rgba(20, 24, 40, 0.88), rgba(46, 52, 86, 0.88)); color: #fff; font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; font-style: italic; font-weight: 900; display: flex; align-items: baseline; gap: 2px; pointer-events: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
+.rc-place b { font-size: 64px; line-height: 1; }
+.rc-place sup { font-size: 24px; }
+.rc-place small { font-size: 14px; font-style: normal; margin-left: 8px; opacity: 0.85; font-family: inherit; }
+.rc-place.p1 b, .rc-place.p1 sup { color: #ffd54f; }
+.rc-place.p2 b, .rc-place.p2 sup { color: #e0e0e0; }
+.rc-place.p3 b, .rc-place.p3 sup { color: #ffab76; }
+
+/* ---------- 畢業證書 scene ---------- */
+.diploma-scene { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: radial-gradient(ellipse at 50% 20%, #fff6dc, #c9a86a 55%, #5a3d1b); display: flex; align-items: flex-end; justify-content: center; }
+.diploma-curtain { position: absolute; top: 0; width: 52%; height: 100%; background: repeating-linear-gradient(90deg, #8e1b1b 0 22px, #a52626 22px 44px); animation: curtain-l 1.6s ease-in-out forwards; }
+.diploma-curtain.r { right: 0; animation-name: curtain-r; }
+@keyframes curtain-l { to { transform: translateX(-92%); } }
+@keyframes curtain-r { to { transform: translateX(92%); } }
+.diploma-prof { position: absolute; bottom: 180px; font-size: 120px; animation: prof-walk 2.2s 1.2s ease-out both; }
+@keyframes prof-walk { from { left: -20%; } to { left: 18%; } }
+.diploma-me { position: absolute; bottom: 180px; right: 18%; font-size: 110px; animation: rps-pop 0.6s 1.4s both; }
+.diploma-cert { position: absolute; left: 50%; top: 12%; width: min(520px, 86vw); transform: translateX(-50%) scale(0.2) rotate(-12deg); opacity: 0; padding: 28px 34px; background: #fffaf0; border: 10px double #b8860b; border-radius: 6px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); text-align: center; color: #3b2a12; font-family: "Noto Serif TC", "PingFang TC", serif; }
+.diploma-cert.on { animation: cert-in 1.1s cubic-bezier(0.2, 1.3, 0.4, 1) forwards; }
+@keyframes cert-in { to { transform: translateX(-50%) scale(1) rotate(0); opacity: 1; } }
+.diploma-cert h2 { margin: 0 0 6px; font-size: 34px; letter-spacing: 12px; color: #8b1a1a; }
+.diploma-cert p { margin: 6px 0; line-height: 1.8; }
+.diploma-cert .seal { position: absolute; right: 26px; bottom: 20px; width: 72px; height: 72px; border-radius: 50%; border: 4px solid #c62828; color: #c62828; font-weight: 900; display: flex; align-items: center; justify-content: center; transform: rotate(-14deg); opacity: 0; }
+.diploma-cert.on .seal { animation: seal-stamp 0.35s 1.4s ease-in forwards; }
+@keyframes seal-stamp { from { transform: rotate(-14deg) scale(2.4); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: 0.85; } }
+.diploma-box { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(720px, 92vw); padding: 14px 20px; border-radius: 14px; background: rgba(20, 16, 10, 0.86); color: #fff; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+.diploma-box b { color: #ffd54f; }
+.diploma-confetti { position: absolute; top: -20px; width: 10px; height: 16px; animation: confetti-fall linear infinite; }
+@keyframes confetti-fall { to { transform: translateY(110vh) rotate(720deg); } }
+.quiz-options .btn.right { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+.quiz-options .btn.wrong { background: #c62828; border-color: #c62828; color: #fff; }
+.exam-verdict { text-align: center; font-size: 22px; font-weight: 900; animation: rps-pop 0.25s ease-out; }
+.exam-verdict.ok { color: #2e7d32; } .exam-verdict.bad { color: #c62828; }

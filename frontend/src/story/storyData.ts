@@ -21,7 +21,9 @@ export type SceneId =
   | 'clubFair' | 'summary' | 'lostFound' | 'rollcall' | 'quiz' | 'sleep' | 'study' | 'hilife'
   | 'stayAwake' | 'wardrobe' | 'rollcallOk'
   /** Day 1 lunch with the roommates (猜拳輸的請客), Day 2 the USB stick handed back, Day 4 熱音社. */
-  | 'lunch' | 'returnUsb' | 'drums';
+  | 'lunch' | 'returnUsb' | 'drums'
+  /** Day 5: 郭教授 hands over the 畢業證書 after the quiz. */
+  | 'diploma';
 
 export type SportKind = 'basketball' | 'soccer' | 'volleyball' | 'track';
 
@@ -55,7 +57,9 @@ export type Cond =
   /** The exam (in `room`; peeking at the neighbours with Shift while the professor walks the rows). */
   | { t: 'quiz' }
   /** Walk over an item lying in the place (in `room` if set) to pick it up. */
-  | { t: 'pickup'; item: ItemId };
+  | { t: 'pickup'; item: ItemId }
+  /** 社團博覽會: play the mini-games at `need` different club booths. */
+  | { t: 'clubs'; need: number };
 
 export interface Step {
   id: string;
@@ -181,6 +185,23 @@ export const TUTORIAL_DONE_VN: VnLine[] = [
   { who: '你', text: '趕快去上課！管理一館 2 樓，MA214！' },
 ];
 
+/** 社團博覽會 (Day 4, 活動中心 B1): one booth per club, each with its own mini-game. */
+export type ClubId = 'dance' | 'band' | 'guitar' | 'boxing' | 'poker' | 'pingpong';
+export interface ClubBooth { id: ClubId; name: string; icon: string; color: number; host: string; hint: string; look: { shirt: number; pants: number; hair: number } }
+export const CLUB_BOOTHS: readonly ClubBooth[] = [
+  { id: 'dance', name: '熱舞社', icon: '💃', color: 0xff4fa3, host: '熱舞社社長', hint: '方向鍵舞', look: { shirt: 0xff4fa3, pants: 0x1f1f24, hair: 0x151515 } },
+  { id: 'band', name: '熱音社', icon: '🥁', color: 0x8a2be2, host: '熱音社社長', hint: '打鼓挑戰', look: { shirt: 0x1f1f24, pants: 0x1f1f24, hair: 0x8a2be2 } },
+  { id: 'guitar', name: '吉他社', icon: '🎸', color: 0xf08a24, host: '吉他社社長', hint: '刷弦節奏', look: { shirt: 0xf08a24, pants: 0x2d3a5c, hair: 0x2b211b } },
+  { id: 'boxing', name: '拳擊社', icon: '🥊', color: 0xd8353a, host: '拳擊社教練', hint: '打手靶', look: { shirt: 0xd8353a, pants: 0x1f1f24, hair: 0x1c1a19 } },
+  { id: 'poker', name: '德州撲克社', icon: '🃏', color: 0x1f8f4a, host: '德撲社社長', hint: '德州撲克單挑', look: { shirt: 0x1f8f4a, pants: 0x1f1f24, hair: 0x3d2b20 } },
+  { id: 'pingpong', name: '桌球社', icon: '🏓', color: 0x2c6fd6, host: '桌球社社長', hint: '桌球對打', look: { shirt: 0x2c6fd6, pants: 0xffffff, hair: 0x151515 } },
+];
+/** Booths to play on Day 4 for the step to be done. */
+export const CLUB_NEED = 3;
+
+/** 期中小考: the pass mark (out of 100); below it you sit the quiz again. */
+export const EXAM_PASS = 60;
+
 export const DAYS: Day[] = [
   {
     title: '遲到危機與學餐猜拳',
@@ -214,10 +235,10 @@ export const DAYS: Day[] = [
     ],
   },
   {
-    title: '社團博覽會：熱音社',
+    title: '社團博覽會',
     steps: [
-      { id: '4-1', text: '起床，今天活動中心有社團博覽會', place: DORM, cond: { t: 'getUp' }, at: hm(9, 30), wake: true, msg: { from: ROOMMATE, text: '活動中心旁邊的廣場今天有社團擺攤！聽說熱音社在找鼓手 🥁 去試試看？', replies: [{ text: '好啊，我去看看', answer: '加油！聽說打得好有獎金 🥁' }, { text: '我不會打鼓欸', answer: '照著社長打的節奏敲就好，D F J K 四個鼓，很簡單啦' }, { text: '熱音社在哪？', answer: '活動中心和表演廳中間的廣場，36 週年布條下面，有一套鼓的那一攤' }] } },
-      { id: '4-2', text: '到活動中心和表演廳中間的廣場（36 週年布條下），在熱音社攤位挑戰打鼓', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 挑戰熱音社打鼓', scene: 'drums' } },
+      { id: '4-1', text: '起床，今天活動中心 B1 有社團博覽會', place: DORM, cond: { t: 'getUp' }, at: hm(9, 30), wake: true, msg: { from: ROOMMATE, text: '今天活動中心 B1 有社團博覽會！熱舞、熱音、吉他、拳擊、德撲、桌球都有擺攤，每攤都有小遊戲 🎪', replies: [{ text: '好啊，我去看看', answer: '加油！玩得好社長還會發獎金 💰' }, { text: '要玩幾攤？', answer: '至少逛三攤吧，集點才算逛完 😆' }, { text: 'B1 在哪？', answer: '活動中心湖邊那側的下沉廣場往裡走，長長的花磚走廊就是了' }] } },
+      { id: '4-2', text: `到活動中心 B1 的社團博覽會，挑戰 ${CLUB_NEED} 個社團攤位的小遊戲`, place: '社團博覽會', cond: { t: 'clubs', need: CLUB_NEED } },
       { id: '4-3', text: '玩夠了，回 C214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],
   },
@@ -225,8 +246,7 @@ export const DAYS: Day[] = [
     title: '期中小考',
     steps: [
       { id: '5-1', text: '起床！今天 MB109 小考', place: DORM, cond: { t: 'getUp' }, at: hm(8, 0), wake: true, msg: { from: ROOMMATE, text: '今天八點四十 MB109 小考！物件導向的筆記借你看 📒', replies: [{ text: '謝啦，救星！', answer: '考好請我吃飯 😎' }, { text: '考什麼範圍？', answer: '類別、繼承、多型、UML 那些。多型一定會考！' }, { text: '我可以偷看你的嗎', answer: '我坐你右邊…但我也在亂猜 😅 而且教授會巡堂喔！' }] } },
-      { id: '5-2', text: '到管理二館 MB109 考試（10 題）', place: CLASS2, room: 'MB109', cond: { t: 'quiz' }, at: hm(8, 40) },
-      { id: '5-3', text: '回宿舍，和室友聊聊這一週', place: DORM, cond: { t: 'talk', prompt: '按 E 回顧這一週', scene: 'summary' } },
+      { id: '5-2', text: `到管理二館 MB109 考試（10 題，${EXAM_PASS} 分及格）`, place: CLASS2, room: 'MB109', cond: { t: 'quiz' }, at: hm(8, 40) },
     ],
   },
 ];

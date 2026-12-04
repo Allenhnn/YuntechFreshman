@@ -30,7 +30,8 @@ type Shape = 'broom' | 'mop' | 'card' | 'sheet' | 'book' | 'bottle' | 'can' | 'c
 
 const SHAPE: Record<ItemId, Shape> = {
   studentCard: 'card', lostCard: 'card',
-  healthForm: 'sheet', raceBib: 'sheet', campusMap: 'sheet',
+  healthForm: 'sheet',
+  diploma: 'sheet', raceBib: 'sheet', campusMap: 'sheet',
   notebook: 'book',
   waterBottle: 'bottle', mineralWater: 'bottle', sportsDrink: 'bottle', greenTea: 'bottle',
   cannedCoffee: 'can',

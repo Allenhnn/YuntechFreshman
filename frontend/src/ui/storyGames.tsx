@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { EXAM, EXAM_POINTS, PROFESSOR, ROOMMATE, ROOMMATE2, LUNCH_EACH } from '../story/storyData';
+import { EXAM, EXAM_PASS, EXAM_POINTS, PROFESSOR, ROOMMATE, ROOMMATE2, LUNCH_EACH } from '../story/storyData';
 import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
@@ -17,7 +17,7 @@ import { FX, successFx } from './fx';
 
 // ---------- Sound (Web Audio, made on the first click) ----------
 let ctx: AudioContext | null = null;
-function audio(): AudioContext | null {
+export function audio(): AudioContext | null {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
@@ -35,7 +35,7 @@ function noise(c: AudioContext, secs: number): AudioBufferSourceNode {
   return s;
 }
 /** 0 snare, 1 tom, 2 floor tom (kick-ish), 3 cymbal, 4 tick. */
-function drum(k: number): void {
+export function drum(k: number): void {
   const c = audio();
   if (!c) return;
   const t = c.currentTime;
@@ -73,7 +73,7 @@ function drum(k: number): void {
 }
 
 /** Keyboard listener bound to the latest handler. */
-function useKeys(fn: (e: KeyboardEvent) => void, up?: (e: KeyboardEvent) => void): void {
+export function useKeys(fn: (e: KeyboardEvent) => void, up?: (e: KeyboardEvent) => void): void {
   const ref = useRef(fn);
   ref.current = fn;
   const upRef = useRef(up);
@@ -381,12 +381,17 @@ export function Exam(): ReactNode {
   const [prof, setProf] = useState({ p: 0.1, face: 1, watching: false });
   const [glance, setGlance] = useState<{ side: -1 | 1; until: number } | null>(null);
   const [ended, setEnded] = useState(false);
+  /** The answer just given, shown right or wrong for a moment before the next question. */
+  const [reveal, setReveal] = useState<{ k: number; ok: boolean } | null>(null);
+  const [right, setRight] = useState(0);
   // What the neighbours wrote: the left one is a top student, the right one guesses a lot.
   const neighbours = useMemo(() => EXAM.map((q) => {
     const wrong = (): number => { let k; do k = Math.floor(Math.random() * q.options.length); while (k === q.answer); return k; };
     return { l: Math.random() < 0.85 ? q.answer : wrong(), r: Math.random() < 0.45 ? q.answer : wrong() };
   }), []);
   const st = useRef({ p: 0.1, v: 0.12, face: 1, pause: 0, turn: 3 + Math.random() * 3, glance: null as { side: -1 | 1; until: number } | null, over: false });
+  // The dialogue's button may keep focus into the exam: Space would then pick an answer.
+  useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, [i]);
   useEffect(() => {
     let raf = 0, last = performance.now(), t = EXAM_TIME;
     const step = (now: number): void => {
@@ -431,12 +436,21 @@ export function Exam(): ReactNode {
   });
   const q = EXAM[i];
   const answer = (k: number): void => {
-    if (ended || !q) return;
+    if (ended || !q || reveal) return;
     api.click();
-    const s = score + (k === q.answer ? EXAM_POINTS[q.level] : 0);
+    const ok = k === q.answer;
+    const s = score + (ok ? EXAM_POINTS[q.level] : 0);
     setScore(s);
-    if (i + 1 < EXAM.length) { setI(i + 1); st.current.glance = null; setGlance(null); }
-    else { st.current.over = true; setEnded(true); if (!caught && s >= 60) successFx(s >= 90 ? `${s} 分！太強了` : `${s} 分 及格！`, { color: FX.goal, big: s >= 90 }); }
+    if (ok) setRight((n) => n + 1);
+    // 使用者：每題答完馬上公布對錯.
+    setReveal({ k, ok });
+    if (ok) successFx('答對！', { color: FX.score, calm: true });
+    window.setTimeout(() => {
+      if (st.current.over && i + 1 < EXAM.length) return; // caught meanwhile
+      setReveal(null);
+      if (i + 1 < EXAM.length) { setI(i + 1); st.current.glance = null; setGlance(null); }
+      else { st.current.over = true; setEnded(true); if (!caught && s >= EXAM_PASS) successFx(s >= 90 ? `${s} 分！太強了` : `${s} 分 及格！`, { color: FX.goal, big: s >= 90 }); }
+    }, 1100);
   };
   const nb = neighbours[i];
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
@@ -446,16 +460,16 @@ export function Exam(): ReactNode {
         <div className="speaker">📝 MB109 小考・{caught ? '被抓到了' : '交卷'}</div>
         <p className="story-text">
           {caught ? `${PROFESSOR}教授：「你在看哪裡？考卷收過來，下課到辦公室找我。」` : left <= 0 ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
-          {!caught && <><br />（成績會在交卷後公布）</>}
+          {!caught && <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? '✅ 及格！' : `❌ 不及格（${EXAM_PASS} 分及格），要重考`}</>}
         </p>
-        <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score: caught ? 0 : score, cheated, caught })}>{caught ? '完了…' : '交卷'}</button>
+        <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score: caught ? 0 : score, cheated, caught })}>{caught ? '完了…' : score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
       </div>
     );
   }
   if (!q || !nb) return null;
   return (
     <div className="exam">
-      <div className="speaker">📝 MB109 小考　第 {i + 1}/{EXAM.length} 題（{lvl}・{EXAM_POINTS[q.level]} 分）<small>剩 {Math.ceil(left)} 秒</small></div>
+      <div className="speaker">📝 MB109 小考　第 {i + 1}/{EXAM.length} 題（{lvl}・{EXAM_POINTS[q.level]} 分）<small>目前 {score} 分（{EXAM_PASS} 及格）・剩 {Math.ceil(left)} 秒</small></div>
       <div className="exam-room">
         <div className="exam-front">
           <span className={`exam-prof${prof.watching ? ' watching' : ''}`} style={{ left: `${prof.p * 100}%` }}>
@@ -470,12 +484,13 @@ export function Exam(): ReactNode {
         <div className={`exam-alert${prof.watching ? ' on' : ''}`}>{prof.watching ? '⚠️ 教授在看這邊！' : '教授沒在看你'}</div>
       </div>
       <p className="story-text">{q.q}</p>
+      {reveal && <div className={`exam-verdict ${reveal.ok ? 'ok' : 'bad'}`}>{reveal.ok ? `⭕ 答對！+${EXAM_POINTS[q.level]} 分` : '❌ 答錯了'}</div>}
       <div className="quiz-options">
         {q.options.map((o, k) => {
           const peekL = glance?.side === -1 && nb.l === k, peekR = glance?.side === 1 && nb.r === k;
           return (
-            <button key={k} className={`btn${peekL || peekR ? ' peeked' : ''}`} onClick={() => answer(k)}>
-              <kbd>{k + 1}</kbd> {o}{peekL ? '　👈 左邊選這個' : ''}{peekR ? '　👉 右邊選這個' : ''}
+            <button key={k} className={`btn${peekL || peekR ? ' peeked' : ''}${reveal && k === q.answer ? ' right' : ''}${reveal && !reveal.ok && k === reveal.k ? ' wrong' : ''}`} onClick={() => answer(k)}>
+              <kbd>{k + 1}</kbd> {o}{peekL ? '　👈 左邊選這個' : ''}{peekR ? '　👉 右邊選這個' : ''}{reveal && k === q.answer ? '　✅ 正確答案' : ''}{reveal && !reveal.ok && k === reveal.k ? '　❌ 你的答案' : ''}
             </button>
           );
         })}

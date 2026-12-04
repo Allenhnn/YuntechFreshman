@@ -3,13 +3,14 @@ import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { actions, useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, MY_ROOM, PROFESSOR, type Step, type VnLine } from '../story/storyData';
+import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, MY_ROOM, PROFESSOR, CLUB_BOOTHS, type Step, type VnLine } from '../story/storyData';
 import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { useApi } from './api';
 import { Icon, Rich } from './icons';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
+import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
 
 /** Hints for side quests not started yet. */
@@ -33,7 +34,7 @@ function sideText(id: string, p: StoryProgress): string {
   return q.text.replace('{n}', String(s.done.length)).replace('{total}', String(q.total)).replace('{target}', s.target ?? next);
 }
 
-const STEP_ICON: Record<string, string> = { pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕', tutorial: '🎮' };
+const STEP_ICON: Record<string, string> = { pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕', tutorial: '🎮', clubs: '🎪' };
 const WHO: Record<string, string> = {
   wakeD1: '書桌', nurse: '健康中心護理師', roommateD2: '室友阿凱', bibD3: '室友阿凱', summary: '室友阿凱', mixer: '聯誼的同學',
   assembly: '週會座位', clubFair: '社團攤位', study: '圖書館的座位', lunch: '學餐餐桌的室友', returnUsb: '室友阿凱', drums: '熱音社攤位',
@@ -59,6 +60,7 @@ function howTo(step: Step): string {
     case 'quiz': return `走進${step.place}${step.room ? ` 的 ${step.room}` : ''}，按 E 入座考試；考試中按左/右 Shift 可以偷看隔壁（小心教授）`;
     case 'pickup': return `走進${step.place}${step.room ? ` 的 ${step.room}` : ''}，走到發亮的東西旁邊就會撿起來`;
     case 'enter': return `走到${step.place}`;
+    case 'clubs': return `走進活動中心 B1 的花磚走廊，靠近攤位按 E（或點攤位）玩小遊戲：${CLUB_BOOTHS.map((b) => b.name).join('、')}`;
   }
 }
 
@@ -322,6 +324,7 @@ export function StoryModal(): ReactNode {
   if (!scene) return null;
   if (scene.kind === 'wardrobe') return <Wardrobe />;
   if (scene.kind === 'mixer') return <Mixer key={scene.who} who={scene.who} />;
+  if (scene.kind === 'diploma') return <Diploma />;
   if (scene.kind === 'vn') return <VisualNovel key={scene.id} id={scene.id} lines={scene.lines} />;
   return (
     <div className="screen story-screen">
@@ -337,6 +340,10 @@ export function StoryModal(): ReactNode {
         {scene.kind === 'drums' && <Drums />}
         {scene.kind === 'exam' && <Exam />}
         {scene.kind === 'dance' && <Dance />}
+        {scene.kind === 'club' && scene.club === 'guitar' && <Guitar />}
+        {scene.kind === 'club' && scene.club === 'boxing' && <Boxing />}
+        {scene.kind === 'club' && scene.club === 'poker' && <Poker />}
+        {scene.kind === 'club' && scene.club === 'pingpong' && <PingPong />}
       </div>
     </div>
   );
@@ -928,6 +935,58 @@ function ClubFair(): ReactNode {
         {i + 1 < CLUBS.length ? '下一攤 ▸' : '逛完了'}
       </button>
     </>
+  );
+}
+
+/**
+ * After the Day 5 quiz: the curtain opens, 郭教授 walks on, the 畢業證書 flies in and is stamped,
+ * confetti. Click (or Space / Enter) through the lines; the last one hands it over.
+ */
+function Diploma(): ReactNode {
+  const name = usePlayerName();
+  const p = useStory((s) => s.progress);
+  const [i, setI] = useState(0);
+  const lines: { who: string; text: string }[] = [
+    { who: '', text: '小考成績公布——及格了！教授請你留下來一下。' },
+    { who: `${PROFESSOR}教授`, text: '這一週你遲到過、跑過路跑、逛過社團，也撐過了我的小考。' },
+    { who: `${PROFESSOR}教授`, text: '雖然還只是大一的第一週……但我覺得你值得這個。' },
+    { who: `${PROFESSOR}教授`, text: `${name || '同學'}，恭喜你，從「新生第一週」畢業了！` },
+    { who: '你', text: '（雙手接過證書）謝謝教授！！' },
+    { who: '', text: '從今天起，校園任你自由探索。還沒完成的支線和成就，隨時都可以繼續！' },
+  ];
+  const certOn = i >= 3;
+  const last = i >= lines.length - 1;
+  const next = (): void => {
+    if (last) storyEvents.finishScene({ kind: 'diploma' });
+    else { setI(i + 1); if (i + 1 === 3) successFx('🎓 畢業證書', { color: FX.goal, big: true }); }
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent): void => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); next(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+  const confetti = useMemo(() => Array.from({ length: 46 }, (_, k) => ({ left: Math.random() * 100, delay: Math.random() * 3, dur: 2.5 + Math.random() * 2.5, color: ['#ffd54f', '#ef5350', '#42a5f5', '#66bb6a', '#ab47bc', '#fff'][k % 6] })), []);
+  const score = p.flags.quizScore ?? 0;
+  return (
+    <div className="diploma-scene interactive" onClick={next}>
+      <div className="diploma-curtain" />
+      <div className="diploma-curtain r" />
+      <div className="diploma-prof">👩‍🏫</div>
+      <div className="diploma-me">🧑‍🎓</div>
+      <div className={`diploma-cert${certOn ? ' on' : ''}`}>
+        <h2>畢業證書</h2>
+        <p>國立雲林科技大學</p>
+        <p>茲證明 <b>{name || '雲寶寶'}</b> 同學<br />修畢「大學新生第一週」全部課程<br />小考 {score} 分，成績及格，准予畢業。</p>
+        <p style={{ fontSize: 13 }}>{COURSE}　授課教師 {PROFESSOR}</p>
+        <span className="seal">雲科<br />認證</span>
+      </div>
+      {certOn && confetti.map((c, k) => <i key={k} className="diploma-confetti" style={{ left: `${c.left}%`, background: c.color, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }} />)}
+      <div className="diploma-box">
+        {lines[i]!.who && <b>{lines[i]!.who}</b>}
+        <span>{lines[i]!.text}</span>
+        <button className="btn primary" onClick={(e) => { e.stopPropagation(); next(); }}>{last ? '開始自由探索 ▸' : i === 3 ? '接過證書 ▸' : '繼續 ▸'}</button>
+      </div>
+    </div>
   );
 }
 

@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
-import { HOTBAR_SIZE, ITEMS } from '../state/items';
+import { HOTBAR_SIZE, ITEMS, type ItemId } from '../state/items';
+import { storyEvents } from '../story/storyRuntime';
 import { actions, useGame } from '../state/store';
 import { ChatLog } from './chat';
 import { useApi } from './api';
@@ -20,8 +21,42 @@ function Coins(): ReactNode {
   );
 }
 
+/**
+ * 路跑: the hotbar gives way to two item slots (top left of the bottom bar) and your place in the
+ * field, big, at the bottom right. 1 / 2 or left click (slot 1) uses an item.
+ */
+function StoryRaceHud({ race }: { race: { place: number; field: number; slots: ItemId[]; lap: string } }): ReactNode {
+  const suffix = race.place === 1 ? 'st' : race.place === 2 ? 'nd' : race.place === 3 ? 'rd' : 'th';
+  return (
+    <>
+      <div className="rc-slots">
+        {[0, 1].map((i) => {
+          const id = race.slots[i];
+          return (
+            <button key={i} className={`rc-slot${i === 0 ? ' first' : ''}${id ? ' full' : ''}`} onClick={() => storyEvents.raceSlot(i)} title={id ? ITEMS[id].name : '空'}>
+              <span className="rc-key">{i + 1}</span>
+              {id ? <ItemIcon id={id} /> : <span className="rc-empty">?</span>}
+              {id && <small>{ITEMS[id].name}</small>}
+            </button>
+          );
+        })}
+      </div>
+      <div className={`rc-place p${Math.min(race.place, 4)}`}>
+        <b>{race.place}</b><sup>{suffix}</sup>
+        <small>/ {race.field}　{race.lap}</small>
+      </div>
+    </>
+  );
+}
+
 function Hotbar(): ReactNode {
   const api = useApi();
+  const race = useStory((s) => s.live.race);
+  if (race) return <StoryRaceHud race={race} />;
+  return <InventoryBar api={api} />;
+}
+
+function InventoryBar({ api }: { api: ReturnType<typeof useApi> }): ReactNode {
   const slots = useGame((s) => s.inventory);
   const selected = useGame((s) => s.hotbarIndex);
   return (

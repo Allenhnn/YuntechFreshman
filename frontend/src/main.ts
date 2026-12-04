@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Euler, Group, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Euler, Group, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_ROOM } from './story/storyData';
 import { createWardrobePreview, wardrobeView } from './character/wardrobePreview';
@@ -48,6 +48,7 @@ import { CAPSULE_CENTER_OFFSET, createCharacterControllerSystem, type MoveModifi
 import { SCOOTER_SPEED_FACTOR, createBikeSystem } from './bikes/bikeSystem';
 import { createTraffic } from './ambient/traffic';
 import { createStoryRuntime, storyEvents, type StoryFrame } from './story/storyRuntime';
+import { FAIR_CENTRE, boothOf } from './story/clubBooths';
 import { storyActions, storyStore } from './state/story';
 import { createNavPointer } from './game/navPointer';
 import { sportFinished } from './minigames/sportsGames';
@@ -57,6 +58,7 @@ import { createCourts } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
 import { addCafeteriaSign } from './buildings/cafeteriaSign';
 import { createSkyBridge } from './buildings/skyBridge';
+import { createMgmtPathSteps } from './buildings/mgmtPathSteps';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
 import { DOOR_HEIGHT, DOOR_WIDTH, buildingEntrance, hasInterior } from './campus/entrances';
 import { SHELL_WALL } from './interiors/generateInterior';
@@ -165,6 +167,7 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   usbDrive: '💾 阿凱的隨身碟：拿回宿舍給他',
   catFood: '嘎吱嘎吱……貓飼料的味道……意外地不差？',
   keychain: '🔑 街宣活動送的雲科鑰匙圈',
+  diploma: '🎓 新生第一週畢業證書——郭教授親手頒發的！',
   energyDrink: '', energyGel: '', bananaPeel: '', mysteryDrink: '', heavyShoes: '',
   brunchSet: '總匯三明治配薯餅，早午餐吃飽飽！',
   latte: '拿鐵香濃，精神來了！',
@@ -347,6 +350,8 @@ async function boot(): Promise<void> {
   const ma = byId('ma'), mb = byId('mb');
   const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.95, -2.3] }, { building: ma, at: [76.5, 12.75] }, 3.6) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
+  // The path under the sky bridge is a terrace: two flights up from the street, a wide flight down to the courtyard.
+  const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources);
   // 管理一館 工具室 (every floor): a broom and a mop to pick up, a bucket.
   const toolProps = (() => {
     const spots: ToolSpot[] = [];
@@ -524,6 +529,7 @@ async function boot(): Promise<void> {
       if (name === '學餐餐桌') return { ...CAFETERIA_TABLE };
       if (name === '街宣') return { ...PROMO_STAND };
       if (name === '聯誼廣場') return { ...MIXER_PLAZA };
+      if (name === '社團博覽會') return { ...FAIR_CENTRE };
       if (name === '管院貓咪') { const c = centreOf('管理一館'); return c ? snapToRoad(c.x, c.z) : null; }
       if (name === '操場黑狗' && playground) { const [x, z] = playground.pitch.toWorld(-24, 12); return { x, z }; }
       if (name === '宿舍大笨鳥') return { x: -9.5, z: 335 };
@@ -1407,19 +1413,36 @@ async function boot(): Promise<void> {
   let clickStart: { x: number; y: number; t: number } | null = null;
   const useHeld = (): void => {
     const st = gameStore.getState();
+    if (st.phase === 'playing' && st.modal === 'none' && storyStore.getState().live.race) { storyEvents.raceSlot(0); return; }
     if (st.phase !== 'playing' || st.modal !== 'none' || st.mapMode !== 'mini' || st.sport || !st.inventory[st.hotbarIndex]) return;
     dispatch({ type: 'useItem', slot: st.hotbarIndex });
   };
+  /** Clicking a 社團博覽會 booth (screen centre when the mouse is captured) plays its game. */
+  const boothRay = new Raycaster();
+  boothRay.far = 8;
+  const clickBooth = (e: MouseEvent): boolean => {
+    const st = gameStore.getState();
+    if (st.phase !== 'playing' || st.modal !== 'none') return false;
+    const r = canvas.getBoundingClientRect();
+    const ndc = lock.isLocked() ? new Vector2(0, 0) : new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    boothRay.setFromCamera(ndc, camera);
+    boothRay.far = 8 + camera.position.distanceTo(new Vector3(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!));
+    const hits = boothRay.intersectObject(story.booths, true);
+    const id = boothOf(hits[0]?.object ?? null);
+    if (!id) return false;
+    story.clickBooth(id);
+    return true;
+  };
   const onCanvasDown = (e: MouseEvent): void => {
     if (e.button !== 0) return;
-    if (lock.isLocked()) useHeld();
+    if (lock.isLocked()) { if (!clickBooth(e)) useHeld(); }
     else if (gameStore.getState().lookMode === 'drag') clickStart = { x: e.clientX, y: e.clientY, t: performance.now() };
   };
   const onCanvasUp = (e: MouseEvent): void => {
     if (e.button !== 0 || !clickStart) return;
     const quick = Math.hypot(e.clientX - clickStart.x, e.clientY - clickStart.y) < 6 && performance.now() - clickStart.t < 350;
     clickStart = null;
-    if (quick) useHeld();
+    if (quick && !clickBooth(e)) useHeld();
   };
   canvas.addEventListener('mousedown', onCanvasDown);
   canvas.addEventListener('mouseup', onCanvasUp);
@@ -1817,6 +1840,7 @@ async function boot(): Promise<void> {
     library.dispose();
     for (const b of handBuilt) b.dispose();
     skyBridge?.dispose();
+    mgmtSteps.dispose();
     autoDoors.dispose();
     mgmtFeatures.dispose();
     yuntayExterior.dispose();

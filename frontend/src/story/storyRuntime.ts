@@ -7,10 +7,11 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ABSENT_FINE, ACTIVITY, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  type SceneId, type SportKind, type Step, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { createBeacons, type Beacon } from './beacons';
+import { BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
 import { createNpcs, type NpcSpec } from './npcs';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
 import { FX, successFx } from '../ui/fx';
@@ -111,7 +112,10 @@ export type SceneResult =
   /** Drums: levels cleared. */
   | { kind: 'drums'; level: number }
   /** Dance: points and how many rounds were all Perfect. */
-  | { kind: 'dance'; score: number; perfect: number };
+  | { kind: 'dance'; score: number; perfect: number }
+  /** A 社團博覽會 booth game (吉他、拳擊、德撲、桌球). */
+  | { kind: 'club'; club: ClubId; score: number; win: boolean }
+  | { kind: 'diploma' };
 
 export interface StoryRuntime {
   update(dt: number, f: StoryFrame): void;
@@ -136,6 +140,10 @@ export interface StoryRuntime {
   readonly speedFactor: number;
   /** Navigate to the current objective. */
   guide(): void;
+  /** The 社團博覽會 booths (click to play). */
+  readonly booths: Object3D;
+  /** A click on a booth (raycast hit): plays its game when you stand close enough. */
+  clickBooth(id: ClubId): void;
   /** New game: fresh story from Day 1. */
   restart(): void;
   // Admin (管理員模式).
@@ -175,6 +183,8 @@ export const storyEvents = {
   finishScene: (_r: SceneResult): void => undefined,
   /** Used a 路跑道具; false when it does nothing right now (kept). */
   raceItem: (_item: ItemId): boolean => false,
+  /** 路跑: use the item in race slot `i` (0 or 1). */
+  raceSlot: (_i: number): void => undefined,
 };
 
 const dayStart = (day: number, minuteOfDay: number): number => (day - 1) * 1440 + minuteOfDay;
@@ -313,8 +323,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     outWarned: number;
     /** Barricades across one side of the course (centre, along-course unit, half depth / half width). */
     blocks: { x: number; z: number; ux: number; uz: number; hd: number; hw: number }[];
-    /** The other runners: distance along the course, offset across it, pace, their figure. */
-    runners: { s: number; off: number; pace: number; phase: number; g: Group; legs: Mesh[]; slow: number }[];
+    /** The other runners: distance along the course, offset across it, pace, their figure; boost seconds left. */
+    runners: { s: number; off: number; pace: number; phase: number; g: Group; legs: Mesh[]; slow: number; boost: number }[];
+    /** Where the speed pads are along the course (runners take them too). */
+    padS: number[];
+    /** Your distance along the course (for the standings). */
+    ps: number;
+    /** Course segments (for your distance along it). */
+    segs: { a: { x: number; z: number }; b: { x: number; z: number }; at: number; len: number }[];
     /** ? boxes on the course: where, the spinning box, seconds until it is back. */
     boxes: { x: number; z: number; m: Object3D; cool: number }[];
     /** Course sampler: point and direction at a distance along it, and its length. */
@@ -322,6 +338,22 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     length: number;
   } | null = null;
   let speedFactor = 1;
+  /** 路跑: the two item slots (the ? boxes fill them), and the last standings sent to the HUD. */
+  let raceSlots: ItemId[] = [];
+  let raceLive: { place: number; field: number; slots: ItemId[]; lap: string } | null = null;
+  /** Your distance along the course: the nearest point a little behind to well ahead of the last one. */
+  const courseS = (r: NonNullable<typeof run>, x: number, z: number): number => {
+    let best = r.ps, bd = Infinity;
+    for (const g of r.segs) {
+      if (g.at + g.len < r.ps - 25 || g.at > r.ps + 90) continue;
+      const sx = g.b.x - g.a.x, sz = g.b.z - g.a.z;
+      const t = Math.max(0, Math.min(1, ((x - g.a.x) * sx + (z - g.a.z) * sz) / (g.len * g.len)));
+      const dd = Math.hypot(g.a.x + sx * t - x, g.a.z + sz * t - z);
+      if (dd < bd) { bd = dd; best = g.at + g.len * t; }
+    }
+    return best;
+  };
+  const placeNow = (r: NonNullable<typeof run>): number => 1 + r.runners.filter((o) => o.s > r.ps).length;
   /** A speed item's effect (×f for t more seconds), on top of the race pace. */
   let effect = { t: 0, f: 1, label: '' };
   let pendingScene: SceneId | null = null;
@@ -406,6 +438,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** Cones along the course edge and the speed pads (scene objects of this run). */
   const courseProps: Object3D[] = [];
   const clearRun = (): void => {
+    if (st().live.race) storyActions.setLive({ race: null });
+    raceLive = null;
     for (const m of markers) d.scene.remove(m);
     markers.length = 0;
     for (const o of courseProps) d.scene.remove(o);
@@ -443,9 +477,16 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const placeRunners = (dt: number): void => {
     if (!run) return;
     for (const r of run.runners) {
-      const moving = run.started && r.s < run.length - 3;
+      const moving = run.started && r.s < run.length;
       r.slow = Math.max(0, r.slow - dt);
-      if (moving) r.s += r.pace * (r.slow > 0 ? 0.35 : 1) * dt;
+      r.boost = Math.max(0, r.boost - dt);
+      if (moving) {
+        const before = r.s;
+        // A little surge and fade around their pace, and the speed pads like everyone else.
+        const surge = 1 + Math.sin(run.t * 0.37 + r.phase * 0.1) * 0.06;
+        r.s += r.pace * surge * (r.slow > 0 ? 0.35 : 1) * (r.boost > 0 ? 1.55 : 1) * dt;
+        if (run.padS.some((q) => before < q && r.s >= q) && Math.random() < 0.8) r.boost = 2.6;
+      }
       const p = run.at(Math.max(0, r.s));
       const back = r.s < 0 ? -r.s : 0; // lined up behind the start
       const x = p.x - p.uz * r.off - p.ux * back, z = p.z + p.ux * r.off - p.uz * back;
@@ -460,19 +501,38 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const coneGeo = d.tracker.geometry(new ConeGeometry(0.22, 0.7, 10));
   coneGeo.translate(0, 0.35, 0);
   const coneMat = d.tracker.material(new MeshStandardMaterial({ color: 0xff6d00, roughness: 0.6 }));
-  const padGeo = d.tracker.geometry(new PlaneGeometry(2.6, 3.4));
-  padGeo.rotateX(-Math.PI / 2);
-  const padMat = (() => {
+  /**
+   * Speed pads (使用者：加速帶要明顯很多，有時會顯示破碎): bright, opaque, larger, scrolling chevrons, and
+   * laid on the ground point by point (a flat plane on a slope cut into it and showed in pieces).
+   */
+  const PAD_W = 3.4, PAD_L = 5.2;
+  const padTex = (() => {
     const c = document.createElement('canvas');
-    c.width = 128; c.height = 168;
+    c.width = 128; c.height = 128;
     const g = c.getContext('2d')!;
-    g.fillStyle = 'rgba(20, 30, 25, 0.75)'; g.fillRect(0, 0, 128, 168);
-    g.strokeStyle = '#ffeb3b'; g.lineWidth = 16; g.lineJoin = 'round';
-    for (const y of [36, 84, 132]) { g.beginPath(); g.moveTo(22, y + 26); g.lineTo(64, y - 10); g.lineTo(106, y + 26); g.stroke(); }
+    g.fillStyle = '#0b3d91'; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = '#ffe600'; g.lineWidth = 20; g.lineJoin = 'miter'; g.lineCap = 'butt';
+    for (const y of [-16, 48, 112]) { g.beginPath(); g.moveTo(10, y + 40); g.lineTo(64, y); g.lineTo(118, y + 40); g.stroke(); }
     const t = d.tracker.texture(new CanvasTexture(c));
     t.colorSpace = SRGBColorSpace;
-    return d.tracker.material(new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.repeat.set(1, 2);
+    return t;
   })();
+  const padMat = d.tracker.material(new MeshBasicMaterial({ map: padTex, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  const padRimMat = d.tracker.material(new MeshBasicMaterial({ color: 0x00e5ff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  /** A strip laid on the ground: (x, z) centre, (ux, uz) the running direction, w × l, lifted `lift`. */
+  const groundStrip = (x: number, z: number, ux: number, uz: number, w: number, l: number, lift: number): PlaneGeometry => {
+    const geo = new PlaneGeometry(w, l, 4, 8);
+    const pos = geo.attributes.position!;
+    for (let i = 0; i < pos.count; i++) {
+      const a = pos.getX(i), b = pos.getY(i); // a across, b along (texture v runs along)
+      const wx = x + ux * b - uz * a, wz = z + uz * b + ux * a;
+      pos.setXYZ(i, wx, d.groundAt(wx, wz) + lift, wz);
+    }
+    geo.computeVertexNormals();
+    return d.tracker.geometry(geo);
+  };
   // ? box (道具箱): a glowing cube with a question mark on every face.
   const itemBoxGeo = d.tracker.geometry(new BoxGeometry(0.7, 0.7, 0.7));
   const itemBoxMat = (() => {
@@ -588,6 +648,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }
     // Speed pads (more, and stronger than before), in the open middle lane, clear of the barricades.
     const pads: { x: number; z: number; cool: number }[] = [];
+    const padS: number[] = [];
     const count = Math.max(26, Math.round(total / 50)); // 使用者：新增更多加速帶
     for (let k = 0; k < count; k++) {
       let sP = 40 + ((k + 0.2 + Math.random() * 0.6) / count) * (total - 70);
@@ -595,15 +656,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const p = at(sP);
       const off = (Math.random() - 0.5) * 2.2;
       const x = p.x - p.uz * off, z = p.z + p.ux * off;
-      const m = new Mesh(padGeo, padMat);
-      m.position.set(x, d.groundAt(x, z) + 0.04, z);
-      m.rotation.y = Math.atan2(p.ux, p.uz) + Math.PI;
-      d.scene.add(m);
-      courseProps.push(m);
+      const rim = new Mesh(groundStrip(x, z, p.ux, p.uz, PAD_W + 0.5, PAD_L + 0.5, 0.07), padRimMat);
+      const m = new Mesh(groundStrip(x, z, p.ux, p.uz, PAD_W, PAD_L, 0.1), padMat);
+      m.renderOrder = 2;
+      for (const o of [rim, m]) { o.frustumCulled = false; d.scene.add(o); courseProps.push(o); }
       pads.push({ x, z, cool: 0 });
+      padS.push(sP);
     }
     // The field: everyone on the campus runs it, in the middle lane, at their own pace.
-    const runners: { s: number; off: number; pace: number; phase: number; g: Group; legs: Mesh[]; slow: number }[] = [];
+    const runners: { s: number; off: number; pace: number; phase: number; g: Group; legs: Mesh[]; slow: number; boost: number }[] = [];
     for (let k = 0; k < RUNNERS; k++) {
       const g = new Group();
       const shirt = runnerShirts[k % runnerShirts.length]!;
@@ -614,7 +675,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       for (const c of g.children) c.castShadow = true;
       d.scene.add(g);
       courseProps.push(g);
-      runners.push({ s: -2 - (k % 6) * 1.1 - Math.floor(k / 6) * 1.3, off: ((k % 6) - 2.5) * 0.45, pace: 3.6 + Math.random() * 2.2, phase: Math.random() * 6, g, legs, slow: 0 });
+      // 使用者：對手要更強。A lead pack that holds close to your sprint (×1.3 race pace: 9.1 m/s),
+      // a chasing group, and the rest; the speed pads lift them all.
+      const pace = k < 5 ? 8.3 + Math.random() * 0.7 : k < 16 ? 6.9 + Math.random() * 1.3 : 4.6 + Math.random() * 2.2;
+      runners.push({ s: -2 - (k % 6) * 1.1 - Math.floor(k / 6) * 1.3, off: ((k % 6) - 2.5) * 0.45, pace, phase: Math.random() * 6, g, legs, slow: 0, boost: 0 });
     }
     // ? boxes (道具箱) every ~120 m in the middle lane: run through one for a random 路跑道具.
     const boxes: { x: number; z: number; m: Object3D; cool: number }[] = [];
@@ -631,7 +695,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         boxes.push({ x, z, m, cool: 0 });
       }
     }
-    run = { points, next: 0, t: 0, started: false, path, pads, boost: 0, outWarned: 0, blocks, runners, at, length: total, boxes };
+    run = { points, next: 0, t: 0, started: false, path, pads, boost: 0, outWarned: 0, blocks, runners, at, length: total, boxes, padS, ps: 0, segs };
+    raceSlots = [];
     placeRunners(0);
     // Gates: square to the way the course arrives at each checkpoint.
     let pi = 0;
@@ -682,6 +747,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
 
   // --- Beacons and characters -----------------------------------------------------------------
   const beacons = createBeacons(d.scene, d.tracker);
+  const booths = createClubBooths(d.scene, d.tracker);
   const npcs = createNpcs(d.scene, d.tracker);
   const insideCache = new Map<string, { x: number; z: number } | null>();
   const insidePoint = (name: string): { x: number; z: number } | null => {
@@ -728,6 +794,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       // Spread out so you walk up to one at a time (使用者：一對一，不要一次對三個人).
       MIXER.forEach((m, i) => add(m.key, m.who, near(c, (i - 1) * 4.5, i === 1 ? 3 : 1), m.look, done[m.key] === undefined));
     }
+    // 社團博覽會 (活動中心 B1): each club's host behind its table, all week.
+    const clubsDone = prog().flags.clubs ?? [];
+    CLUB_BOOTHS.forEach((b, i) => {
+      const sp = BOOTH_SPOTS[i]!;
+      out.push({ key: `club:${b.id}`, name: `${b.icon} ${b.name}`, x: sp.host.x, z: sp.host.z, y: sp.y, look: b.look, talk: !clubsDone.includes(b.id) && step?.cond.t === 'clubs' });
+    });
     if (scene === 'clubFair') {
       const c = insidePoint(ACTIVITY);
       add('cl1', '🎸 吉他社', near(c, -3, 3), { shirt: 0x8a5bd6, pants: 0x1f1f24, hair: 0x151515 }, true);
@@ -771,6 +843,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (c.kind === 'drumkit' || Math.hypot(c.x - f.x, c.z - f.z) > 3 || Math.abs(c.y - f.y) > 1.5) continue;
       return { id: `mystery:${c.key}`, prompt: `按 E 和${c.name}說話` };
     }
+    const booth = boothNear(f);
+    if (booth) { const b = CLUB_BOOTHS.find((c) => c.id === booth)!; return { id: `club:${booth}`, prompt: `按 E 挑戰${b.name}：${b.hint}` }; }
     for (const n of lastNpcs) {
       if (Math.hypot(n.x - f.x, n.z - f.z) > TALK_R || Math.abs((n.y ?? 0) - f.y) > 1.5) continue;
       if (n.key === 'dance') return { id: 'dance', prompt: '按 E 跟熱舞社一起跳舞（方向鍵＋Space）' };
@@ -778,7 +852,41 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }
     return null;
   };
+  /** The booth you stand at (in front of its table, on the B1 floor), or null. */
+  const boothNear = (f: StoryFrame, r = 2.4): ClubId | null => {
+    let best: ClubId | null = null, bd = r;
+    for (const sp of BOOTH_SPOTS) {
+      if (Math.abs(sp.y - f.y) > 1.5) continue;
+      const dd = Math.min(Math.hypot(sp.front.x - f.x, sp.front.z - f.z), Math.hypot(sp.centre.x - f.x, sp.centre.z - f.z) - 0.6);
+      if (dd < bd) { bd = dd; best = sp.id; }
+    }
+    return best;
+  };
+  /** The booth whose game is on screen (its result counts for the 社團博覽會). */
+  let boothPlaying: ClubId | null = null;
+  const playBooth = (id: ClubId): void => {
+    boothPlaying = id;
+    pendingScene = `club:${id}` as SceneId;
+    if (id === 'dance') open({ kind: 'dance' });
+    else if (id === 'band') open({ kind: 'drums' });
+    else open({ kind: 'club', club: id });
+  };
+  /** A booth game ended: count it, pay the prize. */
+  const boothDone = (id: ClubId, win: boolean, coins: number): void => {
+    const b = CLUB_BOOTHS.find((c) => c.id === id)!;
+    if (coins > 0) actions.addCoins(coins);
+    toast(`${b.icon} ${b.name}：${win ? '挑戰成功！' : '挑戰結束'}${coins ? `　+NT$ ${coins}` : ''}`);
+    const done = prog().flags.clubs ?? [];
+    if (!done.includes(id)) setFlags({ clubs: [...done, id] });
+    const step = currentStep();
+    if (on() && step?.cond.t === 'clubs') {
+      const n = (prog().flags.clubs ?? []).length;
+      if (n >= step.cond.need) window.setTimeout(advance, 700);
+      else if (!done.includes(id)) toast(`🎪 社團博覽會：${n}/${step.cond.need} 攤`);
+    }
+  };
   const playFree = (id: string): void => {
+    if (id.startsWith('club:')) { playBooth(id.slice(5) as ClubId); return; }
     if (id === 'dance') { pendingScene = 'dance' as SceneId; open({ kind: 'dance' }); return; }
     if (id === 'promo') { pendingScene = 'promo' as SceneId; open({ kind: 'dialog', id: 'promo', lines: PROMO_LINES }); return; }
     const m = MYSTERY.find((x) => `mystery:${x.id}` === id);
@@ -811,10 +919,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (n) return { x: n.x, z: n.z };
     }
     if (step.cond.t === 'buy' && step.cond.shop === 'hilife' && d.hilife) return d.hilife.counter;
+    if (step.cond.t === 'clubs') return FAIR_CENTRE;
     if (step.room) { const r = d.placeOf(step.room); if (r) return r; }
     return d.placeOf(step.place);
   };
-  const ICON: Record<string, string> = { pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
+  const ICON: Record<string, string> = { clubs: '🎪', pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
   const beaconList = (f: StoryFrame): Beacon[] => {
     const out: Beacon[] = [];
     const add = (key: string, p: { x: number; z: number } | null, icon: string, color: number, main = false): void => {
@@ -946,10 +1055,39 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (r.caught) {
           setFlags({ badRecord: (prog().flags.badRecord ?? 0) + 1 });
           window.setTimeout(() => playScene('office'), 300);
-          return; // the office dialog ends the step
+          return; // after the office dialog: sit the quiz again
         }
-        advance();
-        toast(`📝 小考成績：${r.score} 分${r.cheated ? '（偷看了隔壁…）' : ''}`);
+        if (r.score < EXAM_PASS) {
+          // Below the pass mark: the professor hands out a fresh paper.
+          toast(`📝 小考 ${r.score} 分，沒有及格（${EXAM_PASS} 分）…再考一次！`);
+          d.sound('close');
+          window.setTimeout(() => {
+            if (currentStep()?.cond.t !== 'quiz' || st().scene) return;
+            open({ kind: 'vn', id: 'retakeVn', lines: [
+              { who: `${PROFESSOR}教授`, text: `${r.score} 分……不及格喔。` },
+              { who: `${PROFESSOR}教授`, text: '給你一次機會，這份考卷重寫，及格才能離開。' },
+            ] });
+          }, 400);
+          return;
+        }
+        toast(`📝 小考成績：${r.score} 分　及格！${r.cheated ? '（偷看了隔壁…）' : ''}`);
+        // No dorm chat: 郭教授 presents the 畢業證書 right here.
+        window.setTimeout(() => { pendingScene = 'diploma'; open({ kind: 'diploma' }); }, 600);
+        return;
+      }
+      case 'diploma': {
+        unlock('graduateWeek');
+        if (prog().rollcalls.total >= 2 && prog().rollcalls.ok === prog().rollcalls.total) unlock('perfectAttendance');
+        actions.giveItem('diploma');
+        if (step?.cond.t === 'quiz') advance(true);
+        storyActions.celebrate('🎓 第一週畢業！', '自由探索模式開啟：支線和成就隨時都能繼續');
+        toast('🎓 拿到畢業證書！之後可以自由探索校園，繼續完成支線和成就');
+        return;
+      }
+      case 'club': {
+        boothPlaying = null;
+        const coins = r.win ? 60 : 15;
+        boothDone(r.club, r.win, coins);
         return;
       }
       case 'lunch': {
@@ -976,7 +1114,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         const coins = r.level * 15;
         if (coins) actions.addCoins(coins);
         if (r.level >= 5) unlock('drummer');
-        toast(`🥁 打鼓挑戰：過了 ${r.level} 關${coins ? `　+NT$ ${coins}` : ''}`);
+        if (boothPlaying === 'band') { boothPlaying = null; boothDone('band', r.level >= 3, 0); }
+        else toast(`🥁 打鼓挑戰：過了 ${r.level} 關${coins ? `　+NT$ ${coins}` : ''}`);
         if (step?.cond.t === 'talk' && step.cond.scene === 'drums') advance();
         return;
       }
@@ -987,7 +1126,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (r.perfect >= 5) unlock('dancer');
         startSide('dance');
         if (r.score >= 2000) sideProgress('dance', 'cleared');
-        toast(`🕺 熱舞社：${r.score} 分${coins ? `　+NT$ ${coins}` : ''}`);
+        if (boothPlaying === 'dance') { boothPlaying = null; boothDone('dance', r.score >= 2000, 0); }
+        else toast(`🕺 熱舞社：${r.score} 分${coins ? `　+NT$ ${coins}` : ''}`);
         return;
       }
       case 'stayAwake':
@@ -1015,6 +1155,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           advance();
         }
         if (r.id === 'skipVn' && step?.cond.t === 'scene') advance(true);
+        if (r.id === 'retakeVn' && step?.cond.t === 'quiz') { pendingScene = 'quiz'; open({ kind: 'exam' }); }
         if (r.id === 'caughtVn' && step?.room) {
           sneak = null;
           storyActions.setLive({ sneak: null });
@@ -1088,7 +1229,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }
     if (id === 'wakeD1') actions.giveItem('healthForm');
     if (id === 'study') d.setClock(gameStore.getState().gameMinutes + 30);
-    if (id === 'office') { advance(); toast('📝 小考成績：0 分'); return; }
+    if (id === 'office') {
+      toast('📝 作弊被抓，這次 0 分……教授要你重考');
+      window.setTimeout(() => { if (currentStep()?.cond.t === 'quiz' && !st().scene) { pendingScene = 'quiz'; open({ kind: 'exam' }); } }, 500);
+      return;
+    }
     if (id === 'rollcallOk') {
       cls.phase = 'done';
       storyActions.update((p) => ({ ...p, rollcalls: { ok: p.rollcalls.ok + 1, total: p.rollcalls.total + 1 } }));
@@ -1257,6 +1402,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       return true;
     }
     return false;
+  };
+  storyEvents.raceSlot = (i) => {
+    const item = raceSlots[i];
+    if (!item || !run?.started) return;
+    if (storyEvents.raceItem(item)) raceSlots = raceSlots.filter((_, k) => k !== i);
   };
   storyEvents.rollcallCode = (code) => {
     const step = currentStep();
@@ -1586,8 +1736,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
             b.cool = 12;
             const r = Math.random();
             const item: ItemId = r < 0.3 ? 'energyDrink' : r < 0.52 ? 'energyGel' : r < 0.72 ? 'bananaPeel' : r < 0.9 ? 'mysteryDrink' : 'heavyShoes';
-            if (actions.giveItem(item)) { d.sound('coin'); successFx(`${ITEMS[item].icon} ${ITEMS[item].name}`, { color: FX.goal, calm: true }); toast(`🎁 拿到${ITEMS[item].icon} ${ITEMS[item].name}！選到快捷欄按滑鼠左鍵使用`); }
-            else toast('🎒 背包滿了，裝不下道具');
+            if (raceSlots.length < 2) { raceSlots = [...raceSlots, item]; d.sound('coin'); successFx(`${ITEMS[item].icon} ${ITEMS[item].name}`, { color: FX.goal, calm: true }); toast(`🎁 拿到${ITEMS[item].icon} ${ITEMS[item].name}！按 ${raceSlots.length}（或左鍵用第 1 格）使用`); }
+            else toast('🎒 兩格道具都滿了，先用掉一個');
           }
         }
         // Race day: everyone runs faster (×1.3), a speed pad doubles it.
@@ -1606,6 +1756,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           }
         }
         placeRunners(dt);
+        padTex.offset.y = (padTex.offset.y - dt * 1.6) % 1;
+        // Standings: where you are along the course against every runner.
+        run.ps = Math.max(run.ps - 5, courseS(run, f.x, f.z));
+        const place = placeNow(run);
+        const lap = `檢查點 ${run.next}/${run.points.length}`;
+        if (!raceLive || raceLive.place !== place || raceLive.slots !== raceSlots || raceLive.lap !== lap) {
+          raceLive = { place, field: run.runners.length + 1, slots: raceSlots, lap };
+          storyActions.setLive({ race: raceLive });
+        }
         // The course is fenced off: step past the cones and you are put back on it.
         const near = nearestOnCourse(run.path, f.x, f.z);
         if (near.d > COURSE_HALF) {
@@ -1631,6 +1790,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
             } else {
               const t = run.t;
               const target = runTarget();
+              const place = 1 + run.runners.filter((o) => o.s >= run!.length - 1).length;
+              const prize = place === 1 ? 500 : place === 2 ? 300 : place === 3 ? 150 : 0;
+              if (prize) {
+                actions.addCoins(prize);
+                window.setTimeout(() => storyActions.celebrate(`路跑第 ${place} 名！`, `獎金 NT$ ${prize}`), 1200);
+              } else window.setTimeout(() => toast(`🏃 第 ${place} 名完賽（前三名才有獎金）`), 2800);
               setFlags({ runTime: Math.round(t) });
               unlock('run2020');
               if (t <= target) unlock('runGod');
@@ -1711,6 +1876,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
 
   if (import.meta.env.DEV) (window as unknown as { __story: unknown }).__story = () => ({ cls, run, pendingScene, tut, lectureT, step: currentStep()?.id, frame: lastFrame && { ...lastFrame }, card: cardAt });
+  if (import.meta.env.DEV) (window as unknown as { __storyEvents: unknown }).__storyEvents = storyEvents;
   if (import.meta.env.DEV) (window as unknown as { __spawnCard: unknown }).__spawnCard = () => { if (!cardAt) placeCard(lastX, lastZ); return cardAt; };
   return {
     update,
@@ -1744,6 +1910,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (!room || room === step.room) return null;
       return `🚫 快遲到了，別亂跑！要上課的教室是 ${step.room}（管理一館 2 樓）`;
     },
+    booths: booths.root,
+    clickBooth(id) {
+      const f = lastFrame;
+      if (!f || st().scene || gameStore.getState().modal !== 'none') return;
+      const sp = BOOTH_SPOTS.find((b) => b.id === id)!;
+      if (Math.hypot(sp.centre.x - f.x, sp.centre.z - f.z) > 5 || Math.abs(sp.y - f.y) > 1.5) { toast('走近一點再點攤位'); return; }
+      playBooth(id);
+    },
     guide() {
       const step = currentStep();
       if (!step) { toast('目前沒有主線任務'); return; }
@@ -1771,6 +1945,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     },
     dispose() {
       beacons.dispose();
+      booths.dispose();
       npcs.dispose();
       critters.dispose();
       pickupMesh.removeFromParent();

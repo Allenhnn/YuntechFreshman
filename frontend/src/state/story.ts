@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { ACHIEVEMENTS, DAYS, SIDE_QUESTS, type VnLine } from '../story/storyData';
+import { ACHIEVEMENTS, DAYS, SIDE_QUESTS, type ClubId, type VnLine } from '../story/storyData';
+import type { ItemId } from './items';
 import { notifySaveChanged } from './saveGame';
 
 /**
@@ -41,6 +42,8 @@ export interface StoryProgress {
     lunchPayer?: 'me' | 'kai' | 'fat';
     drumLevel?: number;
     danceBest?: number;
+    /** 社團博覽會 booths whose game you have played. */
+    clubs?: string[];
     /** Bike metres ridden since the last hit. */
     safeMetres?: number;
   };
@@ -87,6 +90,10 @@ export type StoryScene =
   | { kind: 'exam' }
   /** 熱舞社: arrow sequences, then Space on the beat. */
   | { kind: 'dance' }
+  /** 社團博覽會 booth games (吉他、拳擊、德撲、桌球). */
+  | { kind: 'club'; club: Exclude<ClubId, 'dance' | 'band'> }
+  /** After the quiz: 郭教授 presents the 畢業證書. */
+  | { kind: 'diploma' }
   /** Visual-novel scene (full screen, click through); ends like a dialog with its id. */
   | { kind: 'vn'; id: string; lines: VnLine[] };
 
@@ -98,7 +105,9 @@ export interface StoryState {
   /** Open story scene (dialog / mini-game), shown in the story modal. */
   scene: StoryScene | null;
   /** Live objective details: distance (m) and direction to the target, timers. */
-  live: { sneak?: { risk: number } | null; tutorial?: { i: number; done: boolean } | null; lecture?: { line: number; t: number; total: number } | null; countdown?: { label: string; left: number; total: number; where: string } | null; distance: number | null; bearing: number | null; timer: string | null; stamina: number | null; note: string | null; place: string | null; photoSpot?: string | null };
+  live: { sneak?: { risk: number } | null; tutorial?: { i: number; done: boolean } | null; lecture?: { line: number; t: number; total: number } | null; countdown?: { label: string; left: number; total: number; where: string } | null; distance: number | null; bearing: number | null; timer: string | null; stamina: number | null; note: string | null; place: string | null; photoSpot?: string | null;
+    /** 路跑: your place among the runners and the two item slots. */
+    race?: { place: number; field: number; slots: ItemId[]; lap: string } | null };
   /** Achievements waiting for their popup (first = showing). */
   unlockQueue: string[];
   /** Quest targets for the minimap and full map (same as the beacons). */
@@ -125,6 +134,9 @@ export function freshProgress(): StoryProgress {
 function validProgress(p: unknown): StoryProgress | null {
   const d = p as Partial<StoryProgress> | null;
   if (!d || d.v !== 1 || typeof d.day !== 'number' || typeof d.step !== 'number' || typeof d.studentNo !== 'string') return null;
+  // A save from past the end of a day that has since lost steps carries on with the next day.
+  const days = DAYS[Math.floor(d.day) - 1];
+  if (days && d.step >= days.steps.length) { d.day = Math.floor(d.day) + 1; d.step = 0; }
   return {
     ...freshProgress(), ...d,
     day: Math.max(1, Math.min(DAYS.length + 1, Math.floor(d.day))),
