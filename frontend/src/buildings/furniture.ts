@@ -9,7 +9,7 @@ import type { ColliderBox } from './buildingMesh';
  * walls, doors, voids, cores and neighbouring rooms without hand placement. Keep-out circles protect
  * elevator landings, signs and stair ends.
  */
-export type FurnitureKind = 'shelf' | 'table' | 'chair' | 'plinth' | 'stage' | 'riser' | 'screen' | 'bed' | 'whiteboard' | 'bunk' | 'toilet' | 'sink' | 'mirror' | 'partition' | 'hydrant' | 'bins' | 'sign' | 'bracket' | 'vending' | 'loft' | 'podium' | 'student' | 'teacher' | 'head' | 'counter' | 'mic' | 'woodbox' | 'stonebox';
+export type FurnitureKind = 'shelf' | 'table' | 'chair' | 'plinth' | 'stage' | 'riser' | 'screen' | 'bed' | 'whiteboard' | 'bunk' | 'toilet' | 'sink' | 'mirror' | 'partition' | 'hydrant' | 'bins' | 'sign' | 'bracket' | 'vending' | 'loft' | 'podium' | 'student' | 'teacher' | 'head' | 'counter' | 'mic' | 'woodbox' | 'stonebox' | 'bench' | 'tree' | 'soil' | 'atm' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass';
 
 export interface FurnitureItem {
   kind: FurnitureKind;
@@ -18,6 +18,8 @@ export interface FurnitureItem {
   y: number;
   z: number;
   ry: number;
+  /** Tilt about the item's own x axis after the yaw (sloped handrails, ramps); + lowers the +z end. */
+  rx?: number;
   sx: number;
   sy: number;
   sz: number;

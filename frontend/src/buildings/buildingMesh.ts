@@ -335,7 +335,7 @@ function buildModelledFloor(
       const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside))
         && y0 <= base + 0.01 && y1 >= base + WINDOW[1] + 0.1 && b - a > 0.5;
       // Floor-to-ceiling glazing in black frames: posts every ~1 m and a transom at door height.
-      if (exterior && !kind && glassWall(p, a, b) && y0 <= base + 0.01) {
+      if (!kind && glassWall(p, a, b) && y0 <= base + 0.01) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
         for (const side of [-1, 1] as const) wallFace(part.glass, p, a + 0.05, b - 0.05, y0, y1, side, false, floorH, base);
         for (const [m0, m1] of [[a, a + 0.05], [b - 0.05, b]] as const) {
           for (const side of [-1, 1] as const) wallFace(part.curtain, p, m0, m1, y0, y1, side, false, floorH, base);
@@ -594,6 +594,11 @@ export function buildBuildingMeshes(src: BuildingSource): BuildingMeshes {
     // Stalls and the queue in front of them.
     for (const st of lvl.plan.stalls ?? []) keepOut.push({ x: st.at[0] + st.facing[0] * 1.5, y: st.at[1] + st.facing[1] * 1.5, r: st.width / 2 + 2 });
     for (const o of lvl.plan.openings) keepOut.push({ x: (o.a[0] + o.b[0]) / 2, y: (o.a[1] + o.b[1]) / 2, r: 1.3 });
+    // Hand-placed fittings people walk up to (an ATM, a closed stair's sign, benches, a planted bed) keep generated tables away.
+    for (const it of lvl.plan.extras?.items ?? []) {
+      if (it.kind === 'atm' || it.kind === 'bench' || it.kind === 'soil' || it.kind === 'picnic') keepOut.push({ x: it.x, y: it.z, r: Math.max(it.sx, it.sz) / 2 + 1.4 });
+      else if (it.kind === 'sign') keepOut.push({ x: it.x, y: it.z, r: 2.4 }); // e.g. the closed stair's 禁止上樓
+    }
     for (const st of src.stairs ?? []) {
       if (st.low !== lvl.base && st.high !== lvl.base) continue;
       const [x0, y0, x1, y1] = st.rect;

@@ -129,7 +129,8 @@ function onlyTraced(t: TracedIndex, ids: readonly string[]): TracedIndex {
 }
 
 /** Day 1 lunch: the roommates' table in 學生餐廳 (dining hall), and the 街宣 stand by 人科一館 / 龍潭路 (world). */
-const CAFETERIA_TABLE = { x: 153.97, z: 212.18 };
+/** Day 1 lunch: a table in 學生餐廳 (the east wing since 2026-12-03, plan (77.5, 78.5)). */
+const CAFETERIA_TABLE = { x: 161.39, z: 222.56 }; // 學生餐廳 hall, plan (53.3, 76.1)
 const PROMO_STAND = { x: -18.5, z: -76 };
 /** 聯誼: the covered plaza under the 36 週年校慶 banner between 學生活動中心 and 雲泰表演廳 (activityAtrium.ts). */
 const MIXER_PLAZA = { x: 108.9, z: 158.4 };
