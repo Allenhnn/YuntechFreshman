@@ -70,7 +70,7 @@ for(const [index,[id,base]] of levels.entries()) {
     room('109',[60,-3,65,6]);
     room('110',[67,-4,74,1]);room('108',[66,2,82,8]);
     row(['111','112','113','114','115'],66,87,10,14);
-    room('106',[65,17,86,25]);room('101',[42,18,54,25]);
+    room('106',[65,17,86,25]);room('101',[42,19,55,25],{name:'101 辦公室'});
     column(['102','103'],westEdge,41,18,24);row(['104','105'],43,54,25,28);
     row(['117','116'],55,60,19,27);
   } else if(id==='2F'){
@@ -276,6 +276,33 @@ for(const [index,[id,base]] of levels.entries()) {
       open('v',wingEdge,z,1.8,'exit',label);
       f.openings.push({kind:'exit',a:[westEdge,z-.90],b:[westEdge,z+.90],
         automatic:true,frame:'dark',leafHeight:2.08,label:z===17.4?'A12出口':'中庭入口'});
+    }
+    // Turn the glazed gallery bay into a single-entry office. The two
+    // adjoining rooms have their own entrances from the rear passage.
+    const officeDoor=f.openings.find(o=>o.label==='101 辦公室')!;
+    Object.assign(officeDoor,{kind:'exit',a:[47.4,19],b:[48.6,19],frame:'dark',automatic:true,leafHeight:2.08});
+    for(const [name,x,z] of [['104 室',45.75,28],['105 室',51.25,28],['117 室',56.25,27]] as const){
+      const door=f.openings.find(o=>o.label===name)!;
+      door.a=[x-.6,z];door.b=[x+.6,z];
+    }
+    // Close the outer edge of the opposite gallery. Keep the crossing at x=62 open.
+    concreteBox((westEdge+62)/2,6.98,0,62-westEdge,height,.14);
+    // Across from the stair the outer wall follows the cross-gallery to room 106.
+    concreteBox(65,12,0,.14,height,10);
+    // The noticeboard passage runs between rooms 116 and 106. Continue each
+    // side wall from the back of its room to the end wall of the building.
+    concreteBox(60,28,0,.14,height,2);
+    concreteBox(65,27,0,.14,height,4);
+    for(const x of [44.4,51.6]){
+      for(const z of [21,23.5]){
+        extras.items.push({kind:'table',x,y:0,z,ry:0,sx:1.75,sy:.75,sz:.84,tint:.32});
+        extras.items.push({kind:'chair',x,y:0,z:z+.65,ry:0,sx:1,sy:1,sz:1,tint:.24});
+        extras.colliders.push({c:[x,.375,z],h:[.875,.375,.42]});
+      }
+    }
+    for(const x of [46.5,48.1,49.7]){
+      extras.items.push({kind:'shelf',x,y:0,z:24.67,ry:0,sx:1.5,sy:1.72,sz:.46,tint:.28});
+      extras.colliders.push({c:[x,.86,24.67],h:[.75,.86,.23]});
     }
     // The locker bank covers room 102's gallery wall; use its east jamb in the side passage.
     const lockerRoomDoor=f.openings.find(o=>o.label==='102 室')!;
