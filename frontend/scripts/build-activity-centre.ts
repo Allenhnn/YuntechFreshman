@@ -6,6 +6,7 @@ import { boundarySegments, rasterize } from '../src/buildings/floorGrid';
 import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildings/buildingTypes';
 
 import { cooperativeEntrance as coop } from '../src/buildings/cooperativeEntrance';
+import { ga107 } from '../src/buildings/ga107Layout';
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
@@ -65,7 +66,7 @@ for(const [index,[id,base]] of levels.entries()) {
     room('133',[-56,19,-36,28]);row(['135','134'],-55,-40,26,29);
     room('131',[-23,19,-2,28]);room('132',[-21,-6,-7,5]);room('140',[-6,-4,-2,5]);
     row(['137','138'],-33,-25,-4,1);
-    room('107',[38,-3,59,6]);
+    space('GA107 教室','room',[[38,-3,59,7],[ga107.left,6,ga107.right,7]],{code:'107'});
     space('中庭拉簾教室','room',[[westEdge,2,42,6.8]]);
     room('109',[60,-3,65,6]);
     room('110',[67,-4,74,1]);room('108',[66,2,82,8]);
@@ -245,7 +246,7 @@ for(const [index,[id,base]] of levels.entries()) {
   // room (e.g. 134/135) may instead connect through its adjoining parent.
   const grid=rasterize(f.spaces), edges=boundarySegments(grid);
   const connected=new Set(f.spaces.flatMap((s,i)=>s.kind==='corridor'||s.kind==='lobby'?[i]:[]));
-  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'?[i]:[]));
+  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.code!=='107'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'?[i]:[]));
   const open=(axis:string,at:number,mid:number,width:number,kind:'door'|'open'|'exit',label:string)=>{
     const pt=(t:number):Vec2=>axis==='v'?[at,t]:[t,at];
     f.openings.push({kind,a:pt(mid-width/2),b:pt(mid+width/2),label});
@@ -286,7 +287,10 @@ for(const [index,[id,base]] of levels.entries()) {
       door.a=[x-.6,z];door.b=[x+.6,z];
     }
     // Close the outer edge of the opposite gallery. Keep the crossing at x=62 open.
-    concreteBox((westEdge+62)/2,6.98,0,62-westEdge,height,.14);
+    for(const [a,b] of [...ga107.doors,...ga107.windows]){
+      open('h',ga107.wallZ,(a+b)/2,b-a,'open','');
+      extras.colliders.push({c:[(a+b)/2,height/2,ga107.wallZ],h:[(b-a)/2,height/2,.055]});
+    }
     // Across from the stair the outer wall follows the cross-gallery to room 106.
     concreteBox(65,12,0,.14,height,10);
     // The noticeboard passage runs between rooms 116 and 106. Continue each

@@ -1,3 +1,4 @@
+import { addGA107Frontage } from './ga107Frontage';
 import { addA12Gallery } from './activityA12Gallery';
 import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
 import { cooperativeEntrance as coop } from './cooperativeEntrance';
@@ -463,6 +464,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     block(muralX+.09,sill+.94,z,.052,.05,.10,0x47463e);
   }
   addA12Gallery(root,block);
+  addGA107Frontage(root,block,texture);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
