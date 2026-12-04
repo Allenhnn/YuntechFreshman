@@ -11,6 +11,9 @@ export interface CameraFocus {
   /** Increments on every landing; a change triggers the dip. */
   landingSeq: number;
   landingSpeed: number;
+  /** How far the character's body sits above `y` (lying on a bed `y` is dropped 0.6 m into the mattress);
+   *  the ceiling probe starts from the body so it never begins inside the bed. */
+  bodyLift?: number;
 }
 
 export interface ThirdPersonCamera {
@@ -47,6 +50,12 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
   let fp = false;
   const pivot = new Vector3();
   const probe = new RAPIER.Ball(CAMERA.probeRadius);
+  /** Lying in a loft bed there is only ~0.65 m between mattress and ceiling slab: a smaller probe (still past the
+   *  near plane's corners) fits, so the arm can reach out over the room instead of staying pinned at minDistance. */
+  const LYING_PROBE = 0.15;
+  const lyingProbe = new RAPIER.Ball(LYING_PROBE);
+  /** Lying: keep the arm about level so it stays under the slab and looks across at the bed. */
+  const LYING_PITCH_MAX = 0.06;
   const dir = { x: 0, y: 0, z: 0 };
   let lastIgnore: RAPIER.Collider | undefined;
   let lastFilter: ((collider: RAPIER.Collider) => boolean) | undefined;
@@ -54,10 +63,15 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
   /** Pivot height above the feet, kept under a low ceiling (lying in a loft bed under the dorm ceiling):
    *  above it the spring arm starts outside the room and the view breaks up. */
   const pivotHeightAt = (focus: CameraFocus): number => {
-    const from = 0.2, want = CAMERA.pivotHeight, margin = CAMERA.probeRadius + 0.02;
+    const lift = focus.bodyLift ?? 0;
+    const from = 0.2 + lift, want = CAMERA.pivotHeight, margin = CAMERA.probeRadius + 0.02;
+    if (from >= want) return want;
     upRay.origin = { x: focus.x, y: focus.y + from, z: focus.z };
     const hit = physics.castRay(upRay, want - from + margin, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, lastIgnore, undefined, lastFilter);
-    return hit ? Math.max(from, Math.min(want, from + hit.timeOfImpact - margin)) : want;
+    if (!hit) return want;
+    // Lying (the body is `lift` above y): halfway between the body and the slab, where the small probe fits.
+    if (lift > 0) return Math.min(want, (lift + from + hit.timeOfImpact) / 2);
+    return Math.max(from, Math.min(want, from + hit.timeOfImpact - margin));
   };
 
   const place = (): void => {
@@ -128,13 +142,15 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
       pivot.y += dip;
 
       if (fp) { place(); pivot.y = pivotY; return; }
+      const lying = (focus.bodyLift ?? 0) > 0;
+      if (lying && pitch > LYING_PITCH_MAX) pitch = LYING_PITCH_MAX;
       // Spring arm collision.
       const cp = Math.cos(pitch);
       dir.x = Math.sin(yaw) * cp;
       dir.y = Math.sin(pitch);
       dir.z = Math.cos(yaw) * cp;
       const hit = physics.castShape(
-        pivot, IDENTITY_ROT, dir, probe, 0, CAMERA.distance, false,
+        pivot, IDENTITY_ROT, dir, lying ? lyingProbe : probe, 0, CAMERA.distance, false,
         RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, ignore, undefined, filter,
       );
       const allowed = hit ? Math.max(CAMERA.minDistance, hit.time_of_impact) : CAMERA.distance;

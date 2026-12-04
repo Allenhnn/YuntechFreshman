@@ -671,6 +671,7 @@ async function boot(): Promise<void> {
       // Lying on a bed: pivot (focus + 1.1) just above the body, not 1.1 m up — on a C3 loft bed (2.06 m) that put it
       // above the 3 m ceiling and the spring arm cast started outside the room (使用者 2026-12-03：上床會穿模).
       focus.y -= lyingDrop;
+      focus.bodyLift = lyingDrop; // the camera's ceiling probe starts from the body, not inside the mattress
     }
     focus.sprinting = CharacterMotor.sprinting[eid] === 1 && Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!) > 0.5;
     focus.landingSeq = CharacterMotor.landingSeq[eid]!;
@@ -730,6 +731,9 @@ async function boot(): Promise<void> {
     teleport(seat.x, seat.y, seat.z, seat.facing);
     renderSyncSystem(world, 1);
     if (st.kind === 'chair') rig.snap(readFocus(), st.yaw + Math.PI); // look where the seat faces (the board)
+    // Lying down: swing the camera out to the open side of the bed (where you climbed up), so it looks across
+    // at the character under the low loft ceiling instead of pinning behind its head (使用者 2026-12-05：上床人物＆視角跑掉).
+    else if (st.kind === 'bed' && Math.hypot(up.x - st.x, up.z - st.z) > 0.1) rig.snap(readFocus(), Math.atan2(up.x - st.x, up.z - st.z));
     storyEvents.sit(st.kind, st.building);
   };
   const standUp = (): void => {
