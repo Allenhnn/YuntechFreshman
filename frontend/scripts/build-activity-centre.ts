@@ -292,7 +292,16 @@ for(const [index,[id,base]] of levels.entries()) {
       extras.colliders.push({c:[(a+b)/2,height/2,ga107.wallZ],h:[(b-a)/2,height/2,.055]});
     }
     // Across from the stair the outer wall follows the cross-gallery to room 106.
-    concreteBox(65,12,0,.14,height,10);
+    // Across the stair landing, the exhibit closes the end and the glazed
+    // counselling reception remains visible through a fixed, blocked doorway.
+    concreteBox(63.5,6.94,0,3.05,height,.12);
+    for(const [a,b] of [[7,8.18],[9.82,17]])concreteBox(65,(a+b)/2,0,.14,height,b-a);
+    extras.colliders.push({c:[65,1.17,9],h:[.065,1.17,.82]});
+    concreteBox(66.65,8.04,0,3.3,height,.1);
+    concreteBox(66.65,9.96,0,3.3,height,.1);
+    concreteBox(68.3,9,0,.12,height,2);
+    extras.colliders.push({c:[63.5,.24,7.18],h:[1.47,.24,.18]});
+    extras.colliders.push({c:[64.65,.38,7.69],h:[.21,.38,.21]});
     // The noticeboard passage runs between rooms 116 and 106. Continue each
     // side wall from the back of its room to the end wall of the building.
     concreteBox(60,28,0,.14,height,2);

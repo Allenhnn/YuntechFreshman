@@ -1,3 +1,4 @@
+import { addCounselingCorner } from './counselingCorner';
 import { addGA107Frontage } from './ga107Frontage';
 import { addA12Gallery } from './activityA12Gallery';
 import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
@@ -463,6 +464,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     bottle.position.set(muralX+.09,sill+.77,z);root.add(bottle);
     block(muralX+.09,sill+.94,z,.052,.05,.10,0x47463e);
   }
+  addCounselingCorner(root,block,texture);
   addA12Gallery(root,block);
   addGA107Frontage(root,block,texture);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
