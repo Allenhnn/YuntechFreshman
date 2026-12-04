@@ -656,8 +656,6 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // 2026-12-04) widens into a wing over the plaza whose front lines up with the kiosk: an open straight
   // flight between the kiosk and the column bays climbs north onto the deck, which is walkable all along.
   const CX0 = -12 + SX, CX1 = -6.4 + SX, CY0 = WALK_END, CY1 = 21, H = 4.4, TOP = H + 0.25;
-  // Branch deck (空拍照): from the colonnade south along the plaza side of the moat to 二館's south wing.
-  const BY0 = 4.8, BY1 = 8.8, BEND = 40.3;
   const WX1 = -0.5 + SX, WY0 = 9.5, WY1 = 15.5; // wing: plan x CX1..WX1, y WY0..WY1
   const SY0 = 13.1, SY1 = 15.2, N = 26, RISE = TOP / N, TREAD = 0.28, FOOT = WX1 - 0.1; // stair, foot at FOOT
   const STOP = FOOT - N * TREAD; // head of the flight, on the colonnade deck
@@ -669,10 +667,6 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   const deck = (x0: number, x1: number, y0: number, y1: number): void => box(concrete, x0, x1, H, TOP, y0, y1, true);
   deck(CX0, CX1, CY0, SY0); deck(CX0, CX1, SY1, CY1); deck(CX0, STOP, SY0, SY1);
   deck(CX1, WX1, WY0, SY0); deck(CX1, WX1, SY1, WY1); deck(HOLE, WX1, SY0, SY1);
-  deck(CX1, BEND, BY0, BY1);
-  for (let x = CX1 + 4.2; x < BEND - 1; x += (BEND - CX1 - 4.8) / 8) {
-    for (const y of [BY0 + 0.3, BY1 - 0.3]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
-  }
   /** Steel railing from (xa, ya) to (xb, yb), its foot at ha → hb; a collider to hip height. */
   const steelRail = (xa: number, ya: number, ha: number, xb: number, yb: number, hb: number, posts = 1.6): void => {
     const len = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(len / posts));
@@ -693,11 +687,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   parapet(CX0, CX0 + 0.3, CY0, CY1); // north
   parapet(CX0 + 0.3, CX1, CY0, CY0 + 0.3); // east end
   parapet(CX0 + 0.3, CX1, CY1 - 0.3, CY1); // west end
-  parapet(CX1 - 0.3, CX1, CY0 + 0.3, BY0); // south, either side of the branch and the wing
-  parapet(CX1 - 0.3, CX1, BY1, WY0);
-  parapet(CX1, BEND - 0.3, BY0, BY0 + 0.3); // branch: both sides and the south end
-  parapet(CX1, BEND - 0.3, BY1 - 0.3, BY1);
-  parapet(BEND - 0.3, BEND, BY0, BY1);
+  parapet(CX1 - 0.3, CX1, CY0 + 0.3, WY0); // south, either side of the wing
   parapet(CX1 - 0.3, CX1, WY1, CY1 - 0.3);
   parapet(WX1 - 0.3, WX1, WY0, WY1); // wing front, over the kiosk front line
   parapet(CX1, WX1 - 0.3, WY0, WY0 + 0.3); // wing east
