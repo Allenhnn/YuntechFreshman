@@ -12,7 +12,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from widen import widen
 
-ROOT = '/Users/allenhnn/Codes/YuntechFreshMan/'
+ROOT = '/Users/allenhnn/Codes/YuntechFreshMan/frontend/'
 FH = 3.6
 CEIL = 3.3
 
@@ -297,6 +297,135 @@ floors = {
 for fl in floors.values():
     print('widened', widen(fl['spaces'], fl['openings']), 'corridor rects')
 
+# ---------------------------------------------------------------- hand edits made on main straight in ma.json
+# (2026-12-04/05: east end tool room + accessible toilet + toilet on every floor and stair C turned to face
+# MA229, stair A beside a new elevator, 2F rest area, MA214 as a conference room, 1F east wall opened to the
+# lawn). Written back here so a rebuild keeps them; applied after widen(), replacing by space id.
+HAND = {
+    '1F': {
+        'blankWalls': [{"a": [72, 0], "b": [80, 0]}, {"a": [80, 0], "b": [80, 11.5]}],  # 東側門廳: solid outer walls, no windows
+        'spaces': [
+            {"id": "MA126", "name": "組織與人力資源學成專業教室", "kind": "room", "ceiling": 3.3, "rects": [[54, 0, 63.8, 11]], "code": "MA126", "furnish": "classroom", "legendArea": 126},
+            {"id": "stair-C", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[67.5, 7.7, 72, 11]], "noCeiling": True},
+            {"id": "east-hall", "name": "東側門廳", "kind": "lobby", "ceiling": 3.3, "rects": [[72, 0, 80, 11.5]]},
+            {"id": "arcade", "name": "迴廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[7, 11, 67.5, 14], [67.5, 11, 72, 14], [72, 11, 80, 14], [15, 11.5, 19.5, 14.5]]},
+            {"id": "stair-A", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[15, 16.5, 19.5, 20]], "noCeiling": True},
+            {"id": "elev-A", "kind": "elevator", "name": "電梯", "ceiling": 3.3, "rects": [[15, 14.5, 19.5, 16.5]], "noCeiling": True},
+            {"id": "tool-1F", "kind": "room", "name": "工具室", "ceiling": 3.0, "rects": [[63.8, 0, 72, 3.5]], "solidWalls": True},
+            {"id": "wcA-1F", "kind": "toilet", "name": "無障礙廁所", "ceiling": 3.0, "rects": [[67.5, 3.5, 72, 5.6]], "furnish": "restroom"},
+            {"id": "wc-1F", "kind": "toilet", "name": "廁所", "ceiling": 3.0, "rects": [[67.5, 5.6, 72, 7.7]], "furnish": "restroom"},
+            {"id": "strip-1F", "kind": "corridor", "name": "走廊", "ceiling": 3.3, "group": "circ", "rects": [[63.8, 3.5, 67.5, 11.5]]},
+        ],
+        'dropSpaces': ["MA128", "MA127", "wc-lobby"],
+        'addOpenings': [
+            {"kind": "open", "a": [80, 11.5], "b": [80, 14]},
+            {"kind": "elevator", "a": [19.5, 14.75], "b": [19.5, 16.25], "label": "電梯"},
+            {"kind": "rail", "a": [19.5, 16.55], "b": [19.5, 18.9], "label": "樓梯"},
+            {"kind": "door", "a": [64.7, 3.5], "b": [65.7, 3.5]},
+            {"kind": "door", "a": [67.5, 4.0], "b": [67.5, 5.1]},
+            {"kind": "door", "a": [67.5, 6.15], "b": [67.5, 7.05]},
+            {"kind": "open", "a": [67.5, 7.75], "b": [67.5, 11]},
+            {"kind": "open", "a": [72.12, 14], "b": [80, 14]},
+        ],
+        'dropOpenings': [
+            {"kind": "door", "a": [65.5, 4], "b": [66.5, 4]},
+            {"kind": "door", "a": [69.25, 3.5], "b": [70.25, 3.5]},
+            {"kind": "exit", "a": [80, 4.8], "b": [80, 7.2], "label": "東側入口"},
+            {"kind": "exit", "a": [80, 11.8], "b": [80, 13.7], "label": "東側入口"},
+            {"kind": "open", "a": [15.3, 14.5], "b": [19.2, 14.5]},
+            {"kind": "open", "a": [67.8, 6.5], "b": [71.7, 6.5]},
+        ],
+        'elevator': {"landing": [20.6, 15.5], "facing": [1, 0]},
+    },
+    '2F': {
+        'spaces': [
+            {"id": "MA229", "name": "企業管理系教室", "kind": "room", "ceiling": 3.3, "rects": [[54, 0, 63.8, 11]], "code": "MA229", "furnish": "classroom"},
+            {"id": "stair-C", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[67.5, 7.7, 72, 11]], "noCeiling": True},
+            {"id": "corridor", "name": "走廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[7, 11, 67.5, 14], [67.5, 11, 72, 14], [72, 11.5, 76.5, 14], [15, 11.5, 19.5, 14.5]]},
+            {"id": "stair-A", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[15, 16.5, 19.5, 20]], "noCeiling": True},
+            {"id": "MA214", "name": "多功能教室", "kind": "room", "ceiling": 3.3, "rects": [[41, 14, 54.5, 24.5]], "code": "MA214", "furnish": "conference"},
+            {"id": "elev-A", "kind": "elevator", "name": "電梯", "ceiling": 3.3, "rects": [[15, 14.5, 19.5, 16.5]], "noCeiling": True},
+            {"id": "rest", "kind": "lobby", "name": "休息區", "ceiling": 3.3, "group": "circ", "rects": [[51, 3.5, 54, 11.5]], "furnish": "lounge"},
+            {"id": "tool-2F", "kind": "room", "name": "工具室", "ceiling": 3.0, "rects": [[63.8, 0, 72, 3.5]], "solidWalls": True},
+            {"id": "wcA-2F", "kind": "toilet", "name": "無障礙廁所", "ceiling": 3.0, "rects": [[67.5, 3.5, 72, 5.6]], "furnish": "restroom"},
+            {"id": "wc-2F", "kind": "toilet", "name": "廁所", "ceiling": 3.0, "rects": [[67.5, 5.6, 72, 7.7]], "furnish": "restroom"},
+            {"id": "strip-2F", "kind": "corridor", "name": "走廊", "ceiling": 3.3, "group": "circ", "rects": [[63.8, 3.5, 67.5, 11.5]]},
+        ],
+        'dropSpaces': ["MA231"],
+        'addOpenings': [
+            {"kind": "elevator", "a": [19.5, 14.75], "b": [19.5, 16.25], "label": "電梯"},
+            {"kind": "rail", "a": [19.5, 16.55], "b": [19.5, 19.4], "label": "樓梯"},
+            {"kind": "door", "a": [64.7, 3.5], "b": [65.7, 3.5]},
+            {"kind": "door", "a": [67.5, 4.0], "b": [67.5, 5.1]},
+            {"kind": "door", "a": [67.5, 6.15], "b": [67.5, 7.05]},
+            {"kind": "open", "a": [67.5, 7.75], "b": [67.5, 11]},
+        ],
+        'dropOpenings': [
+            {"kind": "door", "a": [69.25, 3.5], "b": [70.25, 3.5]},
+            {"kind": "door", "a": [72, 5.3], "b": [72, 6.2]},
+            {"kind": "door", "a": [41, 19.5], "b": [41, 20.5]},
+            {"kind": "open", "a": [15.3, 14.5], "b": [19.2, 14.5]},
+            {"kind": "open", "a": [67.8, 6.5], "b": [71.7, 6.5]},
+        ],
+        'elevator': {"landing": [20.6, 15.5], "facing": [1, 0]},
+    },
+    '3F': {
+        'spaces': [
+            {"id": "MA326", "name": "研究室", "kind": "room", "ceiling": 3.3, "rects": [[60.5, 6.5, 63.8, 12]], "code": "MA326", "furnish": "carrel"},
+            {"id": "stair-A", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[15, 16.5, 19.5, 20]]},
+            {"id": "elev-A", "kind": "elevator", "name": "電梯", "ceiling": 3.3, "rects": [[15, 14.5, 19.5, 16.5]], "noCeiling": True},
+            {"id": "tool-3F", "kind": "room", "name": "工具室", "ceiling": 3.0, "rects": [[64.5, 0, 67.5, 3.5]], "solidWalls": True},
+            {"id": "wcA-3F", "kind": "toilet", "name": "無障礙廁所", "ceiling": 3.0, "rects": [[67.5, 0, 69.75, 3.5]], "furnish": "restroom"},
+            {"id": "wc-3F", "kind": "toilet", "name": "廁所", "ceiling": 3.0, "rects": [[69.75, 0, 72, 3.5]], "furnish": "restroom"},
+            {"id": "strip-3F", "kind": "corridor", "name": "走廊", "ceiling": 3.3, "group": "circ", "rects": [[63.8, 6.5, 67.5, 12]]},
+        ],
+        'dropSpaces': ["MA340", "MA341", "MA327a"],
+        'addOpenings': [
+            {"kind": "elevator", "a": [19.5, 14.75], "b": [19.5, 16.25], "label": "電梯"},
+            {"kind": "rail", "a": [19.5, 16.55], "b": [19.5, 18.9], "label": "樓梯"},
+            {"kind": "door", "a": [65.55, 3.5], "b": [66.45, 3.5]},
+            {"kind": "door", "a": [68.1, 3.5], "b": [69.2, 3.5]},
+            {"kind": "door", "a": [70.4, 3.5], "b": [71.3, 3.5]},
+            {"kind": "open", "a": [67.5, 7.75], "b": [67.5, 11.95]},
+        ],
+        'dropOpenings': [
+            {"kind": "door", "a": [65.8, 3.5], "b": [66.7, 3.5]},
+            {"kind": "door", "a": [69.55, 3.5], "b": [70.45, 3.5]},
+            {"kind": "door", "a": [65.55, 6.5], "b": [66.45, 6.5]},
+            {"kind": "open", "a": [15.3, 14.5], "b": [19.2, 14.5]},
+            {"kind": "open", "a": [67.8, 6.5], "b": [71.7, 6.5]},
+        ],
+        'elevator': {"landing": [20.6, 15.5], "facing": [1, 0]},
+    },
+}
+HAND_STAIRS = [
+    {"id": "ma-A0a", "name": "樓梯", "rect": [16.3, 16.6, 19.5, 18.2], "axis": "x", "up": "-", "low": 0, "high": 1.8},
+    {"id": "ma-A0b", "name": "樓梯", "rect": [16.3, 18.3, 19.5, 19.9], "axis": "x", "up": "+", "low": 1.8, "high": 3.6},
+    {"id": "ma-A3a", "name": "樓梯", "rect": [16.3, 16.6, 19.5, 18.2], "axis": "x", "up": "-", "low": 3.6, "high": 5.4},
+    {"id": "ma-A3b", "name": "樓梯", "rect": [16.3, 18.3, 19.5, 19.9], "axis": "x", "up": "+", "low": 5.4, "high": 7.2},
+    {"id": "ma-C0a", "name": "樓梯", "rect": [67.5, 7.8, 70.6, 9.15], "axis": "x", "up": "+", "low": 0, "high": 1.8},
+    {"id": "ma-C0b", "name": "樓梯", "rect": [67.5, 9.25, 70.6, 10.55], "axis": "x", "up": "-", "low": 1.8, "high": 3.6},
+    {"id": "ma-C3a", "name": "樓梯", "rect": [67.5, 7.8, 70.6, 9.15], "axis": "x", "up": "+", "low": 3.6, "high": 5.4},
+    {"id": "ma-C3b", "name": "樓梯", "rect": [67.5, 9.25, 70.6, 10.55], "axis": "x", "up": "-", "low": 5.4, "high": 7.2},
+]
+HAND_LANDINGS = [
+    {"rect": [15, 16.6, 16.3, 19.9], "elevation": 1.8},
+    {"rect": [15, 16.6, 16.3, 19.9], "elevation": 5.4},
+    {"rect": [70.6, 7.8, 72, 10.55], "elevation": 1.8},
+    {"rect": [70.6, 7.8, 72, 10.55], "elevation": 5.4},
+]
+
+for fl, h in HAND.items():
+    f = floors[fl]
+    by_id = {s['id']: s for s in h['spaces']}
+    kept = [by_id.pop(s['id'], s) for s in f['spaces'] if s['id'] not in h['dropSpaces']]
+    f['spaces'] = kept + list(by_id.values())
+    f['openings'] = [o for o in f['openings'] if o not in h['dropOpenings']] + h['addOpenings']
+    if 'elevator' in h: f['elevator'] = h['elevator']
+    if 'blankWalls' in h: f['blankWalls'] = h['blankWalls']
+stairs = [s for s in stairs if s['id'][3] not in 'AC'] + HAND_STAIRS
+landings = [l for l in landings if not any(l['rect'][0] == x0 for x0 in (CORES['A'][0], CORES['C'][0]))] + HAND_LANDINGS
+
 # ---------------------------------------------------------------- placement
 campus = json.load(open(ROOT + 'public/data/campus.json'))
 ring = next(b for b in campus['buildings'] if b['id'] == 167826282)['outer']
@@ -321,7 +450,7 @@ source = {
     'transform': {'angleDeg': round(math.degrees(math.atan2(dz, dx)), 2), 'planCentroid': [0, 0], 'worldCentroid': world0},
     'floorHeight': FH,
     'style': {'interior': 'mosaic', 'clerestory': True, 'windows': True},
-    'levels': [{'id': l, 'elevation': i * FH, 'built': True} for i, l in enumerate(LEVELS)],
+    'levels': [{'id': l, 'elevation': i * FH, 'built': True, 'elevator': True} for i, l in enumerate(LEVELS)],  # stair-A elevator
     'shell': shell,
     'floors': floors,
     'directory': [{'level': '1F', 'items': ['智慧商務中心', '視聽教室', '階梯教室']}, {'level': '2F', 'items': ['資訊管理系', '公館辦公室', '往管理二館空橋']}, {'level': '3F', 'items': ['財務金融系', '企業管理系', '三樓大廳']}],
