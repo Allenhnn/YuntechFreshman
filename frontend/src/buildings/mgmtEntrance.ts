@@ -20,6 +20,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { HandBuiltBuilding } from './buildingWorld';
+import type { BuildingSource } from './buildingTypes';
+import type { Ring } from '../campus/campusTypes';
+import { createPlanTransform } from './planTransform';
 
 /**
  * 管理學院 entrance (site photo, 管理學院1館): the east court of 管理一館's H, open to the road on the
@@ -46,6 +49,19 @@ const BANNERS: readonly [string, string][] = [
   ['工商管理學士學位學程', '#c43a6a'], ['高階管理碩士學位學程', '#c43a6a'],
   ['資訊管理系', '#7a3aa0'], ['財務金融系', '#2f5fb3'],
 ];
+
+/**
+ * The west court and on beyond it (使用者 2026-12-04 sketch): broad steps along both wings by the passage, a long
+ * flower bed down the middle flanked by two rows of coconut palms, and a small tree in a round planter at its far end.
+ */
+const WC = { axis: 35.2, bed: [51, 77] as const, bedHalf: 2, palms: [55, 62, 69, 76], palmY: [30, 40.4], tree: { x: 83.5, r: 3 } };
+const STEPS = { x: [41.6, 56] as const, s: [25, 28] as const, n: [42.5, 45.5] as const, rise: 0.15, count: 3 };
+
+/** No campus trees in the entrance courts (world ring, for the tree scatter). */
+export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
+  const xf = createPlanTransform(src);
+  return [[0, 19], [WC.tree.x + WC.tree.r + 1.5, 19], [WC.tree.x + WC.tree.r + 1.5, 47], [0, 47]].flatMap(([x, y]) => xf.toWorld(x!, y!));
+}
 
 function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
   const c = document.createElement('canvas');
@@ -286,8 +302,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
       g.add(p);
     }
   }
-  // The screen wall across the middle of the passage.
-  const SY = SCULPT.y, SW = 2.3, SXc = (PX0 + PX1) / 2; // centre, half-width
+  // The screen wall fills the middle bay of the passage's west face, flush with its piers (使用者 2026-12-04).
+  const SY = (33.91 + 37.59) / 2, SW = (37.59 - 33.91) / 2, SXc = PX1; // centre, half-width
   box(curb, SXc - 0.5, SXc + 0.5, 0, 0.85, SY - SW, SY + SW);
   box(hedge, SXc - 0.38, SXc + 0.38, 0.85, 1.15, SY - SW + 0.5, SY + SW - 0.5);
   const latticeTex = canvasTex(tracker, 128, 128, (c) => {
@@ -331,6 +347,87 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   plate.position.set(BP.x + 0.2, 1.05, BP.y);
   g.add(bowl, bush, plate);
   solidCyl(BP.x, 0.5, BP.y, 0.5, BP.r);
+
+  // --- The west court (使用者 2026-12-04 sketch) ---
+  // Broad steps along both wings, rising towards the wing.
+  const stepM = mat({ color: 0xc7c2b8, roughness: 0.85 });
+  const stepEdge = mat({ color: 0x9c968c, roughness: 0.8 });
+  for (const [wall, out] of [[STEPS.s[0], STEPS.s[1]], [STEPS.n[1], STEPS.n[0]]] as const) {
+    const dir = Math.sign(out - wall), depth = Math.abs(out - wall) / STEPS.count;
+    for (let k = 0; k < STEPS.count; k++) {
+      const h = (k + 1) * STEPS.rise, ya = out - dir * k * depth; // each step runs from its nosing back to the wing
+      const y0 = Math.min(ya, wall), y1 = Math.max(ya, wall);
+      box(stepM, STEPS.x[0], STEPS.x[1], 0, h, y0, y1);
+      box(stepEdge, STEPS.x[0], STEPS.x[1], h - 0.03, h + 0.005, Math.min(ya, ya - dir * 0.08), Math.max(ya, ya - dir * 0.08));
+      solid((STEPS.x[0] + STEPS.x[1]) / 2, h / 2, (y0 + y1) / 2, (STEPS.x[1] - STEPS.x[0]) / 2, h / 2, (y1 - y0) / 2);
+    }
+  }
+  // The long flower bed down the middle.
+  const flowerTex = canvasTex(tracker, 128, 128, (c) => {
+    c.fillStyle = '#3d7a34'; c.fillRect(0, 0, 128, 128);
+    let s = 5;
+    const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = ['#2f6a2a', '#4f9142', '#e9c93b', '#e2574c', '#f2f0ea', '#d86fa6'][Math.floor(r() * 6)]!;
+      c.beginPath(); c.arc(r() * 128, r() * 128, 1.5 + r() * 2.5, 0, Math.PI * 2); c.fill();
+    }
+  });
+  flowerTex.wrapS = flowerTex.wrapT = RepeatWrapping;
+  flowerTex.repeat.set((WC.bed[1] - WC.bed[0]) / 2, (WC.bedHalf * 2) / 2);
+  const [B0, B1] = WC.bed, BY0 = WC.axis - WC.bedHalf, BY1 = WC.axis + WC.bedHalf;
+  box(curb, B0, B1, 0, 0.4, BY0, BY0 + 0.2); box(curb, B0, B1, 0, 0.4, BY1 - 0.2, BY1);
+  box(curb, B0, B0 + 0.2, 0, 0.4, BY0, BY1); box(curb, B1 - 0.2, B1, 0, 0.4, BY0, BY1);
+  box(hedge, B0 + 0.2, B1 - 0.2, 0, 0.3, BY0 + 0.2, BY1 - 0.2);
+  const bloom = new Mesh(tracker.geometry(new PlaneGeometry(B1 - B0 - 0.4, BY1 - BY0 - 0.4).rotateX(-Math.PI / 2)), mat({ map: flowerTex, roughness: 0.9 }));
+  bloom.position.set((B0 + B1) / 2, 0.36, WC.axis);
+  g.add(bloom);
+  solid((B0 + B1) / 2, 0.2, WC.axis, (B1 - B0) / 2, 0.2, WC.bedHalf);
+  // Coconut palms: a ringed grey trunk leaning a little, a crown of drooping fronds.
+  const trunkTex = canvasTex(tracker, 32, 128, (c) => {
+    c.fillStyle = '#8d8173'; c.fillRect(0, 0, 32, 128);
+    c.fillStyle = '#6e6458';
+    for (let y = 0; y < 128; y += 8) c.fillRect(0, y, 32, 2);
+  });
+  trunkTex.wrapS = trunkTex.wrapT = RepeatWrapping;
+  trunkTex.repeat.set(1, 4);
+  const trunkM = mat({ map: trunkTex, roughness: 0.9 });
+  const frondM = mat({ color: 0x4e8a3a, roughness: 0.8, side: 2 });
+  const trunks: BufferGeometry[] = [], fronds: BufferGeometry[] = [];
+  WC.palms.forEach((x, i) => WC.palmY.forEach((y, j) => {
+    const H = 7.2 + ((i * 3 + j * 5) % 4) * 0.45, lean = 0.06 * (((i + j) % 2) ? 1 : -1);
+    trunks.push(new CylinderGeometry(0.17, 0.24, H, 10).translate(0, H / 2, 0).rotateZ(lean).translate(x, 0, y));
+    const top = new Vector3(-Math.sin(lean) * H, Math.cos(lean) * H, 0);
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + i;
+      // A frond 3.2 m long, its tip drooping: two planes, the outer one bent down.
+      const inner = new PlaneGeometry(1.6, 0.55).translate(0.8, 0, 0).rotateX(Math.PI / 2).rotateZ(0.25);
+      const outer = new PlaneGeometry(1.7, 0.45).translate(0.85, 0, 0).rotateX(Math.PI / 2).rotateZ(-0.55).translate(1.55, 0.39, 0);
+      for (const f of [inner, outer]) fronds.push(f.rotateY(a).translate(x + top.x, top.y, y));
+    }
+    solidCyl(x, H / 2, y, H / 2, 0.24);
+  }));
+  for (const [m, list] of [[trunkM, trunks], [frondM, fronds]] as const) {
+    const mesh = new Mesh(tracker.geometry(mergeGeometries(list, false)!), m);
+    for (const ge of list) ge.dispose();
+    mesh.castShadow = true;
+    g.add(mesh);
+  }
+  // The small tree in its round planter at the far end.
+  {
+    const { x, r } = WC.tree, y = WC.axis;
+    const rim = new Mesh(tracker.geometry(new CylinderGeometry(r, r, 0.45, 48, 1, true)), mat({ color: 0xe9e6df, roughness: 0.8, side: 2 }));
+    rim.position.set(x, 0.225, y);
+    const capRing = new Mesh(tracker.geometry(new CylinderGeometry(r, r, 0.02, 48).scale(1, 1, 1)), mat({ color: 0x6f6b66, roughness: 0.95 }));
+    capRing.position.set(x, 0.4, y);
+    const grassTop = new Mesh(tracker.geometry(new CylinderGeometry(r - 0.25, r - 0.25, 0.03, 48)), hedge);
+    grassTop.position.set(x, 0.42, y);
+    const trunk = new Mesh(tracker.geometry(new CylinderGeometry(0.1, 0.14, 2.2, 8)), mat({ color: 0x5b4636, roughness: 0.9 }));
+    trunk.position.set(x, 0.4 + 1.1, y);
+    const crown = new Mesh(tracker.geometry(new SphereGeometry(1.4, 12, 9).scale(1, 0.85, 1)), mat({ color: 0x467f37, roughness: 0.9, flatShading: true }));
+    crown.position.set(x, 3.3, y);
+    for (const m of [rim, capRing, grassTop, trunk, crown]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+    solidCyl(x, 0.3, y, 0.3, r);
+  }
 
   // --- The 管理學院 sign on the passage's beam, facing the court (east = plan −X). ---
   const signTex = canvasTex(tracker, 512, 96, (c) => {
