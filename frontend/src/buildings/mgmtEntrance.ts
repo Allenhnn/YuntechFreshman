@@ -102,21 +102,41 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     put(m, new BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
   };
 
-  // --- Pavers: rectangular blocks in running bond, brown, plum and grey. ---
-  const paverTex = canvasTex(tracker, 256, 256, (c) => {
-    c.fillStyle = '#6d625c';
-    c.fillRect(0, 0, 256, 256);
-    const cols = ['#8a6a5e', '#7b5d55', '#93776a', '#6f5a55', '#857a73', '#9a7f70', '#7d6a66'];
+  // --- Pavers (site photo 2026-12-05): weathered 20 × 10 cm blocks in a 90° herringbone, grey to dusty plum,
+  // mottled and worn pale, grass growing in the joints. One tile is 32 × 32 cells of 10 cm, 16 px a cell; a
+  // cell (x, y) starts a horizontal block when (x + y) mod 4 = 0 and a vertical one when it is 2. ---
+  const paverTex = canvasTex(tracker, 512, 512, (c) => {
+    const C = 16, N = 32;
     let s = 11;
     const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let row = 0; row < 16; row++) {
-      const off = row % 2 ? 16 : 0;
-      for (let k = -1; k < 9; k++) {
-        c.fillStyle = cols[Math.floor(r() * cols.length)]!;
-        c.fillRect(k * 32 + off + 1, row * 16 + 1, 30, 14);
-        c.fillStyle = 'rgba(0,0,0,0.08)';
-        c.fillRect(k * 32 + off + 1, row * 16 + 12, 30, 3);
+    c.fillStyle = '#6f7a4a'; // the joints: soil and grass
+    c.fillRect(0, 0, 512, 512);
+    const stones = ['#8d8582', '#9a908c', '#7e7473', '#a39e9a', '#877a7c', '#706868', '#958787', '#a8a29c'];
+    const block = (x0: number, y0: number, w: number, h: number): void => {
+      for (const dx of [0, -512, 512]) for (const dy of [0, -512, 512]) { // wrap blocks that cross the tile's edge
+        const x = x0 + dx, y = y0 + dy;
+        if (x > 512 || y > 512 || x + w < 0 || y + h < 0) continue;
+        c.fillStyle = stones[Math.floor(r() * stones.length)]!;
+        c.fillRect(x + 2, y + 2, w - 4, h - 4);
+        for (let k = 0; k < 10; k++) { // mottling and pale wear
+          c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(40,30,30,0.10)';
+          c.fillRect(x + 2 + r() * (w - 10), y + 2 + r() * (h - 10), 3 + r() * 8, 3 + r() * 6);
+        }
+        c.fillStyle = 'rgba(0,0,0,0.12)'; // worn, rounded lower edge
+        c.fillRect(x + 2, y + h - 4, w - 4, 2);
       }
+    };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const k = (x + y) % 4;
+      if (k === 0) block(x * C, y * C, 2 * C, C);
+      else if (k === 2) block(x * C, y * C, C, 2 * C);
+    }
+    for (let i = 0; i < 700; i++) { // grass tufts along the joints
+      const gx = Math.round(r() * N) * C + (r() - 0.5) * 3, gy = r() * 512;
+      const [x, y] = r() < 0.5 ? [gx, gy] : [gy, gx];
+      c.strokeStyle = r() < 0.5 ? '#8fae55' : '#6f9440';
+      c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 7, y + (r() - 0.5) * 7); c.stroke();
     }
   });
   paverTex.wrapS = paverTex.wrapT = RepeatWrapping;
