@@ -56,6 +56,13 @@ const BR = { x: 23, half: 2.6, stair: 2.3, h: -0.9, landing: 1.0, approach: 5 };
 const AMP = { x: 7, y: 3, r0: 4, r1: 12.5, steps: 16 };
 /** No trees anywhere in the courtyard [x0, y0, x1, y1]. */
 const COURT: readonly [number, number, number, number] = [-11, -15, 40.5, 42];
+/**
+ * The colonnade, its stair wing and the kiosk stand SX south of the courtyard's north edge (使用者
+ * 2026-12-04), and the colonnade deck runs east over the amphitheatre and the brick plaza to 管理三館's
+ * west wall at plan y WALK_END.
+ */
+const SX = 10.7;
+const WALK_END = -30;
 const ARC_SEG = 24;
 
 function inPit(px: number, py: number): boolean {
@@ -76,7 +83,7 @@ function pitOutline(): [number, number][] {
 }
 
 /** World-space opening for the campus ground, a point test for the ground collider, and the no-tree ring. */
-export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: number, z: number): boolean; treeFree: Ring } {
+export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: number, z: number): boolean; treeFree: Ring; walkwayFree: Ring } {
   const xf = createPlanTransform(src);
   const [x0, y0, x1, y1] = COURT;
   return {
@@ -86,6 +93,9 @@ export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: numb
       return inPit(px, py);
     },
     treeFree: [...xf.toWorld(x0, y0), ...xf.toWorld(x1, y0), ...xf.toWorld(x1, y1), ...xf.toWorld(x0, y1)],
+    // The colonnade's run beyond the courtyard to 管理三館.
+    walkwayFree: [-10.6 + SX, WALK_END - 1, -5.4 + SX, WALK_END - 1, -5.4 + SX, y0 + 1, -10.6 + SX, y0 + 1].reduce<number[]>(
+      (out, v, i, a) => (i % 2 ? out : [...out, ...xf.toWorld(v, a[i + 1]!)]), []),
   };
 }
 
@@ -487,7 +497,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   };
   {
     // Kiosk.
-    const K0 = -6.4, K1 = -0.8, KY0 = 15.5, KY1 = 22, KH = 3.0;
+    const K0 = -6.4 + SX, K1 = -0.8 + SX, KY0 = 15.5, KY1 = 22, KH = 3.0;
     box(concrete, K0, K1 + 0.3, KH, KH + 0.3, KY0, KY1 + 0.3); // roof slab
     box(concrete, K0, K0 + 0.25, 0, KH, KY0, KY1, true); // back wall
     box(glass, K1 - 0.02, K1, 0, KH, KY0, KY1); // glazed front and west side
@@ -501,9 +511,9 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     solid(K0, K1, 0, KH, KY0, KY1);
     box(wood, K0 + 0.4, K0 + 1.0, 0, 1.0, KY0 + 0.6, KY1 - 1.5); // counter along the back
     box(steel, K0 + 0.3, K0 + 1.0, 0, 1.9, KY1 - 1.3, KY1 - 0.5); // fridge
-    box(wood, -3.9, -2.9, 0.84, 0.9, 16.3, 21.2); // long timber table (photo), on two legs
-    for (const y of [16.6, 20.9]) box(steel, -3.45, -3.35, 0, 0.84, y - 0.3, y + 0.3);
-    for (let y = 16.7; y < 21; y += 0.9) for (const x of [-4.3, -2.5]) box(wood, x - 0.17, x + 0.17, 0, 0.65, y - 0.17, y + 0.17);
+    box(wood, SX - 3.9, SX - 2.9, 0.84, 0.9, 16.3, 21.2); // long timber table (photo), on two legs
+    for (const y of [16.6, 20.9]) box(steel, SX - 3.45, SX - 3.35, 0, 0.84, y - 0.3, y + 0.3);
+    for (let y = 16.7; y < 21; y += 0.9) for (const x of [SX - 4.3, SX - 2.5]) box(wood, x - 0.17, x + 0.17, 0, 0.65, y - 0.17, y + 0.17);
     // Striped awnings over the front and the west side, each with a hanging valance.
     const run = 1.3, drop = 0.45, th = Math.atan2(drop, run), slope = Math.hypot(run, drop);
     const front = KY1 - KY0 + 0.3, side = K1 - K0 + 0.3;
@@ -513,18 +523,19 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     add(new BoxGeometry(side, 0.3, 0.02).translate((K0 + K1 + 0.3) / 2, KH - 0.3 - drop, KY1 + run), stripes(side));
   }
 
-  // --- Colonnade: two rows of square columns under a deep slab with a railing. Its west end (街景
+  // --- Colonnade: two rows of square columns under a deep slab with a railing, from the plaza east over
+  // the amphitheatre to 管理三館 (SX, WALK_END). Its west end (街景
   // 2026-12-04) widens into a wing over the plaza whose front lines up with the kiosk: an open straight
   // flight between the kiosk and the column bays climbs north onto the deck, which is walkable all along.
-  const CX0 = -9.6, CX1 = -6.4, CY0 = -13, CY1 = 21, H = 4.4, TOP = H + 0.25;
-  const WX1 = -0.5, WY0 = 9.5, WY1 = 15.5; // wing: plan x CX1..WX1, y WY0..WY1
+  const CX0 = -9.6 + SX, CX1 = -6.4 + SX, CY0 = WALK_END, CY1 = 21, H = 4.4, TOP = H + 0.25;
+  const WX1 = -0.5 + SX, WY0 = 9.5, WY1 = 15.5; // wing: plan x CX1..WX1, y WY0..WY1
   const SY0 = 13.1, SY1 = 15.2, N = 26, RISE = TOP / N, TREAD = 0.28, FOOT = WX1 - 0.1; // stair, foot at FOOT
   const STOP = FOOT - N * TREAD; // head of the flight, on the colonnade deck
   const HOLE = FOOT - ((H - 2.1) / RISE) * TREAD; // the slab is open over the flight from STOP to here
-  for (let y = CY0 + 0.3; y <= CY1 - 0.3 + 1e-6; y += (CY1 - CY0 - 0.6) / 8) {
-    for (const x of [CX0 + 0.3, CX1 - 0.3]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
+  for (let y = CY0 + 0.3; y <= CY1 - 0.3 + 1e-6; y += (CY1 - CY0 - 0.6) / 12) {
+    for (const x of [CX0 + 0.3, CX1 - 0.3]) box(concrete, x - 0.28, x + 0.28, inPit(x, y) ? D - 0.1 : 0, H, y - 0.28, y + 0.28, true);
   }
-  for (const x of [-0.78, -3.6]) for (const y of [WY0 + 0.28, SY0 - 0.3]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
+  for (const x of [SX - 0.78, SX - 3.6]) for (const y of [WY0 + 0.28, SY0 - 0.3]) box(concrete, x - 0.28, x + 0.28, 0, H, y - 0.28, y + 0.28, true);
   const deck = (x0: number, x1: number, y0: number, y1: number): void => box(concrete, x0, x1, H, TOP, y0, y1, true);
   deck(CX0, CX1, CY0, SY0); deck(CX0, CX1, SY1, CY1); deck(CX0, STOP, SY0, SY1);
   deck(CX1, WX1, WY0, SY0); deck(CX1, WX1, SY1, WY1); deck(HOLE, WX1, SY0, SY1);
