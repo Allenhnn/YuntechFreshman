@@ -82,8 +82,9 @@ export interface Bridge {
 export const BRIDGES: readonly Bridge[] = [
   // 雲夢湖's west arm under the service road from 未來學院 south (road 13.5,210.2 → 22.8,258.0).
   { x: 18.13, z: 234.0, ux: 0.191, uz: 0.9816, length: 17, width: 7 },
-  // Footbridge from the 學生餐廳 entrance passage (west side of the hall) north over the arm (使用者 2026-12-04).
-  { x: 140.35, z: 193.18, ux: -0.1908, uz: -0.9816, length: 10, width: 4.2, style: 'foot' },
+  // Footbridge from the 學生餐廳 entrance court north over the arm to the 活動中心 (平面圖 2026-12-04:
+  // plan x 33.25, y 65.8 → 38.2).
+  { x: 137.11, z: 202.73, ux: -0.1908, uz: -0.9816, length: 27.6, width: 3.9, style: 'foot' },
 ];
 function onBridge(x: number, z: number, pad = 0): Bridge | null {
   for (const b of BRIDGES) {
