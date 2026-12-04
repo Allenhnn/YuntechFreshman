@@ -167,6 +167,9 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   for (const ring of [
     [[41, 48], [80, 46.2], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]],
     [[62.3, 47.05], [62.3, 72.4], [79.4, 72.6], [79.8, 46.2]],
+    // The lawn under the sky bridge, between this building's south block and 管理二館's stepped wing, from the
+    // brick plaza's end out to the sidewalk (使用者 2026-12-05: 更換地板材質).
+    [[80.05, 23.2], [80.05, -0.6], [94.4, -0.4], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [104.8, 15.3], [104.7, 23.6]],
   ] as [number, number][][]) {
     const t = paverTex.clone();
     tracker.texture(t);
@@ -539,8 +542,9 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   };
   // South: across the 穿廊, opening north (+Y = +v) into the open stretch.
   glassDoor('mgmt-glass:1', 'x', PY0 - 0.15, PX0, PX1, 0.95, 1);
-  // The south corridor's mouth on the 穿廊's east wall (plan X 34.5, Y 56–58.5), opening out into the 穿廊 (+X = −v).
-  glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 56, 58.5, 0.9, -1);
+  // The whole opening on the 穿廊's east side where the stair-B lobby and the south corridor both leave it (plan
+  // X 34.5, Y 53–58.75), sealed wall to wall (使用者: 全封門), opening out into the 穿廊 (+X = −v).
+  glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 53, 58.75, 0.9, -1);
   let raf = 0, last = 0;
   const animate = (now: number): void => {
     const dt = Math.min(0.1, (now - last) / 1000);
