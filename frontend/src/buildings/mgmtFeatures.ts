@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   CanvasTexture,
   CircleGeometry,
   CylinderGeometry,
@@ -118,6 +119,86 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
       const th = ((i + 0.5) / SEG) * arc;
       const x = C.x + R * Math.sin(th), z = C.z + R * Math.cos(th);
       solidAt(ma, x, H / 2, z, ((arc * R) / SEG) / 2 + 0.05, H / 2, 0.15, th);
+    }
+  }
+
+  // 管理一館 C 樓梯間面向迴廊那道牆（1F、2F，plan y 11）：使用者 2026-12-05 要做厚一點。平面生成的牆一律 0.2 m，
+  // 這裡在樓梯間那側再貼一塊，整道牆 0.5 m（y 10.6–11.1），迴廊那面仍跟 MA126 前牆齊平；兩跑樓梯在 ma.json 跟著縮窄。
+  // 用同一套室內牆材（馬賽克腰牆＋米色漆），UV 照 buildingMesh.wallFace：每 2 m 一個 repeat、從該層地板量起。
+  if (ma) {
+    const g = planGroup(scene, ma, 'ma-stairC-thick-wall');
+    groups.push(g);
+    const X0 = 67.39, X1 = 72, Y0 = 10.6, Y1 = 11.09; // 1 cm short of the generated wall's faces (no z-fighting)
+    for (const base of [0, FH]) {
+      const h = FH, geo = new BoxGeometry(X1 - X0, h, Y1 - Y0);
+      const uv = geo.attributes.uv!, n = geo.attributes.normal!, pos = geo.attributes.position!;
+      for (let i = 0; i < uv.count; i++) {
+        const along = Math.abs(n.getX(i)) > 0.5 ? pos.getZ(i) + (Y0 + Y1) / 2 : pos.getX(i) + (X0 + X1) / 2;
+        uv.setXY(i, along / 2, (pos.getY(i) + h / 2) / 2);
+      }
+      geo.translate((X0 + X1) / 2, base + h / 2, (Y0 + Y1) / 2);
+      const mesh = new Mesh(tracker.geometry(geo), ma.interiorMaterials.paint);
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+      solidAt(ma, (X0 + X1) / 2, base + h / 2, (Y0 + Y1) / 2, (X1 - X0) / 2, h / 2, (Y1 - Y0) / 2);
+    }
+  }
+
+  // 管理一館 1F 迴廊上的雙開門（使用者 2026-12-05 照片）：以 C 樓梯間後牆（plan x 72）為準、橫跨迴廊 y 11–14。
+  // 兩側短牆＋上方門楣（米色漆，跟室內牆同材質），中間一圈黑框：下面兩扇深色玻璃門（各 1.2 m、銀色直把手），
+  // 門頂一道橫料，上面三格深色氣窗。門扇沒有碰撞，走得過去；兩側牆與門楣有碰撞。
+  if (ma) {
+    const g = planGroup(scene, ma, 'ma-arcade-double-door');
+    groups.push(g);
+    const X = 72, T = 0.24, CEIL = 3.3, Y0 = 11, Y1 = 14, JAMB = 0.3, HEAD = 3.05, DOOR = 2.25, BAR = 0.15;
+    const frame = tracker.material(new MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.45, metalness: 0.4 }));
+    const glass = tracker.material(new MeshStandardMaterial({ color: 0x14171b, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.88 }));
+    const handle = tracker.material(new MeshStandardMaterial({ color: 0xc9cbcd, roughness: 0.25, metalness: 0.9 }));
+    /** A box in plan coords (x along X, y up, z along plan Y); painted boxes get wall UVs (2 m per repeat). */
+    const box = (m: typeof frame, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, solid = false, painted = false): void => {
+      const geo = new BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+      if (painted) {
+        const uv = geo.attributes.uv!, n = geo.attributes.normal!, pos = geo.attributes.position!;
+        for (let i = 0; i < uv.count; i++) {
+          const along = Math.abs(n.getX(i)) > 0.5 ? pos.getZ(i) + (z0 + z1) / 2 : pos.getX(i) + (x0 + x1) / 2;
+          uv.setXY(i, along / 2, (pos.getY(i) + (y0 + y1) / 2) / 2);
+        }
+      }
+      geo.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      const mesh = new Mesh(tracker.geometry(geo), m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+      if (solid) solidAt(ma, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2);
+    };
+    const paint = ma.interiorMaterials.paint;
+    const xa = X - T / 2, xb = X + T / 2;
+    const o0 = Y0 + JAMB, o1 = Y1 - JAMB; // the opening, 2.4 m
+    box(paint, xa, xb, 0, CEIL, Y0 + 0.01, o0, true, true);
+    box(paint, xa, xb, 0, CEIL, o1, Y1 - 0.01, true, true);
+    box(paint, xa, xb, HEAD, CEIL, o0, o1, true, true);
+    // Black frame round the opening, the transom bar, the transom mullions.
+    const fa = X - 0.07, fb = X + 0.07, F = 0.06;
+    box(frame, fa, fb, 0, HEAD, o0, o0 + F);
+    box(frame, fa, fb, 0, HEAD, o1 - F, o1);
+    box(frame, fa, fb, HEAD - F, HEAD, o0, o1);
+    box(frame, fa, fb, DOOR, DOOR + BAR, o0, o1);
+    const pane = (o1 - o0) / 3;
+    for (const k of [1, 2]) box(frame, fa, fb, DOOR + BAR, HEAD, o0 + k * pane - 0.03, o0 + k * pane + 0.03);
+    box(glass, X - 0.015, X + 0.015, DOOR + BAR, HEAD - F, o0 + F, o1 - F);
+    // Two leaves: glass in a stile-and-rail frame, a meeting stile in the middle, a long pull each side.
+    const mid = (o0 + o1) / 2;
+    for (const [l0, l1] of [[o0 + F, mid - 0.005], [mid + 0.005, o1 - F]] as const) {
+      const S = 0.07;
+      box(frame, X - 0.04, X + 0.04, 0, DOOR, l0, l0 + S);
+      box(frame, X - 0.04, X + 0.04, 0, DOOR, l1 - S, l1);
+      box(frame, X - 0.04, X + 0.04, 0, 0.18, l0, l1);
+      box(frame, X - 0.04, X + 0.04, DOOR - S, DOOR, l0, l1);
+      box(glass, X - 0.012, X + 0.012, 0.18, DOOR - S, l0 + S, l1 - S);
+      const hz = l0 < mid ? l1 - 0.16 : l0 + 0.16;
+      for (const s of [-1, 1]) {
+        box(handle, X + s * 0.1 - 0.015, X + s * 0.1 + 0.015, 0.75, 1.55, hz - 0.015, hz + 0.015);
+        for (const hy of [0.8, 1.5]) box(handle, Math.min(X + s * 0.04, X + s * 0.1), Math.max(X + s * 0.04, X + s * 0.1), hy - 0.012, hy + 0.012, hz - 0.012, hz + 0.012);
+      }
     }
   }
 

@@ -199,6 +199,8 @@ export interface HandBuiltBuilding {
   /** Opens / shuts a door; `gate` may refuse opening one into a room (returns why). */
   toggleDoor(index: number, gate?: (room: string | undefined) => string | null): string | null;
   planToWorld(x: number, y: number): [number, number];
+  /** The interior paint / floor / … materials (hand-built extras match the generated walls). */
+  readonly interiorMaterials: InteriorMaterials;
   /** Furniture and stair-flight colliders block the player but not the camera's spring arm. */
   isCameraTransparent(handle: number): boolean;
   /** True over the basement footprint, where the campus ground collider must be ignored. */
@@ -638,6 +640,7 @@ export function createHandBuiltBuilding(
       return null;
     },
     planToWorld: xf.toWorld,
+    interiorMaterials: imats,
     groundHoles: buildingGroundHoles(src),
     isCameraTransparent: (handle) => cameraTransparent.has(handle),
     isOverBasement(x, z) {
