@@ -73,10 +73,17 @@ export const PONDS: readonly Pond[] = [
  * Road bridges over a pond: centre, unit along the road, length and width (m). The deck is walked on
  * as ground (pondAt is null on it), with stone parapets and railings either side.
  */
-export interface Bridge { x: number; z: number; ux: number; uz: number; length: number; width: number }
+export interface Bridge {
+  x: number; z: number; ux: number; uz: number; length: number; width: number;
+  /** foot: a footbridge (照片 2026-12-04, 學生餐廳 north): white tiled deck, low concrete kerbs, rust-brown
+   *  metal railings with three bars and a grey top rail. Default: the road bridge with stone parapets. */
+  style?: 'foot';
+}
 export const BRIDGES: readonly Bridge[] = [
   // 雲夢湖's west arm under the service road from 未來學院 south (road 13.5,210.2 → 22.8,258.0).
   { x: 18.13, z: 234.0, ux: 0.191, uz: 0.9816, length: 17, width: 7 },
+  // Footbridge from the 學生餐廳 entrance passage (west side of the hall) north over the arm (使用者 2026-12-04).
+  { x: 140.35, z: 193.18, ux: -0.1908, uz: -0.9816, length: 10, width: 4.2, style: 'foot' },
 ];
 function onBridge(x: number, z: number, pad = 0): Bridge | null {
   for (const b of BRIDGES) {
@@ -245,6 +252,9 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   // beams, a balustrade of posts and a rail on both sides, a little arch face over the water.
   const deckMat = tracker.material(new MeshStandardMaterial({ color: 0x9a968d, roughness: 0.9 }));
   const parapetMat = tracker.material(new MeshStandardMaterial({ color: 0xd8d1c1, roughness: 0.8 }));
+  const tileMat = tracker.material(new MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.6 }));
+  const rustMat = tracker.material(new MeshStandardMaterial({ color: 0xa8683a, roughness: 0.55, metalness: 0.3 }));
+  const steelMat = tracker.material(new MeshStandardMaterial({ color: 0x9da3a6, roughness: 0.4, metalness: 0.5 }));
   for (const b of BRIDGES) {
     const rot = Math.atan2(-b.uz, b.ux); // local +x along the road
     const vx = -b.uz, vz = b.ux; // across
@@ -257,6 +267,20 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       meshes.push(mesh);
     };
     const L = b.length, W = b.width;
+    if (b.style === 'foot') {
+      put(new BoxGeometry(L, 0.3, W), tileMat, 0, -0.165, 0);
+      for (const s of [-1, 1]) {
+        const c = s * (W / 2 - 0.12);
+        put(new BoxGeometry(L, 0.32, 0.24), parapetMat, 0, -0.1, c); // kerb
+        for (const [h, t] of [[0.32, 0.035], [0.56, 0.035], [0.8, 0.035]] as const) put(new BoxGeometry(L, t, t), rustMat, 0, h, c);
+        put(new BoxGeometry(L + 0.1, 0.06, 0.07), steelMat, 0, 1.02, c); // top rail
+        for (let a = -L / 2; a <= L / 2 + 0.01; a += L / Math.round(L / 1.5)) put(new BoxGeometry(0.06, 0.98, 0.06), rustMat, a, 0.55, c);
+        const wx = b.x + vx * c, wz = b.z + vz * c;
+        colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(L / 2, 0.6, 0.12)
+          .setTranslation(wx, 0.5, wz).setRotation({ x: 0, y: Math.sin(rot / 2), z: 0, w: Math.cos(rot / 2) })));
+      }
+      continue;
+    }
     put(new BoxGeometry(L, 0.3, W), deckMat, 0, -0.165, 0);
     for (const s of [-1, 1]) {
       const c = s * (W / 2 - 0.2);
