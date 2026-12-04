@@ -352,8 +352,8 @@ async function boot(): Promise<void> {
   const ma = byId('ma'), mb = byId('mb');
   const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.95, -2.3] }, { building: ma, at: [76.5, 12.75] }, 3.6) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
-  // The path under the sky bridge is a terrace: two flights up from the street, a wide flight down to the courtyard.
-  const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources);
+  // The path under the sky bridge (使用者 2026-12-05 街景): flat grey pavers with trench grates and kerbs, lawns, hedges, trees, a globe lamp.
+  const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources, env.materials);
   // 管理一館 工具室 (every floor): a broom and a mop to pick up, a bucket.
   const toolProps = (() => {
     const spots: ToolSpot[] = [];

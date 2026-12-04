@@ -374,7 +374,8 @@ export function streetscapeFixes(campus: CampusData): void {
       }
     }
   }
-  added.push({ kind: 'walkway', width: MGMT_PATH.width, points: [...MGMT_PATH.points], sidewalk: true });
+  // 鋪面由 mgmtPathSteps.ts 畫（灰色方磚＋排水溝蓋），這條只給地圖和導航。
+  added.push({ kind: 'walkway', width: MGMT_PATH.width, points: [...MGMT_PATH.points], sidewalk: true, hidden: true });
   for (const r of campus.roads) {
     if (r.kind === 'walkway') continue;
     if (matches(r, YELLOW_KERB)) r.kerb = 'yellow';
