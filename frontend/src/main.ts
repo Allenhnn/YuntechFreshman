@@ -120,6 +120,7 @@ function onlyTraced(t: TracedIndex, ids: readonly string[]): TracedIndex {
 const FOOD: ReadonlySet<ItemId> = new Set<ItemId>(['bread', 'bento', 'buffet', 'beefNoodles', 'plainNoodles', 'bubbleTea', 'soyMilk', 'onigiri', 'teaEgg', 'sportsDrink', 'cupNoodles', 'mineralWater', 'greenTea', 'cannedCoffee']);
 
 const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
+  iceCube:'🧊 製冰機的冰塊', tissuePack:'隨身衛生紙', condom:'獨立包裝保險套',
   bento: '排骨便當好吃！',
   buffet: '三菜一肉，吃飽了！',
   beefNoodles: '呼嚕呼嚕… 湯頭真濃！',
@@ -260,6 +261,10 @@ async function boot(): Promise<void> {
   const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   if(activity){
     const [x,z]=activity.planToWorld(healthCenter.scaleX,healthCenter.scaleZ);
+    for(const [id,z,prompt] of [['ice',27.66,'按 E 取冰塊'],['tissue',26.63,'按 E 購買衛生紙'],['condoms',22.82,'按 E 購買保險套']] as const){
+      const [wx,wz]=activity.planToWorld(60.70,z);
+      activity.interactables.push({id:'activity-centre:A6:'+id,x:wx,z:wz,y:healthCenter.floor,radius:1.05,prompt});
+    }
     activity.interactables.push({id:healthCenter.scaleId,prompt:'按 E 量身高體重',x,z,y:healthCenter.floor,radius:1.25});
   }
   addActivityCorner(scene, sceneResources);
@@ -799,6 +804,15 @@ async function boot(): Promise<void> {
         }
         if (seat) { standUp(); return; }
         const target = nearestInteractable();
+        if(target?.id==='activity-centre:A6:ice'){
+          const received=actions.giveItem('iceCube');
+          actions.toast(received?'取得冰塊 ×1':'背包已滿');audio.play(received?'click':'close');return;
+        }
+        if(target?.id==='activity-centre:A6:tissue'||target?.id==='activity-centre:A6:condoms'){
+          const menu=target.id.endsWith(':tissue')?'tissue':'condoms';
+          actions.setShop({title:menu==='tissue'?'衛生紙販賣機':'保險套販賣機',items:STALL_MENUS[menu],menu});
+          api.openModal('shop');return;
+        }
         if (target?.id===healthCenter.scaleId){
           actions.toast(measureMascot());audio.play('click');return;
         }

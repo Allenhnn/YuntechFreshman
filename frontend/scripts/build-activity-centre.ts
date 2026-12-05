@@ -74,7 +74,11 @@ for(const [index,[id,base]] of levels.entries()) {
     row(['111','112','113','114','115'],66,87,10,14);
     room('106',[65,17,86,25]);room('101',[42,19,55,25],{name:'101 辦公室'});
     column(['102','103'],westEdge,41,18,24);row(['104','105'],43,54,25,28);
-    row(['117','116'],55,60,19,27);
+    room('117',[55,19,58.4,23]);room('116',[58.4,19,60,23]);
+    space('A6 廁所前廊','corridor',[[56.9,23,60,25.9]],{group:'washroom lobby'});
+    space('A6 無障礙廁所','toilet',[[55,23,56.9,25.9]]);
+    space('A6 男廁','toilet',[[55,25.9,57.9,28]]);
+    space('A6 女廁','toilet',[[57.9,25.9,60,28]]);
   } else if(id==='2F'){
     row(['209','210','211','212','213','214','215','216','217','218'],40,75,-7,-1);
     row(['202','203','204','205','206','207','208'],42,63,2,7);
@@ -283,7 +287,7 @@ for(const [index,[id,base]] of levels.entries()) {
     // adjoining rooms have their own entrances from the rear passage.
     const officeDoor=f.openings.find(o=>o.label==='101 辦公室')!;
     Object.assign(officeDoor,{kind:'exit',a:[47.4,19],b:[48.6,19],frame:'dark',automatic:true,leafHeight:2.08});
-    for(const [name,x,z] of [['104 室',45.75,28],['105 室',51.25,28],['117 室',56.25,27]] as const){
+    for(const [name,x,z] of [['104 室',45.75,28],['105 室',51.25,28],['117 室',57.62,23],['116 室',59.20,23]] as const){
       const door=f.openings.find(o=>o.label===name)!;
       door.a=[x-.6,z];door.b=[x+.6,z];
     }
@@ -305,7 +309,17 @@ for(const [index,[id,base]] of levels.entries()) {
     extras.colliders.push({c:[64.65,.38,7.69],h:[.21,.38,.21]});
     // The noticeboard passage runs between rooms 116 and 106. Continue each
     // side wall from the back of its room to the end wall of the building.
-    concreteBox(60,28,0,.14,height,2);
+    open('v',60,24.05,1.40,'open','廁所前廊');
+    open('v',56.9,24.05,1.15,'door','無障礙廁所');
+    open('h',25.9,57.38,.92,'door','男廁');
+    open('h',25.9,59.05,1.0,'door','女廁');
+    for(const [x,z] of [[55.48,25.27],[55.64,27.40],[58.36,27.40]]){
+      extras.items.push({kind:'toilet',x,y:0,z,ry:Math.PI,sx:1,sy:1,sz:1,tint:0});
+      extras.colliders.push({c:[x,.21,z],h:[.23,.21,.34]});
+    }
+    extras.colliders.push({c:[60.47,.48,27.66],h:[.46,.48,.47]});
+    extras.colliders.push({c:[60.30,.55,20.95],h:[.29,.55,.24]});
+    concreteBox(60,28.5,0,.14,height,1);
     concreteBox(65,27,0,.14,height,4);
     const {exitX,exitZ,exitWidth,scaleX,scaleZ}=healthCenter;
     f.openings.push({kind:'exit',a:[exitX-exitWidth/2,exitZ],b:[exitX+exitWidth/2,exitZ],

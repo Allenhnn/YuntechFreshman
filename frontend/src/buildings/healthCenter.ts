@@ -108,6 +108,44 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
   for(const [i,color] of [0xae4742,0xd8c49b,0x65896e].entries()){
     const z=25.25+i*.28;box(63.77,.03,z,.29,.19,.24,color);box(63.77,.222,z,.055,.008,.24,0xe2d3a7);
   }
+  // Service fixtures on the wall opposite the clinic.
+  const east=Math.PI/2;
+  const label=(x:number,y:number,z:number,w:number,height:number,title:string)=>
+    sign(x,y,z,w,height,title,'#e9e4d6','#334642',east);
+  box(60.47,.02,27.66,.92,.93,.94,0x555952);
+  box(60.40,.95,27.66,.79,.12,.94,0x848981);
+  box(60.58,1.075,27.66,.35,.025,.65,0x333936);
+  box(60.23,1.07,27.66,.18,.18,.91,0x858780);
+  label(60.938,.74,27.66,.62,.14,'製冰機　取冰口');
+  for(let i=0;i<6;i++)box(60.938,.16+i*.043,27.66,.012,.014,.52,0x303631);
+  for(const [z,title,color] of [[26.63,'衛生紙',0x73afbf],[22.82,'保險套',0xbe787c]] as const){
+    box(60.22,.84,z,.31,.83,.48,0xe4e2d8);
+    box(60.383,1.30,z,.015,.30,.39,color);
+    label(60.395,1.46,z,.37,.105,title);
+    box(60.39,1.13,z-.115,.02,.085,.060,0x474c49);
+    box(60.398,.94,z,.025,.08,.31,0x393d39);
+  }
+  box(60.09,0,21.83,.13,2.12,1.12,0x504339);
+  box(60.165,.025,21.83,.035,2.02,.99,0x939c90);
+  label(60.19,1.53,21.83,.32,.14,'電器室');
+  for(let i=0;i<9;i++)box(60.19,.23+i*.033,21.83,.018,.017,.50,0x575b52);
+  box(60.22,.98,21.44,.08,.052,.085,0xacaaa1);
+  box(60.32,.015,20.96,.53,1.14,.46,0x777c77);
+  box(60.595,.62,20.96,.025,.42,.36,0x333b38);
+  for(const [z,color] of [[20.86,0x527b92],[21.06,0xb95543]] as const)
+    box(60.62,.90,z,.06,.055,.05,color);
+  box(60.63,.61,20.96,.12,.035,.36,0xb3b6ad);
+  label(60.60,1.095,20.96,.28,.07,'飲水機');
+  box(60.10,0,19.90,.14,2.30,1.61,0xbeb9a9);
+  box(60.18,.01,19.90,.028,2.06,1.30,0x423f38);
+  for(const z of [19.58,20.22])box(60.202,.025,z,.028,2.02,.628,0xa5a6a0);
+  sign(60.18,2.17,19.90,.23,.12,'▲ 1','#393934','#ecce86',east);
+  box(60.20,1.04,20.64,.04,.19,.08,0x616961);
+  label(60.105,2.12,24.05,1.17,.18,'洗手間　♿');
+  label(56.998,2.12,24.05,.88,.15,'無障礙廁所');
+  for(const [x,title] of [[57.38,'男廁'],[59.05,'女廁']] as const)
+    sign(x,2.12,25.79,.55,.16,title,'#e9e4d6','#334642',Math.PI);
+  box(55.18,.79,24.18,.055,.045,1.18,0xb6bbb5);
   // Glazed sidelights surround the two sensor-operated leaves.
   const glass=new MeshStandardMaterial({color:0xadc2bd,transparent:true,opacity:.28,roughness:.19});
   for(const side of [-1,1]){
