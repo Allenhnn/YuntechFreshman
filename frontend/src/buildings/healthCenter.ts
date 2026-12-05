@@ -1,4 +1,4 @@
-import { Color, ConeGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, type CanvasTexture } from 'three';
+import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, type CanvasTexture } from 'three';
 import { healthCenter as h } from './healthCenterLayout';
 
 export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void,
@@ -74,11 +74,25 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
   });
   box(64.32,0,20.95,.36,.055,.58,0x494742);
   panel(64.29,.75,20.95,1.04,1.48,west-.22,new MeshStandardMaterial({map:mascotMap,transparent:true}));
+  const casterMaterial=new MeshStandardMaterial({color:0x525859,roughness:.78});
   // Wheeled clinic information board leaves the central route free.
-  box(64.35,.05,23.85,.50,.06,.76,0xbcb9aa);
+  for(const z of [23.52,24.18]){
+    box(64.35,.084,z,.50,.032,.046,0xbcb9aa);
+    for(const x of [64.15,64.55]){
+      const wheel=new Mesh(new CylinderGeometry(.042,.042,.035,10),casterMaterial);
+      wheel.rotation.x=Math.PI/2;wheel.position.set(x,h.floor+.042,z);root.add(wheel);
+    }
+  }
   for(const z of [23.52,24.18])box(64.36,.10,z,.042,1.47,.042,0xccc9b9);
   box(64.36,.67,23.85,.06,.91,.73,0xe3debd);
-  sign(64.32,1.22,23.85,.65,.25,'健康服務','#b6d8d1','#3a6862');
+  const clinicNotice=texture(384,512,c=>{
+    c.fillStyle='#e4edda';c.fillRect(0,0,384,512);c.fillStyle='#a7d5d0';c.fillRect(12,12,360,488);
+    c.textAlign='center';c.fillStyle='#355e57';c.font='bold 48px sans-serif';c.fillText('健康中心',192,96);
+    c.font='30px sans-serif';c.fillText('校園健康服務',192,158);
+    c.fillStyle='#eff5e8';c.fillRect(40,200,304,222);c.fillStyle='#517770';
+    c.font='27px sans-serif';c.fillText('健康資訊',192,270);c.fillText('服務公告',192,340);
+  });
+  panel(64.32,1.125,23.85,.65,.83,west,new MeshStandardMaterial({map:clinicNotice}));
   const tree=new Group();tree.position.set(64.2,h.floor,25.62);root.add(tree);
   for(let i=0;i<5;i++){
     const layer=new Mesh(new ConeGeometry(.62-i*.089,.85-i*.06,13),new MeshStandardMaterial({color:i%2?0x365b43:0x294e38}));
@@ -101,7 +115,19 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
     panel(h.exitX+side*(outer+inner)/2,1.17,h.exitZ,outer-inner,2.32,Math.PI,glass);
     for(const x of [h.exitX+side*inner,h.exitX+side*outer])box(x,.01,h.exitZ,.07,2.43,.11,dark);
   }
+  // Fixed header glazing and notices sit clear of both moving leaves.
+  panel(h.exitX,2.26,h.exitZ,h.exitWidth,.33,Math.PI,glass);
   box(h.exitX,2.08,h.exitZ,4.9,.065,.12,dark);
+  box(h.exitX,2.425,h.exitZ,4.9,.055,.11,dark);
+  box(h.exitX,2.10,h.exitZ,.045,.32,.085,dark);
+  const exitNotice=texture(192,244,c=>{
+    c.fillStyle='#efeee8';c.fillRect(0,0,192,244);c.fillStyle='#546769';c.fillRect(15,17,162,39);
+    c.textAlign='center';c.fillStyle='#fcf9e9';c.font='bold 25px sans-serif';c.fillText('活動公告',96,46);
+    c.fillStyle='#999a90';
+    for(let i=0;i<7;i++)c.fillRect(22,83+i*17,146-(i%3)*17,4);
+  });
+  const paper=new MeshStandardMaterial({map:exitNotice});
+  for(const side of [-1,1])panel(h.exitX+side*1.75,1.35,h.exitZ-.034,.36,.46,Math.PI,paper);
   sign(h.exitX,2.16,h.exitZ-.085,.59,.14,'A6出口','#34303a','#f3eddd',Math.PI);
   sign(h.exitX,2.37,h.exitZ-.085,.34,.105,'出口 EXIT','#359658','#f6f8e9',Math.PI);
   return measure;
