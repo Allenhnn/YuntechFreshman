@@ -271,6 +271,10 @@ export function createHandBuiltBuilding(
   const xf = createPlanTransform(src);
   const meshes: BuildingMeshes = options.meshes ?? buildBuildingMeshes(src);
   const imats: InteriorMaterials = options.shared?.imats ?? createInteriorMaterials(renderer, sceneTracker, src.style?.interior);
+  /** Plain light-grey exterior concrete (plans' highWindows walls, 管理一館 1F). */
+  const exteriorConcrete = sceneTracker.material(new MeshStandardMaterial({ color: 0xb9b8b2, roughness: 0.92 }));
+  /** Opaque, slightly reflective dark pane on the outside of highWindows (no view into the rooms). */
+  const exteriorDarkGlass = sceneTracker.material(new MeshStandardMaterial({ color: 0x252b31, roughness: 0.18, metalness: 0.6 }));
   const [ox, oz] = xf.toWorld(0, 0);
   const rot = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), xf.rotY);
   const rapierRot = { x: rot.x, y: rot.y, z: rot.z, w: rot.w };
@@ -313,6 +317,8 @@ export function createHandBuiltBuilding(
       [part.ceiling, imats.ceiling],
       [part.glass, glass],
       [part.curtain, imats.curtain],
+      [part.concrete, exteriorConcrete],
+      [part.darkGlass, exteriorDarkGlass],
     ];
     if (part.facade) stampFacadeStyle(part.facade, facadeStyle);
     for (const [buf, mat] of entries) {

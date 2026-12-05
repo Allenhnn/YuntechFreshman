@@ -109,6 +109,12 @@ export interface FloorPlan {
   blankWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */
   glassWalls?: { a: Vec2; b: Vec2 }[];
+  /** Exterior wall stretches [a, b] built as solid grey concrete with one row of small high windows
+   *  (管理一館 1F south face, site photo) instead of the style's full window band. */
+  highWindows?: { a: Vec2; b: Vec2 }[];
+  /** Exterior wall stretches [a, b] whose ordinary window band is an opaque dark pane from outside
+   *  (classrooms you shouldn't see into; clear from inside). */
+  darkWindows?: { a: Vec2; b: Vec2 }[];
   /**
    * Hand-placed furniture and solids laid out by the source script (curved auditorium seating, a raised
    * stage): plan x / z, `y` above this floor's base. Colliders are axis-aligned boxes (centre, half size).

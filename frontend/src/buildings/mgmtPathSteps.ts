@@ -23,8 +23,14 @@ const NORTH = -153.8; // courtyard edge
 /** Planting: hedges along the building feet, trees north of the sky bridge, the lamp. */
 const HEDGES: readonly [number, number, number, number][] = [
   [-175.4, -174.5, -142.6, -131.8], // 管理二館 牆腳
-  [-164.9, -164.0, -142.6, -136.2], // 管理一館 牆腳
 ];
+/**
+ * 管理一館 east corner's side wall (plan x 80, y 0–11; 1F all solid): a low concrete planter along its foot with a few
+ * small trees in it (使用者 2026-12-05 街景). Laid out in 管理一館's plan frame (local x = plan X, local z = plan Y).
+ */
+const MA_FRAME = { x: -83.07, z: -147.438, rotY: -Math.atan2(0.16989, -0.98547) };
+const PLANTER = { x0: 80.1, x1: 81.4, y0: 0.6, y1: 10.4, h: 0.55, wall: 0.14 };
+const PLANTER_TREES: readonly { y: number; s: number }[] = [{ y: 2.4, s: 0.55 }, { y: 5.4, s: 0.62 }, { y: 8.4, s: 0.5 }];
 const TREES: readonly { x: number; z: number; s: number }[] = [
   { x: -172.7, z: -150.6, s: 0.9 },
   { x: -165.3, z: -150.9, s: 0.85 },
@@ -96,6 +102,33 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
   // --- Hedges along the building feet. ---
   for (const [x0, x1, z0, z1] of HEDGES) box(hedge, x0, x1, 0, 0.75, z0, z1, true);
 
+  // --- 管理一館 corner: the planter at the foot of its solid side wall (built in the plan frame). ---
+  const pg = new Group();
+  pg.name = 'ma-corner-planter';
+  pg.position.set(MA_FRAME.x, 0, MA_FRAME.z);
+  pg.rotation.y = MA_FRAME.rotY;
+  const soil = tracker.material(new MeshStandardMaterial({ color: 0x3b2e22, roughness: 1 }));
+  const { x0: qx0, x1: qx1, y0: qy0, y1: qy1, h: qh, wall: qw } = PLANTER;
+  const pbox = (m: Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => {
+    const mesh = new Mesh(tracker.geometry(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), m);
+    mesh.castShadow = mesh.receiveShadow = true;
+    pg.add(mesh);
+  };
+  pbox(concrete, qx1 - qw, qx1, 0, qh, qy0, qy1); // outer rim, toward the walk
+  pbox(concrete, qx0, qx1, 0, qh, qy0, qy0 + qw);
+  pbox(concrete, qx0, qx1, 0, qh, qy1 - qw, qy1);
+  pbox(soil, qx0, qx1 - qw, 0, qh - 0.1, qy0 + qw, qy1 - qw);
+  pg.updateMatrixWorld(true);
+  g.add(pg);
+  const planterWorld = (x: number, y: number): Vector3 => new Vector3(x, 0, y).applyMatrix4(pg.matrixWorld);
+  {
+    const c = planterWorld((qx0 + qx1) / 2, (qy0 + qy1) / 2);
+    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), MA_FRAME.rotY);
+    colliders.push(tracker.collider(physics.createCollider(
+      RAPIER.ColliderDesc.cuboid((qx1 - qx0) / 2, qh / 2, (qy1 - qy0) / 2).setTranslation(c.x, qh / 2, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+    )));
+  }
+
   // --- Globe lamp: a dark pole, a short cross arm, three white globes. ---
   const { x: lx, z: lz, h: lh } = LAMP;
   box(steel, lx - 0.06, lx + 0.06, 0, lh, lz - 0.06, lz + 0.06, true);
@@ -116,16 +149,20 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
 
   // --- Trees: the campus tree, north of the sky bridge. ---
   const { trunk, canopy } = campusTreeGeometry();
-  const trunks = new InstancedMesh(tracker.geometry(trunk), trees.trunk, TREES.length);
-  const canopies = new InstancedMesh(tracker.geometry(canopy), trees.canopy, TREES.length);
+  const allTrees = [
+    ...TREES.map((t) => ({ ...t, y: 0 })),
+    ...PLANTER_TREES.map((t) => { const w = planterWorld((qx0 + qx1 - qw) / 2, t.y); return { x: w.x, z: w.z, s: t.s, y: qh - 0.1 }; }),
+  ];
+  const trunks = new InstancedMesh(tracker.geometry(trunk), trees.trunk, allTrees.length);
+  const canopies = new InstancedMesh(tracker.geometry(canopy), trees.canopy, allTrees.length);
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), tint = new Color();
-  TREES.forEach((t, i) => {
-    m.compose(new Vector3(t.x, 0, t.z), q.setFromAxisAngle(up, t.x * 1.3 + t.z), new Vector3(t.s, t.s, t.s));
+  allTrees.forEach((t, i) => {
+    m.compose(new Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, t.x * 1.3 + t.z), new Vector3(t.s, t.s, t.s));
     trunks.setMatrixAt(i, m);
     canopies.setMatrixAt(i, m);
     canopies.setColorAt(i, tint.setRGB(0.2 + i * 0.03, 0.38 + i * 0.03, 0.12));
     const h = 1.6 * t.s;
-    colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cylinder(h, 0.28 * t.s).setTranslation(t.x, h, t.z))));
+    colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cylinder(h, 0.28 * t.s).setTranslation(t.x, t.y + h, t.z))));
   });
   for (const mesh of [trunks, canopies]) {
     mesh.castShadow = true;

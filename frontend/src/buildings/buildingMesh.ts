@@ -24,6 +24,10 @@ const CLERESTORY: readonly [number, number] = [2.3, 2.9];
 /** Real glazing in exterior walls (style.windows): where the facade shader paints its window band. */
 const WINDOW: readonly [number, number] = [1.15, 2.66];
 const MULLION = 0.12;
+/** highWindows: the small high window row (m above the floor), pane pitch along the wall and post width. */
+const HIGH_WIN: readonly [number, number] = [2.15, 2.8];
+const HIGH_PITCH = 0.85;
+const HIGH_POST = 0.16;
 
 export interface ColliderBox {
   /** Centre and half extents in plan-local axes. */
@@ -79,6 +83,10 @@ export interface BuildingPart {
   glass: MeshBuffers | null;
   /** Black stair curtains. */
   curtain: MeshBuffers | null;
+  /** Plain light-grey exterior concrete (highWindows walls). */
+  concrete: MeshBuffers | null;
+  /** Opaque dark window pane seen from outside (highWindows: no view into the classrooms). */
+  darkGlass: MeshBuffers | null;
   colliders: ColliderBox[];
 }
 
@@ -112,6 +120,8 @@ class PartBuilder {
   readonly ceiling = new GeoBuilder();
   readonly glass = new GeoBuilder();
   readonly curtain = new GeoBuilder();
+  readonly concrete = new GeoBuilder();
+  readonly darkGlass = new GeoBuilder();
   readonly colliders: ColliderBox[] = [];
 
   build(): BuildingPart {
@@ -123,6 +133,8 @@ class PartBuilder {
       ceiling: this.ceiling.build(),
       glass: this.glass.build(),
       curtain: this.curtain.build(),
+      concrete: this.concrete.build(),
+      darkGlass: this.darkGlass.build(),
       colliders: this.colliders,
     };
   }
@@ -234,6 +246,8 @@ function buildModelledFloor(
   });
   const blank = (p: Segment, a: number, b: number): boolean => onStretch(plan.blankWalls, p, a, b);
   const glassWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.glassWalls, p, a, b);
+  const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
+  const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
 
   for (const p of pieces) {
     const A = space(p.a), B = space(p.b);
@@ -332,7 +346,7 @@ function buildModelledFloor(
         && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1;
       // Windows: an exterior wall of a room or corridor is glazed where the facade paints its windows.
       const inside = A ?? B;
-      const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside))
+      const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside) || (!!inside && darkWall(p, a, b)))
         && y0 <= base + 0.01 && y1 >= base + WINDOW[1] + 0.1 && b - a > 0.5;
       // Floor-to-ceiling glazing in black frames: posts every ~1 m and a transom at door height.
       if (!kind && glassWall(p, a, b) && y0 <= base + 0.01) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
@@ -347,6 +361,39 @@ function buildModelledFloor(
         part.colliders.push(wallBox(p, a, b, y0, y1));
         continue;
       }
+      // Solid grey concrete with a row of small high windows between chunky posts (管理一館 1F, site photo).
+      const highPane = windows && exterior && !kind && highWall(p, a, b) && !!inside
+        && y0 <= base + 0.01 && y1 >= base + HIGH_WIN[1] + 0.1;
+      if (highPane) {
+        const out: -1 | 1 = !A ? -1 : 1;
+        const face = (from: number, to: number, f0: number, f1: number): void => {
+          wallFace(part.concrete, p, from, to, f0, f1, out, false, floorH, base);
+          wallFace(part.paint, p, from, to, f0, f1, (-out) as -1 | 1, false, floorH, base);
+        };
+        // Also blank: the same grey concrete, no window row at all (管理一館 east corner's side face).
+        if (blank(p, a, b)) {
+          face(a, b, y0, y1);
+          capTop(part.roof, p, a, b, y1);
+          part.colliders.push(wallBox(p, a, b, y0, y1));
+          continue;
+        }
+        const h0 = base + HIGH_WIN[0], h1 = base + HIGH_WIN[1];
+        face(a, b, y0, h0);
+        face(a, b, h1, y1);
+        const n = Math.max(1, Math.round((b - a) / HIGH_PITCH)), w = (b - a) / n, hp = HIGH_POST / 2;
+        for (let i = 0; i < n; i++) {
+          const s0 = a + i * w, s1 = s0 + w;
+          face(s0, s0 + hp, h0, h1);
+          face(s1 - hp, s1, h0, h1);
+          // Outside: an opaque dark pane (you don't see into the classroom); inside: clear glass looking out.
+          wallFace(part.darkGlass, p, s0 + hp, s1 - hp, h0, h1, out, false, floorH, base);
+          wallFace(part.glass, p, s0 + hp, s1 - hp, h0, h1, (-out) as -1 | 1, false, floorH, base);
+        }
+        for (const yy of [h0, h1]) capTop(part.concrete, p, a, b, yy);
+        capTop(part.roof, p, a, b, y1);
+        part.colliders.push(wallBox(p, a, b, y0, y1));
+        continue;
+      }
       const cut = strip ? CLERESTORY : pane ? WINDOW : null;
       const bands: [number, number, boolean][] = cut
         ? [[y0, base + cut[0], false], [base + cut[0], base + cut[1], true], [base + cut[1], y1, false]]
@@ -355,17 +402,20 @@ function buildModelledFloor(
         if (glazed) {
           // An exterior pane sits between two slim posts so the wall reads as framed bays.
           const m = pane ? MULLION / 2 : 0;
-          for (const side of [-1, 1] as const) wallFace(part.glass, p, a + m, b - m, b0, b1, side, false, floorH, base);
+          const darkOut = pane && darkWall(p, a, b) ? (!A ? -1 : 1) : 0;
+          for (const side of [-1, 1] as const) wallFace(side === darkOut ? part.darkGlass : part.glass, p, a + m, b - m, b0, b1, side, false, floorH, base);
           for (const yy of [b0, b1]) capTop(part.paint, p, a, b, yy); // sill and head
           if (pane) {
             for (const [m0, m1] of [[a, a + m], [b - m, b]] as const) {
-              for (const side of [-1, 1] as const) wallFace(part.paint, p, m0, m1, b0, b1, side, false, floorH, base);
+              for (const side of [-1, 1] as const) wallFace(side === darkOut ? part.concrete : part.paint, p, m0, m1, b0, b1, side, false, floorH, base);
             }
           }
           continue;
         }
-        wallFace(!A && !underground ? part.facade : part.paint, p, a, b, b0, b1, -1, !A && !underground, floorH, base);
-        wallFace(!B && !underground ? part.facade : part.paint, p, a, b, b0, b1, 1, !B && !underground, floorH, base);
+        // darkWindows walls (classrooms, site photo): plain grey concrete outside instead of the brick facade.
+        const grey = pane && darkWall(p, a, b);
+        wallFace(!A && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, -1, !A && !underground && !grey, floorH, base);
+        wallFace(!B && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, 1, !B && !underground && !grey, floorH, base);
       }
       capTop(part.roof, p, a, b, y1);
       part.colliders.push(wallBox(p, a, b, y0, y1));
