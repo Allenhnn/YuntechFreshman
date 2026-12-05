@@ -13,6 +13,13 @@ export interface BridgeEnd {
   building: HandBuiltBuilding;
   /** Door centre on the building's outer wall (plan metres). */
   at: [number, number];
+  /**
+   * How far the wall beside the door stands proud of the door's own wall, toward the other end (m). The
+   * 管理二館 door sits at the back of a recess, so its brick mosaic goes on the stair tower's face instead.
+   */
+  mosaicSetback?: number;
+  /** Sideways offset of the mosaic's centre from the bridge axis (m; default −(half width + 1.4)). */
+  mosaicOffset?: number;
 }
 
 const WIDTH = 2.6;
@@ -113,7 +120,7 @@ export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: Re
   for (const t of [-1 / 6, 1 / 6]) box(0.5, level - DECK_T, 0.9, t * len, -level, 0, stone, true);
   // Red-brick mosaic on the 管理二館 end, beside the door.
   const mosaic = new Mesh(tracker.geometry(new BoxGeometry(0.02, 2.2, 2.0)), tracker.material(new MeshStandardMaterial({ map: brickMosaic(tracker), roughness: 0.6 })));
-  mosaic.position.set(-len / 2 + 0.25, 0.3 + 1.1, -half - 1.4);
+  mosaic.position.set(-len / 2 + 0.25 + (from.mosaicSetback ?? 0), 0.3 + 1.1, from.mosaicOffset ?? -(half + 1.4));
   root.add(mosaic);
 
   return {
