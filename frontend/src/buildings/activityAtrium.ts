@@ -1,3 +1,4 @@
+import { addMusicClub } from './musicClub';
 import { addSelfServicePostOffice } from './selfServicePostOffice';
 import { addCooperativeShop } from './cooperativeShop';
 import { addHealthCenter } from './healthCenter';
@@ -488,6 +489,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   block(shop.x,shopBase+shop.doorHeight+.11,shop.z,shop.doorWidth+.02,3.6-shop.doorHeight-.11,.16,0xc4c1b8);
   addCooperativeShop(root,block,texture);
   addSelfServicePostOffice(root,block,texture);
+  addMusicClub(root,block,texture);
   block(-22.23,shopBase,shopZ,1.14,2.10,.095,0x433c34);
   block(-22.23,shopBase+.035,shopZ-.064,1.01,1.99,.042,0x625e54);
   block(-21.85,shopBase+.95,shopZ-.105,.09,.045,.08,0xb1afa7);

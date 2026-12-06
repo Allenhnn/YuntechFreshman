@@ -61,7 +61,7 @@ for(const [index,[id,base]] of levels.entries()) {
   };
   if(id==='B1'){
     room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,basementHallFront);
-    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront]);room('B04',[19,2,33,basementHallFront]);row(['B05','B06','B07'],37,72,-5,basementHallFront);
+    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B04',[19,2,33,basementHallFront]);row(['B05','B06','B07'],37,72,-5,basementHallFront);
     room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
     column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
   } else if(id==='1F'){
@@ -363,6 +363,14 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='B1'){
     for(const {x,z,w,d,h} of cooperativeFixtures)
+      extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
+    const clubDoor=f.openings.find(o=>o.label==='熱音社')!;
+    clubDoor.a=[7.18,basementHallFront];clubDoor.b=[8.20,basementHallFront];
+    open('h',basementHallFront,10.64,2.36,'open','');
+    extras.colliders.push({c:[10.64,1.18,basementHallFront],h:[1.18,1.18,.07]});
+    (f.blankWalls??=[]).push({a:[7.5+postLeft,basementHallFront],b:[15,basementHallFront]});
+    for(const [x,z,w,d,h] of [[10.65,6.38,2.14,.83,.82],[8.47,3.35,1.64,1.35,1.05],
+      [14.4,3.35,.64,1.74,1.64],[12.6,2.47,1.16,.48,.69]])
       extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
     const postDoor=f.openings.find(o=>o.label==='B133 自助郵局')!;
     Object.assign(postDoor,{kind:'exit',a:[3+postLeft,basementHallFront],b:[4.8+postLeft,basementHallFront],automatic:true,frame:'dark',leafHeight:2.4});

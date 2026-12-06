@@ -38,6 +38,8 @@ export interface Space {
   group?: string;
   /** Void only: its edges get no generated railing (a hand-built parapet stands there); rooms beside it get walls. */
   customEdge?: boolean;
+  /** A hinged glass leaf with a dark metal frame. */
+  glazedDoor?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */

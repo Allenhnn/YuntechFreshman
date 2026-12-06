@@ -46,6 +46,7 @@ export interface DoorPanel {
   room?: -1 | 1;
   /** swing: a lab door that stays shut. */
   locked?: boolean;
+  glazed?: boolean;
 }
 
 export interface PlateSpot {
@@ -300,7 +301,7 @@ function buildModelledFloor(
     const isRoom = (s?: Space): boolean => s?.kind === 'room';
     if (kind === 'door' && (isRoom(A) || isRoom(B))) {
       const room = isRoom(A) ? A! : B!;
-      doors.push({ kind: 'swing', axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: isRoom(A) ? -1 : 1, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
+      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: isRoom(A) ? -1 : 1, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
     }
 
     // Walls stop under a mezzanine floor that passes over them (checked per ~1 m so partial overlaps split).

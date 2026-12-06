@@ -351,9 +351,17 @@ export function createHandBuiltBuilding(
             pivot.position.set(hx, d.base, hy);
             const closed = Math.atan2(-dy, dx); // local +x along the closed leaf
             pivot.rotation.y = closed;
-            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, 2.3, 0.05).translate(w / 2, 1.15, 0)), imats.door);
+            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, 2.3, 0.05).translate(w / 2, 1.15, 0)), d.glazed ? imats.glass : imats.door);
             leaf.castShadow = true;
             const handle = new Mesh(tracker.geometry(new BoxGeometry(0.03, 0.18, 0.16).translate(w - 0.12, 1.0, 0)), frameMat);
+            if (d.glazed) {
+              for (const [x,y,width,height] of [[.04,1.15,.07,2.3],[w-.04,1.15,.07,2.3],
+                [w/2,.045,w,.09],[w/2,2.255,w,.09],[w/2,.89,w,.065]]) {
+                const rail = new Mesh(tracker.geometry(new BoxGeometry(width,height,.068)),frameMat);
+                rail.position.set(x,y,0);
+                pivot.add(rail);
+              }
+            }
             pivot.add(leaf, handle);
             group.add(pivot);
             door.leaves.push({ pivot, closed, sign: Math.sign(dy * nx - dx * ny) || 1 });
