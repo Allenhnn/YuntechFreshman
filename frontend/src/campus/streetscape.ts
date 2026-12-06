@@ -828,15 +828,10 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
       }
       add(new BoxGeometry(L - 0.4, 0.04, D - 0.4).translate(0, H - 0.08, 0), mat(0x6f8f45, { roughness: 1 }), cx, 0, cz, walkYaw, [L / 2, H / 2, D / 2]);
     }
-    // Kerbs along both edges of the path between the buildings, and the pillar sign at its mouth.
+    // The pillar sign at the mouth of the path between the buildings (its kerbs went with the paved path,
+    // 使用者 2026-12-05：移除這條步道).
     {
-      const [px0, pz0, px1, pz1] = MGMT_PATH.points;
-      const len = Math.hypot(px1 - px0, pz1 - pz0), ux = (px1 - px0) / len, uz = (pz1 - pz0) / len;
-      const yaw = Math.atan2(-uz, ux);
-      for (const side of [-1, 1]) {
-        const o = side * (MGMT_PATH.width / 2 + 0.1);
-        add(new BoxGeometry(len, 0.18, 0.2).translate(0, 0.09, 0), concrete, (px0 + px1) / 2 - uz * o, 0, (pz0 + pz1) / 2 + ux * o, yaw);
-      }
+      const [px0, pz0] = MGMT_PATH.points;
       const sign = tracker.material(new MeshStandardMaterial({ map: tracker.texture(mgmtSign()), roughness: 0.6 }));
       const sx = px0 - 1.9, sz = pz0 - 1.2; // west of the path mouth
       add(new BoxGeometry(0.34, 1.6, 0.12).translate(0, 0.8, 0), mat(0xf4f3ef), sx, 0, sz, 0, [0.17, 0.8, 0.06]);

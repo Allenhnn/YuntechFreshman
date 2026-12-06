@@ -345,7 +345,8 @@ HAND = {
         'spaces': [
             {"id": "MA229", "name": "企業管理系教室", "kind": "room", "ceiling": 3.3, "rects": [[54, 0, 63.8, 11]], "code": "MA229", "furnish": "classroom"},
             {"id": "stair-C", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[67.5, 7.7, 72, 11]], "noCeiling": True},
-            {"id": "corridor", "name": "走廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[7, 11, 67.5, 14], [67.5, 11, 72, 14], [72, 11, 76.5, 14], [15, 11.5, 19.5, 14.5]]},
+            {"id": "corridor", "name": "走廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[7, 11, 67.5, 14], [67.5, 11, 72, 14], [15, 11.5, 19.5, 14.5]]},
+            # 2026-12-05 使用者：x 72–76.5 那段 2F 走廊改成空橋延伸過去（skyBridge.ts 東端改到 x 72 的雙開門）。
             {"id": "stair-A", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[15, 16.5, 19.5, 20]], "noCeiling": True},
             {"id": "MA214", "name": "多功能教室", "kind": "room", "ceiling": 3.3, "rects": [[41, 14, 54.5, 24.5]], "code": "MA214", "furnish": "conference"},
             {"id": "elev-A", "kind": "elevator", "name": "電梯", "ceiling": 3.3, "rects": [[15, 14.5, 19.5, 16.5]], "noCeiling": True},
@@ -367,11 +368,13 @@ HAND = {
             {"kind": "door", "a": [67.5, 6.15], "b": [67.5, 7.05]},
             {"kind": "open", "a": [67.5, 7.75], "b": [67.5, 11]},
             {"kind": "door", "a": [73.75, 11], "b": [74.75, 11]},
+            {"kind": "open", "a": [72, 11], "b": [72, 14], "label": "往管理二館空橋"},  # the double door (mgmtFeatures.ts) stands here
         ],
         'dropOpenings': [
             {"kind": "door", "a": [73.75, 11.5], "b": [74.75, 11.5]},
             {"kind": "door", "a": [69.25, 3.5], "b": [70.25, 3.5]},
             {"kind": "door", "a": [72, 5.3], "b": [72, 6.2]},
+            {"kind": "open", "a": [76.5, 11.6], "b": [76.5, 13.9], "label": "往管理二館空橋"},
             {"kind": "door", "a": [41, 19.5], "b": [41, 20.5]},
             {"kind": "open", "a": [15.3, 14.5], "b": [19.2, 14.5]},
             {"kind": "open", "a": [67.8, 6.5], "b": [71.7, 6.5]},

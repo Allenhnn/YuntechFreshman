@@ -374,7 +374,7 @@ export function streetscapeFixes(campus: CampusData): void {
       }
     }
   }
-  // 鋪面由 mgmtPathSteps.ts 畫（灰色方磚＋排水溝蓋），這條只給地圖和導航。
+  // 步道鋪面已拿掉（使用者 2026-12-05），這條隱藏路線只給地圖和導航穿過空橋底下。
   added.push({ kind: 'walkway', width: MGMT_PATH.width, points: [...MGMT_PATH.points], sidewalk: true, hidden: true });
   for (const r of campus.roads) {
     if (r.kind === 'walkway') continue;

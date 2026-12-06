@@ -1,5 +1,4 @@
-import { BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, RepeatWrapping, SphereGeometry, SRGBColorSpace, Vector3, type BufferGeometry, type Material, type Scene } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BoxGeometry, CanvasTexture, Color, RepeatWrapping, SRGBColorSpace, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Material, type Scene } from 'three';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import { campusTreeGeometry } from '../campus/campusWorld';
@@ -9,20 +8,22 @@ import { campusTreeGeometry } from '../campus/campusWorld';
  * 原本這裡是墊高 1 m 的高台（兩座台階上去、有欄杆、北端一大座台階下中庭），使用者說很奇怪、刪掉；
  * 照片上其實是平的：
  *  - 中間一條灰色混凝土方磚步道（2.4 m），兩側各一條鐵製排水溝蓋、外面一道矮混凝土緣石；
- *  - 兩側是草地，管理二館牆腳前（南段）、管理一館牆腳前各一排矮灌木；
+ *  - 兩側是草地；管理二館牆腳是一道墊高的花圃種一排樹（見 MB_PLANTER），管理一館轉角是小花圃；
  *  - 北端（空橋北邊、接中庭前）兩側各一棵樹、右邊再一棵小的；左邊一支三顆白燈罩的路燈。
- * 空橋（skyBridge.ts）保留。世界座標：步道沿 x ≈ −168.85 往北（−z）。
+ * 空橋（skyBridge.ts）保留。2026-12-05 使用者再要：中間那條灰方磚步道（含溝蓋、緣石）拿掉，只留植栽、路燈與底下鋪面。
  */
-const CX = -168.85;
-const PATH_HALF = 1.2;
-const GRATE = 0.32;
-const KERB = 0.16;
-const KERB_H = 0.12;
-const SOUTH = -130.3; // street plaza edge
-const NORTH = -153.8; // courtyard edge
-/** Planting: hedges along the building feet, trees north of the sky bridge, the lamp. */
-const HEDGES: readonly [number, number, number, number][] = [
-  [-175.4, -174.5, -142.6, -131.8], // 管理二館 牆腳
+/**
+ * 管理二館 wall along the path (its plan y 0 face, plan x 52.3–63.9): a raised concrete planter right against the
+ * wall, mulch and a row of slim trees in it, a steel drain grate along its path side (使用者 2026-12-05 街景：
+ * 管理二館和走道中間是花圃、上面種樹). Replaces the hedge that stood here. Laid out in 管理二館's plan frame.
+ */
+const MB_FRAME = (() => {
+  const a = (81 * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return { x: -231.1 - (63.9 * c - 55.7 * s), z: -122.6 - (63.9 * s + 55.7 * c), rotY: -a };
+})();
+const MB_PLANTER = { x0: 52.6, x1: 63.6, y0: -2.3, y1: -0.05, h: 0.45, wall: 0.2, grate: 0.35 };
+const MB_PLANTER_TREES: readonly { x: number; s: number }[] = [
+  { x: 53.8, s: 0.62 }, { x: 56.0, s: 0.7 }, { x: 58.3, s: 0.6 }, { x: 60.5, s: 0.68 }, { x: 62.6, s: 0.58 },
 ];
 /**
  * 管理一館 east corner's side wall (plan x 80, y 0–11; 1F all solid): a low concrete planter along its foot with a few
@@ -31,76 +32,111 @@ const HEDGES: readonly [number, number, number, number][] = [
 const MA_FRAME = { x: -83.07, z: -147.438, rotY: -Math.atan2(0.16989, -0.98547) };
 const PLANTER = { x0: 80.1, x1: 81.4, y0: 0.6, y1: 10.4, h: 0.55, wall: 0.14 };
 const PLANTER_TREES: readonly { y: number; s: number }[] = [{ y: 2.4, s: 0.55 }, { y: 5.4, s: 0.62 }, { y: 8.4, s: 0.5 }];
-const TREES: readonly { x: number; z: number; s: number }[] = [
-  { x: -172.7, z: -150.6, s: 0.9 },
-  { x: -165.3, z: -150.9, s: 0.85 },
-  { x: -163.4, z: -152.6, s: 0.6 },
-];
-const LAMP = { x: -171.0, z: -149.2, h: 3.0 };
-
-function tex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  paint(c.getContext('2d')!);
-  const t = tracker.texture(new CanvasTexture(c));
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
-}
+// The three campus trees and the globe lamp that stood here (north of the sky bridge) were removed: 使用者 2026-12-06 街景圈起來要拿掉。
 
 export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, trees: { trunk: Material; canopy: Material }): { dispose(): void } {
   const g = new Group();
   g.name = 'mgmt-entrance-path';
-  // Grey concrete squares (≈ 0.4 m) with darker joints, a little mottled — 1.2 m per texture repeat.
-  const pavers = tracker.material(new MeshStandardMaterial({ roughness: 0.9, map: tex(tracker, 192, 192, (x) => {
-    x.fillStyle = '#6f6e6a'; x.fillRect(0, 0, 192, 192);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-      const v = 150 + ((i * 5 + j * 3) % 4) * 7 + Math.floor(Math.random() * 10);
-      x.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
-      x.fillRect(i * 64 + 2, j * 64 + 2, 60, 60);
-      for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(80,78,74,${Math.random() * 0.25})`; x.fillRect(i * 64 + 2 + Math.random() * 58, j * 64 + 2 + Math.random() * 58, 2, 2); }
-    }
-  }) }));
-  // Steel trench grate: bars across, a frame each side.
-  const grate = tracker.material(new MeshStandardMaterial({ roughness: 0.55, metalness: 0.5, map: tex(tracker, 64, 64, (x) => {
-    x.fillStyle = '#25272a'; x.fillRect(0, 0, 64, 64);
-    x.fillStyle = '#7b7f84';
-    for (let i = 0; i < 64; i += 8) x.fillRect(0, i, 64, 3);
-    x.fillRect(0, 0, 6, 64); x.fillRect(58, 0, 6, 64);
-  }) }));
   const concrete = tracker.material(new MeshStandardMaterial({ color: 0xb9b8b1, roughness: 0.9 }));
-  const hedge = tracker.material(new MeshStandardMaterial({ color: 0x4c7a34, roughness: 0.95, flatShading: true }));
   const steel = tracker.material(new MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.5, metalness: 0.6 }));
-  const globe = tracker.material(new MeshStandardMaterial({ color: 0xf4f3ee, roughness: 0.3, emissive: 0xfff4d8, emissiveIntensity: 0.25 }));
 
-  const parts = new Map<Material, BufferGeometry[]>();
   const colliders: RAPIER.Collider[] = [];
-  /** A box; UVs scaled to metres / 1.2 so the pavers keep their size. */
-  const box = (m: Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, solid = false): void => {
-    const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), d = Math.abs(z1 - z0);
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const geo = new BoxGeometry(w, h, d);
-    const uv = geo.attributes.uv!, n = geo.attributes.normal!;
-    for (let i = 0; i < uv.count; i++) {
-      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
-      const [a, b] = ax > 0.5 ? [d, h] : ay > 0.5 ? [w, d] : [w, h];
-      uv.setXY(i, uv.getX(i) * a / 1.2, uv.getY(i) * b / 1.2);
+
+  // 中間那條灰方磚步道（兩側排水溝蓋＋緣石）使用者 2026-12-05 要拿掉：這裡只剩底下的地面鋪面。
+
+  // --- 管理二館: the raised planter against its wall, with the drain grate along the path side. ---
+  const mg = new Group();
+  mg.name = 'mb-wall-planter';
+  mg.position.set(MB_FRAME.x, 0, MB_FRAME.z);
+  mg.rotation.y = MB_FRAME.rotY;
+  const mulch = tracker.material(new MeshStandardMaterial({ color: 0x4a3326, roughness: 1 }));
+  {
+    const { x0, x1, y0, y1, h, wall, grate } = MB_PLANTER;
+    const mbox = (m: Material, ax: number, bx: number, ay: number, by: number, az: number, bz: number, shadow = true): void => {
+      const mesh = new Mesh(tracker.geometry(new BoxGeometry(bx - ax, by - ay, bz - az).translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)), m);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      mg.add(mesh);
+    };
+    mbox(concrete, x0, x1, 0, h, y0, y0 + wall); // the long kerb wall toward the path
+    mbox(concrete, x0, x0 + wall, 0, h, y0, y1); // the two ends
+    mbox(concrete, x1 - wall, x1, 0, h, y0, y1);
+    mbox(mulch, x0 + wall, x1 - wall, 0, h - 0.12, y0 + wall, y1);
+    mbox(steel, x0, x1, 0, 0.02, y0 - grate, y0, false); // drain grate at the kerb's foot
+    mg.updateMatrixWorld(true);
+    const c = new Vector3((x0 + x1) / 2, 0, (y0 + y1) / 2).applyMatrix4(mg.matrixWorld);
+    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), MB_FRAME.rotY);
+    colliders.push(tracker.collider(physics.createCollider(
+      RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, h / 2, (y1 - y0) / 2).setTranslation(c.x, h / 2, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+    )));
+  }
+  // --- 管理二館 北側入口：門（plan y 5.5）的西邊、沿著空橋底下那條邊（plan x 48.7）往外一道矮石牆，跟管理一館
+  // 東端騎樓那道一樣（使用者 2026-12-05 截圖畫框）。洗石子面＋淺色壓頂，靠中庭那端留空。 ---
+  {
+    const X0 = 48.7, X1 = 49.0, Y0 = 0.7, Y1 = 5.45, H = 0.9;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const cx = c.getContext('2d');
+    if (cx) {
+      cx.fillStyle = '#a9a7a0';
+      cx.fillRect(0, 0, 128, 128);
+      let sd = 9;
+      const r = (): number => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 900; i++) {
+        cx.fillStyle = ['#7f7d77', '#c9c6be', '#6b6964', '#d8d5cd'][i % 4]!;
+        cx.globalAlpha = 0.25 + r() * 0.4;
+        cx.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2);
+      }
     }
-    geo.translate(cx, cy, cz);
-    parts.set(m, [...(parts.get(m) ?? []), geo]);
-    if (solid) colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(cx, cy, cz))));
-  };
-
-  // --- The path: pavers, a grate each side, a low kerb outside each grate. All flat at street level. ---
-  const pL = CX - PATH_HALF, pR = CX + PATH_HALF;
-  box(pavers, pL, pR, 0.0, 0.075, NORTH, SOUTH);
-  box(grate, pL - GRATE, pL, 0.0, 0.07, NORTH, SOUTH);
-  box(grate, pR, pR + GRATE, 0.0, 0.07, NORTH, SOUTH);
-  box(concrete, pL - GRATE - KERB, pL - GRATE, 0.0, KERB_H, NORTH, SOUTH, true);
-  box(concrete, pR + GRATE, pR + GRATE + KERB, 0.0, KERB_H, NORTH, SOUTH, true);
-
-  // --- Hedges along the building feet. ---
-  for (const [x0, x1, z0, z1] of HEDGES) box(hedge, x0, x1, 0, 0.75, z0, z1, true);
+    const tex = tracker.texture(new CanvasTexture(c));
+    tex.colorSpace = SRGBColorSpace;
+    tex.wrapS = tex.wrapT = RepeatWrapping;
+    tex.repeat.set((Y1 - Y0) / 1.2, H / 1.2);
+    const stone = tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    for (const [m, ay, by, grow] of [[stone, 0, H - 0.06, 0], [concrete, H - 0.06, H, 0.03]] as const) {
+      const mesh = new Mesh(tracker.geometry(new BoxGeometry(X1 - X0 + 2 * grow, by - ay, Y1 - Y0 + 2 * grow).translate((X0 + X1) / 2, (ay + by) / 2, (Y0 + Y1) / 2)), m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mg.add(mesh);
+    }
+    mg.updateMatrixWorld(true);
+    const w = new Vector3((X0 + X1) / 2, 0, (Y0 + Y1) / 2).applyMatrix4(mg.matrixWorld);
+    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), MB_FRAME.rotY);
+    colliders.push(tracker.collider(physics.createCollider(
+      RAPIER.ColliderDesc.cuboid((X1 - X0) / 2, H / 2, (Y1 - Y0) / 2).setTranslation(w.x, H / 2, w.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+    )));
+  }
+  // --- 管理二館 北側入口門前（石牆和樓梯塔之間、空橋底下）：草地換成灰色方磁磚（使用者 2026-12-05）。 ---
+  {
+    const X0 = 49.0, X1 = 52.3, Y0 = 0.7, Y1 = 5.5, T = 0.6; // tile size (m)
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const cx = c.getContext('2d');
+    if (cx) {
+      cx.fillStyle = '#8f9192';
+      cx.fillRect(0, 0, 128, 128);
+      cx.fillStyle = '#c3c5c4';
+      cx.fillRect(3, 3, 122, 122);
+      let sd = 21;
+      const r = (): number => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 260; i++) {
+        cx.fillStyle = i % 2 ? '#b4b6b5' : '#cfd1d0';
+        cx.globalAlpha = 0.35;
+        cx.fillRect(3 + r() * 120, 3 + r() * 120, 2, 2);
+      }
+    }
+    const tex = tracker.texture(new CanvasTexture(c));
+    tex.colorSpace = SRGBColorSpace;
+    tex.wrapS = tex.wrapT = RepeatWrapping;
+    tex.repeat.set((X1 - X0) / T, (Y1 - Y0) / T);
+    const tiles = new Mesh(tracker.geometry(new BoxGeometry(X1 - X0, 0.06, Y1 - Y0).translate((X0 + X1) / 2, 0.03, (Y0 + Y1) / 2)),
+      tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.55 })));
+    tiles.receiveShadow = true;
+    tiles.renderOrder = 1; // sits a hair over the campus paving it replaces
+    (tiles.material as MeshStandardMaterial).polygonOffset = true;
+    (tiles.material as MeshStandardMaterial).polygonOffsetFactor = -2;
+    mg.add(tiles);
+  }
+  g.add(mg);
 
   // --- 管理一館 corner: the planter at the foot of its solid side wall (built in the plan frame). ---
   const pg = new Group();
@@ -129,29 +165,15 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
     )));
   }
 
-  // --- Globe lamp: a dark pole, a short cross arm, three white globes. ---
-  const { x: lx, z: lz, h: lh } = LAMP;
-  box(steel, lx - 0.06, lx + 0.06, 0, lh, lz - 0.06, lz + 0.06, true);
-  box(steel, lx - 0.42, lx + 0.42, lh - 0.05, lh, lz - 0.03, lz + 0.03);
-  for (const [gx, gy] of [[-0.38, lh + 0.13], [0.38, lh + 0.13], [0, lh + 0.3]] as const) {
-    parts.set(globe, [...(parts.get(globe) ?? []), new SphereGeometry(0.17, 14, 10).translate(lx + gx, gy, lz)]);
-  }
-  box(steel, lx - 0.03, lx + 0.03, lh, lh + 0.14, lz - 0.03, lz + 0.03);
-
-  for (const [m, geos] of parts) {
-    const mesh = new Mesh(mergeGeometries(geos, false)!, m);
-    tracker.geometry(mesh.geometry);
-    for (const ge of geos) ge.dispose();
-    mesh.castShadow = m !== pavers && m !== grate;
-    mesh.receiveShadow = true;
-    g.add(mesh);
-  }
 
   // --- Trees: the campus tree, north of the sky bridge. ---
   const { trunk, canopy } = campusTreeGeometry();
   const allTrees = [
-    ...TREES.map((t) => ({ ...t, y: 0 })),
     ...PLANTER_TREES.map((t) => { const w = planterWorld((qx0 + qx1 - qw) / 2, t.y); return { x: w.x, z: w.z, s: t.s, y: qh - 0.1 }; }),
+    ...MB_PLANTER_TREES.map((t) => {
+      const w = new Vector3(t.x, 0, (MB_PLANTER.y0 + MB_PLANTER.y1) / 2 + 0.05).applyMatrix4(mg.matrixWorld);
+      return { x: w.x, z: w.z, s: t.s, y: MB_PLANTER.h - 0.12 };
+    }),
   ];
   const trunks = new InstancedMesh(tracker.geometry(trunk), trees.trunk, allTrees.length);
   const canopies = new InstancedMesh(tracker.geometry(canopy), trees.canopy, allTrees.length);

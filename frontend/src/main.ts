@@ -355,7 +355,7 @@ async function boot(): Promise<void> {
   const byId = (id: string): HandBuiltBuilding | undefined => handBuilt.find((b) => b.source.id === id);
   const activity = byId('activity-centre');
   const ma = byId('ma'), mb = byId('mb');
-  const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.45, 5.5], mosaicSetback: 5.37, mosaicOffset: 2.95 }, { building: ma, at: [76.5, 12.75] }, 3.6) : null;
+  const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.45, 5.5], mosaicSetback: 5.37, mosaicOffset: 2.95 }, { building: ma, at: [72, 12.5], sideDoors: [[74.25, 11]] }, 3.6) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
   // The path under the sky bridge (使用者 2026-12-05 街景): flat grey pavers with trench grates and kerbs, lawns, hedges, trees, a globe lamp.
   const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources, env.materials);
@@ -422,6 +422,14 @@ async function boot(): Promise<void> {
       x: r[e.edge * 2]! + ux * e.along - inx * -SHELL_WALL / 2, z: r[e.edge * 2 + 1]! + uz * e.along - inz * -SHELL_WALL / 2,
       ux, uz, width: DOOR_WIDTH, height: DOOR_HEIGHT - 0.05,
     });
+  }
+  // 管理一館 1F／2F 迴廊雙開門（mgmtFeatures.ts 的門框，plan x 72、y 11.36–13.64）：門扇是對開門（鉸鏈在兩側），靠近才拉開、關著擋人。
+  if (ma) {
+    const [ax, az] = ma.planToWorld(72, 11.36), [bx, bz] = ma.planToWorld(72, 13.64);
+    const len = Math.hypot(bx - ax, bz - az);
+    for (const baseY of [0, 3.6]) {
+      doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, ...(baseY ? { baseY } : {}) }); // hinged leaves that swing open, not sliders
+    }
   }
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
   const buildings = (): readonly HandBuiltBuilding[] => [library, ...handBuilt, ...interiors.active];
