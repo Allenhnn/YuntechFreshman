@@ -1,4 +1,5 @@
 import {DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture} from 'three';
+import {postLeft,postDepthOffset} from './postOfficeLayout';
 import {stairLevels} from './bookshopStair';
 
 /** The corridor approaches from +Z. The mailbox bank faces the entrance. */
@@ -6,9 +7,9 @@ export function addSelfServicePostOffice(root:Group,
   block:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void,
   texture:(w:number,h:number,paint:(ctx:CanvasRenderingContext2D)=>void)=>CanvasTexture){
   const floor=stairLevels[0],green=0x198754,white=0xdadbd2,steel=0x949b97,black=0x343a38;
-  const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>block(x,floor+y,z,w,h,d,color);
+  const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>block(x+postLeft,floor+y,z+postDepthOffset,w,h,d,color);
   const panel=(x:number,y:number,z:number,w:number,h:number,yaw:number,mat:MeshStandardMaterial)=>{
-    const mesh=new Mesh(new PlaneGeometry(w,h),mat);mesh.rotation.y=yaw;mesh.position.set(x,floor+y,z);root.add(mesh);
+    const mesh=new Mesh(new PlaneGeometry(w,h),mat);mesh.rotation.y=yaw;mesh.position.set(x+postLeft,floor+y,z+postDepthOffset);root.add(mesh);
   };
   const print=(px:number,py:number,paint:(c:CanvasRenderingContext2D)=>void)=>
     new MeshStandardMaterial({map:texture(px,py,paint),side:DoubleSide});
@@ -45,7 +46,7 @@ export function addSelfServicePostOffice(root:Group,
     }
   });
   const tiles=new Mesh(new PlaneGeometry(7.27,3.79),paving);
-  tiles.rotation.x=-Math.PI/2;tiles.position.set(3.75,floor+.016,4);root.add(tiles);
+  tiles.rotation.x=-Math.PI/2;tiles.position.set(3.75+postLeft,floor+.016,4+postDepthOffset);root.add(tiles);
   for(const x of [1.8,4.9]){
     box(x,2.385,4.0,.70,.045,1.15,steel);
     for(let i=0;i<4;i++)box(x-.24+i*.16,2.37,4,.10,.017,1.01,0xfff5d7);

@@ -6,6 +6,7 @@ import { boundarySegments, rasterize } from '../src/buildings/floorGrid';
 import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildings/buildingTypes';
 
 import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperativeFixtures } from '../src/buildings/cooperativeEntrance';
+import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/postOfficeLayout';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { bookshopExit } from '../src/buildings/bookshopExit';
@@ -59,8 +60,8 @@ for(const [index,[id,base]] of levels.entries()) {
     codes.forEach((code,i)=>room(code,[x0,+(y0+i*step).toFixed(1),x1,+(y0+(i+1)*step).toFixed(1)]));
   };
   if(id==='B1'){
-    room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,6);
-    room('B133',[0,2,7.5,6],{name:'B133 自助郵局'});room('B32b',[7.5,2,15,6]);room('B04',[19,2,33,6]);row(['B05','B06','B07'],37,72,-5,5);
+    room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,basementHallFront);
+    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront]);room('B04',[19,2,33,basementHallFront]);row(['B05','B06','B07'],37,72,-5,basementHallFront);
     room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
     column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
   } else if(id==='1F'){
@@ -364,15 +365,15 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const {x,z,w,d,h} of cooperativeFixtures)
       extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
     const postDoor=f.openings.find(o=>o.label==='B133 自助郵局')!;
-    Object.assign(postDoor,{kind:'exit',a:[3,6],b:[4.8,6],automatic:true,frame:'dark',leafHeight:2.4});
-    for(const x of [2.4,5.4]){
-      open('h',6,x,1.2,'open','');
-      extras.colliders.push({c:[x,1.2,6],h:[.60,1.2,.06]});
+    Object.assign(postDoor,{kind:'exit',a:[3+postLeft,basementHallFront],b:[4.8+postLeft,basementHallFront],automatic:true,frame:'dark',leafHeight:2.4});
+    for(const x of [2.4+postLeft,5.4+postLeft]){
+      open('h',basementHallFront,x,1.2,'open','');
+      extras.colliders.push({c:[x,1.2,basementHallFront],h:[.60,1.2,.06]});
     }
-    (f.blankWalls??=[]).push({a:[0,6],b:[7.5,6]});
+    (f.blankWalls??=[]).push({a:[postLeft,basementHallFront],b:[7.5+postLeft,basementHallFront]});
     for(const [x,z,w,d,h] of [[.46,3.8,.66,1.06,1.9],[3.85,2.29,3.68,.38,1.88],
       [1.26,5.48,.46,.48,.84],[1.27,4.68,.42,1.08,2.02]])
-      extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
+      extras.colliders.push({c:[x+postLeft,h/2,z+postDepthOffset],h:[w/2,h/2,d/2]});
     const storeDoor=f.openings.find(o=>o.label==='員生消費合作社 B131')!;
     Object.assign(storeDoor,{kind:'open',a:[shop.x+shop.doorWidth/2,shop.z],b:[shop.x-shop.doorWidth/2,shop.z],
       frame:'dark',automatic:true,leafHeight:shop.doorHeight});
