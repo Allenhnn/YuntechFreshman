@@ -1,3 +1,4 @@
+import { lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
@@ -290,7 +291,7 @@ async function boot(): Promise<void> {
       const [ax, az] = b.planToWorld(o.a[0], o.a[1]), [bx, bz] = b.planToWorld(o.b[0], o.b[1]);
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.8) continue;
-      doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: o.leafHeight ?? 2.35, lettering: b.source.id === 'activity-centre' ? (o.label === 'A12出口' ? 'activity' : o.label === '員生消費合作社 B131' ? 'cooperative' : undefined) : undefined, ...(level.elevation ? { baseY: level.elevation } : {}), ...(o.frame === 'dark' ? { dark: true } : {}) });
+      doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: o.leafHeight ?? 2.35, lettering: b.source.id === 'activity-centre' ? (o.label === lakesideEntrances.label ? 'lakeside' : o.label === 'A12出口' ? 'activity' : o.label === '員生消費合作社 B131' ? 'cooperative' : undefined) : undefined, ...(level.elevation ? { baseY: level.elevation } : {}), ...(o.frame === 'dark' ? { dark: true } : {}) });
     }
   }
   for (const b of campus.buildings) {

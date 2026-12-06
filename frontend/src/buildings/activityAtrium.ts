@@ -7,6 +7,7 @@ import { addGA107Frontage } from './ga107Frontage';
 import { addA12Gallery } from './activityA12Gallery';
 import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
 import { cooperativeEntrance as coop, cooperativeStorefront as shop } from './cooperativeEntrance';
+import { lakesideEntrances as lakeDoors } from './lakesideEntrances';
 import { bookshopExit } from './bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
@@ -291,6 +292,30 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const mesh=new Mesh(new PlaneGeometry(w,h),glass);
     mesh.position.set(x,floorY+y,exit.z+.08);root.add(mesh);
   };
+  // Recess both lake entrances to the ends of the room walls. Sliding leaves
+  // pass in front of the fixed sidelights when the plaza sensors trigger.
+  for (const x of lakeDoors.centers) {
+    const {z, span, clearWidth, height} = lakeDoors;
+    const base=stairLevels[0], sideWidth=(span-clearWidth)/2;
+    for (const side of [-1,1]) {
+      const panelX=x+side*(clearWidth+sideWidth)/2;
+      const pane=new Mesh(new PlaneGeometry(sideWidth,height),glass);
+      pane.position.set(panelX,base+height/2,z+.10);root.add(pane);
+      block(panelX,base+.04,z+.10,sideWidth,height*.48,.025,0xc3ccc4);
+      block(panelX,base+height*.49,z+.10,sideWidth,height*.05,.04,0x318d86);
+      for (const offset of [span/2,clearWidth/2])
+        block(x+side*offset,base,z+.10,.055,height,.12,frame);
+      block(panelX,base,z+.10,sideWidth,.055,.12,frame);
+    }
+    block(x,base+height,z,span,.13,.20,frame);
+    const transom=new Mesh(new PlaneGeometry(span,.34),glass);
+    transom.position.set(x,base+height+.30,z);root.add(transom);
+    block(x,base+height+.47,z,span,.06,.15,frame);
+    for (const offset of [-span/2,-clearWidth/2,clearWidth/2,span/2])
+      block(x+offset,base+height+.13,z,.055,.34,.12,frame);
+    const head=base+height+.53;
+    block(x,head,z,span,stairLevels[1]-head,.18,0xaaa79d);
+  }
   // The shop threshold sits at the back of the tiled apron, beside the stairs.
   const apronDepth=coop.z-coop.apronFront;
   const apronTile=tile.clone(); apronTile.repeat.set(coop.width/3,apronDepth/3);

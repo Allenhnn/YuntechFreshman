@@ -29,7 +29,7 @@ export interface DoorSpec {
   height: number;
   /** Black-anodised frames (default aluminium). */
   dark?: boolean;
-  lettering?: 'activity' | 'cooperative' | undefined;
+  lettering?: 'activity' | 'cooperative' | 'lakeside' | undefined;
 }
 
 const OPEN_R = 3;
@@ -70,7 +70,10 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;
     const ctx=canvas.getContext('2d')!;
     ctx.translate(-half*512,0);
-    if(lettering==='cooperative'){
+    if(lettering==='lakeside'){
+      ctx.fillStyle='rgba(225,235,224,.84)';ctx.fillRect(0,324,1024,316);
+      ctx.fillStyle='#318d86';ctx.fillRect(0,292,1024,32);
+    }else if(lettering==='cooperative'){
       ctx.fillStyle='rgba(236,228,194,.63)';ctx.fillRect(0,330,1024,310);
       ctx.fillStyle='#dac065';ctx.fillRect(0,286,512,54);
       ctx.fillStyle='#343831';ctx.fillRect(512,286,512,54);

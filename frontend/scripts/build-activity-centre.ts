@@ -9,6 +9,7 @@ import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperative
 import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/postOfficeLayout';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
+import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
@@ -122,6 +123,16 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='2F') space('觀眾席上方挑空','void',[[-57,-4,-36,16]],{noCeiling:false});
   if(id==='B1') {
+    for (const x of lakeDoors.centers) {
+      const {z, clearWidth, height:leafHeight, span, label} = lakeDoors;
+      f.openings.push({kind:'open', a:[x-clearWidth/2,z], b:[x+clearWidth/2,z],
+        automatic:true, frame:'dark', leafHeight, label});
+      const sideWidth = (span-clearWidth)/2;
+      for (const side of [-1,1]) {
+        const panelX=x+side*(clearWidth+sideWidth)/2;
+        extras.colliders.push({c:[panelX,leafHeight/2,z+.10],h:[sideWidth/2,leafHeight/2,.04]});
+      }
+    }
     // The lakeside lawn continues at plaza level.
     // Glazed bays and structural piers below the original 1F terrace.
     for(const x of [1,7,13,21,27,34]) box(x,1.82,0,.50,height,.5,'partition');
