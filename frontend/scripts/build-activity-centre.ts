@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { boundarySegments, rasterize } from '../src/buildings/floorGrid';
 import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildings/buildingTypes';
 
-import { cooperativeEntrance as coop } from '../src/buildings/cooperativeEntrance';
+import { cooperativeEntrance as coop, cooperativeStorefront as shop } from '../src/buildings/cooperativeEntrance';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { bookshopExit } from '../src/buildings/bookshopExit';
@@ -59,7 +59,7 @@ for(const [index,[id,base]] of levels.entries()) {
     codes.forEach((code,i)=>room(code,[x0,+(y0+i*step).toFixed(1),x1,+(y0+(i+1)*step).toFixed(1)]));
   };
   if(id==='B1'){
-    room('B31',[-34,19,-2,27]);row(['B35','B34','B33'],-32,-2,-5,6);
+    room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,6);
     row(['B32a','B32b'],0,15,2,6);room('B04',[19,2,33,6]);row(['B05','B06','B07'],37,72,-5,5);
     room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
     column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
@@ -361,6 +361,10 @@ for(const [index,[id,base]] of levels.entries()) {
     (f.blankWalls??=[]).push({a:[westEdge,0],b:[westEdge,23]});
   }
   if(id==='B1'){
+    const storeDoor=f.openings.find(o=>o.label==='員生消費合作社 B131')!;
+    Object.assign(storeDoor,{kind:'open',a:[shop.x+shop.doorWidth/2,shop.z],b:[shop.x-shop.doorWidth/2,shop.z],
+      frame:'dark',automatic:true,leafHeight:shop.doorHeight});
+    (f.blankWalls??=[]).push({a:[-34,19],b:[-2,19]});
     // The fascia spans the full-height opening above the moving leaves.
     open('h',7,coop.x,coop.width,'open','中央通廊');
     f.openings.push({kind:'open',a:[coop.x-coop.slidingWidth/2,coop.z],b:[coop.x+coop.slidingWidth/2,coop.z],
