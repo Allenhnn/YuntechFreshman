@@ -22,6 +22,7 @@ import {
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
+import { boundarySegments, rasterize } from '../buildings/floorGrid';
 import { createPlanTransform } from '../buildings/planTransform';
 import type { BuildingSource } from '../buildings/buildingTypes';
 import type { Ring } from './campusTypes';
@@ -101,7 +102,7 @@ export function pondAt(x: number, z: number): Pond | null {
 export function activityLakeBank(src: BuildingSource) {
   const level=src.levels.find(l=>l.id==='B1')!;
   const rect=src.floors[level.id]!.spaces.find(s=>s.name==='湖側下沉廣場')!.rects[0]!;
-  const [a,b,c,d]=rect, xf=createPlanTransform(src);
+  const [a,b,c]=rect, xf=createPlanTransform(src);
   const left=xf.toWorld(c,b), right=xf.toWorld(a,b);
   const start=left[0]-7, end=right[0]+7, ring=PONDS[0]!.ring;
   const floorY=level.elevation+.08;
@@ -171,7 +172,32 @@ export function activityLakeBank(src: BuildingSource) {
     indices.push(i,i+1,i+2);
   }
   for(const x of [...cuts].reverse())grassRing.push(x,northZ(x));
-  const hole=[...ring.slice(0,first),start,northZ(start),...left,...xf.toWorld(c,d),...xf.toWorld(a,d),...right,end,northZ(end),...ring.slice(last)];
+  // Follow the continuous basement perimeter from one end of the plaza to
+  // the other. A single cut avoids overlapping terrain holes at the shore.
+  const spaces=src.floors[level.id]!.spaces;
+  const grid=rasterize([{rects:spaces.flatMap(s=>s.rects)}]);
+  const neighbors=new Map<string,[number,number][]>();
+  for(const edge of boundarySegments(grid)){
+    if(edge.axis==='h' && edge.at===b && edge.from===a && edge.to===c)continue;
+    const point=(t:number):[number,number]=>edge.axis==='h'?[t,edge.at]:[edge.at,t];
+    const p=point(edge.from),q=point(edge.to);
+    for(const [from,to] of [[p,q],[q,p]] as const){
+      const key=from.join(',');
+      if(!neighbors.has(key))neighbors.set(key,[]);
+      neighbors.get(key)!.push(to);
+    }
+  }
+  const outline:Ring=[];
+  let current:[number,number]=[c,b],previous='';
+  while(true){
+    outline.push(...xf.toWorld(...current));
+    if(current[0]===a && current[1]===b)break;
+    const key=current.join(',');
+    const next=neighbors.get(key)?.find(p=>p.join(',')!==previous);
+    if(!next || outline.length>2*neighbors.size)throw new Error('Disconnected activity-centre basement outline');
+    previous=key;current=next;
+  }
+  const hole=[...ring.slice(0,first),start,northZ(start),...outline,end,northZ(end),...ring.slice(last)];
   const shore=cuts.filter(x=>x>=left[0] && x<=right[0]).map(x=>[x,northZ(x)] as const);
   const pavingEdge=shore.map(([x,z])=>xf.toPlan(x,z-1.45));
   const [stageX,stageZ]=xf.toWorld(17.5,-21.8);

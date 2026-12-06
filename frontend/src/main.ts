@@ -1,3 +1,4 @@
+import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { createPhoneCamera } from './game/phoneCamera';
@@ -273,6 +274,8 @@ async function boot(): Promise<void> {
   const dormCFacade = createDormCFacade(scene, physics, campus, sceneResources);
   const dormCourtyard = createDormCourtyard(scene, physics, sceneResources);
   const dormYard = createDormYard(scene, physics, campus, sceneResources);
+  const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
+  const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
   const ponds = createPonds(scene, physics, sceneResources, lakeBank);
   const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb) : null;
@@ -405,6 +408,7 @@ async function boot(): Promise<void> {
     bikeStations,
     groundAt: (x, z) => groundHeightAt(x, z),
     blocked: inPit,
+    cooperativeClerk,
     hilife: hilife ? { counter: hilife.counter, clerk: hilife.clerk } : null,
     putInBed: (place) => putInBed(place),
     openPhone: (from) => {

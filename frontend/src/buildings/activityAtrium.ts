@@ -1,3 +1,4 @@
+import { addCooperativeShop } from './cooperativeShop';
 import { addHealthCenter } from './healthCenter';
 import { addCounselingCorner } from './counselingCorner';
 import { addGA107Frontage } from './ga107Frontage';
@@ -467,13 +468,13 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   }
   // The two grille wings and curtained windows stay fixed as the central leaves slide.
   const shopBase=coop.base, shopZ=shop.z-.12;
-  for(const [x,width] of [[-6.55,4.1],[-17.82,6.56]]){
+  for(const [x,width,panes] of [[-7.0625,3.075,3],[-18.04,6.12,4]]){
     block(x,shopBase+.75,shopZ,width,1.37,.09,0x393731);
     for(let i=0;i<Math.floor(width/.10);i++){
       const foldX=x-width/2+.08+i*.10;
       block(foldX,shopBase+.80,shopZ-.05,.098,1.26,.028,i%2?0x8a7867:0xa0917f);
     }
-    for(let i=0;i<=4;i++)block(x-width/2+.035+(width-.07)*i/4,shopBase+.76,shopZ-.081,.058,1.35,.045,0x383633);
+    for(let i=0;i<=panes;i++)block(x-width/2+.035+(width-.07)*i/panes,shopBase+.76,shopZ-.081,.058,1.35,.045,0x383633);
     block(x,shopBase+1.84,shopZ-.081,width,.04,.045,0x383633);
   }
   for(const side of [-1,1]){
@@ -483,6 +484,8 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     block(x,shopBase+1.05,shopZ-.11,shop.grilleWidth,.04,.03,0x353632);
   }
   block(shop.x,shopBase+shop.doorHeight,shopZ,shop.doorWidth+2*shop.grilleWidth,.11,.23,0x474641);
+  block(shop.x,shopBase+shop.doorHeight+.11,shop.z,shop.doorWidth+.02,3.6-shop.doorHeight-.11,.16,0xc4c1b8);
+  addCooperativeShop(root,block,texture);
   block(-22.23,shopBase,shopZ,1.14,2.10,.095,0x433c34);
   block(-22.23,shopBase+.035,shopZ-.064,1.01,1.99,.042,0x625e54);
   block(-21.85,shopBase+.95,shopZ-.105,.09,.045,.08,0xb1afa7);

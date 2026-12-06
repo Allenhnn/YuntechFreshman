@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { boundarySegments, rasterize } from '../src/buildings/floorGrid';
 import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildings/buildingTypes';
 
-import { cooperativeEntrance as coop, cooperativeStorefront as shop } from '../src/buildings/cooperativeEntrance';
+import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperativeFixtures } from '../src/buildings/cooperativeEntrance';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { bookshopExit } from '../src/buildings/bookshopExit';
@@ -19,7 +19,7 @@ const source: BuildingSource = {
   transform:{angleDeg:Math.atan2(6.28,-35.17)*180/Math.PI,planCentroid:[0,0],worldCentroid:[128.18,168.83]},
   floorHeight:3.6, levels:levels.map(([id,elevation])=>({id,elevation,built:true})),
   floors:{},shell:{},directory:[],undergroundLevel:'B1',style:{clerestory:false,windows:true},
-  groundOpenings:[[-29,6,0,19],[36,7,65,19]],
+  // The lake terrain cut includes the full B1 footprint of both wings.
 };
 for(const [index,[id,base]] of levels.entries()) {
   const height=(levels[index+1]?.[1]??10.8)-base;
@@ -361,6 +361,8 @@ for(const [index,[id,base]] of levels.entries()) {
     (f.blankWalls??=[]).push({a:[westEdge,0],b:[westEdge,23]});
   }
   if(id==='B1'){
+    for(const {x,z,w,d,h} of cooperativeFixtures)
+      extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
     const storeDoor=f.openings.find(o=>o.label==='員生消費合作社 B131')!;
     Object.assign(storeDoor,{kind:'open',a:[shop.x+shop.doorWidth/2,shop.z],b:[shop.x-shop.doorWidth/2,shop.z],
       frame:'dark',automatic:true,leafHeight:shop.doorHeight});
