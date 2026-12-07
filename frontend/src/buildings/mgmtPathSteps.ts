@@ -176,10 +176,7 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
     const soffit = new Mesh(tracker.geometry(new BoxGeometry(E.x1 - E.x0 + 0.1, 0.3, E.y1 - E.y0 + 0.1).translate((E.x0 + E.x1) / 2, 3.48, (E.y0 + E.y1) / 2)), concrete);
     soffit.receiveShadow = true;
     mg.add(soffit);
-    // 北側入口門廊往後加深那段（plan x 48.7–52.3、y 5.5–7.3）頂上是 2F 走廊：同樣補一片常駐底板。
-    const porchSoffit = new Mesh(tracker.geometry(new BoxGeometry(52.3 - 48.7, 0.3, 7.3 - 5.5 + 0.05).translate((48.7 + 52.3) / 2, 3.48, (5.5 + 7.3) / 2)), concrete);
-    porchSoffit.receiveShadow = true;
-    mg.add(porchSoffit);
+    // 北側入口門廊（plan x 48.7–52.3、y 5.5–7.3）原本頂上是 2F 走廊、補過一片底板；2F/3F 跟著退到 y 7.3 後（使用者 2026-12-07）上面只剩空橋，底板拿掉。
   }
   g.add(mg);
 
