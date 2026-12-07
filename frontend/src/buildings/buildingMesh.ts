@@ -392,8 +392,9 @@ function buildModelledFloor(
       const corridorSide = (s?: Space): boolean => s?.kind === 'corridor' || s?.kind === 'lobby';
       const roomSide = (s?: Space): boolean => s?.kind === 'room' && !s.solidWalls;
       // blankWalls also keep an inside room/corridor wall solid (no clerestory) — 管理二館 MB105/MB106 toward the lobby corridor.
+      // Short pieces (whole wall stretch under 1.2 m, e.g. between two classrooms' neighbouring doors) stay solid: no slit of glass (使用者 2026-12-07：小窗戶換成牆壁).
       const strip = clerestory && !kind && A && B && !blank(p, a, b) && ((roomSide(A) && corridorSide(B)) || (roomSide(B) && corridorSide(A)))
-        && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1;
+        && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1 && to - from >= 1.2;
       // Windows: an exterior wall of a room or corridor is glazed where the facade paints its windows.
       const inside = A ?? B;
       const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside) || (!!inside && darkWall(p, a, b)))

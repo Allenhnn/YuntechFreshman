@@ -24,7 +24,11 @@ import type { HandBuiltBuilding } from './buildingWorld';
  * scripts/floorplan/handbuilt/mb.py, whose wave this must match):
  *  - the 2F floor edge over the double-height breezeway: a smooth wave of mosaic parapet with a
  *    steel handrail, its face running down over the slab edge;
- *  - the parapet along the 2F floor east of the void.
+ *  - the parapet along the 2F floor east of the void;
+ *  - the wall between the lobby and the east–west corridor (site photo): a white column on a granite
+ *    base at each end and a glass-block panel between them, floor to the 3.3 m ceiling;
+ *  - wooden benches (site photo): a long row against MB106's wall and a free-standing back-to-back
+ *    bench in the lobby (placed from the user's plan sketch).
  * (The stair outside 107 is an ordinary black-curtain flight in the plan.)
  * All in 管理二館's plan frame; the 2F floor is at FH.
  */
@@ -80,6 +84,50 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   const steel = tracker.material(new MeshStandardMaterial({ color: 0xc3c7cb, roughness: 0.25, metalness: 0.85 }));
   const glass = tracker.material(new MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.25, depthWrite: false, side: DoubleSide }));
 
+  // Glass blocks: pale green-blue squares with light grout, half see-through.
+  const blockTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    if (x) {
+      x.fillStyle = '#e4e8e4';
+      x.fillRect(0, 0, 64, 64);
+      const gr = x.createRadialGradient(32, 32, 4, 32, 32, 30);
+      gr.addColorStop(0, '#cfe3e0');
+      gr.addColorStop(1, '#9fbcbc');
+      x.fillStyle = gr;
+      x.fillRect(4, 4, 56, 56);
+    }
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    return t;
+  })();
+  const blocks = tracker.material(new MeshStandardMaterial({ map: blockTex, roughness: 0.15, transparent: true, opacity: 0.8 }));
+  const white = tracker.material(new MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.85 }));
+  // Teak-brown boards with long darker grain streaks (bench photo).
+  const woodTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const x = c.getContext('2d');
+    if (x) {
+      x.fillStyle = '#8a6448';
+      x.fillRect(0, 0, 256, 64);
+      let sd = 5;
+      const r = (): number => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 90; i++) {
+        x.fillStyle = r() < 0.5 ? 'rgba(80,52,34,0.16)' : 'rgba(170,130,96,0.14)';
+        x.fillRect(0, r() * 64, 256, 0.4 + r() * 0.8);
+      }
+    }
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    return t;
+  })();
+  const wood = tracker.material(new MeshStandardMaterial({ map: woodTex, roughness: 0.7 }));
+  const granite = tracker.material(new MeshStandardMaterial({ color: 0x9a9893, roughness: 0.7 }));
+
   const boxes = new Map<Material, BufferGeometry[]>();
   const box = (m: Material, w: number, h: number, d: number, x: number, y: number, z: number, ang = 0): void => {
     const geo = new BoxGeometry(w, h, d).rotateY(-ang).translate(x, y, z);
@@ -127,6 +175,84 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
     const [x, y] = path[i]!;
     box(steel, 0.03, 0.12, 0.03, x, PARAPET.top + 0.06, y);
   }
+  // --- West edge of the double-height lobby (使用者 2026-12-07：這邊有空間) ----------------------------
+  // Between the 1F mirror wall's top (3.3 m at x 41.5) and the 2F wall above it (x 42.0, from the 3.6 m slab)
+  // the plan leaves an open slot where you see into the floor void; a painted soffit band closes it.
+  box(white, 0.62, FH - 3.27 + 0.02, SOUTH_Y - 0.1 - 45.3, 41.8, (3.27 + FH + 0.02) / 2, (45.3 + SOUTH_Y - 0.1) / 2);
+
+  // --- Lobby / corridor wall (使用者 2026-12-07 照片：兩端白柱＋中間整片玻璃磚) -------------------
+  // The plan leaves the whole y 45.2 wall open (mb.json); this fills it.
+  const WALL_Y = 45.2, CEIL = 3.3, COL = { w: 0.6, d: 0.6, base: 1.1 };
+  const COLS = [52.1, 59.4 - COL.w]; // west edges of the two columns
+  for (const x0 of COLS) {
+    const colX = x0 + COL.w / 2;
+    box(granite, COL.w + 0.02, COL.base, COL.d + 0.02, colX, COL.base / 2, WALL_Y);
+    box(white, COL.w, CEIL - COL.base, COL.d, colX, (COL.base + CEIL) / 2, WALL_Y);
+    solid(colX, WALL_Y, 0, CEIL, COL.w, COL.d);
+  }
+  const GLASS = { x0: COLS[0]! + COL.w, x1: COLS[1]!, t: 0.2 };
+  const glassW = GLASS.x1 - GLASS.x0, glassX = (GLASS.x0 + GLASS.x1) / 2;
+  box(granite, glassW, 0.15, GLASS.t + 0.04, glassX, 0.075, WALL_Y);
+  const panel = new BoxGeometry(glassW, CEIL - 0.15, GLASS.t).translate(glassX, (CEIL + 0.15) / 2, WALL_Y);
+  // One block ≈ 0.2 m: scale the UVs so the texture tiles per block on every face.
+  const puv = panel.getAttribute('uv');
+  const pn = panel.getAttribute('normal'), pp = panel.getAttribute('position');
+  for (let i = 0; i < puv.count; i++) {
+    const nx = Math.abs(pn.getX(i)), nz = Math.abs(pn.getZ(i));
+    const u = nz > 0.5 ? pp.getX(i) : nx > 0.5 ? pp.getZ(i) : pp.getX(i);
+    const v = nz > 0.5 || nx > 0.5 ? pp.getY(i) : pp.getZ(i);
+    puv.setXY(i, u / 0.2, v / 0.2);
+  }
+  const panelMesh = new Mesh(tracker.geometry(panel), blocks);
+  panelMesh.renderOrder = 1;
+  panelMesh.receiveShadow = true;
+  g.add(panelMesh);
+  solid(glassX, WALL_Y, 0, CEIL, glassW, GLASS.t);
+
+  // --- Wooden benches (使用者 2026-12-07 照片) -------------------------------------------------------
+  // Chunky wooden blocks (armrests) at the ends and between seats, as tall as the backrest; a thick slab
+  // seat with a deep fascia (使用者 2026-12-07 長凳照片 → 王字背靠背 → 扶手跟椅背同高 → 座面加高).
+  const SEAT = { h: 0.55, slab: 0.06, fascia: 0.16, d: 0.5, block: 0.3 };
+  const BACK = { t: 0.08, top: 0.85 };
+  /**
+   * A bench whose backrest runs along plan y at plan x (`along: 'y'`) or along plan x at plan y (`along: 'x'`),
+   * from `s0` to `s1`, `n` seats per side. `sides` lists which side(s) of the backrest get seats (-1 / +1 across it).
+   */
+  const bench = (along: 'x' | 'y', at: number, s0: number, s1: number, n: number, sides: (-1 | 1)[]): void => {
+    // Place a box given (along, across) centre and sizes; the plan axes swap with `along`.
+    const put = (m: Material, lenA: number, h: number, lenC: number, a: number, y: number, c: number): void => {
+      if (along === 'y') box(m, lenC, h, lenA, c, y, a);
+      else box(m, lenA, h, lenC, a, y, c);
+    };
+    const hit = (a: number, c: number, h: number, lenA: number, lenC: number): void => {
+      if (along === 'y') solid(c, a, 0, h, lenC, lenA);
+      else solid(a, c, 0, h, lenA, lenC);
+    };
+    const reach = BACK.t / 2 + SEAT.d; // backrest centre to the seat's front edge
+    const lo = sides.includes(-1) ? -reach : -BACK.t / 2, hi = sides.includes(1) ? reach : BACK.t / 2;
+    const step = (s1 - s0) / n;
+    for (let i = 0; i <= n; i++) {
+      const ba = Math.min(Math.max(s0 + i * step, s0 + SEAT.block / 2), s1 - SEAT.block / 2);
+      put(wood, SEAT.block, BACK.top, hi - lo, ba, BACK.top / 2, at + (lo + hi) / 2);
+      hit(ba, at + (lo + hi) / 2, BACK.top, SEAT.block, hi - lo);
+    }
+    const ca = (s0 + s1) / 2, len = s1 - s0 - 0.02;
+    put(wood, len, BACK.top, BACK.t, ca, BACK.top / 2, at);
+    hit(ca, at, BACK.top, len, BACK.t);
+    for (const side of sides) {
+      const sc = at + side * (BACK.t / 2 + SEAT.d / 2);
+      put(wood, len, SEAT.slab, SEAT.d - 0.04, ca, SEAT.h - SEAT.slab / 2, sc);
+      put(wood, len, SEAT.fascia, 0.05, ca, SEAT.h - SEAT.fascia / 2, sc + side * (SEAT.d / 2 - 0.045));
+      hit(ca, sc, SEAT.h, len, SEAT.d);
+    }
+  };
+  // Along MB106's wall (face at y 42.3): single-sided, backrest against the wall, facing the lobby.
+  bench('x', 42.3 + 0.02 + BACK.t / 2, 41.0, 48.4, 4, [1]);
+  // In front of the glass blocks (y 45.2, sill face at 45.32): single-sided, end armrests only (使用者 2026-12-07).
+  bench('x', 45.32 + 0.02 + BACK.t / 2, 52.9, 58.6, 1, [1]);
+  // Free-standing back-to-back bench in the lobby (使用者 2026-12-07 平面圖：王字中間是椅背、三橫是扶手).
+  bench('y', 51.45, 48.6, 52.6, 2, [-1, 1]);
+
   const ribbon = new BufferGeometry();
   ribbon.setAttribute('position', new Float32BufferAttribute(pos, 3));
   ribbon.setAttribute('uv', new Float32BufferAttribute(uv, 2));
