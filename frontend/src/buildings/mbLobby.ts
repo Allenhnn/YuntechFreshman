@@ -32,7 +32,8 @@ const FH = 3.6;
 const X0 = 41.9, X1 = 52.1;
 const wave = (x: number): number => 45.5 + 0.8 * Math.sin((2 * Math.PI * (x - X0)) / (X1 - X0));
 const SOUTH_Y = 55.7; // south wall
-const PARAPET = { t: 0.22, top: FH + 1.0, bottom: FH - 0.5 };
+// Its face stops at the 1F corridor ceiling (3.3 m), not below it (使用者 2026-12-07：樓上的曲面牆壁突下來了).
+const PARAPET = { t: 0.22, top: FH + 1.0, bottom: FH - 0.32 };
 
 export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding): { dispose(): void } {
   const [ox, oz] = mb.planToWorld(0, 0), [px1, pz1] = mb.planToWorld(1, 0);
@@ -112,6 +113,10 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
     const P = (k: number): number[] => [c[k]![0], PARAPET.top, c[k]![1]];
     pos.push(...P(0), ...P(1), ...P(2), ...P(0), ...P(2), ...P(3));
     uv.push(0, 0, 0.2, 0, 0.2, 0.2, 0, 0, 0.2, 0.2, 0, 0.2);
+    // Underside, so from below the band reads solid (no hollow showing the ceiling's stepped edge inside it).
+    const Q = (k: number): number[] => [c[k]![0], PARAPET.bottom, c[k]![1]];
+    pos.push(...Q(0), ...Q(2), ...Q(1), ...Q(0), ...Q(3), ...Q(2));
+    uv.push(0, 0, 0.2, 0.2, 0.2, 0, 0, 0, 0, 0.2, 0.2, 0.2);
     run += len;
     // Handrail on brackets, and collision.
     const ang = Math.atan2(by - ay, bx - ax);

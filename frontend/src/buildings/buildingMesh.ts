@@ -268,11 +268,25 @@ function buildModelledFloor(
   const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
   const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
 
+  // What lies on the same line just past each piece end (wall or opening), for capping wall ends beside wide openings.
+  const kindOf = (q: Segment & { opening?: OpeningKind }): OpeningKind | 'wall' => {
+    const qa = space(q.a), qb = space(q.b);
+    return q.opening ?? (qa?.group && qa.group === qb?.group ? 'open' : 'wall');
+  };
+  const endKind = new Map<string, OpeningKind | 'wall'>();
+  for (const q of pieces) {
+    endKind.set(`${q.axis}:${q.at.toFixed(2)}:${q.to.toFixed(2)}e`, kindOf(q));
+    endKind.set(`${q.axis}:${q.at.toFixed(2)}:${q.from.toFixed(2)}`, kindOf(q));
+  }
+
   for (const p of pieces) {
     const A = space(p.a), B = space(p.b);
     // Spaces in one group are a single room split only to vary the ceiling: no wall, just the step above.
     const sameGroup = !!A?.group && A.group === B?.group;
     const kind: OpeningKind | undefined = p.opening ?? (sameGroup ? 'open' : undefined);
+
+    // A hand-built header (管理二館 lobby wave) replaces the generated one over this space's open edges (使用者 2026-12-07：白色柱子透出來).
+    if (kind === 'open' && (A?.customHeader || B?.customHeader)) continue;
 
     // Mezzanine edge: the "outside" across the boundary is a double-height space on the floor below.
     if ((!A || !B) && below && !kind) {
@@ -347,6 +361,13 @@ function buildModelledFloor(
       const head: Rect = p.axis === 'h' ? [p.from, p.at - t, p.to, p.at + t] : [p.at - t, p.from, p.at + t, p.to];
       horizontal(part.paint, head, h1, false, 2);
     }
+    // A wide opening ends against a wall on the same line: close that wall's end up to the opening's head, so a short
+    // stretch left between two openings reads as a solid column (使用者 2026-12-07 管理二館穿堂：柱子少了一面).
+    if (kind === 'open' && p.opening === 'open' && y0 > base + 0.5) {
+      const key = `${p.axis}:${p.at.toFixed(2)}:`;
+      if (endKind.get(`${key}${p.from.toFixed(2)}e`) === 'wall') jamb(part.paint, p, p.from, 1, base, y0);
+      if (endKind.get(`${key}${p.to.toFixed(2)}`) === 'wall') jamb(part.paint, p, p.to, -1, base, y0);
+    }
     // Every room door gets a hinged leaf (E opens it, swinging into the room); labs stay locked.
     const isRoom = (s?: Space): boolean => s?.kind === 'room';
     if (kind === 'door' && (isRoom(A) || isRoom(B))) {
@@ -370,7 +391,8 @@ function buildModelledFloor(
       // Clerestory: a high glazed strip where a room meets a corridor (the wall stays solid for collision).
       const corridorSide = (s?: Space): boolean => s?.kind === 'corridor' || s?.kind === 'lobby';
       const roomSide = (s?: Space): boolean => s?.kind === 'room' && !s.solidWalls;
-      const strip = clerestory && !kind && A && B && ((roomSide(A) && corridorSide(B)) || (roomSide(B) && corridorSide(A)))
+      // blankWalls also keep an inside room/corridor wall solid (no clerestory) — 管理二館 MB105/MB106 toward the lobby corridor.
+      const strip = clerestory && !kind && A && B && !blank(p, a, b) && ((roomSide(A) && corridorSide(B)) || (roomSide(B) && corridorSide(A)))
         && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1;
       // Windows: an exterior wall of a room or corridor is glazed where the facade paints its windows.
       const inside = A ?? B;

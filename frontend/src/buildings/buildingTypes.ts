@@ -45,6 +45,11 @@ export interface Space {
   group?: string;
   /** Void only: its edges get no generated railing (a hand-built parapet stands there); rooms beside it get walls. */
   customEdge?: boolean;
+  /**
+   * Double-height space whose edge toward lower-ceilinged neighbours is hand-built (管理二館 lobby's mosaic wave):
+   * no generated header wall over those openings, which would step through the smooth face.
+   */
+  customHeader?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */
