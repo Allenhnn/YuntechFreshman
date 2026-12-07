@@ -813,9 +813,12 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
       const t = (x - f.ax) / f.ux;
       return [f.ax + f.ux * t + f.nx * o, f.az + f.uz * t + f.nz * o];
     };
-    // Raised planter in front of 管理二館: x −173.5 … −210, 1.65–5.15 m north of the path centre.
-    {
-      const x0 = -173.5, x1 = -210, o0 = 1.65, o1 = 5.15;
+    // Raised planter in front of 管理二館: x −173.5 … −210, 1.65–5.15 m north of the path centre — in two pieces with a
+    // gap in front of 1F's east exit (the double door in the recess, world x ≈ −183.3 … −186.5), so you can walk out
+    // (使用者 2026-12-06：出去的地方被花圃擋住了). A paved strip runs from the recess across the gap to the footpath.
+    const GAP: [number, number] = [-182.0, -187.8];
+    for (const [x0, x1] of [[-173.5, GAP[0]], [GAP[1], -210]] as const) {
+      const o0 = 1.65, o1 = 5.15;
       const L = Math.abs((x1 - x0) / f.ux), D = o1 - o0, H = 0.5;
       const [cx, cz] = at((x0 + x1) / 2, (o0 + o1) / 2);
       for (const side of [-1, 1]) {
@@ -827,6 +830,18 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
         add(new BoxGeometry(0.24, H, D).translate(0, H / 2, 0), concrete, ex, 0, ez, walkYaw);
       }
       add(new BoxGeometry(L - 0.4, 0.04, D - 0.4).translate(0, H - 0.08, 0), mat(0x6f8f45, { roughness: 1 }), cx, 0, cz, walkYaw, [L / 2, H / 2, D / 2]);
+    }
+    {
+      const L = Math.abs((GAP[1] - GAP[0]) / f.ux) - 0.24, o0 = 0.9, o1 = 6.2;
+      const [cx, cz] = at((GAP[0] + GAP[1]) / 2, (o0 + o1) / 2);
+      const paver = new Mesh(tracker.geometry(new BoxGeometry(L, 0.05, o1 - o0).translate(0, 0.025, 0)), mat(0xb9b8b1, { roughness: 0.9 }));
+      paver.position.set(cx, 0, cz);
+      paver.rotation.y = walkYaw;
+      paver.receiveShadow = true;
+      paver.renderOrder = 1;
+      paver.name = 'streetscape';
+      scene.add(paver);
+      meshes.push(paver);
     }
     // The pillar sign at the mouth of the path between the buildings (its kerbs went with the paved path,
     // 使用者 2026-12-05：移除這條步道).

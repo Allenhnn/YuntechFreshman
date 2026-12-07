@@ -70,10 +70,37 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
       RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, h / 2, (y1 - y0) / 2).setTranslation(c.x, h / 2, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
     )));
   }
-  // --- 管理二館 北側入口：門（plan y 5.5）的西邊、沿著空橋底下那條邊（plan x 48.7）往外一道矮石牆，跟管理一館
+  // --- 管理二館 1F 飲水機：男廁門口前那塊走廊的西北角（plan x 55.7、y 5.8 牆角），面朝走廊（+y）。
+  // 使用者 2026-12-06 平面圖：男廁 100-1 旁邊打叉的正方形。不鏽鋼機身、上面接水台、前面一塊深色面板和出水按鍵。 ---
+  {
+    const X0 = 55.78, X1 = 56.33, Y0 = 5.82, Y1 = 6.3, H = 1.15;
+    const inox = tracker.material(new MeshStandardMaterial({ color: 0xc9ccce, roughness: 0.3, metalness: 0.8 }));
+    const panel = tracker.material(new MeshStandardMaterial({ color: 0x2b3a4a, roughness: 0.4 }));
+    const blue = tracker.material(new MeshStandardMaterial({ color: 0x2f7fd6, roughness: 0.4 }));
+    const fbox = (m: Material, ax: number, bx: number, ay: number, by: number, az: number, bz: number): void => {
+      const mesh = new Mesh(tracker.geometry(new BoxGeometry(bx - ax, by - ay, bz - az).translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)), m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mg.add(mesh);
+    };
+    fbox(inox, X0, X1, 0, 0.85, Y0, Y1); // body
+    fbox(inox, X0 - 0.02, X1 + 0.02, 0.85, 0.9, Y0, Y1 + 0.04); // drip tray / counter
+    fbox(steel, X0 + 0.08, X1 - 0.08, 0.9, 0.92, Y0 + 0.12, Y1 - 0.04); // grate in the tray
+    fbox(inox, X0, X1, 0.9, H, Y0, Y0 + 0.16); // back tower
+    fbox(panel, X0 + 0.06, X1 - 0.06, 0.95, H - 0.04, Y0 + 0.16, Y0 + 0.17); // dark front panel
+    fbox(steel, (X0 + X1) / 2 - 0.02, (X0 + X1) / 2 + 0.02, 1.0, 1.03, Y0 + 0.16, Y0 + 0.24); // spout
+    fbox(blue, X0 + 0.07, X0 + 0.15, 0.45, 0.6, Y1, Y1 + 0.01); // push buttons on the front
+    fbox(panel, X1 - 0.15, X1 - 0.07, 0.45, 0.6, Y1, Y1 + 0.01);
+    mg.updateMatrixWorld(true);
+    const c = new Vector3((X0 + X1) / 2, 0, (Y0 + Y1) / 2).applyMatrix4(mg.matrixWorld);
+    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), MB_FRAME.rotY);
+    colliders.push(tracker.collider(physics.createCollider(
+      RAPIER.ColliderDesc.cuboid((X1 - X0) / 2, H / 2, (Y1 - Y0) / 2).setTranslation(c.x, H / 2, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+    )));
+  }
+  // --- 管理二館 北側入口：門（plan y 7.3）的西邊、沿著空橋底下那條邊（plan x 48.7）往外一道矮石牆，跟管理一館
   // 東端騎樓那道一樣（使用者 2026-12-05 截圖畫框）。洗石子面＋淺色壓頂，靠中庭那端留空。 ---
   {
-    const X0 = 48.7, X1 = 49.0, Y0 = 0.7, Y1 = 5.45, H = 0.9;
+    const X0 = 48.7, X1 = 49.0, Y0 = 0.7, Y1 = 7.25, H = 0.9;
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const cx = c.getContext('2d');
@@ -107,7 +134,7 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
   }
   // --- 管理二館 北側入口門前（石牆和樓梯塔之間、空橋底下）：草地換成灰色方磁磚（使用者 2026-12-05）。 ---
   {
-    const X0 = 49.0, X1 = 52.3, Y0 = 0.7, Y1 = 5.5, T = 0.6; // tile size (m)
+    const X0 = 49.0, X1 = 52.3, Y0 = 0.7, Y1 = 7.3, T = 0.6; // tile size (m)
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const cx = c.getContext('2d');
@@ -135,6 +162,24 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
     (tiles.material as MeshStandardMaterial).polygonOffset = true;
     (tiles.material as MeshStandardMaterial).polygonOffsetFactor = -2;
     mg.add(tiles);
+    // 1F 東側出口（雙開門 plan x 59.5）外面那塊退縮在 2F 底下的地（plan x 59.5–63.9、y 5.5–10.6），同款磁磚：
+    // 使用者 2026-12-06 平面圖說雙開門直接通到管院外面，原本女廁下半＋走廊盡頭改成室外。
+    const E = { x0: 59.55, x1: 63.9, y0: 7.35, y1: 10.55 };
+    const etex = tracker.texture(tex.clone());
+    etex.repeat.set((E.x1 - E.x0) / T, (E.y1 - E.y0) / T);
+    const eTiles = new Mesh(tracker.geometry(new BoxGeometry(E.x1 - E.x0, 0.06, E.y1 - E.y0).translate((E.x0 + E.x1) / 2, 0.03, (E.y0 + E.y1) / 2)),
+      tracker.material(new MeshStandardMaterial({ map: etex, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 })));
+    eTiles.receiveShadow = true;
+    eTiles.renderOrder = 1;
+    mg.add(eTiles);
+    // Its ceiling: a concrete soffit under 2F, always drawn (the interior's own ceiling hides once you step outside).
+    const soffit = new Mesh(tracker.geometry(new BoxGeometry(E.x1 - E.x0 + 0.1, 0.3, E.y1 - E.y0 + 0.1).translate((E.x0 + E.x1) / 2, 3.48, (E.y0 + E.y1) / 2)), concrete);
+    soffit.receiveShadow = true;
+    mg.add(soffit);
+    // 北側入口門廊往後加深那段（plan x 48.7–52.3、y 5.5–7.3）頂上是 2F 走廊：同樣補一片常駐底板。
+    const porchSoffit = new Mesh(tracker.geometry(new BoxGeometry(52.3 - 48.7, 0.3, 7.3 - 5.5 + 0.05).translate((48.7 + 52.3) / 2, 3.48, (5.5 + 7.3) / 2)), concrete);
+    porchSoffit.receiveShadow = true;
+    mg.add(porchSoffit);
   }
   g.add(mg);
 

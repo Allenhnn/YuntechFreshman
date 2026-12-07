@@ -87,7 +87,8 @@ export interface Stall {
 
 /** A hand-placed wall fitting: `at` is on the wall line, `facing` points into the room / corridor. */
 export interface Fixture {
-  kind: 'vending' | 'mirror';
+  /** `reserve`: nothing drawn here, only keeps auto-placed fittings (bins) clear of a hand-built prop, e.g. 管理二館 1F's drinking fountain. */
+  kind: 'vending' | 'mirror' | 'reserve';
   at: Vec2;
   facing: Vec2;
   /** Along the wall (m). */
