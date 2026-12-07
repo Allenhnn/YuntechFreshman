@@ -437,9 +437,10 @@ export function createHandBuiltBuilding(
             pivot.position.set(hx, d.base, hy);
             const closed = Math.atan2(-dy, dx); // local +x along the closed leaf
             pivot.rotation.y = closed;
-            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, 2.3, 0.05).translate(w / 2, 1.15, 0)), imats.door);
+            // Nearly the wall's thickness, so the closed leaf sits flush in its lined reveal (使用者 2026-12-07).
+            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, DOOR_H - 0.02, WALL_T - 0.04).translate(w / 2, (DOOR_H - 0.02) / 2, 0)), imats.door);
             leaf.castShadow = true;
-            const handle = new Mesh(tracker.geometry(new BoxGeometry(0.03, 0.18, 0.16).translate(w - 0.12, 1.0, 0)), frameMat);
+            const handle = new Mesh(tracker.geometry(new BoxGeometry(0.03, 0.18, WALL_T + 0.1).translate(w - 0.12, 1.0, 0)), frameMat);
             pivot.add(leaf, handle);
             group.add(pivot);
             door.leaves.push({ pivot, closed, sign: Math.sign(dy * nx - dx * ny) || 1 });
