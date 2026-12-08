@@ -39,6 +39,8 @@ export interface CampusRoad {
   slowAt?: number[];
   /** Kerb line colour on a campus road; red (no stopping) unless the dorm roads' yellow (Street View). */
   kerb?: 'yellow' | 'none';
+  /** Footpath: no concrete posts where it meets a road (streetscape.ts). */
+  noBollards?: boolean;
   /** No markings at all (narrow residential lane). */
   plain?: boolean;
   /** A lane surfaced with pavers instead of asphalt, no markings (dorm area, Street View). */

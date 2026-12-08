@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData, CampusRoad, Ring } from './campusTypes';
+import { LAWN_PARKING_SHIFT } from './campusFixes';
 
 /**
  * 管院外面（原汽車停車場西邊）那兩段東西向小路旁草地上的植草磚停車格（使用者 2026-12-04 照片＋俯視圖確認）：
@@ -15,10 +16,10 @@ import type { CampusData, CampusRoad, Ring } from './campusTypes';
 const CAR_FILL = 0.3;
 const BAY_W = 2.5;
 const BAY_D = 5;
-/** A = 33, B = 32 (OSM start points): segment 0 runs east → C, segment 1 runs C → west. side 1 = north. */
+/** A = 33, B = 32 (OSM start points, moved 8 m south with LAWN_PARKING_SHIFT): segment 0 runs east → C, segment 1 runs C → west. side 1 = north. */
 const ROWS: readonly { start: readonly [number, number]; side: 1 | -1 }[] = [
-  { start: [-188.46, -97.32], side: 1 },
-  { start: [-184.89, -83.24], side: 1 },
+  { start: [-188.46 + LAWN_PARKING_SHIFT[0], -97.32 + LAWN_PARKING_SHIFT[1]], side: 1 },
+  { start: [-184.89 + LAWN_PARKING_SHIFT[0], -83.24 + LAWN_PARKING_SHIFT[1]], side: 1 },
 ];
 const C_START: readonly [number, number] = [-224.72, -109.53];
 /** East ends stop short of walkway 200; west ends 0.3 m short of the asphalt end. */
@@ -46,7 +47,8 @@ function cDirection(c: CampusRoad, x: number, z: number, side: 1 | -1): Pt {
 /** Every bay as four corners: road edge (2) then the far side (2). */
 function bays(campus: CampusData): Quad[] {
   const out: Quad[] = [];
-  const c = findRoad(campus, C_START);
+  // C（35）從轉角往南走；北環路加寬段（campusFixes.ts widenLawnRoads）也從同一點開始、往東走，要排除。
+  const c = campus.roads.find((r) => r.kind !== 'walkway' && Math.hypot(r.points[0]! - C_START[0], r.points[1]! - C_START[1]) < 0.5 && r.points[3]! - r.points[1]! > Math.abs(r.points[2]! - r.points[0]!));
   if (!c) return out;
   const hc = c.width / 2;
   for (const row of ROWS) {

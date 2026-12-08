@@ -327,11 +327,17 @@ function buildModelledFloor(
     }
 
     // Extend plain walls by half a thickness at free ends so corners close without gaps.
+    // Also where the line carries on as an open edge between two circulation spaces (管理一館 1F：教室牆角對著
+    //迴廊與凸出的穿堂交界，牆端沒封、看得到教室裡面): reach over the corner and cap the end.
     let from = p.from, to = p.to;
+    const caps: [number, -1 | 1][] = [];
     if (!kind) {
       const key = `${p.axis}:${p.at.toFixed(2)}:`;
-      if (!ends.has(`${key}${p.from.toFixed(2)}e`)) from -= WALL_T / 2;
-      if (!ends.has(`${key}${p.to.toFixed(2)}`)) to += WALL_T / 2;
+      const fk = endKind.get(`${key}${p.from.toFixed(2)}e`), tk = endKind.get(`${key}${p.to.toFixed(2)}`);
+      if (!fk || fk === 'open') from -= WALL_T / 2;
+      if (!tk || tk === 'open') to += WALL_T / 2;
+      if (fk === 'open') caps.push([from, -1]);
+      if (tk === 'open') caps.push([to, 1]);
     }
 
     // Generated interiors stop short of the shell wall: partitions that end at the plan edge reach on to it.
@@ -388,6 +394,7 @@ function buildModelledFloor(
         if (cellAt(above.grid, ax, ay) !== OUTSIDE || cellAt(above.grid, bx, by) !== OUTSIDE) y1 = above.base - 0.02;
       }
       if (y1 - y0 <= 0.01) continue;
+      for (const [at, dir] of caps) if ((dir < 0 && k === 0) || (dir > 0 && k === steps - 1)) jamb(part.paint, p, at, dir, y0, y1);
       // Clerestory: a high glazed strip where a room meets a corridor (the wall stays solid for collision).
       const corridorSide = (s?: Space): boolean => s?.kind === 'corridor' || s?.kind === 'lobby';
       const roomSide = (s?: Space): boolean => s?.kind === 'room' && !s.solidWalls;

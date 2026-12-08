@@ -555,3 +555,143 @@ export function remapSplitTraced(traced: TracedIndex | undefined, campus: Campus
 }
 /** The original north face of 296668596 (vertex 3 → 4), where its three shell doors are. */
 const OLD_DORM_C_NORTH = [-29.23, 301.79, 0.38, 296.58] as const;
+
+/**
+ * 管院南邊大草地（使用者 2026-12-08 截圖畫藍線）：草地兩側的柏油路加寬一半（8 → 12 m），全部加在草地那一側，
+ * 外側路緣不動：北環路從停車場那頭的轉角（C 路口）到東邊路口、龍潭路從東邊路口到 x −129 路口。
+ * 中線往草地挪 2 m，跟著挪的還有接在同一點上的路；草地側那條 OSM 人行步道往草地多推 4 m，不被柏油蓋到。
+ */
+const LAWN_ROADS: readonly { from: readonly [number, number]; to: readonly [number, number] }[] = [
+  { from: [-224.72, -109.53], to: [-58.8, -143.4] }, // 北環路，草地在南（+z）；轉角是 C 路口（植草磚停車場靠這點對位），不動
+  { from: [-39.1, -74.7], to: [-129.0, -54.4] }, // 龍潭路西段，草地在北（−z）；東端接拓寬段，不動
+];
+/** `from` stays put; the road reaches its full offset this far along (an extra vertex where the first segment is longer). */
+const LAWN_TAPER = 8;
+export const LAWN_ROAD_WIDTH = 12;
+/**
+ * 北環路加寬後，西端轉角旁的植草磚停車場（grassParking.ts，A＝33、B＝32 兩條小路）北排停車格會貼到路邊步道：
+ * 整座停車場順著 C（35）往南退 8 m（使用者 2026-12-08 圈出來要整個往南移），兩條小路連同接在上面的點一起搬。
+ */
+export const LAWN_PARKING_SHIFT: readonly [number, number] = [1.55, 7.84];
+const LAWN_PARKING_ROADS: readonly (readonly [number, number])[] = [[-188.46, -97.32], [-184.89, -83.24]];
+export function widenLawnRoads(campus: CampusData): void {
+  {
+    const key = (x: number, z: number): string => `${Math.round(x * 10)},${Math.round(z * 10)}`;
+    const moved = new Set<string>();
+    const lots = campus.roads.filter((r) => r.kind !== 'walkway' && LAWN_PARKING_ROADS.some(([x, z]) => Math.hypot(r.points[0]! - x, r.points[1]! - z) < 0.5));
+    for (const r of lots) for (let i = 0; i < r.points.length; i += 2) moved.add(key(r.points[i]!, r.points[i + 1]!));
+    for (const r of campus.roads) {
+      for (let i = 0; i < r.points.length; i += 2) {
+        if (!moved.has(key(r.points[i]!, r.points[i + 1]!))) continue;
+        r.points[i] = r.points[i]! + LAWN_PARKING_SHIFT[0];
+        r.points[i + 1] = r.points[i + 1]! + LAWN_PARKING_SHIFT[1];
+      }
+    }
+    // 停車場南移後，南邊那條彎步道（201）的頭被通道和跟著延長的 C 蓋住：鋪面截到路緣外、接頭不放短柱（使用者：那塊直接是柏油）。
+    const dist = (x: number, z: number, q: number[]): number => {
+      let best = Infinity;
+      for (let i = 0; i + 3 < q.length; i += 2) {
+        const ax = q[i]!, az = q[i + 1]!, dx = q[i + 2]! - ax, dz = q[i + 3]! - az, l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+        best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+      }
+      return best;
+    };
+    const lotC = campus.roads.find((r) => r.kind !== 'walkway' && Math.hypot(r.points[0]! + 224.72, r.points[1]! + 109.53) < 0.5 && r.points[3]! > r.points[1]!);
+    const paved = lotC ? [...lots, lotC] : lots;
+    const covers = (x: number, z: number): boolean => paved.some((l) => dist(x, z, l.points) < l.width / 2 + 0.3);
+    for (const w of campus.roads) {
+      if (w.kind !== 'walkway' || !w.points.some((v, i) => i % 2 === 0 && v > -250 && v < -180 && w.points[i + 1]! > -100 && w.points[i + 1]! < -50)) continue;
+      for (const head of [true, false]) {
+        const q = w.points;
+        if (q.length < 4) break;
+        const at = (k: number): [number, number] => head ? [q[k * 2]!, q[k * 2 + 1]!] : [q[q.length - 2 - k * 2]!, q[q.length - 1 - k * 2]!];
+        if (!covers(...at(0))) continue;
+        let k = 0;
+        const n = q.length / 2;
+        while (k < n - 1 && covers(...at(k + 1))) k++;
+        if (k >= n - 1) break;
+        // Cut the segment k → k+1 at the kerb.
+        const [ax, az] = at(k), [bx, bz] = at(k + 1);
+        let lo = 0, hi = 1;
+        for (let it = 0; it < 20; it++) { const m = (lo + hi) / 2; if (covers(ax + (bx - ax) * m, az + (bz - az) * m)) lo = m; else hi = m; }
+        const cut = [ax + (bx - ax) * hi, az + (bz - az) * hi];
+        if (head) w.points = [cut[0]!, cut[1]!, ...q.slice((k + 1) * 2)];
+        else w.points = [...q.slice(0, q.length - (k + 1) * 2), cut[0]!, cut[1]!];
+        w.noBollards = true;
+      }
+    }
+  }
+  const near = (p: number[], i: number, [x, z]: readonly [number, number]): boolean => Math.hypot(p[i]! - x, p[i + 1]! - z) < 0.5;
+  const key = (x: number, z: number): string => `${Math.round(x * 10)},${Math.round(z * 10)}`;
+  for (const s of LAWN_ROADS) {
+    const idx = campus.roads.findIndex((r) => r.kind !== 'walkway' && r.points.some((_, i) => i % 2 === 0 && near(r.points, i, s.from)) && r.points.some((_, i) => i % 2 === 0 && near(r.points, i, s.to)));
+    if (idx < 0) continue;
+    const road = campus.roads[idx]!, p = road.points;
+    let a = -1, b = -1;
+    for (let i = 0; i < p.length; i += 2) { if (near(p, i, s.from)) a = i; if (near(p, i, s.to)) b = i; }
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const piece = { ...road, points: p.slice(lo, hi + 2), width: LAWN_ROAD_WIDTH };
+    if (a > b) { // walk from `from`: reverse into a copy, taper, then restore the road's direction
+      const r: number[] = [];
+      for (let i = piece.points.length - 2; i >= 0; i -= 2) r.push(piece.points[i]!, piece.points[i + 1]!);
+      piece.points = r;
+    }
+    {
+      const q0 = piece.points, dx = q0[2]! - q0[0]!, dz = q0[3]! - q0[1]!, len = Math.hypot(dx, dz);
+      if (len > LAWN_TAPER * 1.5) q0.splice(2, 0, q0[0]! + (dx / len) * LAWN_TAPER, q0[1]! + (dz / len) * LAWN_TAPER);
+    }
+    const before = lo > 0 ? { ...road, points: p.slice(0, lo + 2) } : null;
+    const after = hi < p.length - 2 ? { ...road, points: p.slice(hi) } : null;
+    // Toward the lawn: the side away from the far kerb, i.e. toward the lawn centre (≈ −140, −90).
+    const q = piece.points, n = q.length / 2, old = q.slice();
+    const moved = new Map<string, [number, number]>();
+    const lines: [number, number, number, number, number, number][] = []; // segment + unit normal toward the lawn
+    for (let i = 0; i < n; i++) {
+      const j = Math.min(i + 1, n - 1), k = Math.max(i - 1, 0);
+      const dx = old[j * 2]! - old[k * 2]!, dz = old[j * 2 + 1]! - old[k * 2 + 1]!, len = Math.hypot(dx, dz) || 1;
+      let nx = -dz / len, nz = dx / len;
+      if ((-140 - old[i * 2]!) * nx + (-90 - old[i * 2 + 1]!) * nz < 0) { nx = -nx; nz = -nz; }
+      if (i < n - 1) lines.push([old[i * 2]!, old[i * 2 + 1]!, old[i * 2 + 2]!, old[i * 2 + 3]!, nx, nz]);
+      if (i === 0) continue; // `from`
+      const shift = (LAWN_ROAD_WIDTH - road.width) / 2;
+      q[i * 2] = old[i * 2]! + nx * shift;
+      q[i * 2 + 1] = old[i * 2 + 1]! + nz * shift;
+      moved.set(key(old[i * 2]!, old[i * 2 + 1]!), [q[i * 2]!, q[i * 2 + 1]!]);
+    }
+    if (a > b) {
+      const r: number[] = [];
+      for (let i = q.length - 2; i >= 0; i -= 2) r.push(q[i]!, q[i + 1]!);
+      piece.points = r;
+    }
+    campus.roads.splice(idx, 1, ...(before ? [before] : []), piece, ...(after ? [after] : []));
+    // Roads joining at a moved vertex follow it.
+    for (const r of campus.roads) {
+      if (r === piece) continue;
+      for (let i = 0; i < r.points.length; i += 2) {
+        const m = moved.get(key(r.points[i]!, r.points[i + 1]!));
+        if (m && r.kind !== 'walkway') [r.points[i], r.points[i + 1]] = m;
+      }
+    }
+    // Footpaths along the lawn-side kerb: push them as far again as the kerb moved.
+    const grow = LAWN_ROAD_WIDTH - road.width;
+    for (const r of campus.roads) {
+      if (r.kind !== 'walkway') continue;
+      for (let i = 0; i < r.points.length; i += 2) {
+        const x = r.points[i]!, z = r.points[i + 1]!;
+        for (const [ax, az, bx, bz, nx, nz] of lines) {
+          const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+          const t = ((x - ax) * dx + (z - az) * dz) / l2;
+          if (t < -0.02 || t > 1.02) continue;
+          const side = (x - ax) * nx + (z - az) * nz;
+          if (side > 0 && side < road.width / 2 + grow + 1) {
+            const by = road.width / 2 + grow + 1.4 - side;
+            r.points[i] = x + nx * by;
+            r.points[i + 1] = z + nz * by;
+            break;
+          }
+        }
+      }
+    }
+  }
+}
