@@ -231,8 +231,28 @@ export function activityLakeBank(src: BuildingSource) {
   return {bridgeX,bridgeZ,yaw,bridgeLength,deckY,farRing,farPos,farIdx,shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)||inRing(x,z,farRing)};
 }
 type LakeBank=ReturnType<typeof activityLakeBank>;
-export function waterLevel(pond:Pond|null,bank:LakeBank):number {
-  return WATER_Y+(pond===PONDS[0]?bank.floorY:0);
+/** 雲夢湖 is sunk to the activity centre's lakeside plaza; east of it the narrow arm climbs in a gentle
+ *  cascade to the usual level, so 東池 and the bridge channel aren't 2.7 m down (使用者 2026-12-09：水面太低). */
+const RISE_X0 = 195, RISE_X1 = 207;
+export function waterLevel(pond:Pond|null,bank:LakeBank,x=-Infinity):number {
+  if (pond!==PONDS[0]) return WATER_Y;
+  const low=WATER_Y+bank.floorY, t=Math.max(0,Math.min(1,(x-RISE_X0)/(RISE_X1-RISE_X0)));
+  return low+(WATER_Y-low)*t;
+}
+/** The part of a ring between two vertical lines (each line crosses the ring at most twice). */
+function clipRingX(r:Ring,lo:number,hi:number):Ring {
+  let pts:[number,number][]=[];
+  for(let i=0;i<r.length;i+=2)pts.push([r[i]!,r[i+1]!]);
+  for(const [edge,keep] of [[lo,(x:number)=>x>=lo],[hi,(x:number)=>x<=hi]] as const){
+    const out:[number,number][]=[];
+    pts.forEach((p,i)=>{
+      const q=pts[(i+1)%pts.length]!;
+      if(keep(p[0]))out.push(p);
+      if(keep(p[0])!==keep(q[0])){const t=(edge-p[0])/(q[0]-p[0]);out.push([edge,p[1]+t*(q[1]-p[1])]);}
+    });
+    pts=out;
+  }
+  return pts.flat();
 }
 
 export interface Ponds {
@@ -438,20 +458,28 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   const border=new Mesh(foliage,tracker.material(new MeshStandardMaterial({vertexColors:true,side:DoubleSide,roughness:1})));
   scene.add(fence,border);meshes.push(fence,border);
   for (const pond of PONDS) {
-    const r = pond.ring, waterY=waterLevel(pond,bank);
+    const r = pond.ring, level=(x:number)=>waterLevel(pond,bank,x);
     const shore=(x:number,z:number)=>pond===PONDS[0]?bank.shoreY(x,z):0;
     const bed=(x:number,z:number)=>{
       const edge=shore(x,z), depth=edgeDist(x,z,r);
-      const bottom=waterY+0.3-MAX_DEPTH;
+      const bottom=level(x)+0.3-MAX_DEPTH;
       return Math.max(bottom,edge-depth*(BANK_SLOPE+(edge-bottom-MAX_DEPTH)*.32));
     };
-    // Water surface (shape in x, −z, laid flat facing up).
-    const shape = new Shape();
-    for (let i = 0; i < r.length; i += 2) (i === 0 ? shape.moveTo(r[i]!, -r[i + 1]!) : shape.lineTo(r[i]!, -r[i + 1]!));
-    const water = new Mesh(tracker.geometry(new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, waterY, 0)), waterMat);
-    water.renderOrder = 2;
-    scene.add(water);
-    meshes.push(water);
+    // Water surface (shape in x, −z, laid flat facing up). 雲夢湖 in three pieces, its level linear in x
+    // on each, so the cascade's triangles lie exactly on the sloped surface.
+    const pieces = pond === PONDS[0] ? [clipRingX(r, -Infinity, RISE_X0), clipRingX(r, RISE_X0, RISE_X1), clipRingX(r, RISE_X1, Infinity)] : [r];
+    for (const piece of pieces) {
+      const shape = new Shape();
+      for (let i = 0; i < piece.length; i += 2) (i === 0 ? shape.moveTo(piece[i]!, -piece[i + 1]!) : shape.lineTo(piece[i]!, -piece[i + 1]!));
+      const g = new ShapeGeometry(shape).rotateX(-Math.PI / 2);
+      const at = g.getAttribute('position');
+      for (let i = 0; i < at.count; i++) at.setY(i, level(at.getX(i)));
+      g.computeVertexNormals();
+      const water = new Mesh(tracker.geometry(g), waterMat);
+      water.renderOrder = 2;
+      scene.add(water);
+      meshes.push(water);
+    }
 
     // Bottom: a 1 m grid over the pond, each cell clipped to "inside", sloping from the shore.
     const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1);
@@ -520,6 +548,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
       if (!inRing(x, z, r)) continue;
       const e = edgeDist(x, z, r);
+      const waterY = level(x);
       if (bed(x,z)>waterY-.08 || e < 1.5 || (pond.lotus < 2 && e > 7)) continue; // the big lake: lotus near its edges only
       const k = 0.5 + rnd() * 0.7;
       leaves.push(new Matrix4().compose(new Vector3(x, waterY + 0.02, z), new Quaternion().setFromAxisAngle(up, rnd() * 6), new Vector3(k, 1, k)));
@@ -621,7 +650,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       }
     },
     splash(x, z) {
-      const waterY=waterLevel(pondAt(x,z),bank);
+      const waterY=waterLevel(pondAt(x,z),bank,x);
       for (let k = 0; k < 2; k++) {
         const mesh = new Mesh(splashGeo, splashMat.clone());
         mesh.position.set(x, waterY + 0.05, z);

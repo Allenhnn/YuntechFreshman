@@ -1746,7 +1746,7 @@ async function boot(): Promise<void> {
     } else if (joints && objects[eid] && inWater) {
       // Deep enough to swim: crawl when moving, tread water when still (hips at the water line).
       const footY = Transform.y[eid]!;
-      const depth = waterLevel(pondAt(Transform.x[eid]!,Transform.z[eid]!),lakeBank) - footY;
+      const depth = waterLevel(pondAt(Transform.x[eid]!,Transform.z[eid]!),lakeBank,Transform.x[eid]!) - footY;
       if (depth > 0.3) {
         const speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
         const moving = speed > 0.4;
@@ -1772,7 +1772,7 @@ async function boot(): Promise<void> {
       // In the water: slow wading; a splash (and the story hears of it) on the way in.
       const px = Transform.x[eid]!, pz = Transform.z[eid]!;
       const pond = pondAt(px, pz);
-      const wet = !!pond && Transform.y[eid]! < waterLevel(pond,lakeBank) + 0.15;
+      const wet = !!pond && Transform.y[eid]! < waterLevel(pond,lakeBank,px) + 0.15;
       if (wet && !inWater && pond) {
         ponds.splash(px, pz);
         audio.play('close');
