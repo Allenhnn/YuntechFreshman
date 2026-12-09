@@ -416,9 +416,21 @@ kbd {
 }
 
 /* ---------- Cafeteria menu ---------- */
-.shop-items { display: flex; flex-direction: column; gap: 8px; }
+/* The card never grows past the window: the list scrolls (使用者：不同解析度跑版). */
+.card.elevator { box-sizing: border-box; display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.card.elevator .modal-head, .card.elevator .footer, .card.elevator .steal-row { flex: none; }
+.shop-items { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px 2px; }
 .shop-item {
-  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--green-soft); cursor: pointer; font: inherit;
+  flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-height: 56px; border: 0; border-radius: 12px; background: var(--green-soft); cursor: pointer; font: inherit; color: inherit;
+}
+.shop-item .icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; line-height: 1; }
+.shop-item .icon .item-pic { width: 100%; height: 100%; }
+.shop-item .icon svg { width: 30px; height: 30px; }
+@media (max-height: 560px) {
+  .card.elevator { padding: 16px 18px 14px; }
+  .card.elevator .modal-head { margin-bottom: 8px; }
+  .shop-item { min-height: 44px; padding: 6px 12px; }
+  .shop-item .icon { width: 34px; height: 34px; }
 }
 .shop-item:hover:not(:disabled) { filter: brightness(0.96); }
 .shop-item:disabled { opacity: 0.5; cursor: not-allowed; }

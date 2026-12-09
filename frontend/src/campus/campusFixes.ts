@@ -390,6 +390,7 @@ export const SEALED_BUILDINGS: readonly string[] = [
   '工程一館', '工程二館', '工程三館', '工程四館', '工程五館', '工程六館',
   '技職大樓', '設計工坊', '未來學院', '學人宿舍', '雲旭樓', '營建材料檢測中心', '貴賓招待所',
   '產學研大樓(北棟)', '產學研大樓(南棟)', '燃燒與動力實驗室',
+  '管理三館', // 使用者 2026-12-09：封鎖管理三館
 ];
 
 export function sealBuildings(campus: CampusData): void {
