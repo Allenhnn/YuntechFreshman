@@ -1281,3 +1281,15 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .game-quit-ask span { font-size: 13px; color: var(--ink-soft); }
 .game-quit-btns { display: flex; gap: 10px; margin-top: 6px; }
 .story-card .game-quit-btns .btn.primary { align-self: auto; }
+
+/* Mini-game intro card (使用者 2026-12-09 設計稿): full-width green title bar, text, 關閉 + start at the bottom right. */
+.game-intro { display: flex; flex-direction: column; gap: 18px; padding: 6px 4px 2px; }
+.game-intro .speaker { align-self: stretch; padding: 9px 18px; border-radius: 999px; font-size: 15px; }
+.game-intro .story-text { padding: 0 6px; }
+.game-intro .intro-btns { display: flex; justify-content: flex-end; gap: 12px; }
+.game-intro .intro-btns .btn { min-width: 108px; padding: 10px 18px; border-radius: 10px; font-weight: 700; }
+.game-intro .intro-btns .btn.soft { background: #c5e3d2; color: var(--green-dark); border: none; }
+.game-intro .intro-btns .btn.soft:hover { background: #b2d9c3; }
+.game-intro .intro-btns .btn.primary { align-self: auto; min-width: 108px; }
+/* The intro has its own 關閉, so the floating 離開 pill above the card is hidden until the game starts. */
+.story-card:has(.game-intro) .game-quit { display: none; }

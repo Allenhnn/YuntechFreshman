@@ -617,10 +617,13 @@ export function Dance(): ReactNode {
   });
   if (round < 0) {
     return (
-      <div className="dance">
+      <div className="dance game-intro">
         <div className="speaker">💃 熱舞社・鏡子前的方向鍵舞</div>
         <p className="story-text">社員：「來跳一首！畫面上出現方向鍵就照著按，按完後在節拍跑到<b>黃色標記</b>時按 Space。按錯方向會從頭來喔！」</p>
-        <button className="btn primary" onClick={() => { api.click(); audio(); begin(0); }}>開始跳舞 ▶</button>
+        <div className="intro-btns">
+          <button className="btn soft" onClick={() => { api.click(); storyEvents.quitScene(); }}>關閉</button>
+          <button className="btn primary" onClick={() => { api.click(); audio(); begin(0); }}>開始跳舞</button>
+        </div>
       </div>
     );
   }
