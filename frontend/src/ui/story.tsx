@@ -3,7 +3,7 @@ import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { actions, useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, MY_ROOM, PROFESSOR, CLUB_BOOTHS, type Step, type VnLine } from '../story/storyData';
+import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
 import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
@@ -36,34 +36,7 @@ function sideText(id: string, p: StoryProgress): string {
 }
 
 const STEP_ICON: Record<string, string> = { pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕', tutorial: '🎮', clubs: '🎪' };
-const WHO: Record<string, string> = {
-  wakeD1: '書桌', nurse: '健康中心護理師', roommateD2: '室友阿凱', bibD3: '室友阿凱', summary: '室友阿凱', mixer: '聯誼的同學',
-  assembly: '週會座位', clubFair: '社團攤位', study: '圖書館的座位', lunch: '學餐餐桌的室友', returnUsb: '室友阿凱', drums: '熱音社攤位',
-};
 
-/** A plain instruction for the step: where to go and what to press. */
-function howTo(step: Step): string {
-  const c = step.cond;
-  switch (c.t) {
-    case 'talk': return `走到${step.place}，靠近${WHO[c.scene] ?? '對方'}按 E`;
-    case 'buy': return c.shop === 'hilife' ? `走進${step.place}，按 E 打開萊爾富買一樣東西` : `走到${step.place}的攤位前，按 E 點餐`;
-    case 'eat': return c.item === 'cupNoodles' ? '打開背包（Tab）點泡麵，或按快捷鍵使用' : '打開背包（Tab）點食物，或按快捷鍵 1–5 使用';
-    case 'sport': return c.kind === 'basketball' ? '走到籃球場的籃框下，按 E 開始投籃（第一人稱：滑鼠瞄準、Space 蓄力）'
-      : c.kind === 'soccer' ? '走到足球場罰球點，按 E 開始 PK 大賽' : c.kind === 'volleyball' ? '走進排球場，按 E 開始墊球比賽' : '走到跑道起點，按 E 開始逆時針計時賽';
-    case 'class': return `跟著導航到${step.place}，在時間內走到教室空位按 E 坐下（遲到扣錢）`;
-    case 'scene': return `在${step.place}的座位坐好（按 E 坐下），上課就開始了`;
-    case 'tutorial': return '照著畫面下方的提示操作';
-    case 'getUp': return '按 E 或任一移動鍵下床';
-    case 'phoneRollcall': return '按 P 打開手機 →「聊天室」問小芳點名碼 →「點名系統」輸入';
-    case 'outfit': return `進宿舍到${MY_ROOM.number}（${MY_ROOM.label}），在衣櫃前按 E，至少穿上 3 件再出門`;
-    case 'sleep': return `進宿舍到${MY_ROOM.number}（${MY_ROOM.label}），爬上自己的床躺下就會睡著`;
-    case 'run': return '跟著箭頭依序穿過拱門；Shift 衝刺會消耗體力';
-    case 'quiz': return `走進${step.place}${step.room ? ` 的 ${step.room}` : ''}，按 E 入座考試；考試中按左/右 Shift 可以偷看隔壁（小心教授）`;
-    case 'pickup': return `走進${step.place}${step.room ? ` 的 ${step.room}` : ''}，走到發亮的東西旁邊就會撿起來`;
-    case 'enter': return `走到${step.place}`;
-    case 'clubs': return `走進活動中心 B1 的花磚走廊，靠近攤位按 E（或點攤位）玩小遊戲：${CLUB_BOOTHS.map((b) => b.name).join('、')}`;
-  }
-}
 
 /** HUD top-left: the main objective (what, how, where) and the active side quests. */
 export function QuestTracker(): ReactNode {
@@ -88,7 +61,6 @@ export function QuestTracker(): ReactNode {
               <span className="qt-icon"><Rich t={STEP_ICON[step.cond.t] ?? '📍'} /></span>
               <div>
                 <b>{step.text}</b>
-                <small>{howTo(step)}</small>
               </div>
             </div>
             <div className="qt-chips">

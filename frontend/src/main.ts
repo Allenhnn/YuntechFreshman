@@ -656,6 +656,13 @@ async function boot(): Promise<void> {
   const insideBuilding = createBuildingTest(campus);
   const moveMods: MoveModifiers = { fly: false, noclip: false, speed: 1, bike: false, blocked: null };
   const joints = findMascotJoints(model.root);
+  // The joints' rest transforms. Lying, sitting, riding and falling pose the joints by hand on top of the
+  // animation; the clips only rewrite what they animate, so each frame starts from rest — otherwise getting
+  // out of bed left the body tipped flat on the floor while idle (使用者 2026-12-09：開場對話後躺在地板).
+  const jointRest = joints
+    ? ([joints.body, joints.head, joints.armL, joints.armR, joints.legL, joints.legR, ...joints.leaves] as unknown as Group[]).map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }))
+    : [];
+  const restJoints = (): void => { for (const r of jointRest) { r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); } };
   // Inspect view: the item held up in front of the camera (turned with the mouse) and in the hand.
   let held: { id: string; view: ItemModel; hand: ItemModel } | null = null;
   /** 蹲下: held Ctrl (or the story's sneak); the duck-walk phase. */
@@ -1684,6 +1691,7 @@ async function boot(): Promise<void> {
 
     // Variable-rate presentation.
     renderSyncSystem(world, accumulator / FIXED_DT);
+    restJoints();
     animationSystem(world, dt, time);
     if (knock && joints) {
       applyPose(joints, computeFallPose(knock.t, knock.total, ridePose));
