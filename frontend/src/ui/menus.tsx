@@ -287,6 +287,7 @@ export function SettingsPanel(): ReactNode {
   const s = useGame((st) => st.settings);
   const tester = useGame((st) => st.tester);
   const ambient = useGame((st) => st.ambient);
+  const lookMode = useGame((st) => st.lookMode);
   const storyOn = useStory((st) => st.enabled);
   const achievementsOn = useStory((st) => st.achievementsOn);
   const update = (patch: Partial<Settings>): void => api.updateSettings(patch);
@@ -313,6 +314,7 @@ export function SettingsPanel(): ReactNode {
       {TESTER_AVAILABLE && <Toggle label="管理員模式（開發版）" value={tester.enabled} onChange={(v) => actions.setTester({ enabled: v })} />}
       {TESTER_AVAILABLE && tester.enabled && (
         <div className="admin-group">
+          <Toggle label="脫離滑鼠（游標自由、按住左鍵拖曳轉視角）" value={lookMode === 'drag'} onChange={(v) => { actions.setNeedsRelock(false); actions.setLookMode(v ? 'drag' : 'pointerLock'); }} />
           <Toggle label="校園行人、腳踏車" value={ambient.people} onChange={(v) => actions.setAmbient({ people: v })} />
           <Toggle label="道路機車、汽車" value={ambient.vehicles} onChange={(v) => actions.setAmbient({ vehicles: v })} />
           <Toggle label="劇情（主線、支線）" value={storyOn} onChange={(v) => storyActions.setConfig({ enabled: v })} />
