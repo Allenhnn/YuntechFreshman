@@ -152,8 +152,8 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   const rowTop = (i: number): number => FRONT_H + RISE * i;
   const AISLE = 1.4, PASS = 3.6;
   const aisles = [-0.42, -0.21, 0, 0.21, 0.42].map((t) => t * f.length);
-  // The 2nd and 4th aisles become wide passages at ground level straight through the stand, from the
-  // track to the courts: no stairs (使用者 2026-12-10).
+  // The 2nd and 4th aisles become wide level passages straight through the stand at the platform's
+  // height: up the platform's stairs, walk through, and down the front stairs to the track (使用者 2026-12-10).
   const passes = [aisles[1]!, aisles[3]!];
   const widthOf = (x: number): number => (passes.includes(x) ? PASS : AISLE);
   const sideIn = HL - 0.4; // inside the end walls
@@ -171,7 +171,9 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   for (const x of aisles) {
     const w = widthOf(x);
     if (passes.includes(x)) {
-      // The ground itself is the floor; white walls where the seating is cut.
+      // Level floor from the platform (P_H) to the front row (FRONT_H), in 0.05 m ramps; white walls on the cut.
+      const N = 4, len = zFront - zWall;
+      for (let k = 0; k < N; k++) box(M.tread, w, P_H + ((FRONT_H - P_H) * (k + 1)) / N, len / N, x, 0, zWall + (k + 0.5) * (len / N), true);
       for (const side of [-1, 1]) {
         const wx = x + side * (w / 2 + 0.1);
         profile(M.white, [[HW, 0], [HW, FRONT_H + 0.9], [zFront, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 0.25], [zBack, 0]], wx - 0.1, wx + 0.1);
@@ -192,7 +194,9 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   }
   // Front parapet, broken where stairs come up from the ground (middle and both ends).
   const gaps = [aisles[0]!, aisles[2]!, aisles[4]!];
-  const cuts = [-sideIn, ...[...gaps, ...passes].sort((p, r) => p - r).flatMap((x) => [x - widthOf(x) / 2, x + widthOf(x) / 2]), sideIn];
+  gaps.push(...passes);
+  gaps.sort((p, r) => p - r);
+  const cuts = [-sideIn, ...gaps.flatMap((x) => [x - widthOf(x) / 2, x + widthOf(x) / 2]), sideIn];
   const pd = HW - zFront, pzc = (HW + zFront) / 2;
   for (let k = 0; k < cuts.length; k += 2) {
     const x0 = cuts[k]!, x1 = cuts[k + 1]!;
@@ -201,8 +205,8 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   }
   const STEPS = 7, STEP = FRONT_H / STEPS, RUN = 0.3;
   for (const x of gaps) {
-    box(M.tread, AISLE, FRONT_H, pd, x, 0, pzc, true);
-    for (let k = 0; k < STEPS - 1; k++) box(M.tread, AISLE, STEP * (k + 1), RUN, x, 0, HW + (STEPS - 1 - k) * RUN - RUN / 2, true);
+    box(M.tread, widthOf(x), FRONT_H, pd, x, 0, pzc, true);
+    for (let k = 0; k < STEPS - 1; k++) box(M.tread, widthOf(x), STEP * (k + 1), RUN, x, 0, HW + (STEPS - 1 - k) * RUN - RUN / 2, true);
   }
   // End walls following the rake.
   for (const side of [-1, 1]) {
@@ -255,21 +259,7 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     box(M.white, x1 - x0, P_H - 0.06, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, true);
     box(M.platform, x1 - x0, 0.06, z1 - z0, (x0 + x1) / 2, P_H - 0.06, (z0 + z1) / 2, true);
   };
-  // The middle reaches into the recess; the two passages cut it, so its centre gets its own stair.
-  const pieces = [-RX, ...passes.flatMap((x) => [x - PASS / 2, x + PASS / 2]), RX];
-  for (let k = 0; k < pieces.length; k += 2) {
-    const x0 = pieces[k]!, x1 = pieces[k + 1]!;
-    if (k === 2) {
-      slab(x0, x1, pFront + STAIR_N * S_RUN, zWall);
-      for (const xs of [[x0, -P_STAIR / 2], [P_STAIR / 2, x1]]) slab(xs[0]!, xs[1]!, pFront, pFront + STAIR_N * S_RUN);
-      for (let j = 0; j < STAIR_N; j++) box(M.tread, P_STAIR, (P_H / STAIR_N) * (j + 1), S_RUN, 0, 0, pFront + (j + 0.5) * S_RUN, true);
-    } else slab(x0, x1, pFront, zWall);
-    // Rails along the drops into the passages.
-    for (const ex of [x0, x1]) if (passes.some((p) => Math.abs(Math.abs(ex - p) - PASS / 2) < 1e-6)) {
-      box(M.metal, 0.05, 0.05, zWall - pFront, ex, P_H + 1, (pFront + zWall) / 2);
-      for (let z = pFront + 0.1; z <= zWall; z += 1.6) box(M.metal, 0.05, 1, 0.05, ex, P_H, z);
-    }
-  }
+  slab(-RX, RX, pFront, zWall); // the middle reaches into the recess and on into the passages
   for (const side of [-1, 1]) {
     const x0 = side > 0 ? RX : -P_HALF, x1 = side > 0 ? P_HALF : -RX, xm = (x0 + x1) / 2;
     slab(x0, x1, pFront + STAIR_N * S_RUN, -HW);
@@ -277,12 +267,9 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     for (const z of [pFront, -HW]) box(M.metal, 0.05, 1, 0.05, side * P_HALF, P_H, z); // stair-side rail posts
     box(M.metal, 0.05, 0.05, P_D, side * P_HALF, P_H + 1, -HW - P_D / 2);
   }
-  // Railing along the front, between the stairs and the passages.
-  const railRuns = [-RX, ...passes.flatMap((x) => [x - PASS / 2, x + PASS / 2]), RX].reduce<[number, number][]>((acc, v, i, a) => (i % 2 ? [...acc, [a[i - 1]!, v]] : acc), []);
-  for (const [x0, x1] of railRuns.flatMap(([a0, a1]) => (a0 < 0 && a1 > 0 ? [[a0, -P_STAIR / 2], [P_STAIR / 2, a1]] : [[a0, a1]]))) {
-    for (let x = x0 + 0.3; x <= x1 - 0.3; x += 2) box(M.metal, 0.05, 1, 0.05, x, P_H, pFront + 0.1);
-    box(M.metal, x1 - x0 - 0.6, 0.05, 0.05, (x0 + x1) / 2, P_H + 1, pFront + 0.1);
-  }
+  // Railing along the front, between the two stairs.
+  for (let x = -RX + 0.3; x <= RX - 0.3; x += 2) box(M.metal, 0.05, 1, 0.05, x, P_H, pFront + 0.1);
+  box(M.metal, RX * 2 - 0.6, 0.05, 0.05, 0, P_H + 1, pFront + 0.1);
 
   const meshes: Mesh[] = [];
   for (const [mat, list] of parts) {
