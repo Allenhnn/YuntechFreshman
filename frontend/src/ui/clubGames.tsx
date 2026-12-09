@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
-import { audio, drum, useKeys } from './storyGames';
+import { audio, drum, IntroBtns, useKeys } from './storyGames';
 
 /**
  * 社團博覽會 booth games (Day 4, 活動中心 B1); 熱舞社 and 熱音社 reuse the dance and drum games.
@@ -42,7 +42,6 @@ const GUITAR_SPAN = 1.8; // seconds a note is on screen before the line
 interface GNote { lane: number; t: number; hit: 0 | 1 | 2 | -1 }
 
 export function Guitar(): ReactNode {
-  const api = useApi();
   const notes = useMemo<GNote[]>(() => {
     const out: GNote[] = [];
     const beat = 60 / 104;
@@ -105,10 +104,10 @@ export function Guitar(): ReactNode {
   const win = acc >= 70;
   if (phase === 'intro') {
     return (
-      <div className="club-game guitar">
+      <div className="club-game guitar game-intro">
         <div className="speaker">🎸 吉他社・刷弦節奏</div>
         <p className="story-text">社長：「音符會沿著四條弦滑下來，碰到底下的白線時按對應的鍵（D F J K）刷下去。同時出現兩顆就一起按！命中七成以上就算過關。」</p>
-        <button className="btn primary" onClick={() => { api.click(); audio(); t0.current = performance.now() / 1000; setPhase('play'); }}>開始彈奏 ▶</button>
+        <IntroBtns label="開始彈奏" onStart={() => { audio(); t0.current = performance.now() / 1000; setPhase('play'); }} />
       </div>
     );
   }
@@ -157,7 +156,6 @@ const BOX_TIME = 30;
 const BOX_GOAL = 1800;
 
 export function Boxing(): ReactNode {
-  const api = useApi();
   const [phase, setPhase] = useState<'intro' | 'play' | 'over'>('intro');
   const [cue, setCue] = useState<{ c: Cue; at: number; win: number; id: number } | null>(null);
   const [left, setLeft] = useState(BOX_TIME);
@@ -225,10 +223,10 @@ export function Boxing(): ReactNode {
   const win = score >= BOX_GOAL;
   if (phase === 'intro') {
     return (
-      <div className="club-game boxing">
+      <div className="club-game boxing game-intro">
         <div className="speaker">🥊 拳擊社・打手靶</div>
         <p className="story-text">教練：「我舉哪邊的手靶你就打哪邊：← 左、→ 右、↑ 上勾拳。我揮拳過來時按 ↓ 閃開，被打中三次就結束！30 秒內拿到 {BOX_GOAL} 分過關。」</p>
-        <button className="btn primary" onClick={() => { api.click(); audio(); st.current = { ...st.current, start: performance.now() / 1000, next: 1.2 }; setPhase('play'); }}>戴上拳套 ▶</button>
+        <IntroBtns label="戴上拳套" onStart={() => { audio(); st.current = { ...st.current, start: performance.now() / 1000, next: 1.2 }; setPhase('play'); }} />
       </div>
     );
   }
@@ -426,10 +424,10 @@ export function Poker(): ReactNode {
   const win = chips.me > START_CHIPS;
   if (phase === 'intro') {
     return (
-      <div className="club-game poker">
+      <div className="club-game poker game-intro">
         <div className="speaker">🃏 德州撲克社・單挑社長</div>
         <p className="story-text">社長：「我們用籌碼玩，不賭錢。各 {START_CHIPS} 籌碼，打 {POKER_HANDS} 手。兩張手牌加五張公牌，湊出最大的五張。結束時籌碼比開始多就算你贏！」</p>
-        <button className="btn primary" onClick={() => { api.click(); deal(0, { me: START_CHIPS, ai: START_CHIPS }); }}>發牌 ▶</button>
+        <IntroBtns label="發牌" onStart={() => { deal(0, { me: START_CHIPS, ai: START_CHIPS }); }} />
       </div>
     );
   }
@@ -478,7 +476,6 @@ export function Poker(): ReactNode {
 const PP_W = 300, PP_H = 420, PP_PAD = 58, PP_WIN = 5;
 
 export function PingPong(): ReactNode {
-  const api = useApi();
   const cv = useRef<HTMLCanvasElement>(null);
   const [phase, setPhase] = useState<'intro' | 'play' | 'over'>('intro');
   const [score, setScore] = useState({ me: 0, ai: 0 });
@@ -553,10 +550,10 @@ export function PingPong(): ReactNode {
   const win = score.me > score.ai;
   if (phase === 'intro') {
     return (
-      <div className="club-game pingpong">
+      <div className="club-game pingpong game-intro">
         <div className="speaker">🏓 桌球社・和社長對打</div>
         <p className="story-text">社長：「你是下面的紅色球拍，用滑鼠或 ← → 移動。球打在拍子的邊邊會斜斜飛出去，越打越快。先拿 {PP_WIN} 分（領先 2 分）的人贏！」</p>
-        <button className="btn primary" onClick={() => { api.click(); audio(); setScore({ me: 0, ai: 0 }); setPhase('play'); }}>開打 ▶</button>
+        <IntroBtns label="開打" onStart={() => { audio(); setScore({ me: 0, ai: 0 }); setPhase('play'); }} />
       </div>
     );
   }
