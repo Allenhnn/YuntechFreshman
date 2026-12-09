@@ -27,6 +27,8 @@ export interface ThirdPersonCamera {
   readonly firstPerson: boolean;
   setFirstPerson(on: boolean): void;
   rotate(dxPixels: number, dyPixels: number): void;
+  /** Ease toward this yaw (and pitch) — scripted views such as the wardrobe. */
+  aim(yaw: number, pitch?: number): void;
   update(dt: number, focus: CameraFocus, ignore: RAPIER.Collider | undefined, filter?: (collider: RAPIER.Collider) => boolean): void;
   /** Jump straight to the target state (spawn / teleport), optionally with a new yaw. */
   snap(focus: CameraFocus, yaw?: number): void;
@@ -110,6 +112,10 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
     rotate(dx, dy) {
       targetYaw -= dx * CAMERA.sensitivity;
       targetPitch = clamp(targetPitch + dy * CAMERA.sensitivity, fp ? -1.1 : CAMERA.pitchMin, fp ? 1.0 : CAMERA.pitchMax);
+    },
+    aim(newYaw, newPitch) {
+      targetYaw = newYaw;
+      if (newPitch !== undefined) targetPitch = clamp(newPitch, CAMERA.pitchMin, CAMERA.pitchMax);
     },
     snap(focus, newYaw) {
       if (newYaw !== undefined) targetYaw = newYaw;

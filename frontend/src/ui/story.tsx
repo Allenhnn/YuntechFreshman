@@ -1,4 +1,4 @@
-import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobePreview';
+import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobeView';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { actions, useGame } from '../state/store';
@@ -863,8 +863,8 @@ function StayAwake(): ReactNode {
 
 /** 衣櫃: six parts, each worn or taken off on its own; the character on screen is the preview. */
 /**
- * 衣櫃: the character on the left (a preview drawn by the game into `.wd-preview`, drag
- * to turn it half a turn either way), the parts and clothes on the right. In the story's
+ * 衣櫃: you stand on the left of the screen, facing the camera (the game shifts its view; drag
+ * the left area to turn the camera round you), the parts and clothes on the right. In the story's
  * outfit step you need three things on to go; otherwise the wardrobe just closes.
  */
 function Wardrobe(): ReactNode {

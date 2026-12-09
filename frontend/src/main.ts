@@ -1,7 +1,7 @@
-import { ACESFilmicToneMapping, Euler, Group, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Euler, Group, type Mesh, type Object3D, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_ROOM } from './story/storyData';
-import { createWardrobePreview, wardrobeView } from './character/wardrobePreview';
+import { wardrobeView } from './character/wardrobeView';
 import { playerName, studentId } from './state/playerName';
 import { lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
@@ -680,13 +680,50 @@ async function boot(): Promise<void> {
     held.hand.dispose();
     held = null;
   };
-  // Wardrobe clothes follow the saved outfit; opening the wardrobe turns the camera to face you.
+  // Wardrobe clothes follow the saved outfit. Opening the wardrobe turns you round (back to the
+  // wardrobe) and swings the camera in front of you; the view is shifted so you stand on the left of
+  // the screen, beside the panel on the right (使用者 2026-12-09，參考 Watch Dogs 2 的衣櫃).
   const outfitter = createOutfitter(model.root);
   outfitter.apply(storyStore.getState().progress.outfit ?? {});
-  const wardrobePreview = createWardrobePreview(renderer, model.root);
+  const wardrobeRay = new Raycaster();
+  /** Camera pitch while the wardrobe is open: nearly level, looking at you. */
+  const WARDROBE_PITCH = 0.12;
+  const isPart = (o: Object3D | null, root: Object3D): boolean => { for (; o; o = o.parent) if (o === root) return true; return false; };
+  /** Yaw of the camera straight in front of you while the wardrobe is open, or null. */
+  let wardrobeFront: number | null = null;
   const unsubOutfit = storyStore.subscribe((st, prev) => {
-    if (st.progress.outfit !== prev.progress.outfit) { outfitter.apply(st.progress.outfit ?? {}); wardrobePreview.invalidate(); }
-    if (st.scene?.kind === 'wardrobe' && prev.scene?.kind !== 'wardrobe') { wardrobeView.yaw = 0; wardrobePreview.invalidate(); }
+    if (st.progress.outfit !== prev.progress.outfit) outfitter.apply(st.progress.outfit ?? {});
+    const open = st.scene?.kind === 'wardrobe', was = prev.scene?.kind === 'wardrobe';
+    if (open && !was) {
+      wardrobeView.yaw = 0;
+      // Face the most open way (the room is cramped): the camera in front of you needs room to back off.
+      // Rays test what is drawn, not colliders: furniture such as the wardrobe itself has none, and the
+      // camera would sit inside it. Ties go to turning round, back to the wardrobe you walked up to.
+      let facing = Transform.rotY[eid]! + Math.PI, room = -1;
+      // Along the camera's own arm: from the pivot, rising at the wardrobe pitch (loft beds hang overhead).
+      const from = new Vector3(Transform.x[eid]!, Transform.y[eid]! + CAMERA.pivotHeight, Transform.z[eid]!);
+      wardrobeRay.far = CAMERA.distance;
+      wardrobeRay.camera = camera; // sprites (labels) need it to be hit-tested
+      const start = facing, free: number[] = [];
+      for (let k = 0; k < 16; k++) {
+        const a = start + (k * Math.PI) / 8;
+        wardrobeRay.set(from, new Vector3(Math.sin(a) * Math.cos(WARDROBE_PITCH), Math.sin(WARDROBE_PITCH), Math.cos(a) * Math.cos(WARDROBE_PITCH)));
+        const hit = wardrobeRay.intersectObjects(scene.children, true).find((h) => h.object.visible && (h.object as Mesh).isMesh && !isPart(h.object, model.root));
+        free.push(hit ? hit.distance : CAMERA.distance);
+      }
+      // The arm is a fat probe: a direction only counts as clear as its neighbours (22.5° either side),
+      // or it grazes a wall corner and the camera ends up against your face.
+      for (let k = 0; k < 16; k++) {
+        const clear = Math.min(free[k]!, free[(k + 1) % 16]!, free[(k + 15) % 16]!);
+        if (clear > room + 0.25) { room = clear; facing = start + (k * Math.PI) / 8; }
+      }
+      Transform.rotY[eid] = Transform.prevRotY[eid] = facing;
+      wardrobeFront = facing;
+      rig.aim(facing, WARDROBE_PITCH);
+    } else if (!open && was && wardrobeFront !== null) {
+      rig.aim(wardrobeFront + Math.PI, CAMERA.defaultPitch); // back behind you
+      wardrobeFront = null;
+    }
   });
   const ridePose = createPose();
 
@@ -1844,7 +1881,7 @@ async function boot(): Promise<void> {
     // In a tight spot the camera sits right behind the character: hide it rather than fill the view.
     // Seated in a small room: keep it on screen. Lying in a loft bed the arm is cramped under the ceiling and
     // would sit inside the body (使用者：躺上床破圖), so it hides like when standing against a wall.
-    model.root.visible = storyStore.getState().scene?.kind !== 'wardrobe' && !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || (!!seat && seat.s.kind !== 'bed'));
+    model.root.visible = wardrobeFront !== null || !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || (!!seat && seat.s.kind !== 'bed'));
     // Phone camera: first person, the character turns with the view; hidden from the main camera.
     if (ui.phase === 'playing' && ui.modal === 'camera' && objects[eid]) {
       if (!inCameraMode) {
@@ -1904,12 +1941,14 @@ async function boot(): Promise<void> {
       const impact = CharacterMotor.landingSpeed[eid]!;
       if (impact > 3) audio.play('land', Math.min(1, impact / 12));
     }
+    // 衣櫃: dragging the left of the screen turns the camera round you; the view is shifted right so you
+    // stand on the left (`setViewOffset`), and put back when the wardrobe closes.
+    if (wardrobeFront !== null) {
+      rig.aim(wardrobeFront + wardrobeView.yaw);
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     renderer.render(scene, camera);
-    // 衣櫃: the character, facing you, drawn over the room on the left (the real one is hidden meanwhile).
-    if (storyStore.getState().scene?.kind === 'wardrobe') {
-      const box = document.querySelector('.wd-preview')?.getBoundingClientRect();
-      if (box) wardrobePreview.render(box);
-    }
 
     if (ui.settings.showDebug) updateDebug(dt, {
       x: f.x, y: f.y, z: f.z,
