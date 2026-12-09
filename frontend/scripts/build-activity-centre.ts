@@ -215,6 +215,8 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const side of [-1,1]) stairSolid((turn+nose)/2,axisZ+side*radius,half,nose-turn,.96,.12);
   }
   if(id==='B1'){
+    // Close the B1 tile seam along the outer edge of the 3 m stair passage.
+    concreteBox(-29.1,13,0,.2,height,12);
     stairSolid((rear+turn)/2,axisZ+radius+.32,0,turn-rear,.68,.64);
     stairSolid(nose,axisZ,0,2.2,.50,radius*1.9);
   } else {
