@@ -186,6 +186,8 @@ export const storyEvents = {
   raceItem: (_item: ItemId): boolean => false,
   /** 路跑: use the item in race slot `i` (0 or 1). */
   raceSlot: (_i: number): void => undefined,
+  /** The player left a mini-game before it ended: nothing counts, it can be played again. */
+  quitScene: (): void => undefined,
 };
 
 const dayStart = (day: number, minuteOfDay: number): number => (day - 1) * 1440 + minuteOfDay;
@@ -1036,6 +1038,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (id === 'wardrobe') return open({ kind: 'wardrobe' });
     const lines = DIALOGS[id];
     if (lines) open({ kind: 'dialog', id, lines });
+  };
+
+  storyEvents.quitScene = () => {
+    pendingScene = null;
+    boothPlaying = null;
+    storyActions.openScene(null);
+    d.closeStoryModal();
+    toast('已離開小遊戲，隨時可以再回來挑戰');
   };
 
   storyEvents.finishScene = (r) => {

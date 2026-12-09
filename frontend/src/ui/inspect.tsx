@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { ITEMS, type ItemId } from '../state/items';
-import { useGame } from '../state/store';
+import { actions, useGame } from '../state/store';
 import { inspectView } from '../items/inspectView';
 import { useApi } from './api';
 import { Rich } from './icons';
+import { useEscape } from './escape';
 
 const DRINKS = new Set<ItemId>(['latte', 'waterBottle', 'bubbleTea', 'soyMilk', 'sportsDrink', 'mineralWater', 'greenTea', 'cannedCoffee']);
 const FOODS = new Set<ItemId>(['brunchSet', 'waffle', 'friedRice', 'friedNoodles', 'dumplings', 'wontonSoup', 'sideDish', 'bread', 'bento', 'buffet', 'beefNoodles', 'plainNoodles', 'onigiri', 'teaEgg', 'cupNoodles']);
@@ -30,6 +31,12 @@ export function InspectView(): ReactNode {
     inspectView.pitch = 0.15;
     inspectView.zoom = 1;
   }, [insp?.id]);
+  // Esc / 收起 step back one level: to the backpack when it was opened from there, else to the game.
+  const back = (): void => {
+    if (insp?.fromInventory) actions.setModal('inventory');
+    else api.closeModal();
+  };
+  useEscape(() => { back(); return true; });
   if (!insp) return null;
   const def = ITEMS[insp.id];
   return (
@@ -49,7 +56,7 @@ export function InspectView(): ReactNode {
           <small>{def.description}</small>
         </div>
         <button className="btn primary" onClick={() => { api.useItem(insp.slot); api.closeModal(); }}>{actionLabel(insp.id)}</button>
-        <button className="btn" onClick={api.closeModal}>收起 <kbd>Esc</kbd></button>
+        <button className="btn" onClick={back}>{insp.fromInventory ? '放回背包' : '收起'} <kbd>Esc</kbd></button>
       </div>
     </div>
   );

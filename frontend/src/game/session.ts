@@ -258,8 +258,9 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     inspectItem(slot) {
       const id = get().inventory[slot]?.id;
       if (!id || get().phase !== 'playing') return;
+      const fromInventory = get().modal === 'inventory';
       actions.setModal('inspect');
-      actions.setInspect({ slot, id });
+      actions.setInspect({ slot, id, fromInventory });
       audio.play('open');
       if (lock.isLocked()) {
         expectUnlock = true;

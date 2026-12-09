@@ -91,9 +91,10 @@ export function installHotkeys(api: GameApi, lock: PointerLock): () => void {
         api.interact();
         return;
       case 'Escape':
-        // Innermost first: a story scene must be finished with its buttons; then a window's own
-        // back step (chat thread → app → phone home), the window, the full map; pausing is last.
-        if (s.modal === 'story') return;
+        // Innermost first: a story scene is finished with its buttons (a mini-game's 離開 takes
+        // Esc); then a window's own back step (chat thread → app → phone home), the window, the
+        // full map; pausing is last.
+        if (s.modal === 'story') { runEscape(); return; }
         if (s.modal !== 'none' && runEscape()) return;
         if (s.modal !== 'none') api.closeModal();
         else if (s.mapMode === 'full') api.toggleMap();
