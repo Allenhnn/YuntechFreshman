@@ -1,6 +1,13 @@
+import { addMusicClub } from './musicClub';
+import { addSelfServicePostOffice } from './selfServicePostOffice';
+import { addCooperativeShop } from './cooperativeShop';
+import { addHealthCenter } from './healthCenter';
+import { addCounselingCorner } from './counselingCorner';
+import { addGA107Frontage } from './ga107Frontage';
 import { addA12Gallery } from './activityA12Gallery';
 import { lakeStair, lakeStairEdge } from '../campus/activityComplex';
-import { cooperativeEntrance as coop } from './cooperativeEntrance';
+import { cooperativeEntrance as coop, cooperativeStorefront as shop } from './cooperativeEntrance';
+import { lakesideEntrances as lakeDoors } from './lakesideEntrances';
 import { bookshopExit } from './bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
@@ -285,6 +292,30 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const mesh=new Mesh(new PlaneGeometry(w,h),glass);
     mesh.position.set(x,floorY+y,exit.z+.08);root.add(mesh);
   };
+  // Recess both lake entrances to the ends of the room walls. Sliding leaves
+  // pass in front of the fixed sidelights when the plaza sensors trigger.
+  for (const x of lakeDoors.centers) {
+    const {z, span, clearWidth, height} = lakeDoors;
+    const base=stairLevels[0], sideWidth=(span-clearWidth)/2;
+    for (const side of [-1,1]) {
+      const panelX=x+side*(clearWidth+sideWidth)/2;
+      const pane=new Mesh(new PlaneGeometry(sideWidth,height),glass);
+      pane.position.set(panelX,base+height/2,z+.10);root.add(pane);
+      block(panelX,base+.04,z+.10,sideWidth,height*.48,.025,0xc3ccc4);
+      block(panelX,base+height*.49,z+.10,sideWidth,height*.05,.04,0x318d86);
+      for (const offset of [span/2,clearWidth/2])
+        block(x+side*offset,base,z+.10,.055,height,.12,frame);
+      block(panelX,base,z+.10,sideWidth,.055,.12,frame);
+    }
+    block(x,base+height,z,span,.13,.20,frame);
+    const transom=new Mesh(new PlaneGeometry(span,.34),glass);
+    transom.position.set(x,base+height+.30,z);root.add(transom);
+    block(x,base+height+.47,z,span,.06,.15,frame);
+    for (const offset of [-span/2,-clearWidth/2,clearWidth/2,span/2])
+      block(x+offset,base+height+.13,z,.055,.34,.12,frame);
+    const head=base+height+.53;
+    block(x,head,z,span,stairLevels[1]-head,.18,0xaaa79d);
+  }
   // The shop threshold sits at the back of the tiled apron, beside the stairs.
   const apronDepth=coop.z-coop.apronFront;
   const apronTile=tile.clone(); apronTile.repeat.set(coop.width/3,apronDepth/3);
@@ -354,7 +385,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   const galleryFloor=new Mesh(gallerySurface,new MeshStandardMaterial({map:paving,roughness:.86}));
   galleryFloor.rotation.x=-Math.PI/2;galleryFloor.position.y=floorY+.086;
   galleryFloor.receiveShadow=true;root.add(galleryFloor);
-  const westPaving=new Shape().moveTo(37.3,-7).lineTo(65,-7).lineTo(65,-19)
+  const westPaving=new Shape().moveTo(37.3,-7).lineTo(65,-7).lineTo(65,-29).lineTo(60,-29).lineTo(60,-19)
     .lineTo(37.3,-19).lineTo(37.3,-15.6).lineTo(62,-15.6).lineTo(62,-10).lineTo(37.3,-10).closePath();
   const westSurface=new ShapeGeometry(westPaving);
   const westPositions=westSurface.getAttribute('position'),westUV=westSurface.getAttribute('uv');
@@ -462,7 +493,35 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     bottle.position.set(muralX+.09,sill+.77,z);root.add(bottle);
     block(muralX+.09,sill+.94,z,.052,.05,.10,0x47463e);
   }
+  // The two grille wings and curtained windows stay fixed as the central leaves slide.
+  const shopBase=coop.base, shopZ=shop.z-.12;
+  for(const [x,width,panes] of [[-7.0625,3.075,3],[-18.04,6.12,4]]){
+    block(x,shopBase+.75,shopZ,width,1.37,.09,0x393731);
+    for(let i=0;i<Math.floor(width/.10);i++){
+      const foldX=x-width/2+.08+i*.10;
+      block(foldX,shopBase+.80,shopZ-.05,.098,1.26,.028,i%2?0x8a7867:0xa0917f);
+    }
+    for(let i=0;i<=panes;i++)block(x-width/2+.035+(width-.07)*i/panes,shopBase+.76,shopZ-.081,.058,1.35,.045,0x383633);
+    block(x,shopBase+1.84,shopZ-.081,width,.04,.045,0x383633);
+  }
+  for(const side of [-1,1]){
+    const x=shop.x+side*(shop.doorWidth+shop.grilleWidth)/2;
+    block(x,shopBase,shopZ,shop.grilleWidth,shop.doorHeight,.085,0x424341);
+    for(let i=0;i<15;i++)block(x-shop.grilleWidth/2+.046+i*.095,shopBase+.035,shopZ-.06,.036,shop.doorHeight-.07,.07,0xa6a69c);
+    block(x,shopBase+1.05,shopZ-.11,shop.grilleWidth,.04,.03,0x353632);
+  }
+  block(shop.x,shopBase+shop.doorHeight,shopZ,shop.doorWidth+2*shop.grilleWidth,.11,.23,0x474641);
+  block(shop.x,shopBase+shop.doorHeight+.11,shop.z,shop.doorWidth+.02,3.6-shop.doorHeight-.11,.16,0xc4c1b8);
+  addCooperativeShop(root,block,texture);
+  addSelfServicePostOffice(root,block,texture);
+  addMusicClub(root,block,texture);
+  block(-22.23,shopBase,shopZ,1.14,2.10,.095,0x433c34);
+  block(-22.23,shopBase+.035,shopZ-.064,1.01,1.99,.042,0x625e54);
+  block(-21.85,shopBase+.95,shopZ-.105,.09,.045,.08,0xb1afa7);
+  addCounselingCorner(root,block,texture);
+  const measure=addHealthCenter(root,block,texture);
   addA12Gallery(root,block);
+  addGA107Frontage(root,block,texture);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -474,6 +533,19 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
     m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   };
+  panel(6.6,.92,shop.x,1.24,15.45,Math.PI,texture(1200,168,c=>{
+    c.fillStyle='#d6ba51';c.fillRect(0,0,570,168);
+    c.fillStyle='#292e2b';c.fillRect(570,0,630,168);
+    c.textAlign='center';c.fillStyle='#262921';c.font='bold 52px sans-serif';
+    c.fillText('員生消費合作社',287,76);c.font='30px Georgia';c.fillText('↓  Convenience Store',287,123);
+    c.textAlign='left';c.fillStyle='#f4ead1';c.font='bold 27px sans-serif';c.fillText('服務項目',603,50);
+    c.font='23px sans-serif';c.fillText('文具用品　｜　生活用品　｜　飲料零食',603,92);
+    c.fillText('B131　員生消費合作社',603,135);
+  }));
+  panel(.48,.23,shop.x-shop.doorWidth/2-shop.grilleWidth-.28,shopBase+1.64,shopZ-.06,Math.PI,texture(240,115,c=>{
+    c.fillStyle='#ded6bf';c.fillRect(0,0,240,115);c.fillStyle='#423e35';c.textAlign='center';
+    c.font='bold 46px sans-serif';c.fillText('GA  B131',120,55);c.font='26px sans-serif';c.fillText('員生消費合作社',120,94);
+  }));
   panel(muralWidth,muralHeight,muralX,sill+muralHeight/2,muralZ,Math.PI/2,texture(1500,500,c=>{
     // Small aggregate tiles remain visible on both sides of the applied graphic.
     c.fillStyle='#aaa599';c.fillRect(0,0,1500,500);
@@ -613,4 +685,5 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     c.fillStyle='#595850';c.fillText('雲起三智・科創六合',370,111);
   }));
   scene.add(tracker.object(root));
+  return measure;
 }

@@ -1,4 +1,7 @@
 export const ITEMS = {
+  iceCube: {name:'冰塊',icon:'🧊',maxStack:10,description:'從學生活動中心製冰機取得的冰塊。'},
+  tissuePack: {name:'隨身衛生紙',icon:'🧻',maxStack:10,description:'活動中心販賣機販售的小包衛生紙。'},
+  condom: {name:'保險套',icon:'📦',maxStack:10,description:'活動中心販賣機販售的獨立包裝保險套。'},
   studentCard: { name: '學生證', icon: '🪪', maxStack: 1, description: '雲科大學生證。進出圖書館與宿舍都需要它。' },
   waterBottle: { name: '水壺', icon: '🧴', maxStack: 1, description: '裝滿水的隨行水壺，跑完操場記得補水。' },
   bread: { name: '菠蘿麵包', icon: '🍞', maxStack: 10, description: '福利社的招牌麵包，使用後消耗一個。' },
@@ -64,6 +67,8 @@ export function starterInventory(): (ItemStack | null)[] {
 
 /** What each cafeteria stall sells (NT$), keyed by stall menu id. */
 export const STALL_MENUS = {
+  tissue: [{id:'tissuePack',price:10}],
+  condoms: [{id:'condom',price:20}],
   buffet: [{ id: 'buffet', price: 70 }, { id: 'soyMilk', price: 20 }],
   noodles: [{ id: 'beefNoodles', price: 80 }, { id: 'plainNoodles', price: 40 }],
   bento: [{ id: 'bento', price: 60 }, { id: 'bread', price: 20 }],

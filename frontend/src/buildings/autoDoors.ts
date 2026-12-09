@@ -29,7 +29,7 @@ export interface DoorSpec {
   height: number;
   /** Black-anodised frames (default aluminium). */
   dark?: boolean;
-  activityLettering?: boolean;
+  lettering?: 'activity' | 'cooperative' | 'lakeside' | undefined;
   /**
    * Hinged double doors instead of sliding ones: each leaf turns 90° on its outer edge, toward this side of the
    * wall (+1 = the (uz, −ux) side, −1 the other). 管理一館 迴廊雙開門 (使用者：是直接拉開的門，不是拉門).
@@ -71,14 +71,25 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
   }
 
   const m4 = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0);
-  function printedLeaf(width:number,height:number,half:number) {
+  function printedLeaf(width:number,height:number,half:number,lettering:NonNullable<DoorSpec['lettering']>) {
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;
     const ctx=canvas.getContext('2d')!;
     ctx.translate(-half*512,0);
-    ctx.fillStyle='rgba(222,231,225,.82)';ctx.fillRect(0,279,1024,335);
-    ctx.fillStyle='#318d86';ctx.fillRect(0,235,220,25);ctx.fillRect(804,235,220,25);
-    ctx.textAlign='center';ctx.fillStyle='#327d77';ctx.font='bold 57px sans-serif';ctx.fillText('學生活動中心',512,251);
-    ctx.font='22px sans-serif';ctx.fillText('Student Activity Center',512,276);
+    if(lettering==='lakeside'){
+      ctx.fillStyle='rgba(225,235,224,.84)';ctx.fillRect(0,324,1024,316);
+      ctx.fillStyle='#318d86';ctx.fillRect(0,292,1024,32);
+    }else if(lettering==='cooperative'){
+      ctx.fillStyle='rgba(236,228,194,.63)';ctx.fillRect(0,330,1024,310);
+      ctx.fillStyle='#dac065';ctx.fillRect(0,286,512,54);
+      ctx.fillStyle='#343831';ctx.fillRect(512,286,512,54);
+      ctx.textAlign='center';ctx.font='bold 34px sans-serif';ctx.fillText('員生消費合作社',256,325);
+      ctx.fillStyle='#f6edcd';ctx.font='30px Georgia';ctx.fillText('Convenience Store',768,324);
+    }else{
+      ctx.fillStyle='rgba(222,231,225,.82)';ctx.fillRect(0,279,1024,335);
+      ctx.fillStyle='#318d86';ctx.fillRect(0,235,220,25);ctx.fillRect(804,235,220,25);
+      ctx.textAlign='center';ctx.fillStyle='#327d77';ctx.font='bold 57px sans-serif';ctx.fillText('學生活動中心',512,251);
+      ctx.font='22px sans-serif';ctx.fillText('Student Activity Center',512,276);
+    }
     const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;
     const mesh=tracker.object(new Mesh(new PlaneGeometry(width*.90,height*.90),
       new MeshStandardMaterial({map,transparent:true,depthWrite:false,side:DoubleSide})));
@@ -90,7 +101,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
       RAPIER.ColliderDesc.cuboid(d.width / 2, d.height / 2, 0.08).setTranslation(d.x, (d.baseY ?? 0) + d.height / 2, d.z)
         .setRotation((() => { const r = new Quaternion().setFromAxisAngle(up, yaw); return { x: r.x, y: r.y, z: r.z, w: r.w }; })()),
     ));
-    const prints=d.activityLettering?[printedLeaf(d.width/2,d.height,0),printedLeaf(d.width/2,d.height,1)]:[];
+    const prints=d.lettering?[printedLeaf(d.width/2,d.height,0,d.lettering),printedLeaf(d.width/2,d.height,1,d.lettering)]:[];
     return { d, i, yaw, prints, open: 0, wantOpen: false, collider };
   });
   const place = (door: (typeof doors)[number]): void => {

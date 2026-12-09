@@ -50,6 +50,8 @@ export interface Space {
    * no generated header wall over those openings, which would step through the smooth face.
    */
   customHeader?: boolean;
+  /** A hinged glass leaf with a dark metal frame. */
+  glazedDoor?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */
@@ -126,7 +128,7 @@ export interface FloorPlan {
    * stage): plan x / z, `y` above this floor's base. Colliders are axis-aligned boxes (centre, half size).
    */
   extras?: {
-    items: { kind: 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
+    items: { kind: 'toilet' | 'table' | 'shelf' | 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
     colliders: { c: [number, number, number]; h: [number, number, number] }[];
   };
 }

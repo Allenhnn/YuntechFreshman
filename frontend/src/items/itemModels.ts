@@ -46,6 +46,7 @@ const SHAPE: Record<ItemId, Shape> = {
   usbDrive: 'card', catFood: 'can', keychain: 'card',
   energyDrink: 'can', energyGel: 'carton', bananaPeel: 'bun', mysteryDrink: 'cup', heavyShoes: 'box',
   brunchSet: 'box', latte: 'cup', waffle: 'bun', friedRice: 'bowl', friedNoodles: 'bowl', dumplings: 'box', wontonSoup: 'bowl', sideDish: 'box',
+  iceCube: 'box', tissuePack: 'box', condom: 'card',
 };
 
 const COLOR: Partial<Record<ItemId, string>> = {
@@ -56,6 +57,7 @@ const COLOR: Partial<Record<ItemId, string>> = {
   energyDrink: '#ffd600', energyGel: '#43a047', bananaPeel: '#fdd835', mysteryDrink: '#8e24aa', heavyShoes: '#546e7a',
   brunchSet: '#f2c230', latte: '#c8a17a', waffle: '#e3b062', friedRice: '#f5f5f0', friedNoodles: '#f5f5f0', dumplings: '#b5562b', wontonSoup: '#f5f5f0', sideDish: '#6d4c41',
   bread: '#e8a94e', bento: '#c62828', buffet: '#2e7d32', onigiri: '#fafafa', teaEgg: '#6d4c41',
+  iceCube: '#e1f5fe', tissuePack: '#f5f5f5', condom: '#455a64',
 };
 
 /** Who the card belongs to (the player's name and full student number). */

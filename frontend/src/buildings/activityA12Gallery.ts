@@ -44,6 +44,15 @@ export function addA12Gallery(root:Group, block:(x:number,y:number,z:number,w:nu
     for(const y of [.66,1.94,2.42])box(x,y,wall-.035,w,.046,.08,0x393a37);
     for(let i=0;i<=3;i++)box(left+i*w/3,.66,wall-.035,.05,1.8,.08,0x393a37);
   }
+  // Four workstations face the gallery, with a clear approach between the two pairs.
+  for(const x of [44.4,51.6])for(const z of [21,23.5]){
+    box(x,.75,z-.06,.32,.025,.17,0x454a49);
+    box(x,.77,z-.06,.055,.13,.055,0x555957);
+    box(x,.89,z-.06,.56,.34,.045,0x424946);
+    box(x,.91,z-.031,.52,.29,.012,0x77949c);
+    box(x,.753,z+.21,.42,.018,.14,0x5b6060);
+    box(x+.31,.754,z+.21,.062,.025,.095,0x616361);
+  }
   box(51.3,.05,18.76,3.90,.71,.48,0xb4ad96);
   for(let i=0;i<10;i++)box(51.3,.12+i*.056,18.51,3.75,.026,.035,0x796f5e);
   for(const x of [50.25,51,52.6]){

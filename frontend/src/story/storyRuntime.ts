@@ -53,6 +53,7 @@ export interface StoryDeps {
   /** Places nothing should be put (sunken courtyards). */
   blocked(x: number, z: number): boolean;
   /** 萊爾富 in 學生活動中心: where customers stand and where the clerk stands. */
+  cooperativeClerk: {x:number;y:number;z:number} | null;
   hilife: { counter: { x: number; y: number; z: number }; clerk: { x: number; y: number; z: number } } | null;
   /** Puts the player lying in a bed of `place`; false while its interior is not loaded. */
   putInBed(place: string): boolean;
@@ -807,6 +808,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       add('cl3', '🏀 籃球社', near(c, 3, 3), { shirt: 0xf08a24, pants: 0x1f1f24, hair: 0x1c1a19 }, true);
     }
     if (step && step.cond.t === 'quiz') add('teacher', `${PROFESSOR}教授`, near(step.room ? d.placeOf(step.room) : insidePoint(step.place), 0, 0), LOOKS.teacher);
+    if (d.cooperativeClerk) out.push({ key: 'cooperative-clerk', name: '田大哥', ...d.cooperativeClerk, look: LOOKS.staff });
     if (d.hilife) out.push({ key: 'clerk', name: '萊爾富店員', ...d.hilife.clerk, look: LOOKS.clerk });
     if (side('lostFound')?.state === 'active' && actions.hasItem('lostCard')) {
       add('desk', '服務台人員', insidePoint('行政大樓'), LOOKS.staff, true);

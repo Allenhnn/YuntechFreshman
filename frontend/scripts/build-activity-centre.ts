@@ -5,7 +5,11 @@ import { writeFileSync } from 'node:fs';
 import { boundarySegments, rasterize } from '../src/buildings/floorGrid';
 import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildings/buildingTypes';
 
-import { cooperativeEntrance as coop } from '../src/buildings/cooperativeEntrance';
+import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperativeFixtures } from '../src/buildings/cooperativeEntrance';
+import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/postOfficeLayout';
+import { healthCenter } from '../src/buildings/healthCenterLayout';
+import { ga107 } from '../src/buildings/ga107Layout';
+import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
@@ -17,7 +21,7 @@ const source: BuildingSource = {
   transform:{angleDeg:Math.atan2(6.28,-35.17)*180/Math.PI,planCentroid:[0,0],worldCentroid:[128.18,168.83]},
   floorHeight:3.6, levels:levels.map(([id,elevation])=>({id,elevation,built:true})),
   floors:{},shell:{},directory:[],undergroundLevel:'B1',style:{clerestory:false,windows:true},
-  groundOpenings:[[-29,6,0,19],[36,7,65,19]],
+  // The lake terrain cut includes the full B1 footprint of both wings.
 };
 for(const [index,[id,base]] of levels.entries()) {
   const height=(levels[index+1]?.[1]??10.8)-base;
@@ -57,22 +61,26 @@ for(const [index,[id,base]] of levels.entries()) {
     codes.forEach((code,i)=>room(code,[x0,+(y0+i*step).toFixed(1),x1,+(y0+(i+1)*step).toFixed(1)]));
   };
   if(id==='B1'){
-    room('B31',[-34,19,-2,27]);row(['B35','B34','B33'],-32,-2,-5,6);
-    row(['B32a','B32b'],0,15,2,6);room('B04',[19,2,33,6]);row(['B05','B06','B07'],37,72,-5,5);
+    room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,basementHallFront);
+    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B04',[19,2,33,basementHallFront]);row(['B05','B06','B07'],37,72,-5,basementHallFront);
     room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
     column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
   } else if(id==='1F'){
     room('133',[-56,19,-36,28]);row(['135','134'],-55,-40,26,29);
     room('131',[-23,19,-2,28]);room('132',[-21,-6,-7,5]);room('140',[-6,-4,-2,5]);
     row(['137','138'],-33,-25,-4,1);
-    room('107',[38,-3,59,6]);
+    space('GA107 教室','room',[[38,-3,59,7],[ga107.left,6,ga107.right,7]],{code:'107'});
     space('中庭拉簾教室','room',[[westEdge,2,42,6.8]]);
     room('109',[60,-3,65,6]);
     room('110',[67,-4,74,1]);room('108',[66,2,82,8]);
     row(['111','112','113','114','115'],66,87,10,14);
-    room('106',[65,17,86,25]);room('101',[42,18,54,25]);
+    room('106',[65,17,86,25]);room('101',[42,19,55,25],{name:'101 辦公室'});
     column(['102','103'],westEdge,41,18,24);row(['104','105'],43,54,25,28);
-    row(['117','116'],55,60,19,27);
+    room('117',[55,19,58.4,23]);room('116',[58.4,19,60,23]);
+    space('A6 廁所前廊','corridor',[[56.9,23,60,25.9]],{group:'washroom lobby'});
+    space('A6 無障礙廁所','toilet',[[55,23,56.9,25.9]]);
+    space('A6 男廁','toilet',[[55,25.9,57.9,28]]);
+    space('A6 女廁','toilet',[[57.9,25.9,60,28]]);
   } else if(id==='2F'){
     row(['209','210','211','212','213','214','215','216','217','218'],40,75,-7,-1);
     row(['202','203','204','205','206','207','208'],42,63,2,7);
@@ -115,6 +123,16 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='2F') space('觀眾席上方挑空','void',[[-57,-4,-36,16]],{noCeiling:false});
   if(id==='B1') {
+    for (const x of lakeDoors.centers) {
+      const {z, clearWidth, height:leafHeight, span, label} = lakeDoors;
+      f.openings.push({kind:'open', a:[x-clearWidth/2,z], b:[x+clearWidth/2,z],
+        automatic:true, frame:'dark', leafHeight, label});
+      const sideWidth = (span-clearWidth)/2;
+      for (const side of [-1,1]) {
+        const panelX=x+side*(clearWidth+sideWidth)/2;
+        extras.colliders.push({c:[panelX,leafHeight/2,z+.10],h:[sideWidth/2,leafHeight/2,.04]});
+      }
+    }
     // The lakeside lawn continues at plaza level.
     // Glazed bays and structural piers below the original 1F terrace.
     for(const x of [1,7,13,21,27,34]) box(x,1.82,0,.50,height,.5,'partition');
@@ -197,6 +215,8 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const side of [-1,1]) stairSolid((turn+nose)/2,axisZ+side*radius,half,nose-turn,.96,.12);
   }
   if(id==='B1'){
+    // Close the B1 tile seam along the outer edge of the 3 m stair passage.
+    concreteBox(-29.1,13,0,.2,height,12);
     stairSolid((rear+turn)/2,axisZ+radius+.32,0,turn-rear,.68,.64);
     stairSolid(nose,axisZ,0,2.2,.50,radius*1.9);
   } else {
@@ -245,7 +265,7 @@ for(const [index,[id,base]] of levels.entries()) {
   // room (e.g. 134/135) may instead connect through its adjoining parent.
   const grid=rasterize(f.spaces), edges=boundarySegments(grid);
   const connected=new Set(f.spaces.flatMap((s,i)=>s.kind==='corridor'||s.kind==='lobby'?[i]:[]));
-  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'?[i]:[]));
+  const pending=new Set(f.spaces.flatMap((s,i)=>s.kind==='room'&&s.code!=='107'&&s.name!=='無障礙廁所'&&s.name!=='中庭拉簾教室'?[i]:[]));
   const open=(axis:string,at:number,mid:number,width:number,kind:'door'|'open'|'exit',label:string)=>{
     const pt=(t:number):Vec2=>axis==='v'?[at,t]:[t,at];
     f.openings.push({kind,a:pt(mid-width/2),b:pt(mid+width/2),label});
@@ -277,6 +297,67 @@ for(const [index,[id,base]] of levels.entries()) {
       f.openings.push({kind:'exit',a:[westEdge,z-.90],b:[westEdge,z+.90],
         automatic:true,frame:'dark',leafHeight:2.08,label:z===17.4?'A12出口':'中庭入口'});
     }
+    // Turn the glazed gallery bay into a single-entry office. The two
+    // adjoining rooms have their own entrances from the rear passage.
+    const officeDoor=f.openings.find(o=>o.label==='101 辦公室')!;
+    Object.assign(officeDoor,{kind:'exit',a:[47.4,19],b:[48.6,19],frame:'dark',automatic:true,leafHeight:2.08});
+    for(const [name,x,z] of [['104 室',45.75,28],['105 室',51.25,28],['117 室',57.62,23],['116 室',59.20,23]] as const){
+      const door=f.openings.find(o=>o.label===name)!;
+      door.a=[x-.6,z];door.b=[x+.6,z];
+    }
+    // Close the outer edge of the opposite gallery. Keep the crossing at x=62 open.
+    for(const [a,b] of [...ga107.doors,...ga107.windows]){
+      open('h',ga107.wallZ,(a+b)/2,b-a,'open','');
+      extras.colliders.push({c:[(a+b)/2,height/2,ga107.wallZ],h:[(b-a)/2,height/2,.055]});
+    }
+    // Across from the stair the outer wall follows the cross-gallery to room 106.
+    // Across the stair landing, the exhibit closes the end and the glazed
+    // counselling reception remains visible through a fixed, blocked doorway.
+    concreteBox(63.5,6.94,0,3.05,height,.12);
+    for(const [a,b] of [[7,8.18],[9.82,17]])concreteBox(65,(a+b)/2,0,.14,height,b-a);
+    extras.colliders.push({c:[65,1.17,9],h:[.065,1.17,.82]});
+    concreteBox(66.65,8.04,0,3.3,height,.1);
+    concreteBox(66.65,9.96,0,3.3,height,.1);
+    concreteBox(68.3,9,0,.12,height,2);
+    extras.colliders.push({c:[63.5,.24,7.18],h:[1.47,.24,.18]});
+    extras.colliders.push({c:[64.65,.38,7.69],h:[.21,.38,.21]});
+    // The noticeboard passage runs between rooms 116 and 106. Continue each
+    // side wall from the back of its room to the end wall of the building.
+    open('v',60,24.05,1.40,'open','廁所前廊');
+    open('v',56.9,24.05,1.15,'door','無障礙廁所');
+    open('h',25.9,57.38,.92,'door','男廁');
+    open('h',25.9,59.05,1.0,'door','女廁');
+    for(const [x,z] of [[55.48,25.27],[55.64,27.40],[58.36,27.40]]){
+      extras.items.push({kind:'toilet',x,y:0,z,ry:Math.PI,sx:1,sy:1,sz:1,tint:0});
+      extras.colliders.push({c:[x,.21,z],h:[.23,.21,.34]});
+    }
+    extras.colliders.push({c:[60.47,.48,27.66],h:[.46,.48,.47]});
+    extras.colliders.push({c:[60.30,.55,20.95],h:[.29,.55,.24]});
+    concreteBox(60,28.5,0,.14,height,1);
+    concreteBox(65,27,0,.14,height,4);
+    const {exitX,exitZ,exitWidth,scaleX,scaleZ}=healthCenter;
+    f.openings.push({kind:'exit',a:[exitX-exitWidth/2,exitZ],b:[exitX+exitWidth/2,exitZ],
+      frame:'dark',automatic:true,leafHeight:2.08,label:'A6出口'});
+    for(const side of [-1,1]){
+      const a=exitX+side*exitWidth/2,b=exitX+side*2.45;
+      open('h',exitZ,(a+b)/2,Math.abs(b-a),'open','');
+      extras.colliders.push({c:[(a+b)/2,1.18,exitZ],h:[Math.abs(b-a)/2,1.18,.055]});
+    }
+    concreteBox(exitX,exitZ+.55,-base,4.9,base,1.10);
+    for(let i=0;i<7;i++)concreteBox(exitX,exitZ+1.10+(i+.5)*.34,-base,4.9,base*(7-i)/8,.34);
+    extras.colliders.push({c:[scaleX,.045,scaleZ],h:[.29,.045,.26]});
+    extras.colliders.push({c:[64.20,.88,25.62],h:[.54,.88,.54]});
+    for(const x of [44.4,51.6]){
+      for(const z of [21,23.5]){
+        extras.items.push({kind:'table',x,y:0,z,ry:0,sx:1.75,sy:.75,sz:.84,tint:.32});
+        extras.items.push({kind:'chair',x,y:0,z:z+.65,ry:0,sx:1,sy:1,sz:1,tint:.24});
+        extras.colliders.push({c:[x,.375,z],h:[.875,.375,.42]});
+      }
+    }
+    for(const x of [46.5,48.1,49.7]){
+      extras.items.push({kind:'shelf',x,y:0,z:24.67,ry:0,sx:1.5,sy:1.72,sz:.46,tint:.28});
+      extras.colliders.push({c:[x,.86,24.67],h:[.75,.86,.23]});
+    }
     // The locker bank covers room 102's gallery wall; use its east jamb in the side passage.
     const lockerRoomDoor=f.openings.find(o=>o.label==='102 室')!;
     lockerRoomDoor.a=[41,19.35];lockerRoomDoor.b=[41,20.55];
@@ -294,6 +375,30 @@ for(const [index,[id,base]] of levels.entries()) {
     (f.blankWalls??=[]).push({a:[westEdge,0],b:[westEdge,23]});
   }
   if(id==='B1'){
+    for(const {x,z,w,d,h} of cooperativeFixtures)
+      extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
+    const clubDoor=f.openings.find(o=>o.label==='熱音社')!;
+    clubDoor.a=[7.18,basementHallFront];clubDoor.b=[8.20,basementHallFront];
+    open('h',basementHallFront,10.64,2.36,'open','');
+    extras.colliders.push({c:[10.64,1.18,basementHallFront],h:[1.18,1.18,.07]});
+    (f.blankWalls??=[]).push({a:[7.5+postLeft,basementHallFront],b:[15,basementHallFront]});
+    for(const [x,z,w,d,h] of [[10.65,6.38,2.14,.83,.82],[8.47,3.35,1.64,1.35,1.05],
+      [14.4,3.35,.64,1.74,1.64],[12.6,2.47,1.16,.48,.69]])
+      extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
+    const postDoor=f.openings.find(o=>o.label==='B133 自助郵局')!;
+    Object.assign(postDoor,{kind:'exit',a:[3+postLeft,basementHallFront],b:[4.8+postLeft,basementHallFront],automatic:true,frame:'dark',leafHeight:2.4});
+    for(const x of [2.4+postLeft,5.4+postLeft]){
+      open('h',basementHallFront,x,1.2,'open','');
+      extras.colliders.push({c:[x,1.2,basementHallFront],h:[.60,1.2,.06]});
+    }
+    (f.blankWalls??=[]).push({a:[postLeft,basementHallFront],b:[7.5+postLeft,basementHallFront]});
+    for(const [x,z,w,d,h] of [[.46,3.8,.66,1.06,1.9],[3.85,2.29,3.68,.38,1.88],
+      [1.26,5.48,.46,.48,.84],[1.27,4.68,.42,1.08,2.02]])
+      extras.colliders.push({c:[x+postLeft,h/2,z+postDepthOffset],h:[w/2,h/2,d/2]});
+    const storeDoor=f.openings.find(o=>o.label==='員生消費合作社 B131')!;
+    Object.assign(storeDoor,{kind:'open',a:[shop.x+shop.doorWidth/2,shop.z],b:[shop.x-shop.doorWidth/2,shop.z],
+      frame:'dark',automatic:true,leafHeight:shop.doorHeight});
+    (f.blankWalls??=[]).push({a:[-34,19],b:[-2,19]});
     // The fascia spans the full-height opening above the moving leaves.
     open('h',7,coop.x,coop.width,'open','中央通廊');
     f.openings.push({kind:'open',a:[coop.x-coop.slidingWidth/2,coop.z],b:[coop.x+coop.slidingWidth/2,coop.z],

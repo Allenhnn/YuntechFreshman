@@ -438,9 +438,18 @@ export function createHandBuiltBuilding(
             const closed = Math.atan2(-dy, dx); // local +x along the closed leaf
             pivot.rotation.y = closed;
             // Nearly the wall's thickness, so the closed leaf sits flush in its lined reveal (使用者 2026-12-07).
-            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, DOOR_H - 0.02, WALL_T - 0.04).translate(w / 2, (DOOR_H - 0.02) / 2, 0)), imats.door);
+            const leafH = DOOR_H - 0.02;
+            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, leafH, WALL_T - 0.04).translate(w / 2, leafH / 2, 0)), d.glazed ? imats.glass : imats.door);
             leaf.castShadow = true;
             const handle = new Mesh(tracker.geometry(new BoxGeometry(0.03, 0.18, WALL_T + 0.1).translate(w - 0.12, 1.0, 0)), frameMat);
+            if (d.glazed) {
+              for (const [x, y, width, height] of [[0.04, leafH / 2, 0.07, leafH], [w - 0.04, leafH / 2, 0.07, leafH],
+                [w / 2, 0.045, w, 0.09], [w / 2, leafH - 0.045, w, 0.09], [w / 2, 0.89, w, 0.065]]) {
+                const rail = new Mesh(tracker.geometry(new BoxGeometry(width!, height!, WALL_T - 0.02)), frameMat);
+                rail.position.set(x!, y!, 0);
+                pivot.add(rail);
+              }
+            }
             pivot.add(leaf, handle);
             group.add(pivot);
             door.leaves.push({ pivot, closed, sign: Math.sign(dy * nx - dx * ny) || 1 });
