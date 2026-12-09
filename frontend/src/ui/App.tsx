@@ -15,6 +15,7 @@ import { ElevatorModal, Fade, InteractPrompt, ShopModal } from './elevator';
 import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
 import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
+import { RotateHint, TOUCH, TouchControls } from './touch';
 import './ui.css';
 
 function App(): ReactNode {
@@ -24,8 +25,10 @@ function App(): ReactNode {
   // A visual-novel scene or the wardrobe takes the whole screen: the HUD steps aside.
   const vn = useStory((s) => s.scene?.kind === 'vn' || s.scene?.kind === 'wardrobe' || s.scene?.kind === 'mixer');
   const hud = phase === 'playing' && !vn;
+  const mapMode = useGame((s) => s.mapMode);
   return (
     <>
+      {TOUCH && hud && modal === 'none' && mapMode === 'mini' && <TouchControls />}
       {hud && modal !== 'camera' && <Hud />}
       {phase === 'playing' && modal === 'camera' && <CameraOverlay />}
       {phase === 'playing' && modal === 'inventory' && <InventoryModal />}
@@ -46,6 +49,7 @@ function App(): ReactNode {
       {hud && <SneakMeter />}
       {hud && <InteractPrompt />}
       <Fade />
+      {TOUCH && phase === 'playing' && <RotateHint />}
       {phase === 'loading' && <LoadingScreen />}
       {phase === 'menu' && account === 'checking' && <LoadingScreen />}
       {phase === 'menu' && account === 'signedOut' && <LoginScreen />}

@@ -1,3 +1,4 @@
+import { TOUCH } from './touch';
 import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobePreview';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -118,9 +119,9 @@ export function TutorialCard(): ReactNode {
   return (
     <div className={`tutorial${tut.done ? ' done' : ''}`} key={tut.i}>
       <div className="tut-head"><b>新手教學</b><span>{tut.i + 1} / {TUTORIAL.length}</span></div>
-      <div className="tut-keys">{cur.key.map((k) => <kbd key={k} className={k.length > 1 ? 'wide' : ''}>{k}</kbd>)}</div>
-      <p>{tut.done ? '✓ 很好！' : cur.text}</p>
-      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{t.key.join(' ')}</li>)}</ol>
+      <div className="tut-keys">{(TOUCH ? cur.touchKey : cur.key).map((k) => <kbd key={k} className={k.length > 1 ? 'wide' : ''}>{k}</kbd>)}</div>
+      <p>{tut.done ? '✓ 很好！' : TOUCH ? cur.touchText : cur.text}</p>
+      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{(TOUCH ? t.touchKey : t.key).join(' ')}</li>)}</ol>
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { mountUI } from './ui/App';
 import { ResourceTracker } from './core/resources';
 import { RAPIER, initPhysics } from './physics/physics';
 import { Action, createInput } from './input/input';
+import { bindTouchInput, isTouchDevice } from './input/touchBridge';
 import { ToonPalette, createOutlineMaterial, createToonRamp } from './render/toon';
 import { createCampusWorld } from './campus/campusWorld';
 import { facadeStyleOf, type FacadeData } from './campus/facadeTypes';
@@ -465,6 +466,9 @@ async function boot(): Promise<void> {
 
   const world = createWorld();
   const input = createInput(canvas);
+  // Phones and tablets: no pointer lock; the on-screen controls drive the input.
+  bindTouchInput(input);
+  if (isTouchDevice()) actions.setLookMode('drag');
   const coins = createCoinSystem(world, scene, sceneResources, campusCoinSpots(campus));
   const controller = createCharacterControllerSystem(physics, input);
   const assets = createAssetLoader(renderer);

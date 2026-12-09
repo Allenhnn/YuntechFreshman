@@ -1000,7 +1000,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .rc-no b { font-size: 16px; white-space: nowrap; }
 
 /* ---------- Visual novel ---------- */
-.vn { position: fixed; inset: 0; z-index: 60; cursor: pointer; user-select: none; }
+.vn { position: fixed; inset: 0; z-index: 60; cursor: pointer; user-select: none; pointer-events: auto; }
 .vn.shake { animation: vn-shake 0.4s ease-out; }
 @keyframes vn-shake { 0%, 100% { transform: none; } 20% { transform: translate(-10px, 4px); } 40% { transform: translate(9px, -5px); } 60% { transform: translate(-6px, 3px); } 80% { transform: translate(4px, -2px); } }
 .vn-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 14, 12, 0.55) 0%, rgba(8, 14, 12, 0.15) 35%, rgba(8, 14, 12, 0.25) 60%, rgba(8, 14, 12, 0.85) 100%); }
@@ -1281,3 +1281,58 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .game-quit-ask span { font-size: 13px; color: var(--ink-soft); }
 .game-quit-btns { display: flex; gap: 10px; margin-top: 6px; }
 .story-card .game-quit-btns .btn.primary { align-self: auto; }
+
+/* ---------- Touch controls (phones, tablets) ---------- */
+.touch-pad { position: absolute; inset: 0; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.touch-stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); pointer-events: none; }
+.touch-stick.idle { left: calc(env(safe-area-inset-left, 0px) + 96px); top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); margin: 0 0 -60px -60px; opacity: 0.55; }
+.touch-stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); }
+.touch-buttons { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 16px); bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); width: 170px; height: 150px; pointer-events: none; }
+.tb {
+  position: absolute; display: grid; place-items: center; border: 0; border-radius: 50%; pointer-events: auto; touch-action: none;
+  font: inherit; font-weight: 800; color: #fff; background: rgba(20, 60, 38, 0.55); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6), 0 4px 12px rgba(0, 0, 0, 0.25);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.tb:active { transform: scale(0.94); background: rgba(31, 122, 74, 0.8); }
+.tb-jump { right: 0; bottom: 0; width: 76px; height: 76px; font-size: 22px; }
+.tb-sprint { right: 92px; bottom: 6px; width: 58px; height: 58px; font-size: 18px; }
+.tb-sprint.on { background: rgba(232, 140, 30, 0.85); }
+.tb-act { right: 14px; bottom: 90px; width: 58px; height: 58px; font-size: 20px; opacity: 0.6; }
+.tb-act.ready { opacity: 1; background: rgba(46, 158, 62, 0.9); animation: bob 1.2s ease-in-out infinite; }
+.key-hints.touch { gap: 6px; padding: 4px; }
+.key-hints.touch button {
+  display: flex; align-items: center; gap: 4px; padding: 7px 10px; border: 0; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700;
+  color: var(--ink); background: rgba(255, 255, 255, 0.88); box-shadow: var(--shadow); -webkit-tap-highlight-color: transparent;
+}
+.touch-pause {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; transform: translateX(-50%); width: 40px; height: 40px; border: 0; border-radius: 50%;
+  display: grid; place-items: center; color: var(--ink); background: rgba(255, 255, 255, 0.85); box-shadow: var(--shadow);
+}
+.rotate-hint { display: none; }
+@media (orientation: portrait) and (max-width: 700px) {
+  .touch .rotate-hint {
+    position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: rgba(14, 38, 26, 0.94); color: #fff; font-size: 18px; font-weight: 700; pointer-events: auto;
+  }
+  .rotate-phone { width: 46px; height: 80px; border-radius: 10px; box-shadow: inset 0 0 0 4px #fff; animation: rotate-phone 1.8s ease-in-out infinite; }
+}
+@keyframes rotate-phone { 0%, 20% { transform: rotate(0); } 55%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+/* Phones in landscape: a compact HUD so the view is not covered. */
+@media (max-height: 500px) {
+  .touch .minimap-wrap { width: 112px; height: 112px; top: 8px; right: 8px; }
+  .touch .osm-credit { display: none; }
+  .touch .coins { top: 10px; right: 128px; font-size: 14px; padding: 4px 10px 4px 5px; }
+  .touch .coin-icon { width: 20px; height: 20px; }
+  .touch .hotbar { bottom: 8px; gap: 5px; }
+  .touch .slot { width: 44px; height: 44px; border-radius: 11px; font-size: 22px; }
+  .touch .phone-btn { width: 46px; height: 46px; bottom: 8px; right: 10px; border-radius: 14px; }
+  .touch .phone-btn kbd, .touch .minimap-wrap kbd { display: none; }
+  .touch .key-hints.touch { bottom: 6px; left: 8px; }
+  .touch .key-hints.touch button { padding: 5px 8px; font-size: 12px; }
+  .touch .touch-buttons { bottom: 62px; right: 8px; transform: scale(0.85); transform-origin: bottom right; }
+  .touch .touch-stick.idle { left: 84px; bottom: 70px; }
+  .touch .qt { transform: scale(0.72); transform-origin: top left; }
+  .touch .tutorial { bottom: auto; top: 6px; min-width: 0; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+  .touch .touch-pause { top: 8px; left: auto; right: 226px; transform: none; width: 32px; height: 32px; }
+}

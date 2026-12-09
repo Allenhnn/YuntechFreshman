@@ -115,11 +115,11 @@ export const RACE_ROUTE: readonly { x: number; z: number; name: string }[] = [
 ];
 
 /** 新手教學 tasks, in order. */
-export const TUTORIAL: readonly { key: string[]; text: string }[] = [
-  { key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動' },
-  { key: ['Space'], text: '按空白鍵跳一下' },
-  { key: ['P'], text: '按 P 打開手機，看看室友傳了什麼' },
-  { key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼' },
+export const TUTORIAL: readonly { key: string[]; text: string; touchKey: string[]; touchText: string }[] = [
+  { key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動', touchKey: ['搖桿'], touchText: '按住左下方拖曳搖桿走動，右半邊滑動轉視角' },
+  { key: ['Space'], text: '按空白鍵跳一下', touchKey: ['跳'], touchText: '按右下方的「跳」跳一下' },
+  { key: ['P'], text: '按 P 打開手機，看看室友傳了什麼', touchKey: ['手機'], touchText: '點右下角的手機，看看室友傳了什麼' },
+  { key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼', touchKey: ['背包'], touchText: '點左下角的「背包」看看帶了什麼' },
 ];
 
 /** 上課中: what the professor says while you sit in class (one line every few seconds). */
