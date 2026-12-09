@@ -76,7 +76,6 @@ export function QuestTracker(): ReactNode {
           <div className="qt-objective"><span className="qt-icon"><Icon name="grad" size={26} /></span><div><b>主線全部完成！</b><small>繼續完成支線和成就，或在校園裡自由探索</small></div></div>
         )}
       </section>
-      <footer><kbd>J</kbd> 任務・<kbd>G</kbd> 導航</footer>
     </div>
   );
 }

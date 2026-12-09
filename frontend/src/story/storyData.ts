@@ -167,7 +167,7 @@ export const WAKE_VN: VnLine[] = [
   { who: '', text: '嗡——嗡——嗡——', buzz: true },
   { who: '你', text: '（手機怎麼一直震……好吵喔……）', buzz: true },
   { who: '', text: '迷迷糊糊地摸到手機，螢幕上是室友傳來的訊息——' },
-  { who: ROOMMATE, text: '老師在點名了！你人咧？？快來管一！', phone: true },
+  { who: ROOMMATE, text: '老師在點名了！你人咧？？', phone: true },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
 ];
