@@ -6,13 +6,25 @@ import type { HandBuiltBuilding } from './buildingWorld';
 /**
  * The covered 2F sky bridge between 管理二館 and 管理一館 (after the photos): a deck at the 2F
  * floor, washed-stone parapets with a steel handrail, a concrete roof slab with downstand beams on
- * slim columns, two piers to the ground, and a red-brick mosaic panel on the 管理二館 end wall.
+ * slim columns, and a red-brick mosaic panel on the 管理二館 end wall.
  * Ends are given in each building's plan coordinates, so the bridge follows the traced doors.
  */
 export interface BridgeEnd {
   building: HandBuiltBuilding;
   /** Door centre on the building's outer wall (plan metres). */
   at: [number, number];
+  /**
+   * How far the wall beside the door stands proud of the door's own wall, toward the other end (m). The
+   * 管理二館 door sits at the back of a recess, so its brick mosaic goes on the stair tower's face instead.
+   */
+  mosaicSetback?: number;
+  /** Sideways offset of the mosaic's centre from the bridge axis (m; default −(half width + 1.4)). */
+  mosaicOffset?: number;
+  /**
+   * Doors of this building that open sideways onto the deck (plan points, door centres): the parapet on that
+   * side leaves a 1.2 m gap there (管理一館 MA200's door, once the bridge ran on to the 2F double door at x 72).
+   */
+  sideDoors?: [number, number][];
 }
 
 const WIDTH = 2.6;
@@ -63,6 +75,29 @@ function brickMosaic(tracker: ResourceTracker): CanvasTexture {
   return t;
 }
 
+/** Grey small-tile mosaic for the piers (使用者 2026-12-06 街景): 1 cm-ish chips, one repeat ≈ 0.45 m square. */
+function greyMosaic(tracker: ResourceTracker): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = '#6f6d68';
+    g.fillRect(0, 0, 256, 256);
+    let s = 23;
+    const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        g.fillStyle = ['#a8a59d', '#9b988f', '#b4b1a9', '#8e8b84', '#a19e96'][Math.floor(r() * 5)]!;
+        g.fillRect(x * 8 + 1, y * 8 + 1, 6, 6);
+      }
+    }
+  }
+  const t = tracker.texture(new CanvasTexture(c));
+  t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+}
+
 export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, from: BridgeEnd, to: BridgeEnd, level: number): { dispose(): void } {
   const [ax, az] = from.building.planToWorld(from.at[0], from.at[1]);
   const [bx, bz] = to.building.planToWorld(to.at[0], to.at[1]);
@@ -96,10 +131,28 @@ export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: Re
   const L = len + 0.6, half = WIDTH / 2;
   box(L, DECK_T, WIDTH + 0.4, 0, -DECK_T, 0, concrete, true); // deck (top at the 2F floor)
   box(L, 0.04, WIDTH, 0, 0, 0, floor, false); // tiled walking surface
+  // Side doors, as local [x, side]: the plan point taken into the bridge's frame.
+  const inv = q.clone().invert();
+  const gaps = [from, to].flatMap((end) => (end.sideDoors ?? []).map(([px, py]) => {
+    const [wx, wz] = end.building.planToWorld(px, py);
+    const l = new Vector3(wx - root.position.x, 0, wz - root.position.z).applyQuaternion(inv);
+    return { x: l.x, side: Math.sign(l.z) };
+  }));
   for (const side of [-1, 1]) {
-    box(len - 0.2, PARAPET, 0.22, 0, 0, side * (half + 0.09), stone, true); // parapet
-    box(len - 0.2, 0.05, 0.06, 0, PARAPET + 0.12, side * (half + 0.09), steel, false); // handrail
-    for (let x = -len / 2 + 1; x < len / 2 - 0.5; x += 1.6) box(0.04, 0.12, 0.04, x, PARAPET, side * (half + 0.09), steel, false);
+    // The parapet runs in pieces between the side doors' 1.2 m gaps.
+    const cuts = gaps.filter((g) => g.side === side).map((g) => g.x).sort((a, b) => a - b);
+    let x0 = -len / 2 + 0.1;
+    for (const x1 of [...cuts.map((c) => c - 0.6), len / 2 - 0.1]) {
+      if (x1 - x0 > 0.05) {
+        box(x1 - x0, PARAPET, 0.22, (x0 + x1) / 2, 0, side * (half + 0.09), stone, true); // parapet
+        box(x1 - x0, 0.05, 0.06, (x0 + x1) / 2, PARAPET + 0.12, side * (half + 0.09), steel, false); // handrail
+      }
+      x0 = x1 + 1.2;
+    }
+    for (let x = -len / 2 + 1; x < len / 2 - 0.5; x += 1.6) {
+      if (cuts.some((c) => Math.abs(x - c) < 0.65)) continue;
+      box(0.04, 0.12, 0.04, x, PARAPET, side * (half + 0.09), steel, false);
+    }
   }
   // Roof slab with downstand beams on four columns per side.
   box(L, 0.22, WIDTH + 1.0, 0, CLEAR, 0, concrete, false);
@@ -109,11 +162,19 @@ export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: Re
     box(0.25, 0.35, WIDTH + 1.0, x, CLEAR - 0.35, 0, concrete, false);
     for (const side of [-1, 1]) box(0.24, CLEAR - PARAPET, 0.24, x, PARAPET, side * (half + 0.09), stone, false);
   }
-  // Piers to the ground at the third points.
-  for (const t of [-1 / 6, 1 / 6]) box(0.5, level - DECK_T, 0.9, t * len, -level, 0, stone, true);
+  // Piers to the ground under the inner roof-column lines, both sides (使用者 2026-12-06 街景照片圈的柱子、看過預覽):
+  // 0.45 m square, grey mosaic, ground to the deck's underside. The end lines stand against the buildings, so none there.
+  // (The two mid-span piers 使用者 2026-12-05 拿掉的 are not these.)
+  const pierTex = greyMosaic(tracker);
+  pierTex.repeat.set(1, 7);
+  const pierMat = tracker.material(new MeshStandardMaterial({ map: pierTex, roughness: 0.75 }));
+  for (let i = 1; i < bays; i++) {
+    const x = -len / 2 + 0.3 + ((len - 0.6) * i) / bays;
+    for (const side of [-1, 1]) box(0.45, level - DECK_T, 0.45, x, -level, side * (half + 0.09), pierMat, true);
+  }
   // Red-brick mosaic on the 管理二館 end, beside the door.
   const mosaic = new Mesh(tracker.geometry(new BoxGeometry(0.02, 2.2, 2.0)), tracker.material(new MeshStandardMaterial({ map: brickMosaic(tracker), roughness: 0.6 })));
-  mosaic.position.set(-len / 2 + 0.25, 0.3 + 1.1, -half - 1.4);
+  mosaic.position.set(-len / 2 + 0.25 + (from.mosaicSetback ?? 0), 0.3 + 1.1, from.mosaicOffset ?? -(half + 1.4));
   root.add(mosaic);
 
   return {

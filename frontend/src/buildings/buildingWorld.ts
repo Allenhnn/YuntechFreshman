@@ -271,6 +271,10 @@ export function createHandBuiltBuilding(
   const xf = createPlanTransform(src);
   const meshes: BuildingMeshes = options.meshes ?? buildBuildingMeshes(src);
   const imats: InteriorMaterials = options.shared?.imats ?? createInteriorMaterials(renderer, sceneTracker, src.style?.interior);
+  /** Plain light-grey exterior concrete (plans' highWindows walls, 管理一館 1F). */
+  const exteriorConcrete = sceneTracker.material(new MeshStandardMaterial({ color: 0xb9b8b2, roughness: 0.92 }));
+  /** Opaque, slightly reflective dark pane on the outside of highWindows (no view into the rooms). */
+  const exteriorDarkGlass = sceneTracker.material(new MeshStandardMaterial({ color: 0x252b31, roughness: 0.18, metalness: 0.6 }));
   const [ox, oz] = xf.toWorld(0, 0);
   const rot = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), xf.rotY);
   const rapierRot = { x: rot.x, y: rot.y, z: rot.z, w: rot.w };
@@ -313,6 +317,8 @@ export function createHandBuiltBuilding(
       [part.ceiling, imats.ceiling],
       [part.glass, glass],
       [part.curtain, imats.curtain],
+      [part.concrete, exteriorConcrete],
+      [part.darkGlass, exteriorDarkGlass],
     ];
     if (part.facade) stampFacadeStyle(part.facade, facadeStyle);
     for (const [buf, mat] of entries) {
@@ -431,9 +437,10 @@ export function createHandBuiltBuilding(
             pivot.position.set(hx, d.base, hy);
             const closed = Math.atan2(-dy, dx); // local +x along the closed leaf
             pivot.rotation.y = closed;
-            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, 2.3, 0.05).translate(w / 2, 1.15, 0)), imats.door);
+            // Nearly the wall's thickness, so the closed leaf sits flush in its lined reveal (使用者 2026-12-07).
+            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, DOOR_H - 0.02, WALL_T - 0.04).translate(w / 2, (DOOR_H - 0.02) / 2, 0)), imats.door);
             leaf.castShadow = true;
-            const handle = new Mesh(tracker.geometry(new BoxGeometry(0.03, 0.18, 0.16).translate(w - 0.12, 1.0, 0)), frameMat);
+            const handle = new Mesh(tracker.geometry(new BoxGeometry(0.03, 0.18, WALL_T + 0.1).translate(w - 0.12, 1.0, 0)), frameMat);
             pivot.add(leaf, handle);
             group.add(pivot);
             door.leaves.push({ pivot, closed, sign: Math.sign(dy * nx - dx * ny) || 1 });

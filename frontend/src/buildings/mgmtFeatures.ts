@@ -144,17 +144,51 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     }
   }
 
-  // 管理一館 1F 迴廊上的雙開門（使用者 2026-12-05 照片）：以 C 樓梯間後牆（plan x 72）為準、橫跨迴廊 y 11–14。
+  // 管理一館東端轉角塊面向迴廊那道牆（plan y 11、x 72–80；2F 是 MA200 北牆）：使用者 2026-12-05 要做厚一點。
+  // 生成的牆 0.2 m（y 10.9–11.1），這裡往迴廊那側再貼 0.3 m（到 y 11.4），整道約 0.5 m，轉角 x 80 那端看得出厚度。
+  // 1F 整段（雙開門東側牆到轉角外牆外皮 x 80.1）；2F 只到走廊盡頭 x 76.5（再往東是外牆窗帶），MA200 門口 73.75–74.75 留門洞、上方門楣。
+  if (ma) {
+    const g = planGroup(scene, ma, 'ma-corner-thick-wall');
+    groups.push(g);
+    const Y0 = 11.11, Y1 = 11.4, DOOR_H = 2.4;
+    const slab = (x0: number, x1: number, y0: number, y1: number): void => {
+      const h = y1 - y0, geo = new BoxGeometry(x1 - x0, h, Y1 - Y0);
+      const uv = geo.attributes.uv!, n = geo.attributes.normal!, pos = geo.attributes.position!;
+      const floor = y0 >= FH - 0.01 ? FH : 0;
+      for (let i = 0; i < uv.count; i++) {
+        const along = Math.abs(n.getX(i)) > 0.5 ? pos.getZ(i) + (Y0 + Y1) / 2 : pos.getX(i) + (x0 + x1) / 2;
+        uv.setXY(i, along / 2, (pos.getY(i) + (y0 + y1) / 2 - floor) / 2);
+      }
+      geo.translate((x0 + x1) / 2, (y0 + y1) / 2, (Y0 + Y1) / 2);
+      const mesh = new Mesh(tracker.geometry(geo), ma.interiorMaterials.paint);
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+      solidAt(ma, (x0 + x1) / 2, (y0 + y1) / 2, (Y0 + Y1) / 2, (x1 - x0) / 2, h / 2, (Y1 - Y0) / 2);
+    };
+    slab(72.13, 79.88, 0, FH);
+    // 轉角（x 80、y 11）：外牆在 y 11 就停了、加厚那塊從 11.11 開始，中間會透光；補一根跟外牆同色的灰混凝土柱，
+    // 從地面到 2F 頂，蓋住 1F、2F 兩層的縫，也讓加厚牆的端面看起來接著外牆。
+    const grey = tracker.material(new MeshStandardMaterial({ color: 0xb9b8b2, roughness: 0.92 }));
+    const post = new Mesh(tracker.geometry(new BoxGeometry(0.235, 2 * FH, 0.42).translate(79.9925, FH, 11.195)), grey);
+    post.castShadow = post.receiveShadow = true;
+    g.add(post);
+    solidAt(ma, 79.9925, FH, 11.195, 0.1175, FH, 0.21);
+    slab(72.11, 73.75, FH, 2 * FH);
+    slab(73.75, 74.75, FH + DOOR_H, 2 * FH);
+    slab(74.75, 76.49, FH, 2 * FH);
+  }
+
+  // 管理一館 1F／2F 迴廊上的雙開門（使用者 2026-12-05 照片；2F 往空橋那段外牆拿掉後也要一樣一扇）：以 C 樓梯間後牆（plan x 72）為準、橫跨迴廊 y 11–14。
   // 兩側短牆＋上方門楣（米色漆，跟室內牆同材質），中間一圈黑框：下面兩扇深色玻璃門（各 1.2 m、銀色直把手），
-  // 門頂一道橫料，上面三格深色氣窗。門扇沒有碰撞，走得過去；兩側牆與門楣有碰撞。
+  // 門頂一道橫料，上面三格深色氣窗。兩側牆與門楣有碰撞；門扇（使用者 2026-12-05：原本直接穿過去）改成 main.ts 送進 autoDoors 的對開門（swing），人靠近才拉開。
   if (ma) {
     const g = planGroup(scene, ma, 'ma-arcade-double-door');
     groups.push(g);
     const X = 72, T = 0.24, CEIL = 3.3, Y0 = 11, Y1 = 14, JAMB = 0.3, HEAD = 3.05, DOOR = 2.25, BAR = 0.15;
     const frame = tracker.material(new MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.45, metalness: 0.4 }));
     const glass = tracker.material(new MeshStandardMaterial({ color: 0x14171b, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.88 }));
-    const handle = tracker.material(new MeshStandardMaterial({ color: 0xc9cbcd, roughness: 0.25, metalness: 0.9 }));
     /** A box in plan coords (x along X, y up, z along plan Y); painted boxes get wall UVs (2 m per repeat). */
+    let lift = 0; // storey base: 0 for 1F, FH for 2F
     const box = (m: typeof frame, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, solid = false, painted = false): void => {
       const geo = new BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
       if (painted) {
@@ -164,42 +198,60 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
           uv.setXY(i, along / 2, (pos.getY(i) + (y0 + y1) / 2) / 2);
         }
       }
-      geo.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      geo.translate((x0 + x1) / 2, lift + (y0 + y1) / 2, (z0 + z1) / 2);
       const mesh = new Mesh(tracker.geometry(geo), m);
       mesh.castShadow = mesh.receiveShadow = true;
       g.add(mesh);
-      if (solid) solidAt(ma, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2);
+      if (solid) solidAt(ma, (x0 + x1) / 2, lift + (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2);
     };
     const paint = ma.interiorMaterials.paint;
-    const xa = X - T / 2, xb = X + T / 2;
-    const o0 = Y0 + JAMB, o1 = Y1 - JAMB; // the opening, 2.4 m
-    box(paint, xa, xb, 0, CEIL, Y0 + 0.01, o0, true, true);
-    box(paint, xa, xb, 0, CEIL, o1, Y1 - 0.01, true, true);
-    box(paint, xa, xb, HEAD, CEIL, o0, o1, true, true);
-    // Black frame round the opening, the transom bar, the transom mullions.
-    const fa = X - 0.07, fb = X + 0.07, F = 0.06;
-    box(frame, fa, fb, 0, HEAD, o0, o0 + F);
-    box(frame, fa, fb, 0, HEAD, o1 - F, o1);
-    box(frame, fa, fb, HEAD - F, HEAD, o0, o1);
-    box(frame, fa, fb, DOOR, DOOR + BAR, o0, o1);
-    const pane = (o1 - o0) / 3;
-    for (const k of [1, 2]) box(frame, fa, fb, DOOR + BAR, HEAD, o0 + k * pane - 0.03, o0 + k * pane + 0.03);
-    box(glass, X - 0.015, X + 0.015, DOOR + BAR, HEAD - F, o0 + F, o1 - F);
-    // Two leaves: glass in a stile-and-rail frame, a meeting stile in the middle, a long pull each side.
-    const mid = (o0 + o1) / 2;
-    for (const [l0, l1] of [[o0 + F, mid - 0.005], [mid + 0.005, o1 - F]] as const) {
-      const S = 0.07;
-      box(frame, X - 0.04, X + 0.04, 0, DOOR, l0, l0 + S);
-      box(frame, X - 0.04, X + 0.04, 0, DOOR, l1 - S, l1);
-      box(frame, X - 0.04, X + 0.04, 0, 0.18, l0, l1);
-      box(frame, X - 0.04, X + 0.04, DOOR - S, DOOR, l0, l1);
-      box(glass, X - 0.012, X + 0.012, 0.18, DOOR - S, l0 + S, l1 - S);
-      const hz = l0 < mid ? l1 - 0.16 : l0 + 0.16;
-      for (const s of [-1, 1]) {
-        box(handle, X + s * 0.1 - 0.015, X + s * 0.1 + 0.015, 0.75, 1.55, hz - 0.015, hz + 0.015);
-        for (const hy of [0.8, 1.5]) box(handle, Math.min(X + s * 0.04, X + s * 0.1), Math.max(X + s * 0.04, X + s * 0.1), hy - 0.012, hy + 0.012, hz - 0.012, hz + 0.012);
-      }
+    for (const base of [0, FH]) {
+      lift = base;
+      const xa = X - T / 2, xb = X + T / 2;
+      const o0 = Y0 + JAMB, o1 = Y1 - JAMB; // the opening, 2.4 m
+      box(paint, xa, xb, 0, CEIL, Y0 + 0.01, o0, true, true);
+      box(paint, xa, xb, 0, CEIL, o1, Y1 - 0.01, true, true);
+      box(paint, xa, xb, HEAD, CEIL, o0, o1, true, true);
+      // Black frame round the opening, the transom bar, the transom mullions.
+      const fa = X - 0.07, fb = X + 0.07, F = 0.06;
+      box(frame, fa, fb, 0, HEAD, o0, o0 + F);
+      box(frame, fa, fb, 0, HEAD, o1 - F, o1);
+      box(frame, fa, fb, HEAD - F, HEAD, o0, o1);
+      box(frame, fa, fb, DOOR, DOOR + BAR, o0, o1);
+      const pane = (o1 - o0) / 3;
+      for (const k of [1, 2]) box(frame, fa, fb, DOOR + BAR, HEAD, o0 + k * pane - 0.03, o0 + k * pane + 0.03);
+      box(glass, X - 0.015, X + 0.015, DOOR + BAR, HEAD - F, o0 + F, o1 - F);
+      // The two leaves are hinged doors now (autoDoors.ts `swing`, fed from main.ts): they swing open as you come up and have collision when shut.
     }
+  }
+
+  // 管理一館 東端騎樓：雙開門（x 72）往東、沿騎樓朝中庭那條邊（plan y 14）一道矮石牆（使用者 2026-12-05 遊戲截圖圈），
+  // 洗石子面、壓頂一道淺色收邊；一路延伸到東端外牆（x 80）為止（使用者：延伸到牆壁的尾端），騎樓從東側 x 80 那面進出。
+  if (ma) {
+    const g = planGroup(scene, ma, 'ma-arcade-stone-wall');
+    groups.push(g);
+    const X0 = 72.15, X1 = 80, Y0 = 14, Y1 = 14.3, H = 0.9;
+    const tex = canvas(128, 128, (c) => {
+      c.fillStyle = '#a9a7a0';
+      c.fillRect(0, 0, 128, 128);
+      let s = 9;
+      const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 900; i++) {
+        c.fillStyle = ['#7f7d77', '#c9c6be', '#6b6964', '#d8d5cd'][i % 4]!;
+        c.globalAlpha = 0.25 + r() * 0.4;
+        c.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2);
+      }
+      c.globalAlpha = 1;
+    }, tracker);
+    tex.repeat.set((X1 - X0) / 1.2, H / 1.2);
+    const stone = tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    const wall = new Mesh(tracker.geometry(new BoxGeometry(X1 - X0, H - 0.06, Y1 - Y0).translate((X0 + X1) / 2, (H - 0.06) / 2, (Y0 + Y1) / 2)), stone);
+    const cap = new Mesh(tracker.geometry(new BoxGeometry(X1 - X0 + 0.04, 0.06, Y1 - Y0 + 0.06).translate((X0 + X1) / 2, H - 0.03, (Y0 + Y1) / 2)), concrete);
+    for (const m of [wall, cap]) {
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+    }
+    solidAt(ma, (X0 + X1) / 2, H / 2, (Y0 + Y1) / 2, (X1 - X0) / 2, H / 2, (Y1 - Y0) / 2);
   }
 
   return {

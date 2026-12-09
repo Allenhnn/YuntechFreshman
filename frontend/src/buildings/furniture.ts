@@ -734,6 +734,10 @@ function corridorProps(plan: FloorPlan, grid: FloorGrid, base: number, keepOut: 
   // --- Hand-placed fixtures from the plan: vending machines and full-length wall mirrors.
   for (const f of plan.fixtures ?? []) {
     const [fx, fy] = f.facing;
+    if (f.kind === 'reserve') {
+      taken.push([f.at[0] + fx * (WALL_T / 2 + 0.3), f.at[1] + fy * (WALL_T / 2 + 0.3), f.width / 2 + 0.2]);
+      continue;
+    }
     if (f.kind === 'vending') {
       const D = 0.8, H = 1.83;
       const x = f.at[0] + fx * (WALL_T / 2 + 0.03 + D / 2), y = f.at[1] + fy * (WALL_T / 2 + 0.03 + D / 2);

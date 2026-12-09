@@ -24,6 +24,11 @@ const CLERESTORY: readonly [number, number] = [2.3, 2.9];
 /** Real glazing in exterior walls (style.windows): where the facade shader paints its window band. */
 const WINDOW: readonly [number, number] = [1.15, 2.66];
 const MULLION = 0.12;
+const PIER = 0.25; // solid wall kept at each end of a corridor clerestory strip
+/** highWindows: the small high window row (m above the floor), pane pitch along the wall and post width. */
+const HIGH_WIN: readonly [number, number] = [2.15, 2.8];
+const HIGH_PITCH = 0.85;
+const HIGH_POST = 0.16;
 
 export interface ColliderBox {
   /** Centre and half extents in plan-local axes. */
@@ -79,6 +84,10 @@ export interface BuildingPart {
   glass: MeshBuffers | null;
   /** Black stair curtains. */
   curtain: MeshBuffers | null;
+  /** Plain light-grey exterior concrete (highWindows walls). */
+  concrete: MeshBuffers | null;
+  /** Opaque dark window pane seen from outside (highWindows: no view into the classrooms). */
+  darkGlass: MeshBuffers | null;
   colliders: ColliderBox[];
 }
 
@@ -112,6 +121,8 @@ class PartBuilder {
   readonly ceiling = new GeoBuilder();
   readonly glass = new GeoBuilder();
   readonly curtain = new GeoBuilder();
+  readonly concrete = new GeoBuilder();
+  readonly darkGlass = new GeoBuilder();
   readonly colliders: ColliderBox[] = [];
 
   build(): BuildingPart {
@@ -123,6 +134,8 @@ class PartBuilder {
       ceiling: this.ceiling.build(),
       glass: this.glass.build(),
       curtain: this.curtain.build(),
+      concrete: this.concrete.build(),
+      darkGlass: this.darkGlass.build(),
       colliders: this.colliders,
     };
   }
@@ -182,6 +195,24 @@ function slabBox([x0, z0, x1, z1]: Rect, top: number, t = SLAB_T): ColliderBox {
   return { c: [(x0 + x1) / 2, top - t / 2, (z0 + z1) / 2], h: [(x1 - x0) / 2, t / 2, (z1 - z0) / 2] };
 }
 
+/** Glass on the wall's centre line (no offset), facing `side`. */
+function midPane(g: GeoBuilder, s: Segment, from: number, to: number, y0: number, y1: number, side: -1 | 1): void {
+  const pts: V3[] = s.axis === 'h'
+    ? [[from, y0, s.at], [to, y0, s.at], [to, y1, s.at], [from, y1, s.at]]
+    : [[s.at, y0, from], [s.at, y0, to], [s.at, y1, to], [s.at, y1, from]];
+  quad(g, pts, s.axis === 'h' ? [0, 0, side] : [side, 0, 0], [[from / 2, y0 / 2], [to / 2, y0 / 2], [to / 2, y1 / 2], [from / 2, y1 / 2]]);
+}
+
+/** A face across the wall's thickness at `along` (a door jamb or a glazed strip's end), facing `dir` along the wall. */
+function jamb(g: GeoBuilder, s: Segment, along: number, dir: 1 | -1, y0: number, y1: number): void {
+  const t = WALL_T / 2;
+  const pts: V3[] = s.axis === 'h'
+    ? [[along, y0, s.at - t], [along, y0, s.at + t], [along, y1, s.at + t], [along, y1, s.at - t]]
+    : [[s.at - t, y0, along], [s.at + t, y0, along], [s.at + t, y1, along], [s.at - t, y1, along]];
+  const n: V3 = s.axis === 'h' ? [dir, 0, 0] : [0, 0, dir];
+  quad(g, pts, n, [[0, y0 / 2], [WALL_T / 2, y0 / 2], [WALL_T / 2, y1 / 2], [0, y1 / 2]]);
+}
+
 function capTop(g: GeoBuilder, s: Segment, from: number, to: number, y: number): void {
   const t = WALL_T / 2;
   const r: Rect = s.axis === 'h' ? [from, s.at - t, to, s.at + t] : [s.at - t, from, s.at + t, to];
@@ -234,12 +265,28 @@ function buildModelledFloor(
   });
   const blank = (p: Segment, a: number, b: number): boolean => onStretch(plan.blankWalls, p, a, b);
   const glassWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.glassWalls, p, a, b);
+  const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
+  const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
+
+  // What lies on the same line just past each piece end (wall or opening), for capping wall ends beside wide openings.
+  const kindOf = (q: Segment & { opening?: OpeningKind }): OpeningKind | 'wall' => {
+    const qa = space(q.a), qb = space(q.b);
+    return q.opening ?? (qa?.group && qa.group === qb?.group ? 'open' : 'wall');
+  };
+  const endKind = new Map<string, OpeningKind | 'wall'>();
+  for (const q of pieces) {
+    endKind.set(`${q.axis}:${q.at.toFixed(2)}:${q.to.toFixed(2)}e`, kindOf(q));
+    endKind.set(`${q.axis}:${q.at.toFixed(2)}:${q.from.toFixed(2)}`, kindOf(q));
+  }
 
   for (const p of pieces) {
     const A = space(p.a), B = space(p.b);
     // Spaces in one group are a single room split only to vary the ceiling: no wall, just the step above.
     const sameGroup = !!A?.group && A.group === B?.group;
     const kind: OpeningKind | undefined = p.opening ?? (sameGroup ? 'open' : undefined);
+
+    // A hand-built header (管理二館 lobby wave) replaces the generated one over this space's open edges (使用者 2026-12-07：白色柱子透出來).
+    if (kind === 'open' && (A?.customHeader || B?.customHeader)) continue;
 
     // Mezzanine edge: the "outside" across the boundary is a double-height space on the floor below.
     if ((!A || !B) && below && !kind) {
@@ -280,11 +327,17 @@ function buildModelledFloor(
     }
 
     // Extend plain walls by half a thickness at free ends so corners close without gaps.
+    // Also where the line carries on as an open edge between two circulation spaces (管理一館 1F：教室牆角對著
+    //迴廊與凸出的穿堂交界，牆端沒封、看得到教室裡面): reach over the corner and cap the end.
     let from = p.from, to = p.to;
+    const caps: [number, -1 | 1][] = [];
     if (!kind) {
       const key = `${p.axis}:${p.at.toFixed(2)}:`;
-      if (!ends.has(`${key}${p.from.toFixed(2)}e`)) from -= WALL_T / 2;
-      if (!ends.has(`${key}${p.to.toFixed(2)}`)) to += WALL_T / 2;
+      const fk = endKind.get(`${key}${p.from.toFixed(2)}e`), tk = endKind.get(`${key}${p.to.toFixed(2)}`);
+      if (!fk || fk === 'open') from -= WALL_T / 2;
+      if (!tk || tk === 'open') to += WALL_T / 2;
+      if (fk === 'open') caps.push([from, -1]);
+      if (tk === 'open') caps.push([to, 1]);
     }
 
     // Generated interiors stop short of the shell wall: partitions that end at the plan edge reach on to it.
@@ -304,6 +357,22 @@ function buildModelledFloor(
       doors.push({ kind, axis: p.axis, at: p.at, from: p.from, to: p.to, base, ...(p.label ? { label: p.label } : {}) });
       y0 = base + DOOR_H;
       part.colliders.push(wallBox(p, from, to, base, base + DOOR_H, 0.12)); // the door leaf itself blocks
+    }
+    // Door reveals: walls are two faces with no end caps, so a doorway showed the hollow inside the wall and the thin
+    // leaf floated in a slot (使用者 2026-12-07 管理二館教室門跟牆不契合). Line both jambs and the head across the full
+    // wall thickness so the opening reads as a solid, thick wall with the door set in it.
+    if (kind === 'door' || kind === 'exit') {
+      const t = WALL_T / 2, h1 = base + DOOR_H;
+      for (const [at, dir] of [[p.from, 1], [p.to, -1]] as const) jamb(part.paint, p, at, dir, base, h1);
+      const head: Rect = p.axis === 'h' ? [p.from, p.at - t, p.to, p.at + t] : [p.at - t, p.from, p.at + t, p.to];
+      horizontal(part.paint, head, h1, false, 2);
+    }
+    // A wide opening ends against a wall on the same line: close that wall's end up to the opening's head, so a short
+    // stretch left between two openings reads as a solid column (使用者 2026-12-07 管理二館穿堂：柱子少了一面).
+    if (kind === 'open' && p.opening === 'open' && y0 > base + 0.5) {
+      const key = `${p.axis}:${p.at.toFixed(2)}:`;
+      if (endKind.get(`${key}${p.from.toFixed(2)}e`) === 'wall') jamb(part.paint, p, p.from, 1, base, y0);
+      if (endKind.get(`${key}${p.to.toFixed(2)}`) === 'wall') jamb(part.paint, p, p.to, -1, base, y0);
     }
     // Every room door gets a hinged leaf (E opens it, swinging into the room); labs stay locked.
     const isRoom = (s?: Space): boolean => s?.kind === 'room';
@@ -325,14 +394,17 @@ function buildModelledFloor(
         if (cellAt(above.grid, ax, ay) !== OUTSIDE || cellAt(above.grid, bx, by) !== OUTSIDE) y1 = above.base - 0.02;
       }
       if (y1 - y0 <= 0.01) continue;
+      for (const [at, dir] of caps) if ((dir < 0 && k === 0) || (dir > 0 && k === steps - 1)) jamb(part.paint, p, at, dir, y0, y1);
       // Clerestory: a high glazed strip where a room meets a corridor (the wall stays solid for collision).
       const corridorSide = (s?: Space): boolean => s?.kind === 'corridor' || s?.kind === 'lobby';
       const roomSide = (s?: Space): boolean => s?.kind === 'room' && !s.solidWalls;
-      const strip = clerestory && !kind && A && B && ((roomSide(A) && corridorSide(B)) || (roomSide(B) && corridorSide(A)))
-        && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1;
+      // blankWalls also keep an inside room/corridor wall solid (no clerestory) — 管理二館 MB105/MB106 toward the lobby corridor.
+      // Short pieces (whole wall stretch under 1.2 m, e.g. between two classrooms' neighbouring doors) stay solid: no slit of glass (使用者 2026-12-07：小窗戶換成牆壁).
+      const strip = clerestory && !kind && A && B && !blank(p, a, b) && ((roomSide(A) && corridorSide(B)) || (roomSide(B) && corridorSide(A)))
+        && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1 && to - from >= 1.2;
       // Windows: an exterior wall of a room or corridor is glazed where the facade paints its windows.
       const inside = A ?? B;
-      const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside))
+      const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside) || (!!inside && darkWall(p, a, b)))
         && y0 <= base + 0.01 && y1 >= base + WINDOW[1] + 0.1 && b - a > 0.5;
       // Floor-to-ceiling glazing in black frames: posts every ~1 m and a transom at door height.
       if (!kind && glassWall(p, a, b) && y0 <= base + 0.01) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
@@ -347,6 +419,39 @@ function buildModelledFloor(
         part.colliders.push(wallBox(p, a, b, y0, y1));
         continue;
       }
+      // Solid grey concrete with a row of small high windows between chunky posts (管理一館 1F, site photo).
+      const highPane = windows && exterior && !kind && highWall(p, a, b) && !!inside
+        && y0 <= base + 0.01 && y1 >= base + HIGH_WIN[1] + 0.1;
+      if (highPane) {
+        const out: -1 | 1 = !A ? -1 : 1;
+        const face = (from: number, to: number, f0: number, f1: number): void => {
+          wallFace(part.concrete, p, from, to, f0, f1, out, false, floorH, base);
+          wallFace(part.paint, p, from, to, f0, f1, (-out) as -1 | 1, false, floorH, base);
+        };
+        // Also blank: the same grey concrete, no window row at all (管理一館 east corner's side face).
+        if (blank(p, a, b)) {
+          face(a, b, y0, y1);
+          capTop(part.roof, p, a, b, y1);
+          part.colliders.push(wallBox(p, a, b, y0, y1));
+          continue;
+        }
+        const h0 = base + HIGH_WIN[0], h1 = base + HIGH_WIN[1];
+        face(a, b, y0, h0);
+        face(a, b, h1, y1);
+        const n = Math.max(1, Math.round((b - a) / HIGH_PITCH)), w = (b - a) / n, hp = HIGH_POST / 2;
+        for (let i = 0; i < n; i++) {
+          const s0 = a + i * w, s1 = s0 + w;
+          face(s0, s0 + hp, h0, h1);
+          face(s1 - hp, s1, h0, h1);
+          // Outside: an opaque dark pane (you don't see into the classroom); inside: clear glass looking out.
+          wallFace(part.darkGlass, p, s0 + hp, s1 - hp, h0, h1, out, false, floorH, base);
+          wallFace(part.glass, p, s0 + hp, s1 - hp, h0, h1, (-out) as -1 | 1, false, floorH, base);
+        }
+        for (const yy of [h0, h1]) capTop(part.concrete, p, a, b, yy);
+        capTop(part.roof, p, a, b, y1);
+        part.colliders.push(wallBox(p, a, b, y0, y1));
+        continue;
+      }
       const cut = strip ? CLERESTORY : pane ? WINDOW : null;
       const bands: [number, number, boolean][] = cut
         ? [[y0, base + cut[0], false], [base + cut[0], base + cut[1], true], [base + cut[1], y1, false]]
@@ -355,17 +460,35 @@ function buildModelledFloor(
         if (glazed) {
           // An exterior pane sits between two slim posts so the wall reads as framed bays.
           const m = pane ? MULLION / 2 : 0;
-          for (const side of [-1, 1] as const) wallFace(part.glass, p, a + m, b - m, b0, b1, side, false, floorH, base);
-          for (const yy of [b0, b1]) capTop(part.paint, p, a, b, yy); // sill and head
+          const darkOut = pane && darkWall(p, a, b) ? (!A ? -1 : 1) : 0;
+          // A corridor clerestory keeps a solid pier at each end of its wall piece, so where two classrooms' partition
+          // meets the corridor the glass stops at a ~0.5 m stretch of wall (使用者 2026-12-07：教室跟教室中間直接用牆壁連起來).
+          const ia = !pane && Math.abs(a - from) < 1e-6 ? Math.min(PIER, (b - a) / 3) : 0;
+          const ib = !pane && Math.abs(b - to) < 1e-6 ? Math.min(PIER, (b - a) / 3) : 0;
+          const ga = a + ia, gb = b - ib;
+          for (const [s0, s1] of [[a, ga], [gb, b]] as const) {
+            if (s1 - s0 > 1e-6) for (const side of [-1, 1] as const) wallFace(part.paint, p, s0, s1, b0, b1, side, false, floorH, base);
+          }
+          if (pane) for (const side of [-1, 1] as const) wallFace(side === darkOut ? part.darkGlass : part.glass, p, a + m, b - m, b0, b1, side, false, floorH, base);
+          // A corridor clerestory is one pane set in the middle of the wall, lined all round by the wall's thickness
+          // (使用者 2026-12-07：玻璃跟牆分離 — two panes on the faces read as a glass box with a slot over it).
+          else for (const side of [-1, 1] as const) midPane(part.glass, p, ga, gb, b0, b1, side);
+          capTop(part.paint, p, ga, gb, b0); // sill
+          horizontal(part.paint, p.axis === 'h' ? [ga, p.at - WALL_T / 2, gb, p.at + WALL_T / 2] : [p.at - WALL_T / 2, ga, p.at + WALL_T / 2, gb], b1, false, 2); // head, seen from below
+          // Close the strip's ends too, so the glass meets the solid wall beside it (使用者 2026-12-07：玻璃跟牆分離).
+          if (Math.abs(a - from) < 1e-6) jamb(part.paint, p, ga, 1, b0, b1);
+          if (Math.abs(b - to) < 1e-6) jamb(part.paint, p, gb, -1, b0, b1);
           if (pane) {
             for (const [m0, m1] of [[a, a + m], [b - m, b]] as const) {
-              for (const side of [-1, 1] as const) wallFace(part.paint, p, m0, m1, b0, b1, side, false, floorH, base);
+              for (const side of [-1, 1] as const) wallFace(side === darkOut ? part.concrete : part.paint, p, m0, m1, b0, b1, side, false, floorH, base);
             }
           }
           continue;
         }
-        wallFace(!A && !underground ? part.facade : part.paint, p, a, b, b0, b1, -1, !A && !underground, floorH, base);
-        wallFace(!B && !underground ? part.facade : part.paint, p, a, b, b0, b1, 1, !B && !underground, floorH, base);
+        // darkWindows walls (classrooms, site photo): plain grey concrete outside instead of the brick facade.
+        const grey = pane && darkWall(p, a, b);
+        wallFace(!A && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, -1, !A && !underground && !grey, floorH, base);
+        wallFace(!B && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, 1, !B && !underground && !grey, floorH, base);
       }
       capTop(part.roof, p, a, b, y1);
       part.colliders.push(wallBox(p, a, b, y0, y1));

@@ -45,6 +45,11 @@ export interface Space {
   group?: string;
   /** Void only: its edges get no generated railing (a hand-built parapet stands there); rooms beside it get walls. */
   customEdge?: boolean;
+  /**
+   * Double-height space whose edge toward lower-ceilinged neighbours is hand-built (管理二館 lobby's mosaic wave):
+   * no generated header wall over those openings, which would step through the smooth face.
+   */
+  customHeader?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */
@@ -87,7 +92,8 @@ export interface Stall {
 
 /** A hand-placed wall fitting: `at` is on the wall line, `facing` points into the room / corridor. */
 export interface Fixture {
-  kind: 'vending' | 'mirror';
+  /** `reserve`: nothing drawn here, only keeps auto-placed fittings (bins) clear of a hand-built prop, e.g. 管理二館 1F's drinking fountain. */
+  kind: 'vending' | 'mirror' | 'reserve';
   at: Vec2;
   facing: Vec2;
   /** Along the wall (m). */
@@ -109,6 +115,12 @@ export interface FloorPlan {
   blankWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */
   glassWalls?: { a: Vec2; b: Vec2 }[];
+  /** Exterior wall stretches [a, b] built as solid grey concrete with one row of small high windows
+   *  (管理一館 1F south face, site photo) instead of the style's full window band. */
+  highWindows?: { a: Vec2; b: Vec2 }[];
+  /** Exterior wall stretches [a, b] whose ordinary window band is an opaque dark pane from outside
+   *  (classrooms you shouldn't see into; clear from inside). */
+  darkWindows?: { a: Vec2; b: Vec2 }[];
   /**
    * Hand-placed furniture and solids laid out by the source script (curved auditorium seating, a raised
    * stage): plan x / z, `y` above this floor's base. Colliders are axis-aligned boxes (centre, half size).

@@ -303,11 +303,15 @@ for fl in floors.values():
 # lawn). Written back here so a rebuild keeps them; applied after widen(), replacing by space id.
 HAND = {
     '1F': {
-        'blankWalls': [{"a": [72, 0], "b": [80, 0]}, {"a": [80, 0], "b": [80, 11.5]}],  # 東側門廳: solid outer walls, no windows
+        'blankWalls': [{"a": [80, 0], "b": [80, 11]}],  # 東側門廳's side face (toward the entrance walk): solid grey concrete, no windows
+        # 2026-12-05 site photo: the 1F south face and the east corner are grey concrete with one row of small high windows.
+        'highWindows': [{"a": [72, 0], "b": [80, 0]}, {"a": [80, 0], "b": [80, 11]}],
+        # The rest of the south face (classrooms, both sides of the 穿堂 doors): grey wall + classroom windows, opaque from outside.
+        'darkWindows': [{"a": [7, 0], "b": [72, 0]}],
         'spaces': [
             {"id": "MA126", "name": "組織與人力資源學成專業教室", "kind": "room", "ceiling": 3.3, "rects": [[54, 0, 63.8, 11]], "code": "MA126", "furnish": "classroom", "legendArea": 126},
             {"id": "stair-C", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[67.5, 7.7, 72, 11]], "noCeiling": True},
-            {"id": "east-hall", "name": "東側門廳", "kind": "lobby", "ceiling": 3.3, "rects": [[72, 0, 80, 11.5]]},
+            {"id": "east-hall", "name": "東側門廳", "kind": "lobby", "ceiling": 3.3, "rects": [[72, 0, 80, 11]]},
             {"id": "arcade", "name": "迴廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[7, 11, 67.5, 14], [67.5, 11, 72, 14], [72, 11, 80, 14], [15, 11.5, 19.5, 14.5]]},
             {"id": "stair-A", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[15, 16.5, 19.5, 20]], "noCeiling": True},
             {"id": "elev-A", "kind": "elevator", "name": "電梯", "ceiling": 3.3, "rects": [[15, 14.5, 19.5, 16.5]], "noCeiling": True},
@@ -318,7 +322,7 @@ HAND = {
         ],
         'dropSpaces': ["MA128", "MA127", "wc-lobby"],
         'addOpenings': [
-            {"kind": "open", "a": [80, 11.5], "b": [80, 14]},
+            {"kind": "open", "a": [80, 11], "b": [80, 14]},
             {"kind": "elevator", "a": [19.5, 14.75], "b": [19.5, 16.25], "label": "電梯"},
             {"kind": "rail", "a": [19.5, 16.55], "b": [19.5, 18.9], "label": "樓梯"},
             {"kind": "door", "a": [64.7, 3.5], "b": [65.7, 3.5]},
@@ -341,7 +345,8 @@ HAND = {
         'spaces': [
             {"id": "MA229", "name": "企業管理系教室", "kind": "room", "ceiling": 3.3, "rects": [[54, 0, 63.8, 11]], "code": "MA229", "furnish": "classroom"},
             {"id": "stair-C", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[67.5, 7.7, 72, 11]], "noCeiling": True},
-            {"id": "corridor", "name": "走廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[7, 11, 67.5, 14], [67.5, 11, 72, 14], [72, 11.5, 76.5, 14], [15, 11.5, 19.5, 14.5]]},
+            {"id": "corridor", "name": "走廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[7, 11, 67.5, 14], [67.5, 11, 72, 14], [15, 11.5, 19.5, 14.5]]},
+            # 2026-12-05 使用者：x 72–76.5 那段 2F 走廊改成空橋延伸過去（skyBridge.ts 東端改到 x 72 的雙開門）。
             {"id": "stair-A", "name": "樓梯", "kind": "stair", "ceiling": 3.3, "rects": [[15, 16.5, 19.5, 20]], "noCeiling": True},
             {"id": "MA214", "name": "多功能教室", "kind": "room", "ceiling": 3.3, "rects": [[41, 14, 54.5, 24.5]], "code": "MA214", "furnish": "conference"},
             {"id": "elev-A", "kind": "elevator", "name": "電梯", "ceiling": 3.3, "rects": [[15, 14.5, 19.5, 16.5]], "noCeiling": True},
@@ -350,6 +355,9 @@ HAND = {
             {"id": "wcA-2F", "kind": "toilet", "name": "無障礙廁所", "ceiling": 3.0, "rects": [[67.5, 3.5, 72, 5.6]], "furnish": "restroom"},
             {"id": "wc-2F", "kind": "toilet", "name": "廁所", "ceiling": 3.0, "rects": [[67.5, 5.6, 72, 7.7]], "furnish": "restroom"},
             {"id": "strip-2F", "kind": "corridor", "name": "走廊", "ceiling": 3.3, "group": "circ", "rects": [[63.8, 3.5, 67.5, 11.5]]},
+            # 2026-12-05 site photo: the east end's 1F and 2F share one face (x 80); only 3F steps back.
+            # Its corridor-side wall sits on y 11, flush with 1F east-hall and the stair-C wall.
+            {"id": "MA200", "name": "財務金融系辦公室", "kind": "room", "ceiling": 3.3, "rects": [[72, 0, 80, 11]], "code": "MA200", "furnish": "office"},
         ],
         'dropSpaces': ["MA231"],
         'addOpenings': [
@@ -359,10 +367,14 @@ HAND = {
             {"kind": "door", "a": [67.5, 4.0], "b": [67.5, 5.1]},
             {"kind": "door", "a": [67.5, 6.15], "b": [67.5, 7.05]},
             {"kind": "open", "a": [67.5, 7.75], "b": [67.5, 11]},
+            {"kind": "door", "a": [73.75, 11], "b": [74.75, 11]},
+            {"kind": "open", "a": [72, 11], "b": [72, 14], "label": "往管理二館空橋"},  # the double door (mgmtFeatures.ts) stands here
         ],
         'dropOpenings': [
+            {"kind": "door", "a": [73.75, 11.5], "b": [74.75, 11.5]},
             {"kind": "door", "a": [69.25, 3.5], "b": [70.25, 3.5]},
             {"kind": "door", "a": [72, 5.3], "b": [72, 6.2]},
+            {"kind": "open", "a": [76.5, 11.6], "b": [76.5, 13.9], "label": "往管理二館空橋"},
             {"kind": "door", "a": [41, 19.5], "b": [41, 20.5]},
             {"kind": "open", "a": [15.3, 14.5], "b": [19.2, 14.5]},
             {"kind": "open", "a": [67.8, 6.5], "b": [71.7, 6.5]},
@@ -378,8 +390,11 @@ HAND = {
             {"id": "wcA-3F", "kind": "toilet", "name": "無障礙廁所", "ceiling": 3.0, "rects": [[67.5, 0, 69.75, 3.5]], "furnish": "restroom"},
             {"id": "wc-3F", "kind": "toilet", "name": "廁所", "ceiling": 3.0, "rects": [[69.75, 0, 72, 3.5]], "furnish": "restroom"},
             {"id": "strip-3F", "kind": "corridor", "name": "走廊", "ceiling": 3.3, "group": "circ", "rects": [[63.8, 6.5, 67.5, 12]]},
+            # 2026-12-05 site photo: 3F steps back to x 76.5 over the 1F/2F face (MA342 goes, MA343 shrinks).
+            {"id": "MA343", "name": "研究室", "kind": "room", "ceiling": 3.3, "rects": [[74.5, 0, 76.5, 3.5]], "code": "MA343", "furnish": "carrel"},
+            {"id": "corridor", "name": "走廊", "kind": "corridor", "ceiling": 3.3, "group": "circ", "rects": [[23, 3.5, 76.5, 6.5], [72, 0, 74.5, 3.5], [74.5, 6.5, 76.5, 12]]},
         ],
-        'dropSpaces': ["MA340", "MA341", "MA327a"],
+        'dropSpaces': ["MA340", "MA341", "MA327a", "MA342"],
         'addOpenings': [
             {"kind": "elevator", "a": [19.5, 14.75], "b": [19.5, 16.25], "label": "電梯"},
             {"kind": "rail", "a": [19.5, 16.55], "b": [19.5, 18.9], "label": "樓梯"},
@@ -387,6 +402,7 @@ HAND = {
             {"kind": "door", "a": [68.1, 3.5], "b": [69.2, 3.5]},
             {"kind": "door", "a": [70.4, 3.5], "b": [71.3, 3.5]},
             {"kind": "open", "a": [67.5, 7.75], "b": [67.5, 11.95]},
+            {"kind": "door", "a": [75.05, 3.5], "b": [75.95, 3.5]},
         ],
         'dropOpenings': [
             {"kind": "door", "a": [65.8, 3.5], "b": [66.7, 3.5]},
@@ -394,6 +410,8 @@ HAND = {
             {"kind": "door", "a": [65.55, 6.5], "b": [66.45, 6.5]},
             {"kind": "open", "a": [15.3, 14.5], "b": [19.2, 14.5]},
             {"kind": "open", "a": [67.8, 6.5], "b": [71.7, 6.5]},
+            {"kind": "door", "a": [76.05, 3.5], "b": [76.95, 3.5]},
+            {"kind": "door", "a": [77.5, 5.55], "b": [77.5, 6.45]},
         ],
         'elevator': {"landing": [20.6, 15.5], "facing": [1, 0]},
     },
@@ -423,6 +441,8 @@ for fl, h in HAND.items():
     f['openings'] = [o for o in f['openings'] if o not in h['dropOpenings']] + h['addOpenings']
     if 'elevator' in h: f['elevator'] = h['elevator']
     if 'blankWalls' in h: f['blankWalls'] = h['blankWalls']
+    if 'highWindows' in h: f['highWindows'] = h['highWindows']
+    if 'darkWindows' in h: f['darkWindows'] = h['darkWindows']
 stairs = [s for s in stairs if s['id'][3] not in 'AC'] + HAND_STAIRS
 landings = [l for l in landings if not any(l['rect'][0] == x0 for x0 in (CORES['A'][0], CORES['C'][0]))] + HAND_LANDINGS
 

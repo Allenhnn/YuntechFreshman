@@ -30,6 +30,11 @@ export interface DoorSpec {
   /** Black-anodised frames (default aluminium). */
   dark?: boolean;
   activityLettering?: boolean;
+  /**
+   * Hinged double doors instead of sliding ones: each leaf turns 90° on its outer edge, toward this side of the
+   * wall (+1 = the (uz, −ux) side, −1 the other). 管理一館 迴廊雙開門 (使用者：是直接拉開的門，不是拉門).
+   */
+  swing?: 1 | -1;
 }
 
 const OPEN_R = 3;
@@ -94,8 +99,21 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
     q.setFromAxisAngle(up, yaw);
     for (const side of [-1, 1] as const) {
       // Closed: each leaf fills its half; open: it slides `open` metres outward into the wall.
-      const along = side * (leaf / 2 + door.open);
-      p.set(d.x + d.ux * along, d.baseY ?? 0, d.z + d.uz * along);
+      if (d.swing) {
+        // Hinge at the leaf's outer edge; the leaf turns from along the wall (−side·u) toward the swing side.
+        const a = (Math.PI / 2) * Math.min(1, door.open / (d.width / 2 - 0.08));
+        const nx = d.uz * d.swing, nz = -d.ux * d.swing;
+        const dx = -side * d.ux * Math.cos(a) + nx * Math.sin(a), dz = -side * d.uz * Math.cos(a) + nz * Math.sin(a);
+        // The hinge steps 0.1 m in off the jamb as the leaf opens, so an open leaf lies in front of a wall that
+        // runs on past the jamb (管理一館: the thick wall beside the south jamb) instead of inside it.
+        const hinge = side * (leaf - 0.1 * Math.sin(a));
+        const hx = d.x + d.ux * hinge, hz = d.z + d.uz * hinge;
+        p.set(hx + dx * leaf / 2, d.baseY ?? 0, hz + dz * leaf / 2);
+        q.setFromAxisAngle(up, Math.atan2(-dz, dx));
+      } else {
+        const along = side * (leaf / 2 + door.open);
+        p.set(d.x + d.ux * along, d.baseY ?? 0, d.z + d.uz * along);
+      }
       m4.compose(p, q, s.set(leaf, d.height, DEPTH));
       const k = i * 2 + (side < 0 ? 0 : 1);
       const print=door.prints[side<0?0:1];
