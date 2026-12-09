@@ -266,6 +266,7 @@ function buildModelledFloor(
   });
   const blank = (p: Segment, a: number, b: number): boolean => onStretch(plan.blankWalls, p, a, b);
   const glassWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.glassWalls, p, a, b);
+  const plainWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.plainWalls, p, a, b);
   const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
   const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
 
@@ -376,10 +377,11 @@ function buildModelledFloor(
       if (endKind.get(`${key}${p.to.toFixed(2)}`) === 'wall') jamb(part.paint, p, p.to, -1, base, y0);
     }
     // Every room door gets a hinged leaf (E opens it, swinging into the room); labs stay locked.
-    const isRoom = (s?: Space): boolean => s?.kind === 'room';
+    const isRoom = (s?: Space): boolean => s?.kind === 'room' || !!s?.doorLeaves;
     if (kind === 'door' && (isRoom(A) || isRoom(B))) {
-      const room = isRoom(A) ? A! : B!;
-      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: isRoom(A) ? -1 : 1, roomId: room.code ?? room.id, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
+      const aIn = A?.kind === 'room' || (isRoom(A) && B?.kind !== 'room'); // a real room wins over a walled corridor
+      const room = aIn ? A! : B!;
+      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
     }
 
     // Walls stop under a mezzanine floor that passes over them (checked per ~1 m so partial overlaps split).
@@ -405,10 +407,11 @@ function buildModelledFloor(
         && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1 && to - from >= 1.2;
       // Windows: an exterior wall of a room or corridor is glazed where the facade paints its windows.
       const inside = A ?? B;
-      const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside) || (!!inside && darkWall(p, a, b)))
+      const pane = windows && exterior && !kind && !blank(p, a, b) && !plainWall(p, a, b) && (roomSide(inside) || corridorSide(inside) || (!!inside && darkWall(p, a, b)))
         && y0 <= base + 0.01 && y1 >= base + WINDOW[1] + 0.1 && b - a > 0.5;
       // Floor-to-ceiling glazing in black frames: posts every ~1 m and a transom at door height.
-      if (!kind && glassWall(p, a, b) && y0 <= base + 0.01) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
+      // An exit set in a glass screen keeps the screen above its head too (管理二館 南側入口: the doors sit in a two-storey glass front).
+      if (((!kind && y0 <= base + 0.01) || kind === 'exit') && glassWall(p, a, b)) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
         for (const side of [-1, 1] as const) wallFace(part.glass, p, a + 0.05, b - 0.05, y0, y1, side, false, floorH, base);
         for (const [m0, m1] of [[a, a + 0.05], [b - 0.05, b]] as const) {
           for (const side of [-1, 1] as const) wallFace(part.curtain, p, m0, m1, y0, y1, side, false, floorH, base);
@@ -487,7 +490,9 @@ function buildModelledFloor(
           continue;
         }
         // darkWindows walls (classrooms, site photo): plain grey concrete outside instead of the brick facade.
-        const grey = pane && darkWall(p, a, b);
+        // plainWalls: no painted windows either — the brick facade texture paints them, so these are grey concrete
+        // (使用者：管理二館東側入口門周圍的牆壁都是純牆壁).
+        const grey = (pane && darkWall(p, a, b)) || (exterior && plainWall(p, a, b));
         wallFace(!A && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, -1, !A && !underground && !grey, floorH, base);
         wallFace(!B && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, 1, !B && !underground && !grey, floorH, base);
       }
@@ -534,6 +539,31 @@ function buildModelledFloor(
   // Roof over this storey, except over double-height spaces (they rise into the storey above).
   const tall = (v: number): boolean => v !== OUTSIDE && plan.spaces[v]!.ceiling > plan.bandTop + 0.05;
   if (!underground) for (const r of regionRects(grid, (v) => v !== OUTSIDE && !tall(v))) horizontal(ext.roof, r, base + plan.bandTop, true, 4);
+  // Exterior soffit where this storey overhangs open ground (管理二館東側入口內縮): the storey's own underside is
+  // interior and hidden from outside, which left the sky showing through. Just under it, so they never z-fight.
+  if (below && base > 0) {
+    const bg = below.grid;
+    const ids = grid.ids.map((v, i) => {
+      if (v === OUTSIDE) return v;
+      const x = grid.x0 + ((i % grid.w) + 0.5) * CELL, y = grid.y0 + (Math.floor(i / grid.w) + 0.5) * CELL;
+      const c = Math.floor((x - bg.x0) / CELL), r = Math.floor((y - bg.y0) / CELL);
+      const under = c >= 0 && r >= 0 && c < bg.w && r < bg.h ? bg.ids[r * bg.w + c]! : OUTSIDE;
+      return under === OUTSIDE ? v : OUTSIDE;
+    });
+    // A slab with a painted underside and concrete edges (使用者：幫我修頭上的地方 — a bare dark plane left the sky
+    // showing past its outer edge), its top just under the storey's floor.
+    // Grown by half a wall so the storey's outer wall stands on it (no slit of sky under the wall's outer face).
+    const T = 0.35, y0 = base - T, y1 = base, g = WALL_T / 2;
+    for (const [rx0, rz0, rx1, rz1] of regionRects({ ...grid, ids }, (v) => v !== OUTSIDE)) {
+      const x0 = rx0 - g, z0 = rz0 - g, x1 = rx1 + g, z1 = rz1 + g;
+      horizontal(ext.paint, [x0, z0, x1, z1], y0, false, 2);
+      const uv: [number, number][] = [[0, 0], [1, 0], [1, 0.2], [0, 0.2]];
+      quad(ext.concrete, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -1], uv);
+      quad(ext.concrete, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], uv);
+      quad(ext.concrete, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], uv);
+      quad(ext.concrete, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], [1, 0, 0], uv);
+    }
+  }
 }
 
 function buildShellLevel(rects: Rect[], below: Rect[], base: number, height: number, ext: PartBuilder, floorH: number): void {

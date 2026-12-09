@@ -52,6 +52,8 @@ export interface Space {
   customHeader?: boolean;
   /** A hinged glass leaf with a dark metal frame. */
   glazedDoor?: boolean;
+  /** Corridor walled off with doors: its doors get hinged leaves like a room's (管理二館 1F 107 旁走道). */
+  doorLeaves?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */
@@ -115,6 +117,8 @@ export interface FloorPlan {
   fixtures?: Fixture[];
   /** Wall stretches [a, b] that stay solid (no window band) even where the style glazes exterior walls. */
   blankWalls?: { a: Vec2; b: Vec2 }[];
+  /** Exterior wall stretches [a, b] built as plain grey concrete: no glass and no windows painted on the facade (管理二館東側入口凹口). */
+  plainWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */
   glassWalls?: { a: Vec2; b: Vec2 }[];
   /** Exterior wall stretches [a, b] built as solid grey concrete with one row of small high windows
