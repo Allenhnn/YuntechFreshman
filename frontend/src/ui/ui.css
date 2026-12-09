@@ -1035,7 +1035,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 /* ---------- Wardrobe v3: one centred card, preview and panel side by side ---------- */
 .wd-shell { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 3rem; padding: 16px; pointer-events: none; }
 .wd-shell > * { height: min(620px, calc(100vh - 64px)); animation: pop-in 0.25s ease; }
-.wd-preview { position: relative; flex: none; width: min(400px, 40vw); border-radius: 22px; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), var(--shadow); cursor: grab; pointer-events: auto; touch-action: none; }
+.wd-preview { position: relative; flex: none; width: min(460px, 44vw); cursor: grab; pointer-events: auto; touch-action: none; }
 .wd-preview:active { cursor: grabbing; }
 .wd-preview-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
 .wd-preview-bar button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--green); color: #fff; cursor: pointer; display: grid; place-items: center; }

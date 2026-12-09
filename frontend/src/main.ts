@@ -1844,7 +1844,7 @@ async function boot(): Promise<void> {
     // In a tight spot the camera sits right behind the character: hide it rather than fill the view.
     // Seated in a small room: keep it on screen. Lying in a loft bed the arm is cramped under the ceiling and
     // would sit inside the body (使用者：躺上床破圖), so it hides like when standing against a wall.
-    model.root.visible = !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || (!!seat && seat.s.kind !== 'bed'));
+    model.root.visible = storyStore.getState().scene?.kind !== 'wardrobe' && !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || (!!seat && seat.s.kind !== 'bed'));
     // Phone camera: first person, the character turns with the view; hidden from the main camera.
     if (ui.phase === 'playing' && ui.modal === 'camera' && objects[eid]) {
       if (!inCameraMode) {
@@ -1905,7 +1905,7 @@ async function boot(): Promise<void> {
       if (impact > 3) audio.play('land', Math.min(1, impact / 12));
     }
     renderer.render(scene, camera);
-    // 衣櫃: the character preview in the box the wardrobe leaves on the left.
+    // 衣櫃: the character, facing you, drawn over the room on the left (the real one is hidden meanwhile).
     if (storyStore.getState().scene?.kind === 'wardrobe') {
       const box = document.querySelector('.wd-preview')?.getBoundingClientRect();
       if (box) wardrobePreview.render(box);

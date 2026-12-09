@@ -1,10 +1,10 @@
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { Box3, Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector3, type Object3D, type WebGLRenderer } from 'three';
+import { Box3, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector3, type Object3D, type WebGLRenderer } from 'three';
 
 /**
- * 衣櫃 preview: a copy of the character (with what it wears) standing alone in a small lit scene,
- * drawn into the box the wardrobe UI leaves on the left of the screen (`.wd-preview`). The dorm
- * room is too cramped to frame the character with the game camera. Dragging the box turns the
+ * 衣櫃 preview: a copy of the character (with what it wears), lit on its own and facing the screen,
+ * drawn straight over the room in the area the wardrobe UI leaves on the left (`.wd-preview`, no
+ * card behind it). The dorm room is too cramped to frame the character with the game camera. Dragging the box turns the
  * character, half a turn either way (`wardrobeView.yaw`, −π/2 … π/2).
  */
 export const wardrobeView = { yaw: 0 };
@@ -29,7 +29,6 @@ export function createWardrobePreview(renderer: WebGLRenderer, source: Object3D)
   const centre = new Vector3();
   const size = new Vector3();
   let shown = 0; // smoothed yaw
-  const clear = { color: new Color(), alpha: 1 };
 
   const rebuild = (): void => {
     if (copy) scene.remove(copy);
@@ -69,17 +68,17 @@ export function createWardrobePreview(renderer: WebGLRenderer, source: Object3D)
       const canvas = renderer.domElement;
       const cr = canvas.getBoundingClientRect();
       const x = box.left - cr.left, y = cr.bottom - box.bottom;
-      renderer.getClearColor(clear.color);
-      clear.alpha = renderer.getClearAlpha();
       renderer.setScissorTest(true);
       renderer.setScissor(x, y, box.width, box.height);
       renderer.setViewport(x, y, box.width, box.height);
-      renderer.setClearColor(0xeef5ef, 1);
-      renderer.clear();
+      // Depth only: the room stays behind the character (render() would clear the colour too).
+      const autoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.clear(false, true, false);
       renderer.render(scene, cam);
+      renderer.autoClear = autoClear;
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, cr.width, cr.height);
-      renderer.setClearColor(clear.color, clear.alpha);
     },
     dispose() {
       if (copy) scene.remove(copy);
