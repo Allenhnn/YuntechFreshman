@@ -48,7 +48,9 @@ export const PONDS: readonly Pond[] = [
   {
     name: '雲夢湖',
     ring: [
-      33.5, 205, 62, 198, 94, 197, 110, 195.5, 125, 193, 138, 190, 160, 188, 191, 187, 212, 188.5, 212.6, 192.6,
+      // The east tip (x > 200) belongs to 東池 below, at its level; a 1 m grass weir separates the two.
+      // (Not further west: the sunken activity-centre bank needs this ring to reach past x ≈ 194.)
+      33.5, 205, 62, 198, 94, 197, 110, 195.5, 125, 193, 138, 190, 160, 188, 191, 187, 199.5, 187.4, 199.5, 192.7,
       191, 192.8, 167, 193.0, 147, 194.8, 138, 197.5, 132, 202, 127, 210, 116, 216, 111, 226, 109, 240, 100, 254,
       74, 259.5, 48, 259.5, 33.5, 249,
       // The west arm: under the 未來學院 service road (a bridge carries it) into the lawn between
@@ -71,8 +73,9 @@ export const PONDS: readonly Pond[] = [
     name: '雲夢湖（東池）',
     ring: [
       230.1, 172.4, 243.2, 170.1, 259.0, 169.2, 274.8, 170.1, 282.1, 173.3, 282.0, 179.0, 276.0, 181.0, 261.0, 184.2, 246.0, 186.6, 234.2, 185.9,
-      // West: a channel under the road bridge to 雲夢湖's east tip (使用者 2026-12-09 街景：這裡是橋).
-      228, 189.0, 212.6, 192.4, 212.2, 188.7, 228, 184.0,
+      // West: a channel under the road bridge (使用者 2026-12-09 街景：這裡是橋) and on to 雲夢湖's east tip,
+      // up to the weir at x 200.
+      228, 189.0, 212.6, 192.6, 200.5, 192.7, 200.5, 187.5, 212, 188.5, 228, 184.0,
       230.1, 181.0,
     ],
     lotus: 2.5,
