@@ -22,7 +22,7 @@ import { FX, successFx } from '../ui/fx';
 
 /**
  * Ball games, all third person:
- *  - 籃球 60 秒投籃挑戰 (first person): the mouse aims (left/right, and the arc with up/down),
+ *  - 籃球 60 秒投籃挑戰 (third person): the mouse aims (left/right, and the arc with up/down),
  *    hold Space to build power (the meter swings), release to shoot; a dotted guide shows where the
  *    ball will fly. Rim / backboard / floor bounces; 2 or 3 points. Against 阿凱's score.
  *  - 排球墊球比賽: the ball comes over the net, a ring marks where it will come down; be there and
@@ -258,7 +258,7 @@ export function createSportsGames(scene: Scene, tracker: ResourceTracker, courts
         : kind === 'tennis' ? '跑到黃色圈圈，球彈起來經過身邊時按 Space 揮拍；鏡頭朝哪邊就往哪邊回球 · Q 結束'
         : '跑到球旁邊，滑鼠瞄準，按住 Space 蓄力射門 · Q 結束',
       vs: { name: RIVAL, you: String(score), them: String(rival) },
-      fp: kind === 'basketball',
+      fp: false,
     };
     actions.setSport(h);
   };
@@ -369,7 +369,7 @@ export function createSportsGames(scene: Scene, tracker: ResourceTracker, courts
   return {
     get active() { return kind !== null; },
     get frozen() { return false; },
-    get firstPerson() { return kind === 'basketball'; },
+    get firstPerson() { return false; },
     get speedFactor() { return kind === 'soccer' ? 1 + Math.min(1.2, elapsed / 50) : kind === 'tennis' ? 1.3 : 1; },
     prompt(x, y, z) {
       if (kind || y > 1) return null;
@@ -462,9 +462,10 @@ export function createSportsGames(scene: Scene, tracker: ResourceTracker, courts
         const dist = Math.hypot(hoop.x - px, hoop.z - pz);
         if (pressed && cooldown <= 0 && shots.length < 3) charging = time;
         const c = charging !== null ? swing(time - charging, 1.1) : null;
-        // Aim from the first-person view: yaw sets the direction, looking up raises the arc.
+        // Aim from the third-person camera: yaw sets the direction; lowering the camera (looking up)
+        // raises the arc. The default camera pitch (0.3) gives a comfortable ~63° arc.
         const dx = -Math.sin(viewYaw), dz = -Math.cos(viewYaw);
-        const theta = Math.max(0.45, Math.min(1.25, 0.78 - viewPitch));
+        const theta = Math.max(0.45, Math.min(1.25, 1.1 + (0.3 - viewPitch) * 0.9));
         const speed = 5 + (c ?? 0.42) * 7.5;
         const launchP = new Vector3(px + dx * 0.35, py + 1.15, pz + dz * 0.35);
         const launchV = new Vector3(dx * Math.cos(theta) * speed, Math.sin(theta) * speed, dz * Math.cos(theta) * speed);
