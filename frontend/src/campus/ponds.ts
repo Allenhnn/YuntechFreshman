@@ -48,10 +48,13 @@ export const PONDS: readonly Pond[] = [
   {
     name: '雲夢湖',
     ring: [
-      // The east tip (x > 200) belongs to 東池 below, at its level; a 1 m grass weir separates the two.
-      // (Not further west: the sunken activity-centre bank needs this ring to reach past x ≈ 194.)
-      33.5, 205, 62, 198, 94, 197, 110, 195.5, 125, 193, 138, 190, 160, 188, 191, 187, 199.5, 187.4, 199.5, 192.7,
-      191, 192.8, 167, 193.0, 147, 194.8, 138, 197.5, 132, 202, 127, 210, 116, 216, 111, 226, 109, 240, 100, 254,
+      33.5, 205, 62, 198, 94, 197, 110, 195.5, 125, 193, 138, 190, 160, 188, 191, 186.2, 212, 185.0,
+      // 東池 (east of the road, between the gym side and the courts): one water with the lake, joined by
+      // a channel under the road bridge (使用者 2026-12-09：街景這裡是橋，水要連在一起). 7–8 m wide:
+      // narrower, the sunken lake's sloping bed stays above the water and the channel looks dry.
+      228, 184.0, 230.1, 181.0, 230.1, 172.4, 243.2, 170.1, 259.0, 169.2, 274.8, 170.1, 282.1, 173.3, 282.0, 179.0,
+      276.0, 181.0, 261.0, 184.2, 246.0, 186.6, 234.2, 185.9, 228, 192.0,
+      212.6, 193.0, 191, 193.4, 167, 193.0, 147, 194.8, 138, 197.5, 132, 202, 127, 210, 116, 216, 111, 226, 109, 240, 100, 254,
       74, 259.5, 48, 259.5, 33.5, 249,
       // The west arm: under the 未來學院 service road (a bridge carries it) into the lawn between
       // 未來學院 and 學生宿舍G.
@@ -68,18 +71,6 @@ export const PONDS: readonly Pond[] = [
     ],
     lotus: 9,
   },
-  {
-    // East of the road, facing 雲夢湖's arm: between the gym side (north) and the courts (south).
-    name: '雲夢湖（東池）',
-    ring: [
-      230.1, 172.4, 243.2, 170.1, 259.0, 169.2, 274.8, 170.1, 282.1, 173.3, 282.0, 179.0, 276.0, 181.0, 261.0, 184.2, 246.0, 186.6, 234.2, 185.9,
-      // West: a channel under the road bridge (使用者 2026-12-09 街景：這裡是橋) and on to 雲夢湖's east tip,
-      // up to the weir at x 200.
-      228, 189.0, 212.6, 192.6, 200.5, 192.7, 200.5, 187.5, 212, 188.5, 228, 184.0,
-      230.1, 181.0,
-    ],
-    lotus: 2.5,
-  },
 ];
 
 /**
@@ -91,9 +82,10 @@ export const BRIDGES: readonly Bridge[] = [
   // 雲夢湖's west arm under the service road from 未來學院 south (road 13.5,210.2 → 22.8,258.0).
   // 使用者 2026-12-03 街景重做：8 m 柏油（兩側黃色邊線）＋兩側各 3 m 突起人行道，外緣灰色金屬欄杆，四角混凝土橋頭塊。
   { x: 18.13, z: 234.0, ux: 0.191, uz: 0.9816, length: 17, width: 14 },
-  // The road between 雲夢湖's east tip and 東池 (217.7,170.6 → 222.8,200.7), over the channel joining them.
+  // The road between 雲夢湖's east tip and 東池 (217.7,170.6 → 222.8,200.7), over the channel joining them
+  // (both are 雲夢湖's ring).
   // 使用者 2026-12-09（街景）：混凝土橋頭、金屬欄杆、磚紅人行道，同上一座橋的做法。
-  { x: 220.65, z: 188.0, ux: 0.1670, uz: 0.9860, length: 10, width: 14 },
+  { x: 220.73, z: 188.5, ux: 0.1670, uz: 0.9860, length: 10, width: 14 },
 ];
 function onBridge(x: number, z: number, pad = 0): Bridge | null {
   for (const b of BRIDGES) {
