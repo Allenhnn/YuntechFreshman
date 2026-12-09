@@ -341,7 +341,7 @@ export const DIALOGS: Partial<Record<SceneId, Line[]>> = {
     { who: '護理師', text: '還沒吃早餐吧？學生餐廳就在附近。' },
   ],
   roommateD2: [
-    { who: '室友', text: '欸，起床啦！今天天氣好，去籃球場鬥牛？' },
+    { who: '室友', text: '欸，起床啦！今天天氣好，去籃球場投籃？' },
     { who: '你', text: '好啊，打完再去萊爾富買吃的。' },
   ],
   bibD3: [
