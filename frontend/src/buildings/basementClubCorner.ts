@@ -52,31 +52,52 @@ export function addBasementClubCorner(root:Group,
       c.fillStyle='#bbbdb5';c.fillRect(leaf?a+.055:a+.76,2.35,.024,.33);
     }
   }
-  // Project the chalk ledge, whiteboard tray and door pulls from the decorated walls.
-  block(wallX-.13,base+height-2.34,startZ+3.475,.12,.045,5.45,0x786149);
-  block(frontX-.055,base+height-2.31,frontZ+4.89,.09,.032,3.26,0x9b988d);
-  for (const offset of [.825,1.035]) {
-    block(wallX-.108,base+height-2.68,startZ+9.92+offset,.055,.33,.023,0xaaa99d);
-    block(wallX-1.57-offset,base+height-2.68,frontZ-.046,.023,.33,.055,0xaaa99d);
+  const chalkStart=4.9, whiteStart=.65;
+  const classroomDoor=frontZ-startZ-2.08, equipmentDoor=1.57;
+  // Model the reveals, rails and hardware in the same local axes as the glazing.
+  function doorFrame(start:number,alongZ:boolean,curtain:boolean){
+    function bar(u:number,y:number,w:number,h:number,depth:number,color:number){
+      if(alongZ)block(wallX-.075-depth/2,base+y,startZ+start+u,depth,h,w,color);
+      else block(wallX-start-u,base+y,frontZ-.012-depth/2,w,h,depth,color);
+    }
+    const metal=0x2c3030;
+    for(const u of [.032,.94,1.848])bar(u,.025,.064,2.275,.048,metal);
+    bar(.94,2.24,1.88,.06,.07,metal);
+    bar(.94,.01,1.88,.028,.10,0x8f9290);
+    for(const u of [.48,1.395]){
+      bar(u,curtain?1.12:.89,.84,.055,.039,metal);
+      if(!curtain)bar(u,.055,.84,.82,.028,0x383c3d);
+    }
+    for(const u of [.835,1.045]){
+      for(const y of [.95,1.23])bar(u,y,.032,.035,.096,0x858b87);
+      bar(u,.95,.03,.31,.12,0xb6b9b0);
+    }
   }
+  doorFrame(classroomDoor,true,false);
+  doorFrame(equipmentDoor,false,true);
+  block(wallX-.13,base+height-2.34,startZ+chalkStart+2.725,.12,.045,5.45,0x786149);
+  block(wallX-.13,base+height-2.31,startZ+whiteStart+1.63,.11,.032,3.26,0x9b988d);
   elevation(wallX-.075,(startZ+frontZ)/2,frontZ-startZ,true,c=>{
+    c.save();c.translate(chalkStart-.75,0);
     c.fillStyle='#584435';c.fillRect(.75,.84,5.45,1.48);
     c.fillStyle='#28514c';c.fillRect(.80,.89,5.35,1.37);
     c.fillStyle='#303433';c.fillRect(.75,.28,5.45,.48);
     for(let i=0;i<4;i++){c.fillStyle=i%2?'#616e70':'#758285';c.fillRect(.80+i*1.35,.32,1.29,.40);}
-    plaque(c,8.85,'GA B108','社團活動教室');door(c,9.92,false);
+    c.restore();
+    c.save();c.translate(whiteStart-3.26,0);c.textAlign='left';
+    c.fillStyle='#7a7060';c.fillRect(3.26,.82,3.26,1.47);c.fillStyle='#edece4';c.fillRect(3.30,.86,3.18,1.38);
+    c.fillStyle='#d8b45b';c.fillRect(6.07,1.91,.31,.26);c.fillStyle='#f3ead4';c.fillRect(3.39,.94,.66,1.02);
+    c.fillStyle='#6a924b';c.fillRect(3.42,.97,.60,.095);c.fillStyle='#a85446';c.font='bold .10px sans-serif';c.fillText('活動公告',3.45,1.23);
+    for(let i=0;i<5;i++){c.fillStyle='#999687';c.fillRect(3.45,1.37+i*.083,.48-i*.035,.022);}
+    c.restore();
+    plaque(c,classroomDoor-1.07,'GA B108','社團活動教室');door(c,classroomDoor,false);
   });
   elevation((frontX+wallX)/2,frontZ-.012,wallX-frontX,false,c=>{
     plaque(c,.32,'GA B103','器材室');
     c.fillStyle='#752b25';c.fillRect(.26,1.49,.83,1.32);c.fillStyle='#a94037';c.fillRect(.29,1.52,.77,1.25);
     c.fillStyle='#e04537';c.beginPath();c.arc(.42,1.67,.07,0,2*Math.PI);c.fill();
     c.fillStyle='#faf0ce';c.fillRect(.39,1.93,.52,.58);c.fillStyle='#992e29';c.font='bold .12px sans-serif';c.fillText('消防栓',.65,2.13);
-    door(c,1.57,true);
+    door(c,equipmentDoor,true);
   });
-  elevation(frontX-.012,(frontZ+endZ)/2,endZ-frontZ,true,c=>{
-    c.fillStyle='#7a7060';c.fillRect(3.26,.82,3.26,1.47);c.fillStyle='#edece4';c.fillRect(3.30,.86,3.18,1.38);
-    c.fillStyle='#d8b45b';c.fillRect(6.07,1.91,.31,.26);c.fillStyle='#f3ead4';c.fillRect(3.39,.94,.66,1.02);
-    c.fillStyle='#6a924b';c.fillRect(3.42,.97,.60,.095);c.fillStyle='#a85446';c.font='bold .10px sans-serif';c.fillText('活動公告',3.45,1.23);
-    for(let i=0;i<5;i++){c.fillStyle='#999687';c.fillRect(3.45,1.37+i*.083,.48-i*.035,.022);}
-  });
+  elevation(frontX-.012,(frontZ+endZ)/2,endZ-frontZ,true,()=>{});
 }
