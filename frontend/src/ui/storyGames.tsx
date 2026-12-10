@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EXAM, EXAM_PASS, EXAM_POINTS, PROFESSOR, ROOMMATE, ROOMMATE2, LUNCH_EACH } from '../story/storyData';
 import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
+import { examRoom, useExamHud } from '../game/examRoom';
+import './exam3d.css';
 
 /**
  * Story mini-games shown in the story modal:
@@ -396,138 +398,145 @@ export function Drums(): ReactNode {
   );
 }
 
-// ---------- MB109 小考 ----------
-const EXAM_TIME = 180;
-const GLANCE = 0.9;
+// ---------- MB109 小考（第一人稱：坐在座位上，躲老師的視線用手機查答案） ----------
+const EXAM_TIME = 240;
+const LETTERS = 'ABCD';
 
 export function Exam(): ReactNode {
   const api = useApi();
   const [i, setI] = useState(0);
+  const [answers, setAnswers] = useState<(number | null)[]>(() => EXAM.map(() => null));
+  const [found, setFound] = useState<boolean[]>(() => EXAM.map(() => false));
   const [score, setScore] = useState(0);
-  const [cheated, setCheated] = useState(false);
-  const [caught, setCaught] = useState(false);
+  const [right, setRight] = useState(0);
   const [left, setLeft] = useState(EXAM_TIME);
-  const [prof, setProf] = useState({ p: 0.1, face: 1, watching: false });
-  const [glance, setGlance] = useState<{ side: -1 | 1; until: number } | null>(null);
-  const [ended, setEnded] = useState(false);
+  const [ended, setEnded] = useState<null | 'done' | 'time' | 'caught'>(null);
   /** The answer just given, shown right or wrong for a moment before the next question. */
   const [reveal, setReveal] = useState<{ k: number; ok: boolean } | null>(null);
-  const [right, setRight] = useState(0);
-  // What the neighbours wrote: the left one is a top student, the right one guesses a lot.
-  const neighbours = useMemo(() => EXAM.map((q) => {
-    const wrong = (): number => { let k; do k = Math.floor(Math.random() * q.options.length); while (k === q.answer); return k; };
-    return { l: Math.random() < 0.85 ? q.answer : wrong(), r: Math.random() < 0.45 ? q.answer : wrong() };
-  }), []);
-  const st = useRef({ p: 0.1, v: 0.12, face: 1, pause: 0, turn: 3 + Math.random() * 3, glance: null as { side: -1 | 1; until: number } | null, over: false });
-  // The dialogue's button may keep focus into the exam: Space would then pick an answer.
-  useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, [i]);
-  useEffect(() => {
-    let raf = 0, last = performance.now(), t = EXAM_TIME;
-    const step = (now: number): void => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const s = st.current;
-      if (s.over) return;
-      t -= dt;
-      // The professor walks the front, stops now and then, and sometimes turns round to look.
-      s.turn -= dt;
-      if (s.pause > 0) s.pause -= dt;
-      else {
-        s.p += s.v * s.face * dt;
-        if (s.p > 0.95 || s.p < 0.05) { s.face = -s.face; s.p = Math.max(0.05, Math.min(0.95, s.p)); }
-        if (Math.random() < dt * 0.25) s.pause = 1 + Math.random() * 2;
-      }
-      if (s.turn <= 0) { s.face = -s.face; s.turn = 2.5 + Math.random() * 4; }
-      const toMe = Math.sign(0.5 - s.p) || 1;
-      const watching = Math.abs(s.p - 0.5) < 0.12 || (s.face === toMe && Math.abs(s.p - 0.5) < 0.42 && s.pause <= 0) || (s.pause > 0 && Math.abs(s.p - 0.5) < 0.3);
-      setProf({ p: s.p, face: s.face, watching });
-      setLeft(t);
-      if (s.glance && now / 1000 > s.glance.until) { s.glance = null; setGlance(null); }
-      if (s.glance && watching) { s.over = true; setCaught(true); setEnded(true); return; }
-      if (t <= 0) { s.over = true; setEnded(true); return; }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  const peek = (side: -1 | 1): void => {
-    if (ended || st.current.over) return;
-    const g = { side, until: performance.now() / 1000 + GLANCE };
-    st.current.glance = g;
-    setGlance(g);
-    setCheated(true);
+  const [flash, setFlash] = useState<string | null>(null);
+  const cheated = useRef(false);
+  const over = useRef(false);
+  const overlay = useRef<HTMLDivElement>(null);
+  const hearts = useExamHud((s) => s.hearts);
+  const phone = useExamHud((s) => s.phone);
+  const search = useExamHud((s) => s.search);
+  const suspicion = useExamHud((s) => s.suspicion);
+  const locked = useExamHud((s) => s.locked);
+  const end = (why: 'done' | 'time' | 'caught'): void => {
+    if (over.current) return;
+    over.current = true;
+    examRoom.finish();
+    setEnded(why);
   };
-  useKeys((e) => {
-    if (e.code === 'ShiftLeft') { e.preventDefault(); peek(-1); }
-    if (e.code === 'ShiftRight') { e.preventDefault(); peek(1); }
-    const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-    if (k >= 0) answer(k);
-  });
+  useEffect(() => {
+    // The dialogue's button may keep focus into the exam: Space would then press it.
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    document.body.classList.add('exam-mode');
+    examRoom.setOverlay(overlay.current);
+    examRoom.enter(EXAM);
+    examRoom.onSearch = () => { cheated.current = true; };
+    examRoom.onFound = (k) => setFound((f) => f.map((v, j) => v || j === k));
+    examRoom.onCaught = (h) => {
+      setFlash(h > 0 ? `被老師發現了！扣一滴血（剩 ${h} 滴）` : '三滴血都沒了…');
+      window.setTimeout(() => setFlash(null), 1800);
+      if (h <= 0) window.setTimeout(() => end('caught'), 1400);
+    };
+    return () => {
+      examRoom.onCaught = () => undefined;
+      examRoom.onFound = () => undefined;
+      examRoom.onSearch = () => undefined;
+      examRoom.exit();
+      document.body.classList.remove('exam-mode');
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (ended) return;
+    const id = window.setInterval(() => setLeft((l) => {
+      const n = l - 0.25;
+      if (n <= 0) { end('time'); return 0; }
+      return n;
+    }), 250);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ended]);
+  useEffect(() => { examRoom.setQuestion(i); }, [i]);
+  useEffect(() => { examRoom.setAnswers(answers); }, [answers]);
   const q = EXAM[i];
   const answer = (k: number): void => {
-    if (ended || !q || reveal) return;
+    if (ended || !q || reveal || phone > 0.3) return;
     api.click();
     const ok = k === q.answer;
     const s = score + (ok ? EXAM_POINTS[q.level] : 0);
     setScore(s);
     if (ok) setRight((n) => n + 1);
-    // 使用者：每題答完馬上公布對錯.
+    setAnswers((a) => a.map((v, j) => (j === i ? k : v)));
     setReveal({ k, ok });
-    if (ok) successFx('答對！', { color: FX.score, calm: true });
     window.setTimeout(() => {
-      if (st.current.over && i + 1 < EXAM.length) return; // caught meanwhile
+      if (over.current) return;
       setReveal(null);
-      if (i + 1 < EXAM.length) { setI(i + 1); st.current.glance = null; setGlance(null); }
-      else { st.current.over = true; setEnded(true); if (!caught && s >= EXAM_PASS) successFx(s >= 90 ? `${s} 分！太強了` : `${s} 分 及格！`, { color: FX.goal, big: s >= 90 }); }
-    }, 1100);
+      if (i + 1 < EXAM.length) setI(i + 1);
+      else {
+        end('done');
+        if (s >= EXAM_PASS) successFx(s >= 90 ? `${s} 分！太強了` : `${s} 分 及格！`, { color: FX.goal, big: s >= 90 });
+      }
+    }, 900);
   };
-  const nb = neighbours[i];
+  useKeys((e) => {
+    if (e.code === 'Space') { e.preventDefault(); if (!over.current) examRoom.holdPhone(true); return; }
+    const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+    if (k >= 0) answer(k);
+  }, (e) => {
+    if (e.code === 'Space') { e.preventDefault(); examRoom.holdPhone(false); }
+  });
+  const mmss = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  const answered = answers.filter((a) => a !== null).length;
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
-  if (ended) {
-    return (
-      <div className="exam">
-        <div className="speaker">📝 MB109 小考・{caught ? '被抓到了' : '交卷'}</div>
-        <p className="story-text">
-          {caught ? `${PROFESSOR}教授：「你在看哪裡？考卷收過來，下課到辦公室找我。」` : left <= 0 ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
-          {!caught && <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? '✅ 及格！' : `❌ 不及格（${EXAM_PASS} 分及格），要重考`}</>}
-        </p>
-        <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score: caught ? 0 : score, cheated, caught })}>{caught ? '完了…' : score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
-      </div>
-    );
-  }
-  if (!q || !nb) return null;
   return (
-    <div className="exam">
-      <div className="speaker">📝 MB109 小考　第 {i + 1}/{EXAM.length} 題（{lvl}・{EXAM_POINTS[q.level]} 分）<small>目前 {score} 分（{EXAM_PASS} 及格）・剩 {Math.ceil(left)} 秒</small></div>
-      <div className="exam-room">
-        <div className="exam-front">
-          <span className={`exam-prof${prof.watching ? ' watching' : ''}`} style={{ left: `${prof.p * 100}%` }}>
-            <i>{prof.face > 0 ? '▶' : '◀'}</i>👨‍🏫{prof.watching && <em>👀</em>}
-          </span>
+    <div className="exam3d" ref={overlay} onMouseDown={() => examRoom.lockMouse()}>
+      <div className="exam3d-top">
+        <span className="exam3d-count">{answered} / {EXAM.length}</span>
+        <span className="exam3d-hearts">{[0, 1, 2].map((k) => <i key={k} className={k < hearts ? 'on' : ''}>♥</i>)}</span>
+        <span className="exam3d-time">{mmss}</span>
+      </div>
+      {suspicion > 0.02 && !ended && (
+        <div className="exam3d-sus"><b>{suspicion > 0.6 ? '‼️' : '❓'}</b><span><i style={{ width: `${suspicion * 100}%` }} /></span>老師起疑中</div>
+      )}
+      {flash && <div className="exam3d-caught">{flash}</div>}
+      {!ended && q && phone < 0.3 && (
+        <div className="exam3d-paper">
+          <div className="exam3d-q"><b>第 {i + 1} 題</b><small>{lvl}・{EXAM_POINTS[q.level]} 分</small>{q.q}</div>
+          <div className="exam3d-opts">
+            {q.options.map((o, k) => (
+              <button key={k} className={`${found[i] && k === q.answer ? 'hint' : ''}${reveal && k === q.answer ? ' right' : ''}${reveal && !reveal.ok && k === reveal.k ? ' wrong' : ''}`} onClick={() => answer(k)}>
+                <kbd>{k + 1}</kbd> ({LETTERS[k]}) {o}{found[i] && k === q.answer ? '　← 手機查到的答案' : ''}
+              </button>
+            ))}
+          </div>
+          {reveal && <div className={`exam3d-verdict ${reveal.ok ? 'ok' : 'bad'}`}>{reveal.ok ? `⭕ 答對 +${EXAM_POINTS[q.level]}` : '❌ 答錯了'}</div>}
         </div>
-        <div className="exam-desks">
-          <span className={`exam-desk${glance?.side === -1 ? ' look' : ''}`}>左邊同學<small>（學霸）</small></span>
-          <span className="exam-desk me">你</span>
-          <span className={`exam-desk${glance?.side === 1 ? ' look' : ''}`}>右邊同學<small>（常常用猜的）</small></span>
+      )}
+      {!ended && phone >= 0.3 && (
+        <div className="exam3d-searching">{search >= 1 ? '找到答案了！放開空白鍵去作答' : `查詢中… ${Math.round(search * 100)}%`}</div>
+      )}
+      {!ended && phone < 0.3 && (
+        <div className="exam3d-keys">
+          <span><kbd>空白鍵</kbd> 按住：拿手機查答案</span>
+          <span><kbd>1</kbd>–<kbd>4</kbd> 作答</span>
+          <span>{locked ? '滑鼠：轉頭看老師' : '點一下畫面：用滑鼠轉頭'}</span>
+          <span className="tip">紅色扇形是老師的視野，躲在盲區再拿手機</span>
         </div>
-        <div className={`exam-alert${prof.watching ? ' on' : ''}`}>{prof.watching ? '⚠️ 教授在看這邊！' : '教授沒在看你'}</div>
-      </div>
-      <p className="story-text">{q.q}</p>
-      {reveal && <div className={`exam-verdict ${reveal.ok ? 'ok' : 'bad'}`}>{reveal.ok ? `⭕ 答對！+${EXAM_POINTS[q.level]} 分` : '❌ 答錯了'}</div>}
-      <div className="quiz-options">
-        {q.options.map((o, k) => {
-          const peekL = glance?.side === -1 && nb.l === k, peekR = glance?.side === 1 && nb.r === k;
-          return (
-            <button key={k} className={`btn${peekL || peekR ? ' peeked' : ''}${reveal && k === q.answer ? ' right' : ''}${reveal && !reveal.ok && k === reveal.k ? ' wrong' : ''}`} onClick={() => answer(k)}>
-              <kbd>{k + 1}</kbd> {o}{peekL ? '　👈 左邊選這個' : ''}{peekR ? '　👉 右邊選這個' : ''}{reveal && k === q.answer ? '　✅ 正確答案' : ''}{reveal && !reveal.ok && k === reveal.k ? '　❌ 你的答案' : ''}
-            </button>
-          );
-        })}
-      </div>
-      <div className="exam-peek">
-        <button className="btn link" onClick={() => peek(-1)}>👈 偷看左邊（左 Shift）</button>
-        <button className="btn link" onClick={() => peek(1)}>偷看右邊（右 Shift）👉</button>
-      </div>
+      )}
+      {ended && (
+        <div className="exam3d-endwrap"><div className="exam3d-end card">
+          <div className="speaker">📝 MB109 小考・{ended === 'caught' ? '被抓到了' : '交卷'}</div>
+          <p className="story-text">
+            {ended === 'caught' ? `${PROFESSOR}教授：「考試還一直滑手機？考卷收過來，下課到辦公室找我。」` : ended === 'time' ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
+            {ended !== 'caught' && <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? '✅ 及格！' : `❌ 不及格（${EXAM_PASS} 分及格），要重考`}</>}
+          </p>
+          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score: ended === 'caught' ? 0 : score, cheated: cheated.current, caught: ended === 'caught' })}>{ended === 'caught' ? '完了…' : score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
+        </div></div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { createPhoneCamera } from './game/phoneCamera';
+import { examRoom } from './game/examRoom';
 import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
 import { CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
@@ -1652,6 +1653,21 @@ async function boot(): Promise<void> {
   let accumulator = 0;
   let lastBoundaryWarning = -Infinity;
   let menuOrbit = 0.6;
+  // While the exam runs, the streamed building interiors are unloaded (使用者：考試模式不要載入其他建築) and come back after.
+  examRoom.hooks = {
+    enter: () => {
+      const far = 1e6;
+      for (const b of handBuilt) b.update(far, 0, far);
+      library.update(far, 0, far);
+      interiors.update(far, 0, far);
+    },
+    exit: () => {
+      const f = readFocus();
+      for (const b of handBuilt) b.update(f.x, f.y, f.z);
+      library.update(f.x, f.y, f.z);
+      interiors.update(f.x, f.y, f.z);
+    },
+  };
   let last = performance.now();
   let time = 0;
 
@@ -1659,6 +1675,12 @@ async function boot(): Promise<void> {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     time += dt;
+
+    // Day 5 小考: a first-person scene of its own; the campus is neither updated nor drawn meanwhile.
+    if (examRoom.active) {
+      examRoom.frame(renderer, dt);
+      return;
+    }
 
     const ui = gameStore.getState();
     const playing = ui.phase === 'playing';
