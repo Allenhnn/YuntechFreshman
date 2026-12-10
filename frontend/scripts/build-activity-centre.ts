@@ -7,6 +7,7 @@ import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildi
 
 import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperativeFixtures } from '../src/buildings/cooperativeEntrance';
 import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/postOfficeLayout';
+import { clubCorner } from '../src/buildings/basementClubLayout';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
@@ -14,7 +15,7 @@ import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
 // Plan X of the B1 side wall at world (54.7, 164.8), rounded to the floor grid.
-const basementSideWallX=71.6;
+const basementSideWallX=clubCorner.wallX;
 const bookshopWell: Rect = [-26,10,0,15.6];
 // Pond-side grade cut, ending inland of the curved stone bank of Yunmeng Lake.
 const pondCourt:Rect=[-32,-17.5,56,2];
@@ -221,6 +222,9 @@ for(const [index,[id,base]] of levels.entries()) {
     concreteBox(-29.1,13,0,.2,height,12);
     // The basement wall sits farther back than the counselling frontage above.
     concreteBox(basementSideWallX,13,0,.14,height,12);
+    const {frontX,wallX,frontZ,endZ}=clubCorner;
+    extras.colliders.push({c:[(frontX+wallX)/2,height/2,(frontZ+endZ)/2],
+      h:[(wallX-frontX)/2,height/2,(endZ-frontZ)/2]});
     stairSolid((rear+turn)/2,axisZ+radius+.32,0,turn-rear,.68,.64);
     stairSolid(nose,axisZ,0,2.2,.50,radius*1.9);
   } else {
