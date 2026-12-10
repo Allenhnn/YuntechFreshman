@@ -13,6 +13,7 @@ import { Icon, Rich } from './icons';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
+import './questTracker.css';
 
 /** Hints for side quests not started yet. */
 const SIDE_HINTS: Record<string, string> = {
@@ -35,7 +36,6 @@ function sideText(id: string, p: StoryProgress): string {
   return q.text.replace('{n}', String(s.done.length)).replace('{total}', String(q.total)).replace('{target}', s.target ?? next);
 }
 
-const STEP_ICON: Record<string, string> = { pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕', tutorial: '🎮', clubs: '🎪' };
 
 
 /** HUD top-left: the main objective (what, how, where) and the active side quests. */
@@ -49,32 +49,33 @@ export function QuestTracker(): ReactNode {
   const step = day?.steps[p.step];
   return (
     <div className="qt">
-      <section className="qt-main">
-        <header>
-          <span className="qt-tag">主線</span>
-          {day ? <><b className="qt-day">DAY {p.day}</b><span className="qt-title">{day.title}</span></> : <span className="qt-title">第一週完成・自由探索</span>}
-        </header>
-        {day && step ? (
-          <>
-            <div className="qt-steps">{day.steps.map((st, i) => <i key={st.id} className={i < p.step ? 'done' : i === p.step ? 'now' : ''} />)}</div>
-            <div className="qt-objective">
-              <span className="qt-icon"><Rich t={STEP_ICON[step.cond.t] ?? '📍'} /></span>
-              <div>
-                <b>{step.text}</b>
+      <section className="mq">
+        <aside className="mq-band">
+          <span className="mq-tag">主線</span>
+          {day ? <><span className="mq-day">DAY</span><b className="mq-num">{p.day}</b></> : <Icon name="grad" size={34} />}
+        </aside>
+        <div className="mq-body">
+          {day && step ? (
+            <>
+              <div className="mq-title">{day.title}<span>・{p.step + 1}/{day.steps.length}</span></div>
+              <div className="mq-goal">{step.text}</div>
+              <div className="mq-foot">
+                {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
+                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>{live.distance}m</em></span>}
+                {live.timer && <span className="mq-timer">{live.timer}</span>}
+                {live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
-            </div>
-            <div className="qt-chips">
-              {live.distance === 0 ? <span className="chip-here"><Icon name="pin" /> 就在這裡</span>
-                : live.distance !== null && <span className="chip-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}・{live.distance} m</span>}
-              {live.timer && <span className="chip-timer">{live.timer}</span>}
-              {live.distance !== 0 && (nav ? <span className="chip-nav on"><Icon name="compass" /> 導航中</span> : <span className="chip-nav"><kbd>G</kbd> 導航</span>)}
-            </div>
-            {live.stamina !== null && <div className="qt-stamina" title="體力"><i style={{ width: `${live.stamina * 100}%` }} className={live.note ? 'tired' : ''} /></div>}
-            {live.note && <div className="qt-note">{live.note}</div>}
-          </>
-        ) : (
-          <div className="qt-objective"><span className="qt-icon"><Icon name="grad" size={26} /></span><div><b>主線全部完成！</b><small>繼續完成支線和成就，或在校園裡自由探索</small></div></div>
-        )}
+              {live.stamina !== null && <div className="mq-stamina" title="體力"><i style={{ width: `${live.stamina * 100}%` }} className={live.note ? 'tired' : ''} /></div>}
+              {live.note && <div className="mq-note">{live.note}</div>}
+            </>
+          ) : (
+            <>
+              <div className="mq-title">第一週完成・自由探索</div>
+              <div className="mq-goal">主線全部完成！</div>
+              <div className="mq-note calm">繼續完成支線和成就，或在校園裡自由探索</div>
+            </>
+          )}
+        </div>
       </section>
     </div>
   );
