@@ -164,6 +164,12 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-10（前端：管理學院整體轉正 2°）— 分支 `mgmt-college-fixes`
+- 使用者：管院右邊比較重、沒跟下方北環路平行 → 先畫轉正提案圖，使用者「照提案轉正」。整個管院（管一、管二、管三、中庭、空橋、門口步道）以管二西南角（world −231.1, −122.6，= mb.json worldCentroid）為軸、俯視北上逆時針轉 2°；道路、停車場、草地不動。建築內部格局、動線、任務教室（以房號找位置）都跟著 transform 走、不變。
+- `ma.json` transform angleDeg 170.22 → 168.22、worldCentroid → [−84.027, −152.589]；`mb.json` angleDeg 81 → 79（轉軸就是它的 centroid）。
+- 新檔 `src/buildings/mgmtSite.ts`：`MGMT_PIVOT`／`MGMT_TURN_DEG`／`mgmtTurn()`，`turnMgmtCollege(campus)` 把 OSM 的管一、管二、管三輪廓一起轉（地圖、小地圖、管三外殼、管一旁腳踏車過濾都用它），`main.ts` 在 widenLawnRoads 之後呼叫。
+- 寫死座標跟著改：`mgmtPathSteps.ts` MB_FRAME 角度 79、MA_FRAME 新 transform；`campusFixes.ts` MGMT_PATH（兩館之間的隱藏導航線）北端轉、南端留在人行道上；`streetscape.ts` 管二東側出口前的鋪面往北伸到 7.9 m（建築北移約 1.6 m）；`mgmtEntrance.ts` 空橋底下那片鋪面南緣從 plan y −0.6 延到 −2.8 接回人行道。
+- 北環路邊的花圃、招牌、腳踏車屬於道路沿線，沒有轉。
 ### 2026-12-09（前端：管理二館 1F 大廳照平面圖重排——方案 A）— 分支 `businese-a-to-b`
 - 使用者（平面圖截圖：綠框門、紅框樓梯、藍框電梯）：大廳大小不符平面圖，先做方案 A（完全照平面圖）。
 - `mb.json` 1F：大廳（breezeway／lobby-high／lobby-gap）南緣從外牆 y 55.7 退到 y 51.9，那條線整段改黑框玻璃（`glassWalls`），中間兩扇黑框感應門「南側入口」（x 43.0–45.4、48.2–50.6）；原本外牆上 2.4 m 的門拿掉。y 51.9–55.7 變騎樓（新 space `porch`／`porch-low`，挑高同大廳），南面 x 41.5–52.1、西面 y 52.8–55.7 開放。

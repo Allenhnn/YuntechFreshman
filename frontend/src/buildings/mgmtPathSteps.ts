@@ -18,7 +18,7 @@ import { campusTreeGeometry } from '../campus/campusWorld';
  * 管理二館和走道中間是花圃、上面種樹). Replaces the hedge that stood here. Laid out in 管理二館's plan frame.
  */
 const MB_FRAME = (() => {
-  const a = (81 * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = (79 * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); // mb.json's angle (81° before 管院轉正 2°)
   return { x: -231.1 - (63.9 * c - 55.7 * s), z: -122.6 - (63.9 * s + 55.7 * c), rotY: -a };
 })();
 const MB_PLANTER = { x0: 52.6, x1: 63.6, y0: -2.3, y1: -0.05, h: 0.45, wall: 0.2, grate: 0.35 };
@@ -29,7 +29,7 @@ const MB_PLANTER_TREES: readonly { x: number; s: number }[] = [
  * 管理一館 east corner's side wall (plan x 80, y 0–11; 1F all solid): a low concrete planter along its foot with a few
  * small trees in it (使用者 2026-12-05 街景). Laid out in 管理一館's plan frame (local x = plan X, local z = plan Y).
  */
-const MA_FRAME = { x: -83.07, z: -147.438, rotY: -Math.atan2(0.16989, -0.98547) };
+const MA_FRAME = { x: -84.027, z: -152.589, rotY: -(168.22 * Math.PI) / 180 }; // ma.json's transform (after 管院轉正 2°)
 const PLANTER = { x0: 80.1, x1: 81.4, y0: 0.6, y1: 10.4, h: 0.55, wall: 0.14 };
 const PLANTER_TREES: readonly { y: number; s: number }[] = [{ y: 2.4, s: 0.55 }, { y: 5.4, s: 0.62 }, { y: 8.4, s: 0.5 }];
 // The three campus trees and the globe lamp that stood here (north of the sky bridge) were removed: 使用者 2026-12-06 街景圈起來要拿掉。

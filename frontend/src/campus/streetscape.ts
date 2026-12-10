@@ -832,7 +832,7 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
       add(new BoxGeometry(L - 0.4, 0.04, D - 0.4).translate(0, H - 0.08, 0), mat(0x6f8f45, { roughness: 1 }), cx, 0, cz, walkYaw, [L / 2, H / 2, D / 2]);
     }
     {
-      const L = Math.abs((GAP[1] - GAP[0]) / f.ux) - 0.24, o0 = 0.9, o1 = 6.2;
+      const L = Math.abs((GAP[1] - GAP[0]) / f.ux) - 0.24, o0 = 0.9, o1 = 7.9; // reaches the recess after 管院轉正 moved it ~1.6 m north
       const [cx, cz] = at((GAP[0] + GAP[1]) / 2, (o0 + o1) / 2);
       const paver = new Mesh(tracker.geometry(new BoxGeometry(L, 0.05, o1 - o0).translate(0, 0.025, 0)), mat(0xb9b8b1, { roughness: 0.9 }));
       paver.position.set(cx, 0, cz);

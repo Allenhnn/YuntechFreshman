@@ -294,3 +294,4 @@
 | 管理二館東側入口凹口純牆（使用者：門周圍的牆壁都是純牆壁） | 新增 plainWalls：外牆灰色混凝土、無窗；凹口三面套用 | `mb.json`、`buildingMesh.ts`、`buildingTypes.ts` |
 | 管理二館東側入口凹口天花（使用者：幫我修頭上的地方） | 室外天花改成厚板：白色底面、混凝土邊，補掉外緣的天空縫 | `buildingMesh.ts` |
 | 管理二館大廳背靠背長凳北移（使用者：往左邊移動一點點） | 長凳往北移 0.9 m | `mbLobby.ts` |
+| 管理學院整體轉正（使用者：管院沒跟下方道路平行） | 管一、管二、管三連同中庭、空橋、入口步道以管二西南角為軸逆時針轉 2°，道路不動；內部格局與任務教室不變 | `ma.json`、`mb.json`、`mgmtSite.ts`、`mgmtPathSteps.ts`、`mgmtEntrance.ts`、`campusFixes.ts`、`streetscape.ts`、`main.ts` |

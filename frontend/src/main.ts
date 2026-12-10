@@ -91,6 +91,7 @@ import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dor
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
+import { turnMgmtCollege } from './buildings/mgmtSite';
 import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLongtan, includeLongtanRoad, remapSplitTraced, sealBuildings, splitDormC, streetscapeFixes, widenCampusRoads, widenLawnRoads, widenCentralAxis } from './campus/campusFixes';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
@@ -257,6 +258,7 @@ async function boot(): Promise<void> {
   widenCentralAxis(campus);
   streetscapeFixes(campus);
   widenLawnRoads(campus); // 管院南邊大草地兩側的北環路、龍潭路往草地側加寬
+  turnMgmtCollege(campus); // 管院轉正 2°（使用者 2026-12-10），道路不動
   campus.parking = SCOOTER_LOTS.map((l) => ({ name: l.name, ring: l.ring }));
   actions.setMapData(campus);
   const librarySrc = await loadBuildingSource(LIBRARY_URL);

@@ -169,7 +169,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     [[62.3, 47.05], [62.3, 72.4], [79.4, 72.6], [79.8, 46.2]],
     // The lawn under the sky bridge, between this building's south block and 管理二館's stepped wing, from the
     // brick plaza's end out to the sidewalk (使用者 2026-12-05: 更換地板材質).
-    [[80.05, 23.2], [80.05, -0.6], [94.4, -0.4], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [104.8, 15.3], [104.7, 23.6]],
+    // South edge 2.2 m further out since 管院轉正 2° (mgmtSite.ts) lifted the buildings off the sidewalk.
+    [[80.05, 23.2], [80.05, -2.8], [94.4, -2.6], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [104.8, 15.3], [104.7, 23.6]],
   ] as [number, number][][]) {
     const t = paverTex.clone();
     tracker.texture(t);

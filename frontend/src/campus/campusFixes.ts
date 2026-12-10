@@ -320,7 +320,8 @@ export function mgmtFrontage(): { ax: number; az: number; bx: number; bz: number
   return { ax: MGMT_A[0] + nx * shift, az: MGMT_A[1] + nz * shift, bx: MGMT_B[0] + nx * shift, bz: MGMT_B[1] + nz * shift, ux, uz, nx, nz, shift };
 }
 /** The path between 管理二館 and 管理一館: from the footpath's north edge to behind the buildings. */
-export const MGMT_PATH = { points: [-168.8, -130.3, -168.9, -152] as const, width: 2.4 };
+// Turned with the college (管院轉正 2°, mgmtSite.ts); its south end stays on the footpath, shifted west with it.
+export const MGMT_PATH = { points: [-169.1, -130.3, -169.96, -154.15] as const, width: 2.4 };
 
 /** 學生宿舍E.F 外圍步道（使用者 2026-12-02）：80 南端往南延伸，沿施工圍籬南邊往東、再沿東邊往北接紅磚路。
  *  走在 dormPaving.ts 的格網上（鋪面也是那邊畫），這條只給地圖和導航用。 */
