@@ -5,6 +5,7 @@ import { ITEMS } from '../state/items';
 import { useGame } from '../state/store';
 import { useApi } from './api';
 import { Icon } from './icons';
+import './nightHud.css';
 
 export function ElevatorModal(): ReactNode {
   const api = useApi();

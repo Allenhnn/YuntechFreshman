@@ -1,0 +1,5 @@
+/* At night (body.night, set from the sky in main.ts) the dark E prompt would sink into the dark
+   scene: it turns into a light pill with dark text (使用者：晚上提示小視窗跟著換背景色). */
+body.night .interact-prompt { background: rgba(255, 255, 255, 0.92); color: #1d3326; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+body.night #ui-root button.interact-prompt { color: #1d3326; }
+body.night .interact-prompt kbd { background: #1f8f4a; color: #fff; border-color: #1f8f4a; }

@@ -1806,6 +1806,8 @@ async function boot(): Promise<void> {
         lastNight = night;
         streetscape.setNight(night);
         traffic.setNight(night);
+        // HUD pop-ups (the E prompt) switch to a light pill once it is dark, so they stand out.
+        document.body.classList.toggle('night', night > 0.5);
       }
     }
     {
