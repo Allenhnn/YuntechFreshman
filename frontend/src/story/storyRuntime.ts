@@ -30,12 +30,14 @@ export interface StoryDeps {
   placeOf(name: string): { x: number; z: number } | null;
   /** Walking route between two points (flat x, z list). */
   route(ax: number, az: number, bx: number, bz: number): number[];
+  /** Like `route`, but on the roads only and following them (the road race). */
+  roadRoute(ax: number, az: number, bx: number, bz: number): number[];
   /** Sets the game clock (absolute minutes since day 1 00:00). */
   setClock(minutes: number): void;
   /** Fade to black, run `mid`, fade back. */
   fade(mid: () => void): void;
   /** Starts navigation without the usual 開始導航 toast when `quiet`. */
-  navigate(x: number, z: number, name: string, quiet?: boolean): void;
+  navigate(x: number, z: number, name: string, quiet?: boolean, roads?: boolean): void;
   openStoryModal(): void;
   closeStoryModal(): void;
   sound(name: 'coin' | 'open' | 'close' | 'click' | 'bell' | 'buzz'): void;
@@ -60,7 +62,7 @@ export interface StoryDeps {
   /** Walking speed (m/s) for the roll-call time limit. */
   walkSpeed: number;
   /** Nearest point on a campus road or walkway. */
-  snapToRoad(x: number, z: number): { x: number; z: number };
+  snapToRoad(x: number, z: number, roadsOnly?: boolean): { x: number; z: number };
   /** Moves the player sideways by (dx, dz) (the race keeps you on its route). */
   shove(dx: number, dz: number): void;
   /** Pops the phone up on a chat thread (a message the story wants you to read now). */
@@ -569,20 +571,20 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const startRun = (): void => {
     const start = d.placeOf('路跑起點');
     if (!start) return;
-    // The fixed event route: an arch at every turn, each snapped onto the walkway graph.
+    // The fixed event route: an arch at every turn, each snapped onto a road (not a walkway).
     const points: { x: number; z: number }[] = [];
     let from = start;
     for (const s of RACE_ROUTE.slice(1)) {
-      const end = d.snapToRoad(s.x, s.z);
+      const end = d.snapToRoad(s.x, s.z, true);
       points.push(end);
       from = end;
     }
     void from;
-    // The course: walkway routes from the start through every checkpoint.
+    // The course: along the roads from the start through every checkpoint (not across the grass).
     const path: { x: number; z: number }[] = [{ x: start.x, z: start.z }];
     let prev = { x: start.x, z: start.z };
     for (const p of points) {
-      const r = d.route(prev.x, prev.z, p.x, p.z);
+      const r = d.roadRoute(prev.x, prev.z, p.x, p.z);
       for (let k = 2; k + 1 < r.length; k += 2) path.push({ x: r[k]!, z: r[k + 1]! });
       path.push(p);
       prev = p;
@@ -740,7 +742,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       r.started = true;
       toast('🏁 開跑！依序穿過檢查點（綠色是下一個）・跨欄按 Space 跳過・撞 ? 箱拿道具');
     });
-    d.navigate(points[0]!.x, points[0]!.z, RACE_ROUTE[1]!.name, true);
+    d.navigate(points[0]!.x, points[0]!.z, RACE_ROUTE[1]!.name, true, true);
   };
   /** Target time for 路跑之神: total route at a steady 5.5 m/s. */
   const runTarget = (): number => {
@@ -1810,7 +1812,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               successFx(`檢查點 ${run.next}/${run.points.length}`, { color: FX.score });
               toast(`🚩 ${RACE_ROUTE[run.next]?.name ?? '檢查點'}（${run.next}/${run.points.length}）`);
               d.sound('coin');
-              d.navigate(n.x, n.z, RACE_ROUTE[run.next + 1]?.name ?? `檢查點 ${run.next + 1}`, true);
+              d.navigate(n.x, n.z, RACE_ROUTE[run.next + 1]?.name ?? `檢查點 ${run.next + 1}`, true, true);
             } else {
               const t = run.t;
               const target = runTarget();
@@ -1946,7 +1948,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const step = currentStep();
       if (!step) { toast('目前沒有主線任務'); return; }
       const t = run && step.cond.t === 'run' ? run.points[run.next] : stepTarget(step);
-      if (t) d.navigate(t.x, t.z, step.place);
+      if (t) d.navigate(t.x, t.z, step.place, false, !!run && step.cond.t === 'run');
     },
     restart() {
       storyActions.reset();

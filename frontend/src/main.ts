@@ -521,6 +521,10 @@ async function boot(): Promise<void> {
     { ring: gPit.ring, door: null }, // 學生宿舍G 小車道（下沉）
   ];
   const navGraph = buildNavGraph(campus, navObstacles);
+  const roadGraph = buildNavGraph(campus, navObstacles, { roadsOnly: true }); // the road race keeps to the roads
+  /** Navigation toward a road-race checkpoint follows the roads too (set by each navigate command). */
+  let navRoads = false;
+  const navRoute = (ax: number, az: number, bx: number, bz: number): number[] => (navRoads ? roadGraph : navGraph).route(ax, az, bx, bz);
   const navLine = createNavLine(scene, sceneResources);
   const bikes = createBikeSystem(scene, bikeStations, sceneResources, dormRideables());
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
@@ -541,9 +545,10 @@ async function boot(): Promise<void> {
     return { x: x / n, z: z / n };
   };
   /** Nearest point on a campus road or walkway (race checkpoints). */
-  const snapToRoad = (x: number, z: number): { x: number; z: number } => {
+  const snapToRoad = (x: number, z: number, roadsOnly = false): { x: number; z: number } => {
     let best = { x, z }, bestD = Infinity;
     for (const r of campus.roads) {
+      if (roadsOnly && r.kind === 'walkway') continue;
       for (let i = 2; i < r.points.length; i += 2) {
         const ax = r.points[i - 2]!, az = r.points[i - 1]!, dx = r.points[i]! - ax, dz = r.points[i + 1]! - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -559,7 +564,7 @@ async function boot(): Promise<void> {
       if (name === '籃球場') { const h = courts.hoops[0]; return h ? { x: h.x, z: h.z } : null; }
       if (name === '排球場') { const v = courts.volley[0]; return v ? { x: v.x, z: v.z } : null; }
       if (name === '足球場' && playground) { const [x, z] = playground.pitch.toWorld(playground.pitch.halfLength - 11, 0); return { x, z }; }
-      if (name === '路跑起點') return snapToRoad(RACE_ROUTE[0]!.x, RACE_ROUTE[0]!.z);
+      if (name === '路跑起點') return snapToRoad(RACE_ROUTE[0]!.x, RACE_ROUTE[0]!.z, true);
       if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z }; }
       if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(26, 49); return { x, z }; }
       if (name === '熱舞社' && mb) { const [x, z] = mb.planToWorld(44.6, 50.15); return { x, z }; }
@@ -578,12 +583,13 @@ async function boot(): Promise<void> {
       return centreOf(name);
     },
     route: (ax, az, bx, bz) => navGraph.route(ax, az, bx, bz),
+    roadRoute: (ax, az, bx, bz) => roadGraph.route(ax, az, bx, bz),
     setClock: (m) => { clockSeconds = m - START_MINUTES; actions.setGameMinutes(m); },
     fade: (mid) => {
       actions.setFading(true);
       window.setTimeout(() => { mid(); actions.setFading(false); }, 600);
     },
-    navigate: (x, z, name, quiet) => dispatch({ type: 'navigate', x, z, name, quiet }),
+    navigate: (x, z, name, quiet, roads) => dispatch({ type: 'navigate', x, z, name, quiet, roads }),
     openStoryModal: () => api.openModal('story'),
     closeStoryModal: () => api.closeModal(),
     sound: (n) => audio.play(n),
@@ -650,7 +656,7 @@ async function boot(): Promise<void> {
       actions.setPhonePage('chat');
       if (gameStore.getState().modal === 'none') api.openModal('phone');
     },
-    snapToRoad,
+    snapToRoad: (x, z, roadsOnly) => snapToRoad(x, z, roadsOnly),
     walkSpeed: CHARACTER.walkSpeed,
   });
   const onSport = (kind: 'basketball' | 'volleyball' | 'soccer' | 'tennis', score: number): void => { if (kind !== 'tennis') storyEvents.sport(kind, score); };
@@ -1036,7 +1042,7 @@ async function boot(): Promise<void> {
     const prog = progressOn(nav.path, x, z);
     if (prog.off > NAV_OFF_ROUTE && now - lastReroute > 2) {
       lastReroute = now;
-      const path = navGraph.route(x, z, nav.x, nav.z);
+      const path = navRoute(x, z, nav.x, nav.z);
       actions.setNav({ ...nav, path, remaining: progressOn(path, x, z).remaining });
       navLine.set(path);
       return;
@@ -1112,7 +1118,8 @@ async function boot(): Promise<void> {
       }
       case 'navigate': {
         const px = Transform.x[eid]!, pz = Transform.z[eid]!;
-        const path = navGraph.route(px, pz, cmd.x, cmd.z);
+        navRoads = !!cmd.roads;
+        const path = navRoute(px, pz, cmd.x, cmd.z);
         actions.setNav({ name: cmd.name, x: cmd.x, z: cmd.z, path, remaining: progressOn(path, px, pz).remaining });
         navLine.set(path);
         lastReroute = time;
