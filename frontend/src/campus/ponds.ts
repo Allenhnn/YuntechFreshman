@@ -48,8 +48,13 @@ export const PONDS: readonly Pond[] = [
   {
     name: '雲夢湖',
     ring: [
-      33.5, 205, 62, 198, 94, 197, 110, 195.5, 125, 193, 138, 190, 160, 188, 191, 187, 212, 188.5, 212.6, 192.6,
-      191, 192.8, 167, 193.0, 147, 194.8, 138, 197.5, 132, 202, 127, 210, 116, 216, 111, 226, 109, 240, 100, 254,
+      33.5, 205, 62, 198, 94, 197, 110, 195.5, 125, 193, 138, 190, 160, 188, 191, 186.2, 212, 185.0,
+      // 東池 (east of the road, between the gym side and the courts): one water with the lake, joined by
+      // a channel under the road bridge (使用者 2026-12-09：街景這裡是橋，水要連在一起). 7–8 m wide:
+      // narrower, the sunken lake's sloping bed stays above the water and the channel looks dry.
+      228, 184.0, 230.1, 181.0, 230.1, 172.4, 243.2, 170.1, 259.0, 169.2, 274.8, 170.1, 282.1, 173.3, 282.0, 179.0,
+      276.0, 181.0, 261.0, 184.2, 246.0, 186.6, 234.2, 185.9, 228, 192.0,
+      212.6, 193.0, 191, 193.4, 167, 193.0, 147, 194.8, 138, 197.5, 132, 202, 127, 210, 116, 216, 111, 226, 109, 240, 100, 254,
       74, 259.5, 48, 259.5, 33.5, 249,
       // The west arm: under the 未來學院 service road (a bridge carries it) into the lawn between
       // 未來學院 and 學生宿舍G.
@@ -66,14 +71,6 @@ export const PONDS: readonly Pond[] = [
     ],
     lotus: 9,
   },
-  {
-    // East of the road, facing 雲夢湖's arm: between the gym side (north) and the courts (south).
-    name: '雲夢湖（東池）',
-    ring: [
-      230.1, 172.4, 243.2, 170.1, 259.0, 169.2, 274.8, 170.1, 282.1, 173.3, 282.0, 179.0, 276.0, 181.0, 261.0, 184.2, 246.0, 186.6, 234.2, 185.9, 230.1, 181.0,
-    ],
-    lotus: 2.5,
-  },
 ];
 
 /**
@@ -85,6 +82,10 @@ export const BRIDGES: readonly Bridge[] = [
   // 雲夢湖's west arm under the service road from 未來學院 south (road 13.5,210.2 → 22.8,258.0).
   // 使用者 2026-12-03 街景重做：8 m 柏油（兩側黃色邊線）＋兩側各 3 m 突起人行道，外緣灰色金屬欄杆，四角混凝土橋頭塊。
   { x: 18.13, z: 234.0, ux: 0.191, uz: 0.9816, length: 17, width: 14 },
+  // The road between 雲夢湖's east tip and 東池 (217.7,170.6 → 222.8,200.7), over the channel joining them
+  // (both are 雲夢湖's ring).
+  // 使用者 2026-12-09（街景）：混凝土橋頭、金屬欄杆、磚紅人行道，同上一座橋的做法。
+  { x: 220.73, z: 188.5, ux: 0.1670, uz: 0.9860, length: 10, width: 14 },
 ];
 function onBridge(x: number, z: number, pad = 0): Bridge | null {
   for (const b of BRIDGES) {
@@ -230,8 +231,28 @@ export function activityLakeBank(src: BuildingSource) {
   return {bridgeX,bridgeZ,yaw,bridgeLength,deckY,farRing,farPos,farIdx,shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)||inRing(x,z,farRing)};
 }
 type LakeBank=ReturnType<typeof activityLakeBank>;
-export function waterLevel(pond:Pond|null,bank:LakeBank):number {
-  return WATER_Y+(pond===PONDS[0]?bank.floorY:0);
+/** 雲夢湖 is sunk to the activity centre's lakeside plaza; east of it the narrow arm climbs in a gentle
+ *  cascade to the usual level, so 東池 and the bridge channel aren't 2.7 m down (使用者 2026-12-09：水面太低). */
+const RISE_X0 = 195, RISE_X1 = 207;
+export function waterLevel(pond:Pond|null,bank:LakeBank,x=-Infinity):number {
+  if (pond!==PONDS[0]) return WATER_Y;
+  const low=WATER_Y+bank.floorY, t=Math.max(0,Math.min(1,(x-RISE_X0)/(RISE_X1-RISE_X0)));
+  return low+(WATER_Y-low)*t;
+}
+/** The part of a ring between two vertical lines (each line crosses the ring at most twice). */
+function clipRingX(r:Ring,lo:number,hi:number):Ring {
+  let pts:[number,number][]=[];
+  for(let i=0;i<r.length;i+=2)pts.push([r[i]!,r[i+1]!]);
+  for(const [edge,keep] of [[lo,(x:number)=>x>=lo],[hi,(x:number)=>x<=hi]] as const){
+    const out:[number,number][]=[];
+    pts.forEach((p,i)=>{
+      const q=pts[(i+1)%pts.length]!;
+      if(keep(p[0]))out.push(p);
+      if(keep(p[0])!==keep(q[0])){const t=(edge-p[0])/(q[0]-p[0]);out.push([edge,p[1]+t*(q[1]-p[1])]);}
+    });
+    pts=out;
+  }
+  return pts.flat();
 }
 
 export interface Ponds {
@@ -437,20 +458,28 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   const border=new Mesh(foliage,tracker.material(new MeshStandardMaterial({vertexColors:true,side:DoubleSide,roughness:1})));
   scene.add(fence,border);meshes.push(fence,border);
   for (const pond of PONDS) {
-    const r = pond.ring, waterY=waterLevel(pond,bank);
+    const r = pond.ring, level=(x:number)=>waterLevel(pond,bank,x);
     const shore=(x:number,z:number)=>pond===PONDS[0]?bank.shoreY(x,z):0;
     const bed=(x:number,z:number)=>{
       const edge=shore(x,z), depth=edgeDist(x,z,r);
-      const bottom=waterY+0.3-MAX_DEPTH;
+      const bottom=level(x)+0.3-MAX_DEPTH;
       return Math.max(bottom,edge-depth*(BANK_SLOPE+(edge-bottom-MAX_DEPTH)*.32));
     };
-    // Water surface (shape in x, −z, laid flat facing up).
-    const shape = new Shape();
-    for (let i = 0; i < r.length; i += 2) (i === 0 ? shape.moveTo(r[i]!, -r[i + 1]!) : shape.lineTo(r[i]!, -r[i + 1]!));
-    const water = new Mesh(tracker.geometry(new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, waterY, 0)), waterMat);
-    water.renderOrder = 2;
-    scene.add(water);
-    meshes.push(water);
+    // Water surface (shape in x, −z, laid flat facing up). 雲夢湖 in three pieces, its level linear in x
+    // on each, so the cascade's triangles lie exactly on the sloped surface.
+    const pieces = pond === PONDS[0] ? [clipRingX(r, -Infinity, RISE_X0), clipRingX(r, RISE_X0, RISE_X1), clipRingX(r, RISE_X1, Infinity)] : [r];
+    for (const piece of pieces) {
+      const shape = new Shape();
+      for (let i = 0; i < piece.length; i += 2) (i === 0 ? shape.moveTo(piece[i]!, -piece[i + 1]!) : shape.lineTo(piece[i]!, -piece[i + 1]!));
+      const g = new ShapeGeometry(shape).rotateX(-Math.PI / 2);
+      const at = g.getAttribute('position');
+      for (let i = 0; i < at.count; i++) at.setY(i, level(at.getX(i)));
+      g.computeVertexNormals();
+      const water = new Mesh(tracker.geometry(g), waterMat);
+      water.renderOrder = 2;
+      scene.add(water);
+      meshes.push(water);
+    }
 
     // Bottom: a 1 m grid over the pond, each cell clipped to "inside", sloping from the shore.
     const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1);
@@ -519,6 +548,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
       if (!inRing(x, z, r)) continue;
       const e = edgeDist(x, z, r);
+      const waterY = level(x);
       if (bed(x,z)>waterY-.08 || e < 1.5 || (pond.lotus < 2 && e > 7)) continue; // the big lake: lotus near its edges only
       const k = 0.5 + rnd() * 0.7;
       leaves.push(new Matrix4().compose(new Vector3(x, waterY + 0.02, z), new Quaternion().setFromAxisAngle(up, rnd() * 6), new Vector3(k, 1, k)));
@@ -620,7 +650,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       }
     },
     splash(x, z) {
-      const waterY=waterLevel(pondAt(x,z),bank);
+      const waterY=waterLevel(pondAt(x,z),bank,x);
       for (let k = 0; k < 2; k++) {
         const mesh = new Mesh(splashGeo, splashMat.clone());
         mesh.position.set(x, waterY + 0.05, z);

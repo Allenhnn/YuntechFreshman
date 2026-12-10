@@ -114,6 +114,17 @@ type Who = 'me' | 'kai' | 'fat';
 const WHO_NAME: Record<Who, string> = { me: '你', kai: ROOMMATE, fat: ROOMMATE2 };
 const randHand = (): Hand => Math.floor(Math.random() * 3) as Hand;
 
+/** Mini-game intro buttons (使用者 2026-12-09 設計稿): 關閉 leaves without playing, then the start button. */
+export function IntroBtns({ label, onStart }: { label: string; onStart: () => void }): ReactNode {
+  const api = useApi();
+  return (
+    <div className="intro-btns">
+      <button className="btn soft" onClick={() => { api.click(); storyEvents.quitScene(); }}>關閉</button>
+      <button className="btn primary" onClick={() => { api.click(); onStart(); }}>{label}</button>
+    </div>
+  );
+}
+
 export function Lunch(): ReactNode {
   const api = useApi();
   const [phase, setPhase] = useState<'intro' | 'pick' | 'reveal' | 'appealAsk' | 'appeal' | 'appealReveal' | 'done'>('intro');
@@ -187,12 +198,12 @@ export function Lunch(): ReactNode {
   });
   const shown: Who[] = phase === 'appeal' || phase === 'appealReveal' ? ['me', rival] : ['me', 'kai', 'fat'];
   return (
-    <div className="rps">
+    <div className={`rps${phase === 'intro' ? ' game-intro' : ''}`}>
       <div className="speaker">🍱 學生餐廳・猜拳輸的人請客{phase !== 'intro' && phase !== 'done' ? `　第 ${round} 輪` : ''}</div>
       {phase === 'intro' ? (
         <>
           <p className="story-text">{ROOMMATE}：「位子佔好了！老規矩，猜拳輸的人請客，三個人一人 NT$ {LUNCH_EACH}。」<br />{ROOMMATE2}：「輸了可以上訴一次喔，公平吧？」</p>
-          <button className="btn primary" onClick={() => { api.click(); setPhase('pick'); }}>剪刀、石頭——</button>
+          <IntroBtns label="剪刀、石頭——" onStart={() => setPhase('pick')} />
         </>
       ) : (
         <>
@@ -532,7 +543,6 @@ const DANCE_ROUNDS = 10;
 const MARK = 0.8;
 
 export function Dance(): ReactNode {
-  const api = useApi();
   const [round, setRound] = useState(-1); // -1 = before the start
   const [seq, setSeq] = useState<number[]>([]);
   const [typed, setTyped] = useState(0);
@@ -617,10 +627,10 @@ export function Dance(): ReactNode {
   });
   if (round < 0) {
     return (
-      <div className="dance">
+      <div className="dance game-intro">
         <div className="speaker">💃 熱舞社・鏡子前的方向鍵舞</div>
         <p className="story-text">社員：「來跳一首！畫面上出現方向鍵就照著按，按完後在節拍跑到<b>黃色標記</b>時按 Space。按錯方向會從頭來喔！」</p>
-        <button className="btn primary" onClick={() => { api.click(); audio(); begin(0); }}>開始跳舞 ▶</button>
+        <IntroBtns label="開始跳舞" onStart={() => { audio(); begin(0); }} />
       </div>
     );
   }

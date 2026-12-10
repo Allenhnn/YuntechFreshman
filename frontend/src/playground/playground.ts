@@ -6,9 +6,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
-  Quaternion,
   SRGBColorSpace,
-  Vector3,
   type BufferGeometry,
   type Scene,
 } from 'three';
@@ -278,27 +276,9 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
     const dx = r[j * 2]! - r[best * 2]!, dz = r[j * 2 + 1]! - r[best * 2 + 1]!, len = Math.hypot(dx, dz);
     const ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
     const mx = (r[best * 2]! + r[j * 2]!) / 2, mz = (r[best * 2 + 1]! + r[j * 2 + 1]!) / 2;
-    const yaw = Math.atan2(nx, nz); // local +z points away from the wall
-    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
-    const STEPS = 4, RISE = 0.3, TREAD = 0.75, WIDTH = Math.min(len - 6, 26);
-    const parts: BufferGeometry[] = [];
-    for (let i = 0; i < STEPS; i++) {
-      const depth = (STEPS - i) * TREAD, h = RISE;
-      parts.push(box(WIDTH, h, depth, 0, RISE * i + h / 2, depth / 2));
-      const wx = mx + nx * (depth / 2), wz = mz + nz * (depth / 2);
-      colliders.push(tracker.collider(physics.createCollider(
-        RAPIER.ColliderDesc.cuboid(WIDTH / 2, RISE * (i + 1) / 2, depth / 2).setTranslation(wx, RISE * (i + 1) / 2, wz).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
-      )));
-    }
-    const steps = new Mesh(tracker.geometry(mergeGeometries(parts)!), tracker.material(new MeshStandardMaterial({ color: 0xc9c5ba, roughness: 0.9 })));
-    steps.position.set(mx, 0, mz);
-    steps.rotation.y = yaw;
-    steps.castShadow = true;
-    steps.receiveShadow = true;
-    scene.add(steps);
-
+    // The seating itself is part of 司令台's model (campus/reviewStand.ts).
     const pole = new Mesh(tracker.geometry(new BoxGeometry(0.12, 11, 0.12)), paint);
-    const px = mx + nx * 6, pz = mz + nz * 6;
+    const px = mx + nx * 6 + ux * (len / 2 - 3), pz = mz + nz * 6 + uz * (len / 2 - 3); // clear of the middle stair
     pole.position.set(px, 5.5, pz);
     pole.castShadow = true;
     scene.add(pole);

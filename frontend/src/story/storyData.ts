@@ -15,6 +15,8 @@ export const CLASS2 = '管理二館';
 export const HALL = '國際會議廳';
 export const LIBRARY = '圖書館';
 export const ACTIVITY = '學生活動中心';
+/** The fountain at the head of the gate boulevard (Day 2: 阿凱 waits there for his USB stick). */
+export const GATE_FOUNTAIN = '校門噴泉';
 
 export type SceneId =
   | 'wakeD1' | 'nurse' | 'roommateD2' | 'mixer' | 'bibD3' | 'assembly' | 'office'
@@ -167,7 +169,7 @@ export const WAKE_VN: VnLine[] = [
   { who: '', text: '嗡——嗡——嗡——', buzz: true },
   { who: '你', text: '（手機怎麼一直震……好吵喔……）', buzz: true },
   { who: '', text: '迷迷糊糊地摸到手機，螢幕上是室友傳來的訊息——' },
-  { who: ROOMMATE, text: '老師在點名了！你人咧？？快來管一！', phone: true },
+  { who: ROOMMATE, text: '老師在點名了！你人咧？？', phone: true },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
 ];
@@ -220,9 +222,9 @@ export const DAYS: Day[] = [
       { id: '2-1', text: '起床！今天早上有聯誼', place: DORM, cond: { t: 'getUp' }, at: hm(8, 30), wake: true, msg: { from: ROOMMATE, text: '早上十點活動中心旁邊廣場的聯誼別忘了！穿帥一點啊 😎', replies: [{ text: '收到，我會穿帥一點', answer: '回寢室打開衣櫃挑一套！別穿拖鞋去 🩴❌' }, { text: '聯誼要幹嘛？', answer: '就聊天玩遊戲啊，記得多找人聊幾句 😉' }, { text: '不太想去…', answer: '去啦！說不定就脫單了 💘' }] } },
       { id: '2-2', text: '回 C214 寢室打開衣櫃，換一套帥氣穿搭', place: DORM, cond: { t: 'outfit' } },
       { id: '2-3', text: '到活動中心和表演廳中間的廣場（36 週年布條下）參加聯誼，把好感度聊滿', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入聯誼', scene: 'mixer' }, at: hm(10, 0) },
-      { id: '2-4', text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿回宿舍嗎？會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接回宿舍找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
-      { id: '2-5', text: '把隨身碟拿回宿舍交給阿凱', place: DORM, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
-      { id: '2-6', text: '回 C214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
+      { id: '2-4', text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿到校門口前的噴泉嗎？我在那邊等，會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接來校門口噴泉找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
+      // Handing it over ends the day: the screen fades and Day 3 opens in your dorm bed (使用者).
+      { id: '2-5', text: '把隨身碟拿到校門口前的噴泉交給阿凱', place: GATE_FOUNTAIN, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
     ],
   },
   {
@@ -341,7 +343,7 @@ export const DIALOGS: Partial<Record<SceneId, Line[]>> = {
     { who: '護理師', text: '還沒吃早餐吧？學生餐廳就在附近。' },
   ],
   roommateD2: [
-    { who: '室友', text: '欸，起床啦！今天天氣好，去籃球場鬥牛？' },
+    { who: '室友', text: '欸，起床啦！今天天氣好，去籃球場投籃？' },
     { who: '你', text: '好啊，打完再去萊爾富買吃的。' },
   ],
   bibD3: [

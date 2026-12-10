@@ -1,7 +1,7 @@
-import { ACESFilmicToneMapping, Euler, Group, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Euler, Group, type Mesh, type Object3D, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_ROOM } from './story/storyData';
-import { createWardrobePreview, wardrobeView } from './character/wardrobePreview';
+import { wardrobeView } from './character/wardrobeView';
 import { playerName, studentId } from './state/playerName';
 import { lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
@@ -87,6 +87,7 @@ import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
+import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
 import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dormG';
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
@@ -97,7 +98,7 @@ import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
 import { SCOOTER_LOTS, createScooterLots } from './campus/scooterLots';
 import { createSensorGates } from './campus/sensorGates';
-import { inGateArea } from './campus/mainGate';
+import { fountainSpot, inGateArea } from './campus/mainGate';
 import { UNLABELLED_NAMES } from './campus/placeNames';
 import { createBuildingTest, placeBikeStations, stationClearings } from './bikes/bikeStations';
 import { findMascotJoints } from './character/mascot';
@@ -173,7 +174,7 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   lostCard: '🪪 別人的學生證，送到行政大樓或警衛室',
   broom: '',
   mop: '',
-  usbDrive: '💾 阿凱的隨身碟：拿回宿舍給他',
+  usbDrive: '💾 阿凱的隨身碟：拿到校門口噴泉給他',
   catFood: '嘎吱嘎吱……貓飼料的味道……意外地不差？',
   keychain: '🔑 街宣活動送的雲科鑰匙圈',
   diploma: '🎓 新生第一週畢業證書——郭教授親手頒發的！',
@@ -253,6 +254,7 @@ async function boot(): Promise<void> {
   reshapeDormB(campus); // 學生宿舍B：照平面圖的外環、封起來（外觀由 dormCFacade.ts site 'B' 做）
   reshapeDormEF(campus); // 學生宿舍E.F：照平面圖的外環
   reshapeDormG(campus); // 學生宿舍G：照一樓平面圖的 T 字外環（入口、小車道由 dormG.ts 做）
+  markReviewStand(campus); // 司令台：看台＋大屋頂＋面球場的平台，由 reviewStand.ts 手工做
   reshapeGuanyun(campus); // 觀雲閣：20 × 20 m 正方形底座，外觀由 guanyunTower.ts 手工做
   widenCampusRoads(campus);
   widenCentralAxis(campus);
@@ -292,7 +294,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -491,6 +493,7 @@ async function boot(): Promise<void> {
   addCafeteriaSign(scene, campus, sceneResources);
   const mainGate = createMainGate(scene, physics, campus, sceneResources);
   const guanyun = createGuanyunTower(scene, physics, campus, sceneResources);
+  const reviewStand = createReviewStand(scene, physics, campus, sceneResources);
   const dormG = createDormG(scene, physics, campus, sceneResources);
   const onBlockWall = createBlockWallZone(campus);
   const staffGap = staffGateZone(campus);
@@ -520,6 +523,10 @@ async function boot(): Promise<void> {
     { ring: gPit.ring, door: null }, // 學生宿舍G 小車道（下沉）
   ];
   const navGraph = buildNavGraph(campus, navObstacles);
+  const roadGraph = buildNavGraph(campus, navObstacles, { roadsOnly: true }); // the road race keeps to the roads
+  /** Navigation toward a road-race checkpoint follows the roads too (set by each navigate command). */
+  let navRoads = false;
+  const navRoute = (ax: number, az: number, bx: number, bz: number): number[] => (navRoads ? roadGraph : navGraph).route(ax, az, bx, bz);
   const navLine = createNavLine(scene, sceneResources);
   const bikes = createBikeSystem(scene, bikeStations, sceneResources, dormRideables());
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
@@ -540,9 +547,10 @@ async function boot(): Promise<void> {
     return { x: x / n, z: z / n };
   };
   /** Nearest point on a campus road or walkway (race checkpoints). */
-  const snapToRoad = (x: number, z: number): { x: number; z: number } => {
+  const snapToRoad = (x: number, z: number, roadsOnly = false): { x: number; z: number } => {
     let best = { x, z }, bestD = Infinity;
     for (const r of campus.roads) {
+      if (roadsOnly && r.kind === 'walkway') continue;
       for (let i = 2; i < r.points.length; i += 2) {
         const ax = r.points[i - 2]!, az = r.points[i - 1]!, dx = r.points[i]! - ax, dz = r.points[i + 1]! - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -558,7 +566,7 @@ async function boot(): Promise<void> {
       if (name === '籃球場') { const h = courts.hoops[0]; return h ? { x: h.x, z: h.z } : null; }
       if (name === '排球場') { const v = courts.volley[0]; return v ? { x: v.x, z: v.z } : null; }
       if (name === '足球場' && playground) { const [x, z] = playground.pitch.toWorld(playground.pitch.halfLength - 11, 0); return { x, z }; }
-      if (name === '路跑起點') return snapToRoad(RACE_ROUTE[0]!.x, RACE_ROUTE[0]!.z);
+      if (name === '路跑起點') return snapToRoad(RACE_ROUTE[0]!.x, RACE_ROUTE[0]!.z, true);
       if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z }; }
       if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(26, 49); return { x, z }; }
       if (name === '熱舞社' && mb) { const [x, z] = mb.planToWorld(44.6, 50.15); return { x, z }; }
@@ -571,17 +579,19 @@ async function boot(): Promise<void> {
       if (name === '宿舍大笨鳥') return { x: -9.5, z: 335 };
       if (name === '操場') return playground ? { ...playground.startSpot } : null;
       if (name === '大門') return centreOf('警衛室');
+      if (name === '校門噴泉') return fountainSpot();
       // 學生宿舍C is three OSM parts; the story's dorm is the courtyard by the C entrance where you start.
       if (name === '學生宿舍C') return { x: -15, z: 331 };
       return centreOf(name);
     },
     route: (ax, az, bx, bz) => navGraph.route(ax, az, bx, bz),
+    roadRoute: (ax, az, bx, bz) => roadGraph.route(ax, az, bx, bz),
     setClock: (m) => { clockSeconds = m - START_MINUTES; actions.setGameMinutes(m); },
     fade: (mid) => {
       actions.setFading(true);
       window.setTimeout(() => { mid(); actions.setFading(false); }, 600);
     },
-    navigate: (x, z, name, quiet) => dispatch({ type: 'navigate', x, z, name, quiet }),
+    navigate: (x, z, name, quiet, roads) => dispatch({ type: 'navigate', x, z, name, quiet, roads }),
     openStoryModal: () => api.openModal('story'),
     closeStoryModal: () => api.closeModal(),
     sound: (n) => audio.play(n),
@@ -636,12 +646,19 @@ async function boot(): Promise<void> {
     },
     shove: (dx, dz) => shiftPlayer(dx, dz),
     teleportTo: (x, z) => { teleport(x, 0.3, z); renderSyncSystem(world, 1); },
+    goHome: () => {
+      if (seat) standUp();
+      bikes.dismount();
+      teleport(spawn.x, spawn.y, spawn.z, spawn.facing);
+      renderSyncSystem(world, 1);
+      rig.snap(readFocus(), spawn.facing + Math.PI);
+    },
     openPhone: (from) => {
       storyActions.focusThread(from);
       actions.setPhonePage('chat');
       if (gameStore.getState().modal === 'none') api.openModal('phone');
     },
-    snapToRoad,
+    snapToRoad: (x, z, roadsOnly) => snapToRoad(x, z, roadsOnly),
     walkSpeed: CHARACTER.walkSpeed,
   });
   const onSport = (kind: 'basketball' | 'volleyball' | 'soccer' | 'tennis', score: number): void => { if (kind !== 'tennis') storyEvents.sport(kind, score); };
@@ -658,6 +675,13 @@ async function boot(): Promise<void> {
   const insideBuilding = createBuildingTest(campus);
   const moveMods: MoveModifiers = { fly: false, noclip: false, speed: 1, bike: false, blocked: null };
   const joints = findMascotJoints(model.root);
+  // The joints' rest transforms. Lying, sitting, riding and falling pose the joints by hand on top of the
+  // animation; the clips only rewrite what they animate, so each frame starts from rest — otherwise getting
+  // out of bed left the body tipped flat on the floor while idle (使用者 2026-12-09：開場對話後躺在地板).
+  const jointRest = joints
+    ? ([joints.body, joints.head, joints.armL, joints.armR, joints.legL, joints.legR, ...joints.leaves] as unknown as Group[]).map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }))
+    : [];
+  const restJoints = (): void => { for (const r of jointRest) { r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); } };
   // Inspect view: the item held up in front of the camera (turned with the mouse) and in the hand.
   let held: { id: string; view: ItemModel; hand: ItemModel } | null = null;
   /** 蹲下: held Ctrl (or the story's sneak); the duck-walk phase. */
@@ -675,13 +699,50 @@ async function boot(): Promise<void> {
     held.hand.dispose();
     held = null;
   };
-  // Wardrobe clothes follow the saved outfit; opening the wardrobe turns the camera to face you.
+  // Wardrobe clothes follow the saved outfit. Opening the wardrobe turns you round (back to the
+  // wardrobe) and swings the camera in front of you; the view is shifted so you stand on the left of
+  // the screen, beside the panel on the right (使用者 2026-12-09，參考 Watch Dogs 2 的衣櫃).
   const outfitter = createOutfitter(model.root);
   outfitter.apply(storyStore.getState().progress.outfit ?? {});
-  const wardrobePreview = createWardrobePreview(renderer, model.root);
+  const wardrobeRay = new Raycaster();
+  /** Camera pitch while the wardrobe is open: nearly level, looking at you. */
+  const WARDROBE_PITCH = 0.12;
+  const isPart = (o: Object3D | null, root: Object3D): boolean => { for (; o; o = o.parent) if (o === root) return true; return false; };
+  /** Yaw of the camera straight in front of you while the wardrobe is open, or null. */
+  let wardrobeFront: number | null = null;
   const unsubOutfit = storyStore.subscribe((st, prev) => {
-    if (st.progress.outfit !== prev.progress.outfit) { outfitter.apply(st.progress.outfit ?? {}); wardrobePreview.invalidate(); }
-    if (st.scene?.kind === 'wardrobe' && prev.scene?.kind !== 'wardrobe') { wardrobeView.yaw = 0; wardrobePreview.invalidate(); }
+    if (st.progress.outfit !== prev.progress.outfit) outfitter.apply(st.progress.outfit ?? {});
+    const open = st.scene?.kind === 'wardrobe', was = prev.scene?.kind === 'wardrobe';
+    if (open && !was) {
+      wardrobeView.yaw = 0;
+      // Face the most open way (the room is cramped): the camera in front of you needs room to back off.
+      // Rays test what is drawn, not colliders: furniture such as the wardrobe itself has none, and the
+      // camera would sit inside it. Ties go to turning round, back to the wardrobe you walked up to.
+      let facing = Transform.rotY[eid]! + Math.PI, room = -1;
+      // Along the camera's own arm: from the pivot, rising at the wardrobe pitch (loft beds hang overhead).
+      const from = new Vector3(Transform.x[eid]!, Transform.y[eid]! + CAMERA.pivotHeight, Transform.z[eid]!);
+      wardrobeRay.far = CAMERA.distance;
+      wardrobeRay.camera = camera; // sprites (labels) need it to be hit-tested
+      const start = facing, free: number[] = [];
+      for (let k = 0; k < 16; k++) {
+        const a = start + (k * Math.PI) / 8;
+        wardrobeRay.set(from, new Vector3(Math.sin(a) * Math.cos(WARDROBE_PITCH), Math.sin(WARDROBE_PITCH), Math.cos(a) * Math.cos(WARDROBE_PITCH)));
+        const hit = wardrobeRay.intersectObjects(scene.children, true).find((h) => h.object.visible && (h.object as Mesh).isMesh && !isPart(h.object, model.root));
+        free.push(hit ? hit.distance : CAMERA.distance);
+      }
+      // The arm is a fat probe: a direction only counts as clear as its neighbours (22.5° either side),
+      // or it grazes a wall corner and the camera ends up against your face.
+      for (let k = 0; k < 16; k++) {
+        const clear = Math.min(free[k]!, free[(k + 1) % 16]!, free[(k + 15) % 16]!);
+        if (clear > room + 0.25) { room = clear; facing = start + (k * Math.PI) / 8; }
+      }
+      Transform.rotY[eid] = Transform.prevRotY[eid] = facing;
+      wardrobeFront = facing;
+      rig.aim(facing, WARDROBE_PITCH);
+    } else if (!open && was && wardrobeFront !== null) {
+      rig.aim(wardrobeFront + Math.PI, CAMERA.defaultPitch); // back behind you
+      wardrobeFront = null;
+    }
   });
   const ridePose = createPose();
 
@@ -983,7 +1044,7 @@ async function boot(): Promise<void> {
     const prog = progressOn(nav.path, x, z);
     if (prog.off > NAV_OFF_ROUTE && now - lastReroute > 2) {
       lastReroute = now;
-      const path = navGraph.route(x, z, nav.x, nav.z);
+      const path = navRoute(x, z, nav.x, nav.z);
       actions.setNav({ ...nav, path, remaining: progressOn(path, x, z).remaining });
       navLine.set(path);
       return;
@@ -1059,7 +1120,8 @@ async function boot(): Promise<void> {
       }
       case 'navigate': {
         const px = Transform.x[eid]!, pz = Transform.z[eid]!;
-        const path = navGraph.route(px, pz, cmd.x, cmd.z);
+        navRoads = !!cmd.roads;
+        const path = navRoute(px, pz, cmd.x, cmd.z);
         actions.setNav({ name: cmd.name, x: cmd.x, z: cmd.z, path, remaining: progressOn(path, px, pz).remaining });
         navLine.set(path);
         lastReroute = time;
@@ -1686,6 +1748,7 @@ async function boot(): Promise<void> {
 
     // Variable-rate presentation.
     renderSyncSystem(world, accumulator / FIXED_DT);
+    restJoints();
     animationSystem(world, dt, time);
     if (knock && joints) {
       applyPose(joints, computeFallPose(knock.t, knock.total, ridePose));
@@ -1703,7 +1766,7 @@ async function boot(): Promise<void> {
     } else if (joints && objects[eid] && inWater) {
       // Deep enough to swim: crawl when moving, tread water when still (hips at the water line).
       const footY = Transform.y[eid]!;
-      const depth = waterLevel(pondAt(Transform.x[eid]!,Transform.z[eid]!),lakeBank) - footY;
+      const depth = waterLevel(pondAt(Transform.x[eid]!,Transform.z[eid]!),lakeBank,Transform.x[eid]!) - footY;
       if (depth > 0.3) {
         const speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
         const moving = speed > 0.4;
@@ -1729,7 +1792,7 @@ async function boot(): Promise<void> {
       // In the water: slow wading; a splash (and the story hears of it) on the way in.
       const px = Transform.x[eid]!, pz = Transform.z[eid]!;
       const pond = pondAt(px, pz);
-      const wet = !!pond && Transform.y[eid]! < waterLevel(pond,lakeBank) + 0.15;
+      const wet = !!pond && Transform.y[eid]! < waterLevel(pond,lakeBank,px) + 0.15;
       if (wet && !inWater && pond) {
         ponds.splash(px, pz);
         audio.play('close');
@@ -1838,7 +1901,7 @@ async function boot(): Promise<void> {
     // In a tight spot the camera sits right behind the character: hide it rather than fill the view.
     // Seated in a small room: keep it on screen. Lying in a loft bed the arm is cramped under the ceiling and
     // would sit inside the body (使用者：躺上床破圖), so it hides like when standing against a wall.
-    model.root.visible = !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || (!!seat && seat.s.kind !== 'bed'));
+    model.root.visible = wardrobeFront !== null || !rig.firstPerson && (rig.distance > CAMERA.hideCharacterBelow || (!!seat && seat.s.kind !== 'bed'));
     // Phone camera: first person, the character turns with the view; hidden from the main camera.
     if (ui.phase === 'playing' && ui.modal === 'camera' && objects[eid]) {
       if (!inCameraMode) {
@@ -1898,12 +1961,14 @@ async function boot(): Promise<void> {
       const impact = CharacterMotor.landingSpeed[eid]!;
       if (impact > 3) audio.play('land', Math.min(1, impact / 12));
     }
+    // 衣櫃: dragging the left of the screen turns the camera round you; the view is shifted right so you
+    // stand on the left (`setViewOffset`), and put back when the wardrobe closes.
+    if (wardrobeFront !== null) {
+      rig.aim(wardrobeFront + wardrobeView.yaw);
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     renderer.render(scene, camera);
-    // 衣櫃: the character preview in the box the wardrobe leaves on the left.
-    if (storyStore.getState().scene?.kind === 'wardrobe') {
-      const box = document.querySelector('.wd-preview')?.getBoundingClientRect();
-      if (box) wardrobePreview.render(box);
-    }
 
     if (ui.settings.showDebug) updateDebug(dt, {
       x: f.x, y: f.y, z: f.z,
@@ -1969,6 +2034,7 @@ async function boot(): Promise<void> {
     courts.dispose();
     mainGate?.dispose();
     guanyun?.dispose();
+    reviewStand?.dispose();
     dormG.dispose();
     navLine.dispose();
     scooterLots.dispose();

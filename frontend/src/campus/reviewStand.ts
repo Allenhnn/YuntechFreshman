@@ -1,0 +1,287 @@
+import {
+  BoxGeometry,
+  CylinderGeometry,
+  ExtrudeGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Shape,
+  Vector3,
+  type BufferGeometry,
+  type Scene,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RAPIER } from '../physics/physics';
+import type { ResourceTracker } from '../core/resources';
+import type { CampusData } from './campusTypes';
+
+/**
+ * 體育場司令台（使用者 2026-12-10：照片＝面操場的一側，手繪草圖＝面球場的一側）。
+ *
+ * 面操場：前緣一道白色矮牆，後面 11 排看台往上（灰色階面、紅色長椅），5 條走道（綠色側緣）把看台
+ * 分成 6 區，中間與兩端各有一座樓梯從跑道邊上到第一排；看台後面一排藍灰色圓柱，撐著一整片
+ * 往操場出挑、前緣往上翹的清水混凝土大屋頂；正中央圓柱之間一個白色量體。兩端白色側牆順著看台斜下。
+ * 面球場：一整面牆（左邊一扇門），兩端各一個出口；牆前一座長形平台（司令台本身），兩端各一道樓梯。
+ *
+ * Local frame: origin at the footprint centre, +x along the long edge, +z toward the sports ground.
+ */
+export const REVIEW_STAND_ID = 234786930;
+
+interface Frame { cx: number; cz: number; yaw: number; length: number; depth: number }
+
+function frameOf(outer: readonly number[], toward: [number, number]): Frame {
+  let cx = 0, cz = 0;
+  const n = outer.length / 2;
+  for (let i = 0; i < outer.length; i += 2) { cx += outer[i]!; cz += outer[i + 1]!; }
+  cx /= n; cz /= n;
+  let length = 0, depth = Infinity, yaw = 0;
+  for (let i = 0; i < n; i++) {
+    const ax = outer[i * 2]!, az = outer[i * 2 + 1]!, bx = outer[((i + 1) % n) * 2]!, bz = outer[((i + 1) % n) * 2 + 1]!;
+    const l = Math.hypot(bx - ax, bz - az);
+    if (l > length) { length = l; yaw = Math.atan2(-(bz - az), bx - ax); }
+    depth = Math.min(depth, l);
+  }
+  // Local +z is (sin yaw, cos yaw): turn it toward the sports ground.
+  if (Math.sin(yaw) * (toward[0] - cx) + Math.cos(yaw) * (toward[1] - cz) < 0) yaw += Math.PI;
+  return { cx, cz, yaw, length, depth };
+}
+
+/** The OSM box is drawn by this model instead. */
+export function markReviewStand(campus: CampusData): void {
+  const b = campus.buildings.find((x) => x.id === REVIEW_STAND_ID);
+  if (b) b.replacedBy = 'reviewStand';
+}
+
+/** Front stairs reach this far past the footprint on the ground's side, the platform on the courts' side. */
+const FRONT_REACH = 2.5, BACK_REACH = 7.5;
+
+function standFrame(campus: CampusData): Frame | null {
+  const b = campus.buildings.find((x) => x.id === REVIEW_STAND_ID);
+  if (!b) return null;
+  const ground = campus.fields.filter((f) => f.kind === 'soccer').map((f) => {
+    const o = f.outer;
+    let x = 0, z = 0;
+    for (let i = 0; i < o.length; i += 2) { x += o[i]!; z += o[i + 1]!; }
+    return [x / (o.length / 2), z / (o.length / 2)] as [number, number];
+  }).sort((p, q) => Math.hypot(p[0] - b.outer[0]!, p[1] - b.outer[1]!) - Math.hypot(q[0] - b.outer[0]!, q[1] - b.outer[1]!))[0];
+  return ground ? frameOf(b.outer, ground) : null;
+}
+
+/** No trees on the stand, its front stairs or the platform. */
+export function reviewStandTreeFree(campus: CampusData): number[][] {
+  const f = standFrame(campus);
+  if (!f) return [];
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw), hl = f.length / 2 + 2, hw = f.depth / 2;
+  return [[[hl, hw + FRONT_REACH], [-hl, hw + FRONT_REACH], [-hl, -hw - BACK_REACH], [hl, -hw - BACK_REACH]]
+    .flatMap(([x, z]) => [f.cx + x! * c + z! * s, f.cz - x! * s + z! * c])];
+}
+
+export interface ReviewStand { dispose(): void }
+
+export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): ReviewStand | null {
+  const b = campus.buildings.find((x) => x.id === REVIEW_STAND_ID);
+  if (!b || b.replacedBy !== 'reviewStand') return null;
+  const f = standFrame(campus);
+  if (!f) return null;
+  const HL = f.length / 2, HW = f.depth / 2;
+
+  const root = new Group();
+  root.name = '司令台';
+  root.position.set(f.cx, 0, f.cz);
+  root.rotation.y = f.yaw;
+  scene.add(root);
+  const colliders: RAPIER.Collider[] = [];
+  const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), f.yaw);
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+
+  const std = (color: number, roughness = 0.88, metalness = 0): MeshStandardMaterial =>
+    tracker.material(new MeshStandardMaterial({ color, roughness, metalness }));
+  const M = {
+    white: std(0xdedbd3),
+    tread: std(0xaaa69e, 0.92),
+    seat: std(0xa8433c, 0.7),
+    green: std(0x3d9a6b, 0.7),
+    roof: std(0x8e8d88, 0.95),
+    soffit: std(0x7c7b77, 0.95),
+    column: std(0xa9bcc5, 0.6),
+    platform: std(0xc9bfae, 0.9),
+    door: std(0x4d5c56, 0.6, 0.2),
+    knob: std(0xc9c4b8, 0.3, 0.8),
+    dark: std(0x2b2b2a, 0.95),
+    sign: std(0x2f8a4e, 0.6),
+    metal: std(0x6d7073, 0.4, 0.7),
+  };
+  const parts = new Map<MeshStandardMaterial, BufferGeometry[]>();
+  const put = (mat: MeshStandardMaterial, g: BufferGeometry): void => {
+    const list = parts.get(mat) ?? [];
+    list.push(g.index ? g.toNonIndexed() : g);
+    parts.set(mat, list);
+  };
+  const solid = (w: number, h: number, d: number, x: number, y0: number, z: number): void => {
+    colliders.push(tracker.collider(physics.createCollider(
+      RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
+        .setTranslation(f.cx + x * c + z * s, y0 + h / 2, f.cz - x * s + z * c)
+        .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+    )));
+  };
+  /** Box resting on y0, centred at local (x, z). */
+  const box = (mat: MeshStandardMaterial, w: number, h: number, d: number, x: number, y0: number, z: number, collide = false): void => {
+    put(mat, new BoxGeometry(w, h, d).translate(x, y0 + h / 2, z));
+    if (collide) solid(w, h, d, x, y0, z);
+  };
+  /** A (z, y) outline extruded along x from x0 to x1. */
+  const profile = (mat: MeshStandardMaterial, pts: [number, number][], x0: number, x1: number): void => {
+    const sh = new Shape();
+    pts.forEach(([z, y], i) => (i ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+    sh.closePath();
+    // Extruded along +z, then turned so the extrusion runs along x: (u, v, w) → (−w, v, u).
+    put(mat, new ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: false, curveSegments: 12 }).rotateY(-Math.PI / 2).translate(x1, 0, 0));
+  };
+
+  // Court side: the platform (司令台) with stairs at its ends facing the courts, and between those
+  // stairs the wall steps back (RECESS) with the two passages through it.
+  const P_H = 1.2, P_D = 5, EXIT = 3, P_HALF = HL - EXIT - 6, P_STAIR = 3, RECESS = 1.5;
+  const RX = P_HALF - P_STAIR;
+  const zWall = -HW + RECESS;
+
+  // --- Seating, facing the sports ground ------------------------------------------------------
+  const ROWS = 11, TREAD = 0.8, RISE = 0.42, FRONT_H = 1.4;
+  const zFront = HW - 1.2; // behind the front parapet
+  const zBack = zFront - ROWS * TREAD;
+  const rowTop = (i: number): number => FRONT_H + RISE * i;
+  const AISLE = 1.4, PASS = 3.6;
+  const aisles = [-0.42, -0.21, 0, 0.21, 0.42].map((t) => t * f.length);
+  // The 2nd and 4th aisles become wide level passages straight through the stand at the platform's
+  // height: up the platform's stairs, walk through, and down the front stairs to the track (使用者 2026-12-10).
+  const passes = [aisles[1]!, aisles[3]!];
+  const widthOf = (x: number): number => (passes.includes(x) ? PASS : AISLE);
+  const sideIn = HL - 0.4; // inside the end walls
+  // Sections between the aisles: each row a solid tread, a red bench on it.
+  const edges = [-sideIn, ...aisles.flatMap((x) => [x - widthOf(x) / 2, x + widthOf(x) / 2]), sideIn];
+  for (let k = 0; k < edges.length; k += 2) {
+    const x0 = edges[k]!, x1 = edges[k + 1]!, w = x1 - x0, xm = (x0 + x1) / 2;
+    for (let i = 0; i < ROWS; i++) {
+      const z1 = zFront - i * TREAD;
+      box(M.tread, w, rowTop(i), z1 - zBack, xm, 0, (zBack + z1) / 2, true);
+      box(M.seat, w - 0.3, 0.34, 0.38, xm, rowTop(i), z1 - 0.55);
+    }
+  }
+  // Aisles: half-row steps (climbable), green kerbs either side.
+  for (const x of aisles) {
+    const w = widthOf(x);
+    if (passes.includes(x)) {
+      // Level floor from the platform (P_H) to the front row (FRONT_H), in 0.05 m ramps; white walls on the cut.
+      const N = 4, len = zFront - zWall;
+      for (let k = 0; k < N; k++) box(M.tread, w, P_H + ((FRONT_H - P_H) * (k + 1)) / N, len / N, x, 0, zWall + (k + 0.5) * (len / N), true);
+      for (const side of [-1, 1]) {
+        const wx = x + side * (w / 2 + 0.1);
+        profile(M.white, [[HW, 0], [HW, FRONT_H + 0.9], [zFront, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 0.25], [zBack, 0]], wx - 0.1, wx + 0.1);
+        solid(0.2, FRONT_H + 0.9, HW - zBack, wx, 0, (HW + zBack) / 2);
+      }
+      continue;
+    } {
+      for (let i = 0; i < ROWS; i++) {
+        const z1 = zFront - i * TREAD;
+        box(M.tread, w, i ? rowTop(i) - RISE / 2 : rowTop(0), TREAD / 2, x, 0, z1 - TREAD / 4, true);
+        box(M.tread, w, rowTop(i), TREAD / 2, x, 0, z1 - TREAD * 0.75, true);
+      }
+    }
+    for (const side of [-1, 1]) {
+      const kx = x + side * (w / 2 + 0.06);
+      profile(M.green, [[zFront, FRONT_H], [zFront, FRONT_H + 0.22], [zBack, rowTop(ROWS - 1) + 0.22], [zBack, rowTop(ROWS - 1)]], kx - 0.06, kx + 0.06);
+    }
+  }
+  // Front parapet, broken where stairs come up from the ground (middle and both ends).
+  const gaps = [aisles[0]!, aisles[2]!, aisles[4]!];
+  gaps.push(...passes);
+  gaps.sort((p, r) => p - r);
+  const cuts = [-sideIn, ...gaps.flatMap((x) => [x - widthOf(x) / 2, x + widthOf(x) / 2]), sideIn];
+  const pd = HW - zFront, pzc = (HW + zFront) / 2;
+  for (let k = 0; k < cuts.length; k += 2) {
+    const x0 = cuts[k]!, x1 = cuts[k + 1]!;
+    box(M.white, x1 - x0, FRONT_H + 0.9, pd, (x0 + x1) / 2, 0, pzc, true);
+    box(M.green, x1 - x0, 0.08, pd + 0.02, (x0 + x1) / 2, FRONT_H + 0.9, pzc);
+  }
+  const STEPS = 7, STEP = FRONT_H / STEPS, RUN = 0.3;
+  for (const x of gaps) {
+    box(M.tread, widthOf(x), FRONT_H, pd, x, 0, pzc, true);
+    for (let k = 0; k < STEPS - 1; k++) box(M.tread, widthOf(x), STEP * (k + 1), RUN, x, 0, HW + (STEPS - 1 - k) * RUN - RUN / 2, true);
+  }
+  // End walls following the rake.
+  for (const side of [-1, 1]) {
+    const x = side * (HL - 0.2);
+    profile(M.white, [[HW, 0], [HW, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 1.1], [zBack, 0]], x - 0.2, x + 0.2);
+    solid(0.4, rowTop(ROWS - 1) + 1.1, HW - zBack, x, 0, (HW + zBack) / 2);
+  }
+
+  // --- Back block: the wall facing the courts --------------------------------------------------
+  const BACK_H = rowTop(ROWS - 1) + 0.6;
+  // Full depth outside the recess; between the platform stairs the face steps back to zWall, broken by
+  // the two passages (open at the bottom, a slab across their tops).
+  for (const side of [-1, 1]) box(M.white, HL - EXIT - RX, BACK_H, zBack + HW, side * (HL - EXIT + RX) / 2, 0, (zBack - HW) / 2, true);
+  const runs = [-RX, ...passes.flatMap((x) => [x - PASS / 2, x + PASS / 2]), RX];
+  for (let k = 0; k < runs.length; k += 2) box(M.white, runs[k + 1]! - runs[k]!, BACK_H, zBack - zWall, (runs[k]! + runs[k + 1]!) / 2, 0, (zBack + zWall) / 2, true);
+  for (const x of passes) box(M.white, PASS, 0.5, zBack - zWall, x, BACK_H - 0.5, (zBack + zWall) / 2, true);
+  for (const side of [-1, 1]) {
+    // 出口: the ends are passages, roofed over, dark inside.
+    const x = side * (HL - EXIT / 2);
+    box(M.white, EXIT, BACK_H - 3, zBack + HW, x, 3, (zBack - HW) / 2, true);
+    box(M.dark, EXIT - 0.2, 3, zBack + HW - 0.6, x, 0, (zBack - HW) / 2 + 0.3, true);
+    box(M.sign, 1.6, 0.5, 0.08, x, 3.3, -HW - 0.04);
+  }
+  // A door near the left end as seen from the courts (local +x is on the left when facing +z).
+  const doorX = HL - EXIT - 4;
+  box(M.door, 2.2, 2.6, 0.1, doorX, 0, -HW - 0.05);
+  box(M.white, 2.6, 0.25, 0.25, doorX, 2.6, -HW - 0.12);
+  for (const dx of [-0.15, 0.15]) box(M.knob, 0.06, 0.25, 0.08, doorX + dx, 1.0, -HW - 0.14);
+  // Middle: a white volume between the columns, up toward the roof.
+  box(M.white, 10, 9.2 - BACK_H, 4, 0, BACK_H, zBack - 0.5);
+
+  // --- Columns and the cantilevered roof ------------------------------------------------------
+  const SOFFIT_BACK = 9.6;
+  for (const x of [-0.33, -0.11, 0.11, 0.33].map((t) => t * f.length)) {
+    const h = SOFFIT_BACK + 0.2 - BACK_H;
+    put(M.column, new CylinderGeometry(0.45, 0.45, h, 16).translate(x, BACK_H + h / 2, zBack + 0.6));
+    solid(0.9, h, 0.9, x, BACK_H, zBack + 0.6);
+  }
+  const roofBack = -HW - 0.4, roofFront = HW + 1.6;
+  const curve: [number, number][] = [];
+  for (let k = 0; k <= 12; k++) {
+    const t = k / 12, z = zBack + (roofFront - zBack) * t;
+    curve.push([z, SOFFIT_BACK + 1.6 * t * t]);
+  }
+  profile(M.roof, [[roofBack, SOFFIT_BACK], ...curve, [roofFront + 0.15, SOFFIT_BACK + 2.15], [roofFront * 0.3, SOFFIT_BACK + 1.75], [roofBack, SOFFIT_BACK + 1.5]], -HL - 1.2, HL + 1.2);
+
+  // --- 司令台 platform in front of the court-side wall; stairs at both ends face the courts --------
+  const pFront = -HW - P_D, STAIR_N = 6, S_RUN = 0.4;
+  const slab = (x0: number, x1: number, z0: number, z1: number): void => {
+    box(M.white, x1 - x0, P_H - 0.06, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, true);
+    box(M.platform, x1 - x0, 0.06, z1 - z0, (x0 + x1) / 2, P_H - 0.06, (z0 + z1) / 2, true);
+  };
+  slab(-RX, RX, pFront, zWall); // the middle reaches into the recess and on into the passages
+  for (const side of [-1, 1]) {
+    const x0 = side > 0 ? RX : -P_HALF, x1 = side > 0 ? P_HALF : -RX, xm = (x0 + x1) / 2;
+    slab(x0, x1, pFront + STAIR_N * S_RUN, -HW);
+    for (let k = 0; k < STAIR_N; k++) box(M.tread, P_STAIR, (P_H / STAIR_N) * (k + 1), S_RUN, xm, 0, pFront + (k + 0.5) * S_RUN, true);
+    for (const z of [pFront, -HW]) box(M.metal, 0.05, 1, 0.05, side * P_HALF, P_H, z); // stair-side rail posts
+    box(M.metal, 0.05, 0.05, P_D, side * P_HALF, P_H + 1, -HW - P_D / 2);
+  }
+  // Railing along the front, between the two stairs.
+  for (let x = -RX + 0.3; x <= RX - 0.3; x += 2) box(M.metal, 0.05, 1, 0.05, x, P_H, pFront + 0.1);
+  box(M.metal, RX * 2 - 0.6, 0.05, 0.05, 0, P_H + 1, pFront + 0.1);
+
+  const meshes: Mesh[] = [];
+  for (const [mat, list] of parts) {
+    const mesh = new Mesh(tracker.geometry(mergeGeometries(list)!), mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    root.add(mesh);
+    meshes.push(mesh);
+  }
+  return {
+    dispose(): void {
+      scene.remove(root);
+      for (const col of colliders) physics.removeCollider(col, false);
+    },
+  };
+}

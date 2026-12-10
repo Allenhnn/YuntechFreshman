@@ -76,6 +76,14 @@ export function gateSpot(): { x: number; z: number } {
   return { x: ORIGIN[0] + ax * a - az * n, z: ORIGIN[1] + az * a + ax * n };
 }
 
+/** On the paved ring of the boulevard fountain, on the gate side of the pool (a story meeting spot). */
+export function fountainSpot(): { x: number; z: number } {
+  const len = Math.hypot(ROAD_DIR[0], ROAD_DIR[1]);
+  const ax = ROAD_DIR[0] / len, az = ROAD_DIR[1] / len;
+  const a = 2, n = 129 - 8.5; // the fountain's centre is (2, 129); pool half-width 6, ring radius 10.4
+  return { x: ORIGIN[0] + ax * a - az * n, z: ORIGIN[1] + az * a + ax * n };
+}
+
 /** The forecourt and guardhouse island, for the area banner. */
 export function inGateArea(x: number, z: number): boolean {
   const [a, n] = toGate(x, z);
