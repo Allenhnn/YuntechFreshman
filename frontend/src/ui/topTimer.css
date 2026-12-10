@@ -1,0 +1,5 @@
+/* The shared top-centre countdown (see topTimer.ts): above game windows, the bar moves smoothly. */
+.top-cd.live { position: fixed; z-index: 70; }
+.top-cd.live .top-cd-bar i { transition: width 0.15s linear; }
+.top-cd-time small { margin-left: 2px; font-size: 18px; font-weight: 700; opacity: 0.6; }
+.top-cd-bar { position: relative; }

@@ -19,6 +19,7 @@ import type { ResourceTracker } from '../core/resources';
 import { actions, gameStore, type SportHud } from '../state/store';
 import { RIM_H, RIM_R, TN, type Courts, type Hoop, type TennisCourt, type VolleyCourt } from './sportsCourts';
 import { FX, successFx } from '../ui/fx';
+import { topTimer } from '../ui/topTimer';
 
 /**
  * Ball games, all third person:
@@ -247,8 +248,12 @@ export function createSportsGames(scene: Scene, tracker: ResourceTracker, courts
   const oppAt = { a: 11.5, b: 0 };
 
   const hud = (charge: number | null = null, sweet: [number, number] | null = null): void => {
-    if (!kind) { actions.setSport(null); return; }
-    const info = kind === 'basketball' ? `剩餘 ${Math.ceil(timeLeft)} 秒` : kind === 'soccer' ? `剩餘 ${Math.ceil(soccerTime)} 秒・跑速 ×${(1 + Math.min(1.2, elapsed / 50)).toFixed(1)}`
+    if (!kind) { actions.setSport(null); topTimer.clear(); return; }
+    // The clock itself is the top-centre countdown bar (使用者：所有倒數都用同一個 HUD).
+    if (kind === 'basketball') topTimer.set({ label: '籃球・限時投籃', left: timeLeft, total: 60, where: '時間內投進越多越好' });
+    else if (kind === 'soccer') topTimer.set({ label: '足球・限時射門', left: soccerTime, total: 60, where: '時間內踢進越多越好' });
+    else topTimer.clear();
+    const info = kind === 'basketball' ? '時間內投進越多越好' : kind === 'soccer' ? `跑速 ×${(1 + Math.min(1.2, elapsed / 50)).toFixed(1)}`
       : kind === 'tennis' ? `先拿 ${TENNIS_WIN} 分獲勝・來回 ${tRally} 拍` : `連續墊球・球速 ×${(1.7 / volleyT()).toFixed(1)}`;
     const h: SportHud = {
       title: TITLES[kind], score, info, best: best[kind], charge, sweet,
@@ -288,6 +293,7 @@ export function createSportsGames(scene: Scene, tracker: ResourceTracker, courts
     kick = null;
     charging = null;
     actions.setSport(null);
+    topTimer.clear();
   };
 
   // --- Helpers -------------------------------------------------------------------------------------

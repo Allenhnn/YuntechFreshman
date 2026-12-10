@@ -3,6 +3,7 @@ import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
 import { audio, drum, IntroBtns, useKeys } from './storyGames';
+import { useTopTimer } from './topTimer';
 
 /**
  * 社團博覽會 booth games (Day 4, 活動中心 B1); 熱舞社 and 熱音社 reuse the dance and drum games.
@@ -220,6 +221,7 @@ export function Boxing(): ReactNode {
     const c = (Object.keys(CUE) as Cue[]).find((k) => CUE[k].key === e.code);
     if (c) { e.preventDefault(); act(c); }
   });
+  useTopTimer(phase === 'play' ? { label: '拳擊社', left, total: BOX_TIME, where: `${BOX_TIME} 秒內拿到 ${BOX_GOAL} 分` } : null);
   const win = score >= BOX_GOAL;
   if (phase === 'intro') {
     return (
@@ -242,7 +244,7 @@ export function Boxing(): ReactNode {
   const pct = cue ? Math.max(0, 1 - (performance.now() / 1000 - st.current.start - cue.at) / cue.win) : 0;
   return (
     <div className="club-game boxing">
-      <div className="speaker">🥊 拳擊社　{score} 分　{combo > 1 ? `${combo} 連擊` : ''}<small>剩 {Math.ceil(left)} 秒　{'❤️'.repeat(Math.max(0, hearts))}{'🤍'.repeat(3 - Math.max(0, hearts))}</small></div>
+      <div className="speaker">🥊 拳擊社　{score} 分　{combo > 1 ? `${combo} 連擊` : ''}<small>{'❤️'.repeat(Math.max(0, hearts))}{'🤍'.repeat(3 - Math.max(0, hearts))}</small></div>
       <div className={`bx-ring${cue?.c === 'duck' ? ' danger' : ''}`}>
         <div className="bx-coach">🧑‍🏫</div>
         {cue && (

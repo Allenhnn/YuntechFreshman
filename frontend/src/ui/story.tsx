@@ -15,6 +15,8 @@ import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
 import './questTracker.css';
 import './diploma.css';
+import './topTimer.css';
+import { useTopTimer, useTopTimerState } from './topTimer';
 
 /** Hints for side quests not started yet. */
 const SIDE_HINTS: Record<string, string> = {
@@ -135,19 +137,29 @@ export function SneakMeter(): ReactNode {
   );
 }
 
-export function TopCountdown(): ReactNode {
-  const cd = useStory((s) => s.live.countdown);
+/**
+ * Every countdown in the game, at the top centre: a game's own timer (topTimer.ts) first, else the
+ * story's roll call. Label, mm:ss (short timers in tenths), a shrinking bar that turns red.
+ */
+export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
+  const story = useStory((s) => s.live.countdown);
+  const live = useTopTimerState();
   const modal = useGame((s) => s.modal);
-  if (!cd || modal === 'story') return null;
-  const mm = String(Math.floor(cd.left / 60)).padStart(2, '0'), ss = String(cd.left % 60).padStart(2, '0');
-  const frac = cd.total ? Math.max(0, Math.min(1, cd.left / cd.total)) : 0;
-  const urgent = cd.left <= 30 || frac < 0.2;
+  // A game's own timer shows over full-screen scenes too (the 聯誼 chat); the roll call only with the HUD.
+  const cd = live ?? (story && hud && modal !== 'story' ? story : null);
+  if (!cd) return null;
+  const left = Math.max(0, cd.left);
+  const frac = cd.total ? Math.max(0, Math.min(1, left / cd.total)) : 0;
+  const urgent = frac < 0.25 || (cd.total > 60 && left <= 30);
+  const whole = Math.ceil(left - 1e-6);
+  const short = cd.total <= 10;
+  const mm = String(Math.floor(whole / 60)).padStart(2, '0'), ss = String(whole % 60).padStart(2, '0');
   return (
-    <div className={`top-cd${urgent ? ' urgent' : ''}`} role="timer" aria-label={`${cd.label} ${cd.left} 秒`}>
+    <div className={`top-cd${urgent ? ' urgent' : ''}${live ? ' live' : ''}`} role="timer" aria-label={`${cd.label} ${whole} 秒`}>
       <div className="top-cd-icon"><Icon name="clock" size={26} /></div>
       <div className="top-cd-body">
         <div className="top-cd-label">{cd.label}<small>{cd.where}</small></div>
-        <div className="top-cd-time">{mm}<i>:</i>{ss}</div>
+        <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}</>}</div>
         <div className="top-cd-bar"><i style={{ width: `${frac * 100}%` }} /></div>
       </div>
     </div>
@@ -489,6 +501,7 @@ function RollCall(): ReactNode {
     const t = window.setTimeout(() => setIdx((n) => n + 1), idx < 0 ? 900 : 1400);
     return () => window.clearTimeout(t);
   }, [idx, done, mine]);
+  useTopTimer(!done && idx === mine ? { label: '舉手倒數', left, total: HAND_WINDOW, where: '按 Space 說「有」' } : null);
   const finish = (ok: boolean): void => storyEvents.finishScene({ kind: 'rollcall', ok });
   const calling = idx >= 0 && idx < list.length ? list[idx] : null;
   return (
@@ -509,7 +522,6 @@ function RollCall(): ReactNode {
       {!done && idx === mine && (
         <div className="rc-hand">
           <div className="rc-hand-msg"><Icon name="bolt" /> 輪到你了！按 <kbd>Space</kbd> 舉手說「有」</div>
-          <div className="countdown"><i style={{ width: `${(left / HAND_WINDOW) * 100}%` }} /></div>
         </div>
       )}
       {!done && idx !== mine && <div className={`rc-wait${early ? ' early' : ''}`}>{early ? '還沒叫到你！' : '等教授叫到你的名字…'}</div>}
@@ -721,6 +733,7 @@ function Mixer({ who }: { who: number }): ReactNode {
     }), 100);
     return () => window.clearInterval(iv);
   }, [turn, reply]); // eslint-disable-line react-hooks/exhaustive-deps
+  useTopTimer(!reply && turn < total ? { label: '回話倒數', left, total: MIXER_TIME, where: '太久沒回，好感度會下降' } : null);
   const next = (): void => { api.click(); setReply(null); setTurn((n) => n + 1); };
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e) => {
@@ -765,7 +778,6 @@ function Mixer({ who }: { who: number }): ReactNode {
           <div className="mx-end"><button className="btn primary" onClick={next}>{turn + 1 < total ? '繼續聊 ▸' : '看看結果 ▸'}</button></div>
         ) : (
           <>
-            <div className="mixer-timer"><i style={{ width: `${(left / MIXER_TIME) * 100}%` }} /></div>
             <div className="mx-opts">{options.map((o, i) => <button key={o.text} className="mx-opt" onClick={() => answer(o)}><kbd>{i + 1}</kbd><Rich t={o.text} /></button>)}</div>
           </>
         )}
@@ -826,12 +838,13 @@ function StayAwake(): ReactNode {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [started, done]);
+  useTopTimer(started && done === null ? { label: '撐到下課', left, total: AWAKE_TIME, where: '精神保持在綠色區域' } : null);
   const lid = done === false ? 50 : Math.min(48, (drowsy / 2.5) * 40 + (v < SAFE[0] ? (SAFE[0] - v) * 40 : 0));
   const state = done === false ? '睡著' : yawn ? '打哈欠' : drowsy > 0.3 ? '昏昏欲睡' : '清醒';
   return (
     <div className="awake">
       <div className="awake-lids" style={{ ['--lid' as string]: `${lid}%` }} />
-      <div className="speaker">課堂・教授講課中　<small>剩 {Math.max(0, Math.ceil(left))} 秒</small></div>
+      <div className="speaker">課堂・教授講課中</div>
       {done === null ? (
         <>
           <p className="story-text">「…所以這個 UML 類別圖非常重要，期末一定會考…」{yawn ? <b className="yawn">哈～～欠～</b> : null}</p>

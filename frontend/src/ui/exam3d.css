@@ -5,7 +5,7 @@ body.exam-mode .story-card { position: static; width: auto; padding: 0; backgrou
 body.exam-mode .game-quit { position: fixed; top: 16px; right: 16px; left: auto; z-index: 30; }
 body.exam-mode .game-quit-ask { position: fixed; z-index: 40; }
 /* The campus HUD (quest panel, minimap, hotbar…) sits under the exam. */
-body.exam-mode #ui-root > :not(.screen):not(.fade), body.exam-mode > .nav-pointer, body.exam-mode > #debug { visibility: hidden; }
+body.exam-mode #ui-root > :not(.screen):not(.fade):not(.top-cd), body.exam-mode > .nav-pointer, body.exam-mode > #debug { visibility: hidden; }
 
 .exam3d { position: fixed; inset: 0; z-index: 20; pointer-events: auto; cursor: crosshair; color: var(--ink); }
 

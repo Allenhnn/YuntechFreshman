@@ -40,7 +40,7 @@ function App(): ReactNode {
       {phase === 'playing' && <AchievementPopup />}
       {phase === 'playing' && <Celebration />}
       {phase === 'playing' && <BigCountdown />}
-      {hud && modal !== 'camera' && <TopCountdown />}
+      {phase === 'playing' && modal !== 'camera' && <TopCountdown hud={hud} />}
       {hud && modal !== 'camera' && <TutorialCard />}
       {hud && modal !== 'camera' && <LectureOverlay />}
       {hud && <SneakMeter />}

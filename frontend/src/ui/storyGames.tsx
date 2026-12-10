@@ -5,6 +5,7 @@ import { useApi } from './api';
 import { FX, successFx } from './fx';
 import { examRoom, useExamHud } from '../game/examRoom';
 import './exam3d.css';
+import { useTopTimer } from './topTimer';
 
 /**
  * Story mini-games shown in the story modal:
@@ -499,10 +500,10 @@ export function Exam(): ReactNode {
   }, (e) => {
     if (e.code === 'Space') { e.preventDefault(); examRoom.holdPhone(false); }
   });
-  const mmss = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   const answered = answers.filter((a) => a !== null).length;
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
   const live = !ended && count < 0;
+  useTopTimer(live ? { label: '期中小考', left, total: EXAM_TIME, where: '時間到就自動交卷' } : null);
   return (
     <div className="exam3d" ref={overlay} onMouseDown={() => { if (count < 0) examRoom.lockMouse(); }}>
       <section className="ex-card ex-status">
@@ -511,7 +512,6 @@ export function Exam(): ReactNode {
           <div className="ex-title">MB109 物件導向・期中小考</div>
           <div className="ex-row">
             <span className="ex-hearts" aria-label={`剩 ${hearts} 滴血`}>{[0, 1, 2].map((k) => <i key={k} className={k < hearts ? 'on' : ''}>♥</i>)}</span>
-            <span className={`ex-time${left < 30 ? ' low' : ''}`}>⏱ {mmss}</span>
           </div>
           <div className="ex-score">目前 {score} 分・{EXAM_PASS} 分及格</div>
         </div>
