@@ -13,6 +13,8 @@ import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntranc
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
+// Plan X of the B1 side wall at world (54.7, 164.8), rounded to the floor grid.
+const basementSideWallX=71.6;
 const bookshopWell: Rect = [-26,10,0,15.6];
 // Pond-side grade cut, ending inland of the curved stone bank of Yunmeng Lake.
 const pondCourt:Rect=[-32,-17.5,56,2];
@@ -218,7 +220,7 @@ for(const [index,[id,base]] of levels.entries()) {
     // Close the B1 tile seam along the outer edge of the 3 m stair passage.
     concreteBox(-29.1,13,0,.2,height,12);
     // The basement wall sits farther back than the counselling frontage above.
-    concreteBox(68,13,0,.14,height,12);
+    concreteBox(basementSideWallX,13,0,.14,height,12);
     stairSolid((rear+turn)/2,axisZ+radius+.32,0,turn-rear,.68,.64);
     stairSolid(nose,axisZ,0,2.2,.50,radius*1.9);
   } else {
@@ -263,7 +265,7 @@ for(const [index,[id,base]] of levels.entries()) {
   if (id==='B1') {
     // The surveyed end point (58.5, 154.7) lies at plan (66.11, 26.16).
     // Extend into B03 so the room boundary supplies both returns and the end wall.
-    const left=63, right=68, mouth=19, end=26.2;
+    const left=63, right=basementSideWallX, mouth=19, end=26.2;
     space('輔導中心地下室走道','corridor',[[left,mouth,right,end]],{group:'hall'});
     (f.blankWalls??=[]).push({a:[left,mouth],b:[left,end]},
       {a:[left,end],b:[right,end]}, {a:[right,mouth],b:[right,end]});
