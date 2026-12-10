@@ -6,7 +6,7 @@ import { ITEMS, type ItemId } from '../state/items';
 import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
-  ABSENT_FINE, ACTIVITY, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
+  ABSENT_FINE, ACTIVITY, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
   type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
@@ -67,6 +67,8 @@ export interface StoryDeps {
   openPhone(from: string): void;
   /** Puts the player at (x, z) on the ground (the race start). */
   teleportTo(x: number, z: number): void;
+  /** Puts the player back in the dorm room (寢室 4) where the game starts, next to the bed. */
+  goHome(): void;
 }
 
 export interface StoryFrame {
@@ -776,7 +778,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const scene = step?.cond.t === 'talk' ? step.cond.scene : null;
     const dormYard = near(d.placeOf(DORM), 3, 2);
     if (scene === 'nurse') add('nurse', '健康中心護理師', near(insidePoint(ACTIVITY), -3, 0), LOOKS.nurse, true);
-    if (scene === 'roommateD2' || scene === 'bibD3' || scene === 'summary' || scene === 'returnUsb') add('roommate', '室友阿凱', dormYard, LOOKS.roommate, true);
+    if (scene === 'roommateD2' || scene === 'bibD3' || scene === 'summary') add('roommate', '室友阿凱', dormYard, LOOKS.roommate, true);
+    if (scene === 'returnUsb') add('roommate', '室友阿凱', d.placeOf(GATE_FOUNTAIN), LOOKS.roommate, true); // 使用者：改到校門口前的噴泉
     if (scene === 'lunch') {
       const t = d.placeOf('學餐餐桌');
       add('roommate', ROOMMATE, t, LOOKS.roommate, true);
@@ -1214,6 +1217,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       actions.addCoins(100);
       toast('💰 阿凱給了跑腿費 +NT$ 100');
       d.sound('coin');
+      // The day ends here: fade out, and Day 3 begins with you waking up in your dorm bed.
+      const cur = currentStep();
+      if (cur?.cond.t === 'talk' && cur.cond.scene === 'returnUsb') {
+        window.setTimeout(() => {
+          toast('😴 忙了一整天，回宿舍倒頭就睡…');
+          d.fade(() => { d.goHome(); advance(true); });
+        }, 1200);
+      }
+      return;
     }
     const sid = id as string | null;
     if (sid === 'promo') startSide('promo');

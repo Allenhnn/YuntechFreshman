@@ -97,7 +97,7 @@ import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
 import { SCOOTER_LOTS, createScooterLots } from './campus/scooterLots';
 import { createSensorGates } from './campus/sensorGates';
-import { inGateArea } from './campus/mainGate';
+import { fountainSpot, inGateArea } from './campus/mainGate';
 import { UNLABELLED_NAMES } from './campus/placeNames';
 import { createBuildingTest, placeBikeStations, stationClearings } from './bikes/bikeStations';
 import { findMascotJoints } from './character/mascot';
@@ -173,7 +173,7 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   lostCard: '🪪 別人的學生證，送到行政大樓或警衛室',
   broom: '',
   mop: '',
-  usbDrive: '💾 阿凱的隨身碟：拿回宿舍給他',
+  usbDrive: '💾 阿凱的隨身碟：拿到校門口噴泉給他',
   catFood: '嘎吱嘎吱……貓飼料的味道……意外地不差？',
   keychain: '🔑 街宣活動送的雲科鑰匙圈',
   diploma: '🎓 新生第一週畢業證書——郭教授親手頒發的！',
@@ -572,6 +572,7 @@ async function boot(): Promise<void> {
       if (name === '宿舍大笨鳥') return { x: -9.5, z: 335 };
       if (name === '操場') return playground ? { ...playground.startSpot } : null;
       if (name === '大門') return centreOf('警衛室');
+      if (name === '校門噴泉') return fountainSpot();
       // 學生宿舍C is three OSM parts; the story's dorm is the courtyard by the C entrance where you start.
       if (name === '學生宿舍C') return { x: -15, z: 331 };
       return centreOf(name);
@@ -637,6 +638,13 @@ async function boot(): Promise<void> {
     },
     shove: (dx, dz) => shiftPlayer(dx, dz),
     teleportTo: (x, z) => { teleport(x, 0.3, z); renderSyncSystem(world, 1); },
+    goHome: () => {
+      if (seat) standUp();
+      bikes.dismount();
+      teleport(spawn.x, spawn.y, spawn.z, spawn.facing);
+      renderSyncSystem(world, 1);
+      rig.snap(readFocus(), spawn.facing + Math.PI);
+    },
     openPhone: (from) => {
       storyActions.focusThread(from);
       actions.setPhonePage('chat');

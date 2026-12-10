@@ -137,10 +137,13 @@ function validProgress(p: unknown): StoryProgress | null {
   // A save from past the end of a day that has since lost steps carries on with the next day.
   const days = DAYS[Math.floor(d.day) - 1];
   if (days && d.step >= days.steps.length) { d.day = Math.floor(d.day) + 1; d.step = 0; }
+  let day = Math.max(1, Math.min(DAYS.length + 1, Math.floor(d.day)));
+  let step = Math.max(0, Math.floor(d.step));
+  // A save past the end of a day whose steps were cut (Day 2's old 回宿舍睡覺): on to the next day.
+  if (day <= DAYS.length && step >= DAYS[day - 1]!.steps.length) { day += 1; step = 0; }
   return {
     ...freshProgress(), ...d,
-    day: Math.max(1, Math.min(DAYS.length + 1, Math.floor(d.day))),
-    step: Math.max(0, Math.floor(d.step)),
+    day, step,
     rollcalls: d.rollcalls ?? { ok: 0, total: 0 },
     flags: d.flags ?? {}, side: d.side ?? {}, achievements: d.achievements ?? {}, visited: d.visited ?? [],
   } as StoryProgress;
