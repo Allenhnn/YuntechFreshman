@@ -36,6 +36,8 @@ export interface GameApi {
   closeModal(): void;
   /** Esc on an open window: closes it without taking the mouse back (see closeModal). */
   closeModalByEsc(): void;
+  /** Esc on the pause menu: back to the game (the mouse comes back with a click, as above). */
+  resumeByEsc(): void;
   toggleMap(): void;
   selectHotbar(index: number): void;
   clickSlot(index: number): void;
@@ -63,6 +65,8 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
   const get = gameStore.getState;
   /** Set while we release the lock on purpose (opening a modal) so the unlock doesn't pause. */
   let expectUnlock = false;
+  /** When the game last paused (performance.now()). */
+  let pausedAt = -Infinity;
 
   const acquire = async (): Promise<void> => {
     if (get().lookMode === 'drag') return;
@@ -99,6 +103,7 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     // Esc while locked: the browser releases the lock and swallows the key, so pause here.
     if (get().phase === 'playing') {
       actions.setPhase('paused');
+      pausedAt = performance.now();
       audio.play('close');
     }
   });
@@ -148,10 +153,20 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
       enterPlaying();
     },
     resume: enterPlaying,
+    resumeByEsc() {
+      if (get().phase !== 'paused') return;
+      // The Esc that left the pointer lock (and paused) can reach the page too: not a second press.
+      if (performance.now() - pausedAt < 300) return;
+      audio.play('click');
+      actions.setMenuHint('');
+      actions.setPhase('playing');
+      if (get().lookMode !== 'drag') actions.setNeedsRelock(true);
+    },
     pause() {
       if (get().phase !== 'playing' || get().modal === 'story') return;
       lock.release();
       actions.setPhase('paused');
+      pausedAt = performance.now();
       audio.play('close');
     },
     quitToMenu() {
