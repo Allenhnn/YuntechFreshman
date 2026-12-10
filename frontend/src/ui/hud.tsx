@@ -94,9 +94,8 @@ function RaceHud(): ReactNode {
   const api = useApi();
   const race = useGame((s) => s.race);
   const best = useGame((s) => s.raceBest);
-  // The clock is the top-centre countdown: time left to beat 阿凱 (or your best), then overtime.
-  const goal = race?.rival ?? best ?? 60;
-  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽', left: goal - race.time, total: goal, where: race.rival ? `贏過阿凱 ${race.rival.toFixed(1)} 秒` : best !== null ? `打破最佳 ${best.toFixed(2)} 秒` : '跑完一圈' } : null);
+  // The clock: a stopwatch at the top centre (how long this lap is taking), the bar the gates passed.
+  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽・計時中', left: race.time, total: 0, up: true, progress: race.gates ? race.gate / race.gates : 0, where: race.rival ? `阿凱 ${race.rival.toFixed(1)} 秒` : '跑完一圈' } : null);
   if (!race) return null;
   const leave = <button className="race-leave interactive" onClick={api.leaveRace}><Icon name="close" /> 離開計時賽 <kbd>Q</kbd></button>;
   if (race.phase === 'countdown') {

@@ -1833,17 +1833,18 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               const target = runTarget();
               const place = 1 + run.runners.filter((o) => o.s >= run!.length - 1).length;
               const prize = place === 1 ? 500 : place === 2 ? 300 : place === 3 ? 150 : 0;
-              if (prize) {
-                actions.addCoins(prize);
-                window.setTimeout(() => storyActions.celebrate(`路跑第 ${place} 名！`, `獎金 NT$ ${prize}`), 1200);
-              } else window.setTimeout(() => toast(`🏃 第 ${place} 名完賽（前三名才有獎金）`), 2800);
+              if (prize) actions.addCoins(prize);
+              // The result: your time, place, prize and whether you beat the 路跑之神 target.
+              const mmss = `${Math.floor(t / 60)} 分 ${String(Math.floor(t % 60)).padStart(2, '0')} 秒`;
+              window.setTimeout(() => storyActions.celebrate(`路跑完賽！成績 ${mmss}`,
+                `第 ${place} 名・${prize ? `獎金 NT$ ${prize}` : '前三名才有獎金'}・${t <= target ? '達成路跑之神目標！' : `目標 ${Math.floor(target / 60)} 分 ${String(Math.round(target % 60)).padStart(2, '0')} 秒`}`), 900);
               setFlags({ runTime: Math.round(t) });
               unlock('run2020');
               if (t <= target) unlock('runGod');
               clearRun();
               speedFactor = 1;
               successFx('完賽！', { color: FX.goal, big: true });
-              endDayInBed('😴 累死了，回宿舍睡到隔天早上…', prize ? 3600 : 4200);
+              endDayInBed('😴 累死了，回宿舍睡到隔天早上…', 4500);
               toast(`🏅 完賽！時間 ${Math.floor(t / 60)} 分 ${Math.round(t % 60)} 秒（目標 ${Math.floor(target / 60)} 分 ${Math.round(target % 60)} 秒）`);
             }
           }
@@ -1864,10 +1865,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const rel = Math.atan2(dx, dz) - view;
       const idx = ((Math.round(-rel / (Math.PI / 4)) % 8) + 8) % 8;
       const classTimer = cls.phase === 'timed' && step!.cond.t === 'class';
-      // The race clock is the top-centre countdown: time left to the target (成就「路跑之神」), then overtime.
+      // The race clock: a stopwatch at the top centre (how long you have run), the bar the checkpoints passed.
       if (run && run.started) {
-        const goal = runTarget();
-        topTimer.set({ label: '校園路跑', left: goal - run.t, total: goal, where: `檢查點 ${run.next + 1}/${run.points.length}・目標時間內完賽` });
+        topTimer.set({ label: '校園路跑・計時中', left: run.t, total: 0, up: true, progress: run.next / run.points.length, where: `檢查點 ${run.next + 1}/${run.points.length}` });
       }
       const timer = null;
       storyActions.setLive({

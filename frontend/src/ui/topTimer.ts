@@ -9,9 +9,13 @@ import { useStore } from 'zustand';
 export interface TopTimer {
   /** What is being timed (拳擊社, 期中小考…). */
   label: string;
-  /** Seconds left (fractions fine: the bar moves smoothly). */
+  /** Seconds left (fractions fine: the bar moves smoothly); with `up`, seconds so far. */
   left: number;
   total: number;
+  /** A stopwatch (the races: how long you have been running) instead of a countdown. */
+  up?: boolean;
+  /** With `up`: how far along (0–1, e.g. checkpoints passed) for the bar. */
+  progress?: number;
   /** A short line under the label: what to do before the time runs out. */
   where?: string;
 }
@@ -21,7 +25,7 @@ const store = createStore<{ timer: TopTimer | null }>(() => ({ timer: null }));
 export const topTimer = {
   set(t: TopTimer | null): void {
     const cur = store.getState().timer;
-    if (t && cur && cur.label === t.label && cur.total === t.total && cur.where === t.where && Math.abs(cur.left - t.left) < 0.05) return;
+    if (t && cur && cur.label === t.label && cur.total === t.total && cur.where === t.where && cur.progress === t.progress && Math.abs(cur.left - t.left) < 0.05) return;
     if (t || cur) store.setState({ timer: t });
   },
   clear(): void { if (store.getState().timer) store.setState({ timer: null }); },

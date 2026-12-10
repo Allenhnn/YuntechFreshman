@@ -148,20 +148,20 @@ export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
   // A game's own timer shows over full-screen scenes too (the 聯誼 chat); the roll call only with the HUD.
   const cd = live ?? (story && hud && modal !== 'story' ? story : null);
   if (!cd) return null;
-  // Negative = past the target time (the races): the bar is empty and the time counts up as +mm:ss.
-  const over = cd.left < 0;
+  // A stopwatch (the races) counts up and its bar is how far along you are; never red.
+  const up = 'up' in cd && !!cd.up;
   const left = Math.max(0, cd.left);
-  const frac = cd.total ? Math.max(0, Math.min(1, left / cd.total)) : 0;
-  const urgent = over || frac < 0.25 || (cd.total > 60 && left <= 30);
-  const whole = over ? Math.floor(-cd.left) : Math.ceil(left - 1e-6);
-  const short = cd.total <= 10 && !over;
-  const mm = `${over ? '+' : ''}${String(Math.floor(whole / 60)).padStart(2, '0')}`, ss = String(whole % 60).padStart(2, '0');
+  const frac = up ? Math.max(0, Math.min(1, ('progress' in cd ? cd.progress : 0) ?? 0)) : cd.total ? Math.max(0, Math.min(1, left / cd.total)) : 0;
+  const urgent = !up && (frac < 0.25 || (cd.total > 60 && left <= 30));
+  const whole = up ? Math.floor(left) : Math.ceil(left - 1e-6);
+  const short = cd.total <= 10 && !up;
+  const mm = String(Math.floor(whole / 60)).padStart(2, '0'), ss = String(whole % 60).padStart(2, '0');
   return (
     <div className={`top-cd${urgent ? ' urgent' : ''}${live ? ' live' : ''}`} role="timer" aria-label={`${cd.label} ${whole} 秒`}>
       <div className="top-cd-icon"><Icon name="clock" size={26} /></div>
       <div className="top-cd-body">
-        <div className="top-cd-label">{cd.label}<small>{over ? '超過目標時間' : cd.where}</small></div>
-        <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}</>}</div>
+        <div className="top-cd-label">{cd.label}<small>{cd.where}</small></div>
+        <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}{up && <small>.{Math.floor((left % 1) * 10)}</small>}</>}</div>
         <div className="top-cd-bar"><i style={{ width: `${frac * 100}%` }} /></div>
       </div>
     </div>
