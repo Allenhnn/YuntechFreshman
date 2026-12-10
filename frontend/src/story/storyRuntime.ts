@@ -280,6 +280,19 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     begin();
   };
 
+  /**
+   * The day's last objective is done: after `delay` ms the screen fades, you are back in C214 and the
+   * next day begins with you waking up in your bed (Day 2, 3, 4 end this way: no walk home to sleep).
+   */
+  const endDayInBed = (say: string, delay: number): void => {
+    if (endingDay) return;
+    endingDay = true;
+    window.setTimeout(() => {
+      toast(say);
+      d.fade(() => { d.goHome(); advance(true); });
+    }, delay);
+  };
+
   // --- Transient state (not saved: a reload restarts the step) --------------------------------
   /** Roll call: `timed` counts down until you sit in the classroom. */
   let cls: { phase: 'idle' | 'timed' | 'done'; t: number; limit: number } = { phase: 'idle', t: 0, limit: 0 };
@@ -366,7 +379,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   let pendingScene: SceneId | null = null;
   /** The item to pick up (step `pickup`): where it lies. */
   let pickupAt: { x: number; y: number; z: number } | null = null;
+  /** The day's last objective is done and the screen is about to fade to the next morning. */
+  let endingDay = false;
   const resetTransient = (): void => {
+    endingDay = false;
     cls = { phase: 'idle', t: 0, limit: 0 };
     wakeFor = 0;
     wrongRoomToast = false;
@@ -890,7 +906,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const step = currentStep();
     if (on() && step?.cond.t === 'clubs') {
       const n = (prog().flags.clubs ?? []).length;
-      if (n >= step.cond.need) window.setTimeout(advance, 700);
+      if (n >= step.cond.need) endDayInBed('😴 玩夠了，回宿舍倒頭就睡…', 1800);
       else if (!done.includes(id)) toast(`🎪 社團博覽會：${n}/${step.cond.need} 攤`);
     }
   };
@@ -1222,10 +1238,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       // The day ends here: fade out, and Day 3 begins with you waking up in your dorm bed.
       const cur = currentStep();
       if (cur?.cond.t === 'talk' && cur.cond.scene === 'returnUsb') {
-        window.setTimeout(() => {
-          toast('😴 忙了一整天，回宿舍倒頭就睡…');
-          d.fade(() => { d.goHome(); advance(true); });
-        }, 1200);
+        endDayInBed('😴 忙了一整天，回宿舍倒頭就睡…', 1200);
       }
       return;
     }
@@ -1729,7 +1742,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       }
     }
     // Race.
-    if (step?.cond.t === 'run') {
+    if (step?.cond.t === 'run' && !endingDay) {
       if (!run) {
         // From the 操場 assembly to the start line.
         const s0 = d.placeOf('路跑起點');
@@ -1828,7 +1841,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               clearRun();
               speedFactor = 1;
               successFx('完賽！', { color: FX.goal, big: true });
-              advance();
+              endDayInBed('😴 累死了，回宿舍睡到隔天早上…', prize ? 3600 : 4200);
               toast(`🏅 完賽！時間 ${Math.floor(t / 60)} 分 ${Math.round(t % 60)} 秒（目標 ${Math.floor(target / 60)} 分 ${Math.round(target % 60)} 秒）`);
             }
           }

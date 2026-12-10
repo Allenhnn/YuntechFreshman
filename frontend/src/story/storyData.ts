@@ -232,16 +232,16 @@ export const DAYS: Day[] = [
     steps: [
       { id: '3-1', text: '早起！今天是雲科路跑，下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 0), wake: true, give: 'raceBib', msg: { from: ROOMMATE, text: '號碼布幫你領了，在你桌上！七點半操場集合', replies: [{ text: '謝啦！', answer: '不客氣～號碼布記得別在胸前 🏃' }, { text: '可以不要跑嗎…', answer: '報名了就要跑完啦！跑完請你喝飲料 🧋' }, { text: '要跑多遠？', answer: '繞校園一大圈，有好幾個檢查點，照路線跑就對了。不能騎車喔！' }] } },
       { id: '3-2', text: '到操場集合', place: '操場', cond: { t: 'enter' } },
+      // Finishing the race ends the day: the screen fades and Day 4 opens in your dorm bed (使用者).
       { id: '3-3', text: '跑完全程：依路線通過所有檢查點（不能騎車）', place: '路跑起點', cond: { t: 'run' } },
-      { id: '3-4', text: '累死了，回 C214 寢室的床上睡一整天', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],
   },
   {
     title: '社團博覽會',
     steps: [
       { id: '4-1', text: '起床，今天活動中心 B1 有社團博覽會', place: DORM, cond: { t: 'getUp' }, at: hm(9, 30), wake: true, msg: { from: ROOMMATE, text: '今天活動中心 B1 有社團博覽會！熱舞、熱音、吉他、拳擊、德撲、桌球都有擺攤，每攤都有小遊戲 🎪', replies: [{ text: '好啊，我去看看', answer: '加油！玩得好社長還會發獎金 💰' }, { text: '要玩幾攤？', answer: '至少逛三攤吧，集點才算逛完 😆' }, { text: 'B1 在哪？', answer: '活動中心湖邊那側的下沉廣場往裡走，長長的花磚走廊就是了' }] } },
+      // The third booth ends the day: the screen fades and Day 5 opens in your dorm bed (使用者).
       { id: '4-2', text: `到活動中心 B1 的社團博覽會，挑戰 ${CLUB_NEED} 個社團攤位的小遊戲`, place: '社團博覽會', cond: { t: 'clubs', need: CLUB_NEED } },
-      { id: '4-3', text: '玩夠了，回 C214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],
   },
   {
