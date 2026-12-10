@@ -260,6 +260,14 @@ for(const [index,[id,base]] of levels.entries()) {
   const westRear=oppositeX(rear);
   space('西翼雙側走廊','corridor',[[westEdge,7,westRear,10],[westEdge,15.6,westRear,19],
     [westRear,7,westRear+3,19]],{group:'hall'});
+  if (id==='B1') {
+    // The surveyed end point (58.5, 154.7) lies at plan (66.11, 26.16).
+    // Extend into B03 so the room boundary supplies both returns and the end wall.
+    const left=63, right=68, mouth=19, end=26.2;
+    space('輔導中心地下室走道','corridor',[[left,mouth,right,end]],{group:'hall'});
+    (f.blankWalls??=[]).push({a:[left,mouth],b:[left,end]},
+      {a:[left,end],b:[right,end]}, {a:[right,mouth],b:[right,end]});
+  }
   const westWell:Rect=[westEdge,10,westRear,15.6];
   if(id==='B1') space('西翼下層中庭','lobby',[westWell],{group:'hall',noCeiling:true});
   else space('西翼通高樓井','void',[westWell],{noCeiling:true,customEdge:true,ceiling:height+.12});
