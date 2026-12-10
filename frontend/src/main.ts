@@ -1653,6 +1653,7 @@ async function boot(): Promise<void> {
   let accumulator = 0;
   let lastBoundaryWarning = -Infinity;
   let menuOrbit = 0.6;
+  let lentBody: (() => void) | null = null;
   // While the exam runs, the streamed building interiors are unloaded (使用者：考試模式不要載入其他建築) and come back after.
   examRoom.hooks = {
     enter: () => {
@@ -1667,6 +1668,33 @@ async function boot(): Promise<void> {
       library.update(f.x, f.y, f.z);
       interiors.update(f.x, f.y, f.z);
     },
+    // Your own character sits at the exam desk (使用者：手和身體是角色自己的); it comes back afterwards.
+    borrowBody: () => {
+      const r = model.root;
+      const head = r.getObjectByName('head');
+      if (!joints || !head) return null;
+      const home = { parent: r.parent, p: r.position.clone(), q: r.quaternion.clone(), s: r.scale.clone(), v: r.visible };
+      lentBody = () => {
+        home.parent?.add(r);
+        r.position.copy(home.p);
+        r.quaternion.copy(home.q);
+        r.scale.copy(home.s);
+        r.visible = home.v;
+        for (const j of jointRest) { j.o.position.copy(j.p); j.o.quaternion.copy(j.q); j.o.scale.copy(j.s); }
+      };
+      return {
+        root: r,
+        head,
+        pose: (clock, phone) => {
+          applyPose(joints, computeSitPose(clock, ridePose));
+          // Both hands come in and up to the phone held in the lap.
+          joints.armL.rotation.x = joints.armR.rotation.x = -0.75 - 0.25 * phone;
+          joints.armL.rotation.z = 0.22 - 0.12 * phone;
+          joints.armR.rotation.z = -(0.22 - 0.12 * phone);
+        },
+      };
+    },
+    returnBody: () => { lentBody?.(); lentBody = null; },
   };
   let last = performance.now();
   let time = 0;

@@ -21,6 +21,7 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   Vector2,
+  Vector3,
   type Material,
   type Object3D,
   type WebGLRenderer,
@@ -39,6 +40,15 @@ import { gameStore } from '../state/store';
  */
 
 export interface ExamQuestion { q: string; options: string[]; answer: number }
+
+/** Your own character, lent to the exam scene by main.ts (使用者：手和身體是角色自己的). */
+export interface ExamBody {
+  root: Object3D;
+  /** Hidden while it is lent: the camera sits inside it. */
+  head: Object3D;
+  /** Seated pose; `phone` 0..1 brings both hands up to the phone in the lap. */
+  pose(clock: number, phone: number): void;
+}
 
 export interface ExamHud {
   hearts: number;
@@ -81,15 +91,19 @@ const TALL = { x: COLS[ME.col]!, z: ROWS[ME.row - 1]! + SEAT_BACK };
 const VIEW_HALF = (38 * Math.PI) / 180;
 const VIEW_RANGE = 12;
 const NEAR_SENSE = 1.1;
-const WALK = 1.05;
+const WALK = 1.6;
 /** Seconds of being watched with the phone out before you are caught (shorter up close). */
-const NOTICE = 0.9;
+const NOTICE = 0.45;
 const SEARCH_TIME = 1.8;
 const LOCKOUT = 2.4;
 const YAW_LIMIT = 1.95;
 const PITCH_MIN = -1.15;
 const PITCH_MAX = 0.6;
-const PHONE_VIEW = { yaw: 0, pitch: -1.28 };
+/** Where the phone is held: in your lap, just under the desk edge. */
+const PHONE_HELD = { x: 0.0, y: 0.68, z: -0.13 };
+const PHONE_POCKET = { x: 0.22, y: 0.5, z: 0.0 };
+/** Sudden turns (使用者：老師會突然轉頭或突然轉身): one every few seconds. */
+const SNAP_EVERY = [2.5, 6] as const;
 
 type Task =
   | { k: 'go'; x: number; z: number }
@@ -123,7 +137,10 @@ let phone = 0;
 let suspicion = 0;
 let hearts = 3;
 let caughtAt = 0;
-const t = { x: BOARD.x, z: FRONT, yaw: 0, walkPhase: 0, tasks: [] as Task[], cur: null as Task | null, timer: 0, writing: false, stare: 0 };
+const t = { x: BOARD.x, z: FRONT, yaw: 0, headYaw: 0, walkPhase: 0, tasks: [] as Task[], cur: null as Task | null, timer: 0, writing: false, stare: 0, snap: 0, snapKind: 'body' as 'body' | 'head', snapYaw: 0, snapIn: 4 };
+let body: ExamBody | null = null;
+const headPos = new Vector3();
+const eye = new Vector3();
 let time = 0;
 let screenKey = '';
 let hudKey = '';
@@ -134,7 +151,12 @@ const listeners: (() => void)[] = [];
 
 export const examRoom = {
   /** Set by main.ts: unload / reload the campus interiors around the exam. */
-  hooks: { enter: (): void => undefined, exit: (): void => undefined },
+  hooks: {
+    enter: (): void => undefined,
+    exit: (): void => undefined,
+    borrowBody: (): ExamBody | null => null,
+    returnBody: (): void => undefined,
+  },
   onCaught: (_heartsLeft: number): void => undefined,
   onFound: (_i: number): void => undefined,
   onSearch: (): void => undefined,
@@ -149,7 +171,7 @@ export const examRoom = {
     qi = 0;
     progress = qs.map(() => 0);
     answers = qs.map(() => null);
-    paused = false;
+    paused = true; // until the countdown ends (begin)
     holding = false;
     lockedUntil = 0;
     look = { yaw: 0, pitch: -0.32 };
@@ -157,7 +179,7 @@ export const examRoom = {
     suspicion = 0;
     hearts = 3;
     caughtAt = 0;
-    Object.assign(t, { x: -1, z: FRONT, yaw: 0, walkPhase: 0, tasks: [], cur: null, timer: 0, writing: false, stare: 0 });
+    Object.assign(t, { x: -1, z: FRONT, yaw: 0, headYaw: 0, walkPhase: 0, tasks: [], cur: null, timer: 0, writing: false, stare: 0, snap: 0, snapIn: 3 + Math.random() * 3 });
     time = 0;
     screenKey = '';
     hudKey = '';
@@ -165,12 +187,21 @@ export const examRoom = {
     room = buildRoom();
     drawSheet();
     this.hooks.enter();
+    body = this.hooks.borrowBody();
+    if (body) {
+      room.scene.add(body.root);
+      body.root.position.set(MY.x, 0, MY.z + 0.12); // sat back a little: the round body clears the desk edge
+      body.root.rotation.set(0, Math.PI, 0); // facing the board (-z)
+      body.root.scale.setScalar(1);
+      body.root.visible = true;
+      body.head.visible = false;
+    }
     const onMove = (e: MouseEvent): void => {
       if (!room || paused) return;
       const captured = document.pointerLockElement !== null && document.pointerLockElement === overlay;
       if (!captured && (e.buttons & 1) === 0) return;
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
-      if (phone > 0.15) return; // the view stays on the phone while you search
+      if (phone > 0.15 || paused) return; // the view stays on the phone while you search
       const s = gameStore.getState().settings;
       const k = CAMERA.sensitivity * s.mouseSensitivity;
       look.yaw = clamp(look.yaw - e.movementX * k, -YAW_LIMIT, YAW_LIMIT);
@@ -185,6 +216,11 @@ export const examRoom = {
     if (!room) return;
     for (const off of listeners.splice(0)) off();
     if (overlay && document.pointerLockElement === overlay) document.exitPointerLock();
+    if (body) {
+      body.head.visible = true;
+      this.hooks.returnBody();
+      body = null;
+    }
     for (const d of room.disposables) d.dispose();
     room = null;
     overlay = null;
@@ -207,6 +243,10 @@ export const examRoom = {
   },
   holdPhone(on: boolean): void {
     holding = on;
+  },
+  /** The countdown is over: the teacher starts walking and the phone works. */
+  begin(): void {
+    paused = false;
   },
   /** Exam over: the teacher stops, the phone goes away and the mouse is let go. */
   finish(): void {
@@ -271,7 +311,7 @@ function update(r: Room, dt: number): void {
   // Cone on the floor: hidden while the teacher writes on the board, darker when it covers you.
   r.cone.visible = !t.writing && !paused;
   r.cone.position.set(t.x, 0.02, t.z);
-  r.cone.rotation.y = t.yaw;
+  r.cone.rotation.y = t.yaw + t.headYaw;
   r.coneMat.opacity = sees ? 0.32 : 0.16;
   r.teacher.bubble.visible = t.stare > 0;
 
@@ -280,15 +320,32 @@ function update(r: Room, dt: number): void {
     s.head.rotation.x = 0.25 + Math.sin(time * 0.7 + s.seed * 2) * 0.08; // heads down over the paper
   }
 
-  // Camera: your look, blended into "eyes on the phone in your lap" while you search.
+  // Your character, seated; both hands come up to the phone while you search.
   const p = ease(phone);
-  const yaw = look.yaw + (PHONE_VIEW.yaw - look.yaw) * p;
-  const pitch = look.pitch + (PHONE_VIEW.pitch - look.pitch) * p;
-  r.camera.position.set(MY.x, EYE - 0.06 * p, MY.z + 0.12 * p); // lean back: the phone is down in your lap, under the desk
-  r.camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  if (body) {
+    body.pose(time, p);
+    body.root.updateMatrixWorld(true);
+    body.head.getWorldPosition(headPos);
+    eye.set(MY.x, headPos.y + 0.1, MY.z - 0.12); // the front of the big round head
+  } else eye.set(MY.x, EYE, MY.z);
+  // The phone: from the pocket to the lap, screen turned up to your eyes.
   r.phone.visible = phone > 0.01;
-  r.phone.position.set(0.0, -0.035 - (1 - p) * 0.45, -0.3);
-  r.phone.rotation.set(0.12 - (1 - p) * 0.6, 0, 0);
+  r.phone.position.set(
+    MY.x + PHONE_POCKET.x + (PHONE_HELD.x - PHONE_POCKET.x) * p,
+    PHONE_POCKET.y + (PHONE_HELD.y - PHONE_POCKET.y) * p,
+    MY.z + PHONE_POCKET.z + (PHONE_HELD.z - PHONE_POCKET.z) * p,
+  );
+  r.phone.lookAt(eye);
+  // Camera: your look, blended into "eyes on the phone" (and zoomed in on it) while you search.
+  const dx = r.phone.position.x - eye.x, dy = r.phone.position.y - eye.y, dz = r.phone.position.z - eye.z;
+  const phoneYaw = Math.atan2(-dx, -dz);
+  const phonePitch = Math.atan2(dy, Math.hypot(dx, dz));
+  const yaw = look.yaw + wrap(phoneYaw - look.yaw) * p;
+  const pitch = look.pitch + (phonePitch - look.pitch) * p;
+  r.camera.position.copy(eye);
+  r.camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  const fov = 70 - 12 * p;
+  if (Math.abs(r.camera.fov - fov) > 0.05) { r.camera.fov = fov; r.camera.updateProjectionMatrix(); }
   drawPhone(r);
 
   const hud: ExamHud = { hearts, phone: round(phone), search: round(progress[qi] ?? 0), suspicion: round(suspicion), caughtAt, locked: examHud.getState().locked };
@@ -308,7 +365,7 @@ function teacherSees(r: Room): boolean {
   const d = Math.hypot(dx, dz);
   if (d < NEAR_SENSE) return true; // right next to you: no hiding
   if (d > VIEW_RANGE) return false;
-  const ang = Math.abs(wrap(Math.atan2(dx, dz) - t.yaw));
+  const ang = Math.abs(wrap(Math.atan2(dx, dz) - t.yaw - t.headYaw));
   if (ang > VIEW_HALF) return false;
   for (const o of r.occluders) {
     const ox = o.x - t.x, oz = o.z - t.z;
@@ -367,6 +424,30 @@ const nearestAisle = (x: number): number => AISLES.reduce((best, a) => (Math.abs
 
 function teacherStep(r: Room, dt: number): void {
   void r;
+  // Every few seconds the teacher whips round (the whole body, or only the head) toward the class.
+  if (t.stare <= 0 && t.snap <= 0) {
+    t.snapIn -= dt;
+    if (t.snapIn <= 0) {
+      t.snapIn = SNAP_EVERY[0] + Math.random() * (SNAP_EVERY[1] - SNAP_EVERY[0]);
+      t.snap = 0.8 + Math.random() * 0.9;
+      t.snapKind = Math.random() < 0.5 ? 'head' : 'body';
+      t.snapYaw = Math.atan2(MY.x - t.x, MY.z - t.z) + (Math.random() - 0.5) * 0.5;
+      t.writing = false;
+    }
+  }
+  if (t.snap > 0) {
+    t.snap -= dt;
+    if (t.snapKind === 'body') {
+      turnTo(t.snapYaw, dt, 22);
+      t.walkPhase = 0;
+      t.headYaw += (0 - t.headYaw) * Math.min(1, dt * 10);
+      return;
+    }
+    // Head only: a glance over the shoulder while walking on.
+    const want = clamp(wrap(t.snapYaw - t.yaw), -1.4, 1.4);
+    t.headYaw += (want - t.headYaw) * Math.min(1, dt * 22);
+    t.writing = false;
+  } else t.headYaw += (0 - t.headYaw) * Math.min(1, dt * 6);
   if (t.stare > 0) {
     // Caught you: turn and glare.
     t.stare -= dt;
@@ -405,7 +486,7 @@ function teacherStep(r: Room, dt: number): void {
   } else {
     t.timer += dt;
     t.walkPhase = 0;
-    t.writing = true;
+    t.writing = t.snap <= 0;
     turnTo(Math.PI, dt, 6);
     if (t.timer >= c.t) { t.cur = null; t.writing = false; }
   }
@@ -432,7 +513,7 @@ function poseTeacher(r: Room, dt: number): void {
     T.armR.rotation.set(sw * 0.7, 0, 0);
   }
   const lookCur = t.cur?.k === 'look';
-  T.head.rotation.y = lookCur ? Math.sin(time * 2.1) * 0.35 : 0;
+  T.head.rotation.y = t.headYaw + (lookCur ? Math.sin(time * 2.1) * 0.35 : 0);
 }
 
 // ---------------------------------------------------------------- drawing
@@ -757,9 +838,9 @@ function buildRoom(): Room {
   pencil.position.set(MY.x + 0.2, 0.776, myDeskZ + 0.16);
   scene.add(pencil);
 
-  // Teacher: walks the aisles, glasses, tie.
+  // 郭教授: walks the aisles; her colours as on campus (storyRuntime LOOKS.teacher), long hair, glasses.
   const tRoot = new Group();
-  const tMat = { shirt: mat(0xe9edf2), pants: mat(0x2f3440), tie: mat(0x9c2f3a), hair: mat(0x3a3a3a), shoes: mat(0x1d1d1d) };
+  const tMat = { shirt: mat(0x6d6d73), pants: mat(0x1f1f24), hair: mat(0x4a3a2a) };
   const legGeo = geo(new CapsuleGeometry(0.075, 0.72, 2, 6).translate(0, -0.42, 0));
   const legL = new Group(); legL.position.set(-0.1, 0.9, 0);
   const legR = new Group(); legR.position.set(0.1, 0.9, 0);
@@ -767,14 +848,15 @@ function buildRoom(): Room {
   legR.add(new Mesh(legGeo, tMat.pants));
   const torso = new Mesh(geo(new CapsuleGeometry(0.2, 0.42, 3, 10).scale(1.1, 1, 0.75)), tMat.shirt);
   torso.position.y = 1.24;
-  const tie = box(0.06, 0.32, 0.02, 0x9c2f3a, 0, 1.3, 0.15, tRoot);
-  tie.material = tMat.tie;
   const head = new Group();
   head.position.y = 1.66;
   head.add(new Mesh(geo(new SphereGeometry(0.135, 16, 12)), skin));
   const tHair = new Mesh(geo(new SphereGeometry(0.142, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.5)), tMat.hair);
   tHair.position.set(0, 0.02, -0.015);
   head.add(tHair);
+  const longHair = new Mesh(geo(new CapsuleGeometry(0.13, 0.22, 3, 10).scale(1.05, 1, 0.55)), tMat.hair);
+  longHair.position.set(0, -0.12, -0.08);
+  head.add(longHair);
   box(0.22, 0.035, 0.02, 0x15181c, 0, 0.01, 0.13, head); // glasses
   const tArmGeo = geo(new CapsuleGeometry(0.055, 0.52, 2, 6).translate(0, -0.3, 0));
   const armL = new Group(); armL.position.set(-0.28, 1.48, 0);
@@ -823,7 +905,7 @@ function buildRoom(): Room {
   cone.renderOrder = 2;
   scene.add(cone);
 
-  // Your phone and hand, carried by the camera (shown while Space is held).
+  // Your phone (held by your character's own hands, see ExamBody).
   const camera = new PerspectiveCamera(70, 16 / 9, 0.03, 60);
   scene.add(camera);
   const phoneG = new Group();
@@ -832,15 +914,9 @@ function buildRoom(): Room {
   const scr = new Mesh(geo(new PlaneGeometry(0.068, 0.136)), new MeshBasicMaterial({ map: screen.tex }));
   disposables.push(scr.material as Material);
   scr.position.z = 0.0048;
-  const hand = new Mesh(geo(new BoxGeometry(0.05, 0.1, 0.03)), skin);
-  hand.position.set(-0.05, -0.045, -0.012);
-  hand.rotation.z = 0.25;
-  const forearm = new Mesh(geo(new CapsuleGeometry(0.03, 0.26, 2, 8)), mat(0x4f7cac));
-  forearm.position.set(-0.11, -0.16, -0.02);
-  forearm.rotation.z = 0.7;
-  phoneG.add(bodyM, scr, hand, forearm);
+  phoneG.add(bodyM, scr);
   phoneG.visible = false;
-  camera.add(phoneG);
+  scene.add(phoneG);
 
   return {
     scene,

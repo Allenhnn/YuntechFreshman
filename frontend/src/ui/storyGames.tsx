@@ -414,6 +414,8 @@ export function Exam(): ReactNode {
   /** The answer just given, shown right or wrong for a moment before the next question. */
   const [reveal, setReveal] = useState<{ k: number; ok: boolean } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  /** 3, 2, 1, 0 (開始！), then -1 = the exam is on (使用者：考試開始前倒數動畫). */
+  const [count, setCount] = useState(3);
   const cheated = useRef(false);
   const over = useRef(false);
   const overlay = useRef<HTMLDivElement>(null);
@@ -451,7 +453,15 @@ export function Exam(): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (ended) return;
+    if (count < 0) return;
+    const id = window.setTimeout(() => {
+      if (count === 0) examRoom.begin();
+      setCount(count - 1);
+    }, count === 0 ? 700 : 1000);
+    return () => window.clearTimeout(id);
+  }, [count]);
+  useEffect(() => {
+    if (ended || count >= 0) return;
     const id = window.setInterval(() => setLeft((l) => {
       const n = l - 0.25;
       if (n <= 0) { end('time'); return 0; }
@@ -459,12 +469,12 @@ export function Exam(): ReactNode {
     }), 250);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ended]);
+  }, [ended, count < 0]);
   useEffect(() => { examRoom.setQuestion(i); }, [i]);
   useEffect(() => { examRoom.setAnswers(answers); }, [answers]);
   const q = EXAM[i];
   const answer = (k: number): void => {
-    if (ended || !q || reveal || phone > 0.3) return;
+    if (ended || !q || reveal || phone > 0.3 || count >= 0) return;
     api.click();
     const ok = k === q.answer;
     const s = score + (ok ? EXAM_POINTS[q.level] : 0);
@@ -483,7 +493,7 @@ export function Exam(): ReactNode {
     }, 900);
   };
   useKeys((e) => {
-    if (e.code === 'Space') { e.preventDefault(); if (!over.current) examRoom.holdPhone(true); return; }
+    if (e.code === 'Space') { e.preventDefault(); if (!over.current && count < 0) examRoom.holdPhone(true); return; }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (k >= 0) answer(k);
   }, (e) => {
@@ -492,39 +502,62 @@ export function Exam(): ReactNode {
   const mmss = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   const answered = answers.filter((a) => a !== null).length;
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
+  const live = !ended && count < 0;
   return (
-    <div className="exam3d" ref={overlay} onMouseDown={() => examRoom.lockMouse()}>
-      <div className="exam3d-top">
-        <span className="exam3d-count">{answered} / {EXAM.length}</span>
-        <span className="exam3d-hearts">{[0, 1, 2].map((k) => <i key={k} className={k < hearts ? 'on' : ''}>♥</i>)}</span>
-        <span className="exam3d-time">{mmss}</span>
-      </div>
-      {suspicion > 0.02 && !ended && (
-        <div className="exam3d-sus"><b>{suspicion > 0.6 ? '‼️' : '❓'}</b><span><i style={{ width: `${suspicion * 100}%` }} /></span>老師起疑中</div>
-      )}
-      {flash && <div className="exam3d-caught">{flash}</div>}
-      {!ended && q && phone < 0.3 && (
-        <div className="exam3d-paper">
-          <div className="exam3d-q"><b>第 {i + 1} 題</b><small>{lvl}・{EXAM_POINTS[q.level]} 分</small>{q.q}</div>
-          <div className="exam3d-opts">
-            {q.options.map((o, k) => (
-              <button key={k} className={`${found[i] && k === q.answer ? 'hint' : ''}${reveal && k === q.answer ? ' right' : ''}${reveal && !reveal.ok && k === reveal.k ? ' wrong' : ''}`} onClick={() => answer(k)}>
-                <kbd>{k + 1}</kbd> ({LETTERS[k]}) {o}{found[i] && k === q.answer ? '　← 手機查到的答案' : ''}
-              </button>
-            ))}
+    <div className="exam3d" ref={overlay} onMouseDown={() => { if (count < 0) examRoom.lockMouse(); }}>
+      <section className="ex-card ex-status">
+        <aside className="ex-band"><span className="ex-tag">小考</span><span className="ex-small">已作答</span><b className="ex-num">{answered}</b><span className="ex-small">/ {EXAM.length} 題</span></aside>
+        <div className="ex-body">
+          <div className="ex-title">MB109 物件導向・期中小考</div>
+          <div className="ex-row">
+            <span className="ex-hearts" aria-label={`剩 ${hearts} 滴血`}>{[0, 1, 2].map((k) => <i key={k} className={k < hearts ? 'on' : ''}>♥</i>)}</span>
+            <span className={`ex-time${left < 30 ? ' low' : ''}`}>⏱ {mmss}</span>
           </div>
-          {reveal && <div className={`exam3d-verdict ${reveal.ok ? 'ok' : 'bad'}`}>{reveal.ok ? `⭕ 答對 +${EXAM_POINTS[q.level]}` : '❌ 答錯了'}</div>}
+          <div className="ex-score">目前 {score} 分・{EXAM_PASS} 分及格</div>
+        </div>
+      </section>
+      {live && suspicion > 0.02 && (
+        <div className={`ex-sus${suspicion > 0.6 ? ' hot' : ''}`}><b>!</b>老師起疑中<span><i style={{ width: `${suspicion * 100}%` }} /></span></div>
+      )}
+      {flash && <div className="ex-caught"><div>{flash}</div></div>}
+      {live && q && phone < 0.3 && (
+        <section className="ex-card ex-paper">
+          <aside className="ex-band"><span className="ex-tag">第 {i + 1} 題</span><b className="ex-num sm">{EXAM_POINTS[q.level]}</b><span className="ex-small">分・{lvl}</span></aside>
+          <div className="ex-body">
+            <div className="ex-q">{q.q}</div>
+            <div className="ex-opts">
+              {q.options.map((o, k) => (
+                <button key={k} className={`${found[i] && k === q.answer ? 'hint' : ''}${reveal && k === q.answer ? ' right' : ''}${reveal && !reveal.ok && k === reveal.k ? ' wrong' : ''}`} onClick={() => answer(k)}>
+                  <kbd>{k + 1}</kbd><span>{LETTERS[k]}. {o}</span>{found[i] && k === q.answer && <em>手機查到</em>}
+                </button>
+              ))}
+            </div>
+            {reveal && <div className={`ex-verdict ${reveal.ok ? 'ok' : 'bad'}`}>{reveal.ok ? `答對！+${EXAM_POINTS[q.level]} 分` : '答錯了…'}</div>}
+          </div>
+        </section>
+      )}
+      {live && phone >= 0.3 && (
+        <div className="ex-pill ex-searching">{search >= 1 ? <>找到答案了！放開 <kbd>空白鍵</kbd> 去作答</> : <>查詢中… {Math.round(search * 100)}%<span><i style={{ width: `${search * 100}%` }} /></span></>}</div>
+      )}
+      {live && phone < 0.3 && (
+        <div className="ex-keys">
+          <span className="ex-pill"><kbd>空白鍵</kbd>按住：拿手機查答案</span>
+          <span className="ex-pill"><kbd>1</kbd><kbd>4</kbd>作答</span>
+          <span className="ex-pill">{locked ? '滑鼠：轉頭看老師' : '點一下畫面：用滑鼠轉頭'}</span>
+          <span className="ex-pill warn">紅色扇形＝老師的視野，躲在盲區再拿手機</span>
         </div>
       )}
-      {!ended && phone >= 0.3 && (
-        <div className="exam3d-searching">{search >= 1 ? '找到答案了！放開空白鍵去作答' : `查詢中… ${Math.round(search * 100)}%`}</div>
-      )}
-      {!ended && phone < 0.3 && (
-        <div className="exam3d-keys">
-          <span><kbd>空白鍵</kbd> 按住：拿手機查答案</span>
-          <span><kbd>1</kbd>–<kbd>4</kbd> 作答</span>
-          <span>{locked ? '滑鼠：轉頭看老師' : '點一下畫面：用滑鼠轉頭'}</span>
-          <span className="tip">紅色扇形是老師的視野，躲在盲區再拿手機</span>
+      {count >= 0 && (
+        <div className="ex-count">
+          <section className="card ex-rules">
+            <div className="speaker">📝 MB109 期中小考</div>
+            <ul>
+              <li>按 <kbd>1</kbd>–<kbd>4</kbd> 作答，共 {EXAM.length} 題，{EXAM_PASS} 分及格</li>
+              <li>按住 <kbd>空白鍵</kbd> 在桌下用手機查答案</li>
+              <li>老師會巡堂、會突然回頭：被看到拿手機就扣一滴血（共 3 滴）</li>
+            </ul>
+          </section>
+          <div key={count} className="ex-count-num">{count > 0 ? count : '開始！'}</div>
         </div>
       )}
       {ended && (

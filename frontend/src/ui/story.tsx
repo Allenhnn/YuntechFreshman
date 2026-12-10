@@ -14,6 +14,7 @@ import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
 import './questTracker.css';
+import './diploma.css';
 
 /** Hints for side quests not started yet. */
 const SIDE_HINTS: Record<string, string> = {
@@ -643,7 +644,7 @@ const MIXER_TIME = 12;
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 /** A big flat portrait in the game's look: the student (hair, shirt colours, mood) or 雲寶寶 (`me`). */
-function Portrait({ look, long, mood, me }: { look?: MixerPerson['look']; long?: boolean; mood: 'happy' | 'meh' | 'awkward' | 'idle'; me?: boolean }): ReactNode {
+function Portrait({ look, long, mood, me, glasses }: { look?: MixerPerson['look']; long?: boolean; mood: 'happy' | 'meh' | 'awkward' | 'idle'; me?: boolean; glasses?: boolean }): ReactNode {
   const mouth = mood === 'happy' ? 'M84 128 Q100 144 116 128' : mood === 'awkward' ? 'M86 136 Q100 128 114 136' : 'M88 132 L112 132';
   if (me) {
     return (
@@ -670,6 +671,7 @@ function Portrait({ look, long, mood, me }: { look?: MixerPerson['look']; long?:
       <circle cx="100" cy="108" r="60" fill="#f1c9a5" stroke="#2a1d18" strokeWidth="5" />
       <path d={long ? 'M40 104 Q42 40 100 38 Q160 40 160 104 Q140 70 100 66 Q60 70 40 104Z' : 'M42 100 Q44 40 100 40 Q156 40 158 100 Q132 64 100 64 Q66 64 42 100Z'} fill={hex(L.hair)} stroke="#2a1d18" strokeWidth="5" />
       <ellipse cx="80" cy="110" rx="7" ry="9" fill="#2a120c" /><ellipse cx="120" cy="110" rx="7" ry="9" fill="#2a120c" />
+      {glasses && <g fill="none" stroke="#2a1d18" strokeWidth="4"><circle cx="80" cy="110" r="15" /><circle cx="120" cy="110" r="15" /><path d="M95 108 H105 M65 106 L44 100 M135 106 L156 100" /></g>}
       {mood === 'happy' && <><ellipse cx="68" cy="128" rx="9" ry="5" fill="#f19a9a" /><ellipse cx="132" cy="128" rx="9" ry="5" fill="#f19a9a" /></>}
       {mood === 'awkward' && <path d="M142 84 q6 12 0 18 q-6 -6 0 -18Z" fill="#7cc4ff" />}
       <path d={mouth} stroke="#2a1d18" strokeWidth="4" fill="none" strokeLinecap="round" />
@@ -941,6 +943,9 @@ function ClubFair(): ReactNode {
  * After the Day 5 quiz: the curtain opens, 郭教授 walks on, the 畢業證書 flies in and is stamped,
  * confetti. Click (or Space / Enter) through the lines; the last one hands it over.
  */
+/** 郭教授's colours, as her 3D character in the classroom (storyRuntime LOOKS.teacher). */
+const PROF_LOOK = { shirt: 0x6d6d73, pants: 0x1f1f24, hair: 0x4a3a2a };
+
 function Diploma(): ReactNode {
   const name = usePlayerName();
   const p = useStory((s) => s.progress);
@@ -970,8 +975,9 @@ function Diploma(): ReactNode {
     <div className="diploma-scene interactive" onClick={next}>
       <div className="diploma-curtain" />
       <div className="diploma-curtain r" />
-      <div className="diploma-prof">👩‍🏫</div>
-      <div className="diploma-me">🧑‍🎓</div>
+      {/* The same flat portraits as the 聯誼 scene: 郭教授 (her 3D look, glasses) and 雲寶寶 (使用者：人物角色取代 emoji). */}
+      <div className="diploma-prof"><Portrait look={PROF_LOOK} long glasses mood={i >= 1 ? 'happy' : 'idle'} /></div>
+      <div className="diploma-me"><Portrait me mood={certOn ? 'happy' : 'idle'} /></div>
       <div className={`diploma-cert${certOn ? ' on' : ''}`}>
         <h2>畢業證書</h2>
         <p>國立雲林科技大學</p>
