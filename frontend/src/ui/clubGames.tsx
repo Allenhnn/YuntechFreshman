@@ -77,6 +77,8 @@ export function Guitar(): ReactNode {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [phase, notes]);
+  const songEnd = notes[notes.length - 1]!.t + 1.2;
+  useTopTimer(phase === 'play' ? { label: '吉他社・跟著彈', left: songEnd - now(), total: songEnd, where: '彈完整首歌' } : null);
   const strum = (lane: number): void => {
     setLit(lane);
     window.setTimeout(() => setLit((l) => (l === lane ? null : l)), 110);

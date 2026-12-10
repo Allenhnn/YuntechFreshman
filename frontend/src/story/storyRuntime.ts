@@ -15,6 +15,7 @@ import { BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
 import { createNpcs, type NpcSpec } from './npcs';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
 import { FX, successFx } from '../ui/fx';
+import { topTimer } from '../ui/topTimer';
 
 /**
  * Runs the first week: checks the current step's condition against what the player does, starts
@@ -461,6 +462,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** Cones along the course edge and the speed pads (scene objects of this run). */
   const courseProps: Object3D[] = [];
   const clearRun = (): void => {
+    topTimer.clear();
     if (st().live.race) storyActions.setLive({ race: null });
     raceLive = null;
     for (const m of markers) d.scene.remove(m);
@@ -1862,7 +1864,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const rel = Math.atan2(dx, dz) - view;
       const idx = ((Math.round(-rel / (Math.PI / 4)) % 8) + 8) % 8;
       const classTimer = cls.phase === 'timed' && step!.cond.t === 'class';
-      const timer = run ? `⏱ ${Math.floor(run.t / 60)}:${String(Math.floor(run.t % 60)).padStart(2, '0')}` : null;
+      // The race clock is the top-centre countdown: time left to the target (成就「路跑之神」), then overtime.
+      if (run && run.started) {
+        const goal = runTarget();
+        topTimer.set({ label: '校園路跑', left: goal - run.t, total: goal, where: `檢查點 ${run.next + 1}/${run.points.length}・目標時間內完賽` });
+      }
+      const timer = null;
       storyActions.setLive({
         distance: step!.cond.t !== 'run' && inPlace(f, step!.place) && (step!.cond.t !== 'talk' || closeTo(step!.cond.scene, f)) ? 0 : Math.round(dist),
         bearing: idx,

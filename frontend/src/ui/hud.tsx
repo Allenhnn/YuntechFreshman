@@ -9,6 +9,7 @@ import { useApi } from './api';
 import { FullMap, Minimap } from './minimap';
 import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
+import { useTopTimer } from './topTimer';
 
 function Coins(): ReactNode {
   const coins = useGame((s) => s.coins);
@@ -93,6 +94,9 @@ function RaceHud(): ReactNode {
   const api = useApi();
   const race = useGame((s) => s.race);
   const best = useGame((s) => s.raceBest);
+  // The clock is the top-centre countdown: time left to beat 阿凱 (or your best), then overtime.
+  const goal = race?.rival ?? best ?? 60;
+  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽', left: goal - race.time, total: goal, where: race.rival ? `贏過阿凱 ${race.rival.toFixed(1)} 秒` : best !== null ? `打破最佳 ${best.toFixed(2)} 秒` : '跑完一圈' } : null);
   if (!race) return null;
   const leave = <button className="race-leave interactive" onClick={api.leaveRace}><Icon name="close" /> 離開計時賽 <kbd>Q</kbd></button>;
   if (race.phase === 'countdown') {
@@ -105,10 +109,8 @@ function RaceHud(): ReactNode {
   }
   return (
     <div className="race-hud">
-      <b>{race.time.toFixed(1)}</b> 秒
       <span>檢查點 {race.gate}/{race.gates}</span>
       <span>{race.testing ? '不計成績' : `最佳 ${best === null ? '—' : best.toFixed(2)}`}</span>
-      {race.rival && <span>對手 阿凱 {race.rival.toFixed(1)} 秒</span>}
       {leave}
     </div>
   );
