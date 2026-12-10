@@ -34,6 +34,8 @@ export interface GameApi {
   openAlbum(): void;
   elevatorTo(level: string): void;
   closeModal(): void;
+  /** Esc on an open window: closes it without taking the mouse back (see closeModal). */
+  closeModalByEsc(): void;
   toggleMap(): void;
   selectHotbar(index: number): void;
   clickSlot(index: number): void;
@@ -109,11 +111,16 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     void acquire();
   };
 
-  const closeModal = (): void => {
+  const closeModal = (byEsc = false): void => {
     if (get().modal === 'none') return;
     actions.setModal('none');
     audio.play('close');
-    void acquire(); // succeeds from Tab / P / clicks; Esc is not a lock-granting gesture
+    // Tab / P / clicks take the mouse back at once. Esc doesn't try: the browser treats that same
+    // Esc as "leave pointer lock", so a lock taken here is dropped again and the game would pause.
+    // One Esc closes the window; the next one pauses. A click on the screen takes the mouse back.
+    if (byEsc) {
+      if (get().lookMode !== 'drag') actions.setNeedsRelock(true);
+    } else void acquire();
   };
 
   const toggleMap = (): void => {
@@ -167,7 +174,8 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
         lock.release();
       }
     },
-    closeModal,
+    closeModal: () => closeModal(),
+    closeModalByEsc: () => closeModal(true),
     interact() {
       if (get().phase === 'playing' && get().modal === 'none' && get().interactPrompt) dispatch({ type: 'interact' });
     },

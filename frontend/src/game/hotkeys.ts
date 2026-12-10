@@ -96,7 +96,7 @@ export function installHotkeys(api: GameApi, lock: PointerLock): () => void {
         // full map; pausing is last.
         if (s.modal === 'story') { runEscape(); return; }
         if (s.modal !== 'none' && runEscape()) return;
-        if (s.modal !== 'none') api.closeModal();
+        if (s.modal !== 'none') api.closeModalByEsc();
         else if (s.mapMode === 'full') api.toggleMap();
         else if (!lock.isLocked()) api.pause();
         return;
