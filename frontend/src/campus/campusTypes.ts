@@ -29,6 +29,8 @@ export interface CampusRoad {
   width: number;
   points: number[]; // flat polyline [x0, z0, x1, z1, ...]
   name?: string;
+  /** 路邊停車格 (white bays, 2.5 × 6 m) along this kerb: +1/−1 along roadMarkings' +off normal. Drawn even when `plain`. */
+  parkingSide?: 1 | -1;
   /** Divided road: width (m) of the planted median down the middle; each carriageway runs one way. */
   median?: number;
   /** 龍潭路 west of the 技職大樓 junction: no centre line, yellow no-parking kerb on the north (campus) side, box junctions. */

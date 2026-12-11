@@ -789,7 +789,7 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
   }
 
   // --- 管理學院 frontage (user photos): raised planter by 管理二館, kerbed path between the two
-  // buildings with a pillar sign at its mouth, bikes parked along 管理一館. ------------------------
+  // buildings with a pillar sign at its mouth. ------------------------
   {
     const f = mgmtFrontage();
     const concrete = mat(0xa8a69f, { roughness: 0.9 });
@@ -817,7 +817,8 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
     // gap in front of 1F's east exit (the double door in the recess, world x ≈ −183.3 … −186.5), so you can walk out
     // (使用者 2026-12-06：出去的地方被花圃擋住了). A paved strip runs from the recess across the gap to the footpath.
     const GAP: [number, number] = [-182.0, -187.8];
-    for (const [x0, x1] of [[-173.5, GAP[0]], [GAP[1], -210]] as const) {
+    // 西邊那段（GAP[1] … −210）拿掉，那裡改蓋車棚（使用者 2026-12-10：幫我把花圃刪掉，只刪框裡的）。
+    for (const [x0, x1] of [[-173.5, GAP[0]]] as const) {
       const o0 = 1.65, o1 = 5.15;
       const L = Math.abs((x1 - x0) / f.ux), D = o1 - o0, H = 0.5;
       const [cx, cz] = at((x0 + x1) / 2, (o0 + o1) / 2);
@@ -855,27 +856,6 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
       face.name = 'streetscape';
       scene.add(face);
       meshes.push(face);
-    }
-    // Bikes along 管理一館, nose to the building, where there is room for them.
-    {
-      const ichi = campus.buildings.find((b) => b.name === '管理一館');
-      const bikeGeo = mergeGeometries([
-        new TorusGeometry(0.31, 0.025, 6, 16).rotateY(Math.PI / 2).translate(0, 0.33, -0.52),
-        new TorusGeometry(0.31, 0.025, 6, 16).rotateY(Math.PI / 2).translate(0, 0.33, 0.52),
-        new BoxGeometry(0.04, 0.04, 0.85).rotateX(-0.25).translate(0, 0.55, 0),
-        new BoxGeometry(0.04, 0.55, 0.04).rotateX(0.3).translate(0, 0.55, 0.32),
-        new BoxGeometry(0.04, 0.45, 0.04).rotateX(-0.2).translate(0, 0.55, -0.38),
-        new BoxGeometry(0.12, 0.04, 0.24).translate(0, 0.84, 0.36),
-        new BoxGeometry(0.5, 0.03, 0.03).translate(0, 0.86, -0.46),
-      ])!;
-      const bikes: Spot[] = [];
-      for (let x = -164.5; x <= -142; x += 0.75) {
-        const [bx, bz] = at(x, 1.25 + 1.05);
-        if (ichi && (pointInRing(bx, bz, ichi.outer) || pointInRing(bx + f.nx * 1.0, bz + f.nz * 1.0, ichi.outer))) continue;
-        bikes.push({ x: bx, z: bz, yaw: walkYaw }); // local +z (the bike's length) points north, at the building
-      }
-      const tints = [0x2b2e33, 0x8a1f24, 0x2c4f7a, 0xd8d6cf, 0x3c6a3f];
-      tints.forEach((c, k) => instance(bikeGeo, mat(c, { metalness: 0.4 }), bikes.filter((_, i) => i % tints.length === k)));
     }
   }
 

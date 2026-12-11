@@ -154,7 +154,7 @@ function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boole
       if (len < 0.3) continue;
       if (inside && !(inside(ax, az) && inside(bx, bz))) continue;
       if (blocked && (blocked(ax, az) || blocked(bx, bz) || blocked((ax + bx) / 2, (az + bz) / 2))) continue;
-      edges.push({ ax, az, bx, bz, len, a: node(ax, az), b: node(bx, bz), half: Math.max(0.3, r.width / 2), lane });
+      edges.push({ ax, az, bx, bz, len, a: node(ax, az), b: node(bx, bz), half: Math.max(0.3, r.width / 2 - (r.parkingSide ? 2.5 : 0)), lane }); // 停車格那段：車流讓出路邊 2.5 m
     }
   }
   const at: number[][] = Array.from({ length: nodes.size }, () => []);
