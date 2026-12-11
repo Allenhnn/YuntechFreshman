@@ -266,6 +266,7 @@ function buildModelledFloor(
   });
   const blank = (p: Segment, a: number, b: number): boolean => onStretch(plan.blankWalls, p, a, b);
   const glassWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.glassWalls, p, a, b);
+  const twoRowWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.twoRowWindows, p, a, b);
   const plainWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.plainWalls, p, a, b);
   const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
   const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
@@ -457,7 +458,11 @@ function buildModelledFloor(
         continue;
       }
       const cut = strip ? CLERESTORY : pane ? WINDOW : null;
-      const bands: [number, number, boolean][] = cut
+      // twoRowWindows: a ribbon at waist height and a row of small high windows above it (管理一館 2F 走廊, site photo).
+      const twoRow = pane && twoRowWall(p, a, b) && y1 >= base + 3.25;
+      const bands: [number, number, boolean][] = twoRow
+        ? [[y0, base + 0.9, false], [base + 0.9, base + 2.1, true], [base + 2.1, base + 2.65, false], [base + 2.65, base + 3.15, true], [base + 3.15, y1, false]]
+        : cut
         ? [[y0, base + cut[0], false], [base + cut[0], base + cut[1], true], [base + cut[1], y1, false]]
         : [[y0, y1, false]];
       for (const [b0, b1, glazed] of bands) {
@@ -492,7 +497,7 @@ function buildModelledFloor(
         // darkWindows walls (classrooms, site photo): plain grey concrete outside instead of the brick facade.
         // plainWalls: no painted windows either — the brick facade texture paints them, so these are grey concrete
         // (使用者：管理二館東側入口門周圍的牆壁都是純牆壁).
-        const grey = (pane && darkWall(p, a, b)) || (exterior && plainWall(p, a, b));
+        const grey = (pane && darkWall(p, a, b)) || (exterior && plainWall(p, a, b)) || twoRow;
         wallFace(!A && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, -1, !A && !underground && !grey, floorH, base);
         wallFace(!B && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, 1, !B && !underground && !grey, floorH, base);
       }

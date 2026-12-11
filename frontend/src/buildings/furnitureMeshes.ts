@@ -206,6 +206,8 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   const granite = tracker.material(new MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.85 }));
   // 休息區 wood: reddish-brown stained boards (unit box, scaled).
   const redwood = tracker.material(new MeshStandardMaterial({ color: 0x8b4a2b, roughness: 0.5 }));
+  // 管理二館大廳長凳的柚木色（mbLobby.ts woodTex 底色），給管一 2F 走廊同款長凳用。
+  const teak = tracker.material(new MeshStandardMaterial({ color: 0x8a6448, roughness: 0.7 }));
   // Desk microphone: a round base, a gooseneck and the head (front on −Z).
   const micGeo = tracker.geometry(merge([unitBox(0.1, 0.02, 0.1, 0, 0, 0), unitBox(0.014, 0.24, 0.014, 0, 0.02, 0.02), unitBox(0.03, 0.03, 0.06, 0, 0.25, -0.01)]));
   // Raised stage blocks: dark stained boards.
@@ -634,13 +636,13 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   return {
     signMaterial,
     letteringMaterial,
-    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering, whitebar: unit, xtruss, doorframe: unit, doorglass: unit },
+    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, teakbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering, whitebar: unit, xtruss, doorframe: unit, doorglass: unit },
     material: {
       shelf: [wood, wood, wood, wood, books, books], table: laminate, chair: fabric, plinth, stage: stageFloor, riser: tierFloor, screen, bed: [wood, linen, linen],
       whiteboard: [alu, boardFace], bunk: [wood, linen], loft: [wood, linen], student: clothes, teacher: clothes, head: [headSkin, faceInk], podium: [wood, crest], toilet: ceramic, sink: [counter, ceramic, chrome], mirror, partition: panel,
       hydrant: [red, red, red, red, red, cabinetFront], bins: [binColor(0x6e7275), binColor(0x2c6fd6), binColor(0x2f8f4a)], sign: panel, bracket: mountBlack,
       vending: [vendingBody, vendingBody, vendingTop, vendingTop, vendingBody, vendingFace], // front on −Z
-      counter: honey, mic: chrome, woodbox: redwood, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
+      counter: honey, mic: chrome, woodbox: redwood, teakbox: teak, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
       atm: [atmBody, atmBody, atmBody, atmBody, atmBody, atmFace], // front on −Z
       picnic: benchWood, gable: roofWhite, awning: awningGreen, mat: matRed, lettering: roofWhite, whitebar: steelWhite, xtruss: steelWhite, doorframe: frameDark, doorglass: doorGlass,
     },

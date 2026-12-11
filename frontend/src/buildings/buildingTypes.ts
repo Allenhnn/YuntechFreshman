@@ -26,7 +26,8 @@ export type FurnishKind =
   /** 多功能教室 (MA214, from the photo): screen and lectern at the front, tiers of long wooden desks with microphones. */
   | 'conference'
   /** 休息區 (from the photo): wood-panelled walls and entrance frame, wooden floor, benches and low tables. */
-  | 'lounge';
+  | 'lounge'
+  | 'hallBench';
 
 export interface Space {
   id: string;
@@ -121,6 +122,9 @@ export interface FloorPlan {
   plainWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */
   glassWalls?: { a: Vec2; b: Vec2 }[];
+  /** Exterior walls with two window rows: a waist-high ribbon (0.9–2.1 m) and small high windows (2.65–3.15 m), grey
+   * concrete outside (管理一館 2F 小木屋往樓梯的走廊, site photo). */
+  twoRowWindows?: { a: Vec2; b: Vec2 }[];
   /** Exterior wall stretches [a, b] built as solid grey concrete with one row of small high windows
    *  (管理一館 1F south face, site photo) instead of the style's full window band. */
   highWindows?: { a: Vec2; b: Vec2 }[];
@@ -132,7 +136,7 @@ export interface FloorPlan {
    * stage): plan x / z, `y` above this floor's base. Colliders are axis-aligned boxes (centre, half size).
    */
   extras?: {
-    items: { kind: 'toilet' | 'table' | 'shelf' | 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
+    items: { kind: 'toilet' | 'table' | 'shelf' | 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'teakbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
     colliders: { c: [number, number, number]; h: [number, number, number] }[];
   };
 }

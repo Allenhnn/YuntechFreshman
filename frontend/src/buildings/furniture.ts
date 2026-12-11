@@ -9,7 +9,7 @@ import type { ColliderBox } from './buildingMesh';
  * walls, doors, voids, cores and neighbouring rooms without hand placement. Keep-out circles protect
  * elevator landings, signs and stair ends.
  */
-export type FurnitureKind = 'shelf' | 'table' | 'chair' | 'plinth' | 'stage' | 'riser' | 'screen' | 'bed' | 'whiteboard' | 'bunk' | 'toilet' | 'sink' | 'mirror' | 'partition' | 'hydrant' | 'bins' | 'sign' | 'bracket' | 'vending' | 'loft' | 'podium' | 'student' | 'teacher' | 'head' | 'counter' | 'mic' | 'woodbox' | 'stonebox' | 'bench' | 'tree' | 'soil' | 'atm' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass';
+export type FurnitureKind = 'shelf' | 'table' | 'chair' | 'plinth' | 'stage' | 'riser' | 'screen' | 'bed' | 'whiteboard' | 'bunk' | 'toilet' | 'sink' | 'mirror' | 'partition' | 'hydrant' | 'bins' | 'sign' | 'bracket' | 'vending' | 'loft' | 'podium' | 'student' | 'teacher' | 'head' | 'counter' | 'mic' | 'woodbox' | 'teakbox' | 'stonebox' | 'bench' | 'tree' | 'soil' | 'atm' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass';
 
 export interface FurnitureItem {
   kind: FurnitureKind;
@@ -333,7 +333,8 @@ function lounge(ctx: Ctx, r: Rect, openings: readonly Opening[]): void {
   // Floor (a thin layer on the tiles, inside the wall faces).
   const inset = WALL_T / 2;
   box(len / 2, wid / 2, len - 0.04, wid - 2 * inset, 0.07, 0.04, false); // room floors sit 8 cm up (FLOOR_Y)
-  // Panels up both long walls, skipping doorways.
+  // Panels up both long walls, skipping doorways. Site photos (使用者 2026-12-11): the right-hand wall (b high) is wood
+  // to the ceiling; the left-hand one (b low) stops at 2.45 m under a row of high windows into the rooms beside.
   const doorsOn = (side: 0 | 1): [number, number][] => openings
     .filter((o) => {
       const vx = Math.abs(o.a[0] - o.b[0]) < 0.05, wallAt = alongY ? (side ? x1 : x0) : (side ? y1 : y0);
@@ -345,20 +346,75 @@ function lounge(ctx: Ctx, r: Rect, openings: readonly Opening[]): void {
     });
   for (const side of [0, 1] as const) {
     const b = side ? wid - inset - 0.025 : inset + 0.025;
+    const h = side ? 3.26 : 2.45;
     let a0 = 0.02;
     for (const [d0, d1] of [...doorsOn(side), [len, len] as [number, number]].sort((p, q) => p[0] - q[0])) {
-      if (d0 - a0 > 0.1) box((a0 + d0) / 2, b, d0 - a0, 0.04, 0, 2.5, false);
+      if (d0 - a0 > 0.1) box((a0 + d0) / 2, b, d0 - a0, 0.04, 0, h, false);
       a0 = Math.max(a0, d1);
     }
   }
   // Entrance frame: two deep posts and a lintel.
   for (const b of [inset + 0.14, wid - inset - 0.14]) box(0.2, b, 0.4, 0.28, 0, 2.75);
   box(0.2, wid / 2, 0.4, wid - 2 * inset, 2.35, 0.4, false);
-  // Benches along the low wall (b small), a long low bench-table along the other, a table by the window.
-  const n = Math.max(1, Math.floor((len - 2.6) / 1.9));
-  for (let i = 0; i < n; i++) box(1.4 + i * 1.9 + 0.8, 0.45, 1.5, 0.42, 0, 0.42);
-  box(len * 0.55, wid - 0.55, Math.min(3.2, len * 0.4), 0.6, 0, 0.45);
-  box(len - 0.9, wid / 2, 0.7, 0.9, 0, 0.72);
+
+  // Furniture, all chunky solid wood (photos): a bench is a 6 cm slab on a closed box base; a table is a 6 cm top on two
+  // thick slab legs at its ends (a trestle), 0.74 m high.
+  const wallL = inset + 0.05, wallR = wid - inset - 0.05; // inner faces of the panelling
+  const bench = (a0: number, a1: number, b0: number, b1: number): void => {
+    const la = a1 - a0, lb = b1 - b0, a = (a0 + a1) / 2, b = (b0 + b1) / 2;
+    box(a, b, la - 0.08, lb - 0.08, 0, 0.36);
+    box(a, b, la, lb, 0.36, 0.06, false);
+  };
+  const table = (a: number, b: number, la: number, lb: number): void => {
+    box(a, b, la, lb, 0.68, 0.06, false);
+    const legAlongA = la >= lb; // legs across the long axis, at its ends
+    for (const s of [-1, 1]) {
+      if (legAlongA) box(a + s * (la / 2 - 0.12), b, 0.09, lb - 0.08, 0, 0.68);
+      else box(a, b + s * (lb / 2 - 0.12), la - 0.08, 0.09, 0, 0.68);
+    }
+  };
+  // Right wall: one long bench nearly the whole way, turning out into the room at the entrance end (an L).
+  const BD = 0.5; // bench depth
+  bench(1.15, len - 0.65, wallR - BD, wallR);
+  bench(1.15, 1.15 + BD, wallR - 1.45, wallR - BD);
+  // Its tables stand just in front of it, parallel to the wall.
+  for (let a = 3.6; a <= len - 1.9; a += 2.7) table(a, wallR - BD - 0.32, 1.2, 0.55);
+  // Left wall: short benches and tables in turn, both against the wall (a bench, a table, a gap; repeat).
+  for (let a = 0.9; a + 2.6 <= len - 0.8; a += 3.2) {
+    bench(a, a + 1.3, wallL, wallL + 0.45);
+    table(a + 2.05, wallL + 0.3, 1.2, 0.55);
+  }
+  // Far end: a built-in bench right across, with a back up the end wall, and a table in front of it.
+  bench(len - 0.6, len - 0.06, wallL, wallR);
+  box(len - 0.1, wid / 2, 0.08, wallR - wallL, 0.42, 0.45, false);
+  table(len - 1.15, wid / 2 - 0.3, 0.55, 1.2);
+}
+
+/**
+ * 管一 2F 走廊（使用者照片）：under the waist-high windows on the north wall (y1), dark wooden benches with a back and
+ * a solid arm at each end, set end to end with small gaps; they start past the glass screen by the lounge.
+ */
+function hallBench(ctx: Ctx, r: Rect): void {
+  const [x0, , x1, y1] = r;
+  // Same bench as 管理二館大廳 (mbLobby.ts): teak boards, a backrest 0.85 m, chunky blocks as tall as the backrest at the
+  // ends and between seats, a 6 cm seat at 0.55 m with a deep fascia (使用者：跟 mb 鏡子前的凳子同一個樣式).
+  const SEAT = { h: 0.55, slab: 0.06, fascia: 0.16, d: 0.5, block: 0.3 }, BACK = { t: 0.08, top: 0.85 };
+  const box = (cx: number, cy: number, sx: number, sy: number, y: number, h: number, collide = true): void => {
+    ctx.items.push({ kind: 'teakbox', x: cx, y: ctx.base + y, z: cy, ry: 0, sx, sy: h, sz: sy, tint: 0 });
+    if (collide) ctx.colliders.push({ c: [cx, ctx.base + y + h / 2, cy], h: [sx / 2, h / 2, sy / 2] });
+  };
+  const back = y1 - WALL_T / 2 - 0.02 - BACK.t / 2; // backrest centre, against the wall
+  const lo = back - BACK.t / 2 - SEAT.d, hi = back + BACK.t / 2, mid = (lo + hi) / 2;
+  const s0 = x0 + 4.3, s1 = x1 - 0.3, n = 4, step = (s1 - s0) / n; // one bench, four seats, under the windows
+  for (let i = 0; i <= n; i++) {
+    const ba = Math.min(Math.max(s0 + i * step, s0 + SEAT.block / 2), s1 - SEAT.block / 2);
+    box(ba, mid, SEAT.block, hi - lo, 0, BACK.top);
+  }
+  const ca = (s0 + s1) / 2, len = s1 - s0 - 0.02;
+  box(ca, back, len, BACK.t, 0, BACK.top);
+  const sc = back - BACK.t / 2 - SEAT.d / 2;
+  box(ca, sc, len, SEAT.d - 0.04, SEAT.h - SEAT.slab, SEAT.slab);
+  box(ca, sc - (SEAT.d / 2 - 0.045), len, 0.05, SEAT.h - SEAT.fascia, SEAT.fascia, false);
 }
 
 function singleDesk(ctx: Ctx, r: Rect, door: Opening | undefined): void {
@@ -663,6 +719,7 @@ export function layoutFurniture(plan: FloorPlan, grid: FloorGrid, base: number, 
         case 'classroom': seating(ctx, r, true); break;
         case 'conference': conference(ctx, r, door); break;
         case 'lounge': lounge(ctx, r, plan.openings); break;
+        case 'hallBench': hallBench(ctx, r); break;
         case 'exhibit': plinths(ctx, r); break;
         case 'dorm': dormRoom(ctx, r, door, false); break;
         case 'dormLoft': dormRoom(ctx, r, door, true); break;
@@ -811,7 +868,7 @@ function corridorProps(plan: FloorPlan, grid: FloorGrid, base: number, keepOut: 
   // --- Fire-hose cabinets on corridor walls.
   const cands: { axis: 'h' | 'v'; at: number; t: number; n: 1 | -1; h: number }[] = [];
   for (const s of plan.spaces) {
-    if (!isCirc(s)) continue;
+    if (!isCirc(s) || s.furnish === 'hallBench') continue; // benches line that wall (管一 2F 走廊)
     for (const [x0, y0, x1, y1] of s.rects) {
       const alongX = x1 - x0 >= y1 - y0;
       const len = alongX ? x1 - x0 : y1 - y0;
