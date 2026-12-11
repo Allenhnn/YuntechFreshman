@@ -715,8 +715,13 @@ async function boot(): Promise<void> {
     focus.landingSpeed = CharacterMotor.landingSpeed[eid]!;
     return focus;
   };
+  /** Destination of a load in progress: the world streams around it instead of the player. */
+  let streamAt: { x: number; y: number; z: number } | null = null;
   const teleport = (x: number, y: number, z: number, facing?: number): void => {
-    for (const b of handBuilt) b.update(x, y, z); // load a hand-built interior at the destination first (e.g. the dorm room)
+    // Load a hand-built interior at the destination first (e.g. the dorm room). While a save loads, the
+    // load target counts as well: being held in a seat teleports you every step, and without this that
+    // would unload the interior the loader is waiting for, over and over.
+    for (const b of handBuilt) b.update(x, y, z, streamAt);
     bodies[eid]?.setTranslation({ x, y: y + CAPSULE_CENTER_OFFSET, z }, true);
     Transform.x[eid] = Transform.prevX[eid] = x;
     Transform.y[eid] = Transform.prevY[eid] = y;
@@ -1024,9 +1029,6 @@ async function boot(): Promise<void> {
     areaShownAt.set(area.key, now);
     actions.showArea(area.title, area.subtitle);
   };
-
-  /** Destination of a load in progress: the world streams around it instead of the player. */
-  let streamAt: { x: number; y: number; z: number } | null = null;
 
   /** Waits for the floor under a saved spot (an upper storey streams in); null if it never comes. */
   const awaitFloor = async (x: number, y: number, z: number): Promise<number | null> => {
@@ -1882,9 +1884,14 @@ async function boot(): Promise<void> {
     env.followShadow(f.x, f.z);
     const near = streamAt ?? f;
     env.update(near.x, near.z);
-    library.update(f.x, f.y, f.z);
-    for (const b of handBuilt) b.update(f.x, f.y, f.z);
-    interiors.update(near.x, near.y, near.z);
+    // Hand-built interiors stream around `near` too: a save on an upper storey (MA214, 圖書館 2F …) only
+    // gets a floor once its building's interior is loaded, and during a load the player is still standing
+    // at the start point. Streaming around the player there left the floor missing, so the load timed out
+    // (10 s of black) and dropped you back at the respawn point.
+    const keepLoaded = streamAt ? f : null; // don't unload the floor the player is standing on meanwhile
+    library.update(near.x, near.y, near.z, keepLoaded);
+    for (const b of handBuilt) b.update(near.x, near.y, near.z, keepLoaded);
+    interiors.update(near.x, near.y, near.z, keepLoaded);
     const earned = playing ? (playground?.update(dt, time, f.x, f.z) ?? 0) + sports.update(dt, time, f.x, f.y, f.z, rig.yaw, rig.pitch) : 0;
     if (earned > 0) {
       actions.addCoins(earned);

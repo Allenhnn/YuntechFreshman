@@ -212,7 +212,12 @@ export interface HandBuiltBuilding {
   readonly groundHoles: Ring[];
   /** Character facing (rotY) in world space for a plan direction. */
   planFacing(dir: Vec2): number;
-  update(px: number, py: number, pz: number): void;
+  /**
+   * Streams the interior in / out around (px, py, pz). `alt` is a second spot that also keeps the
+   * interior loaded (the player's own position while the world streams around a load target), so a
+   * load never pulls the floor out from under whoever is standing on it.
+   */
+  update(px: number, py: number, pz: number, alt?: { x: number; y: number; z: number } | null): void;
   interiorLoaded(): boolean;
   dispose(): void;
 }
@@ -678,8 +683,8 @@ export function createHandBuiltBuilding(
       const [x0, z0] = xf.toWorld(0, 0);
       return Math.atan2(x1 - x0, z1 - z0);
     },
-    update(px, py, pz) {
-      const d = Math.hypot(px - cx, pz - cz);
+    update(px, py, pz, alt) {
+      const d = Math.min(Math.hypot(px - cx, pz - cz), alt ? Math.hypot(alt.x - cx, alt.z - cz) : Infinity);
       if (!interior && d < INTERIOR_LOAD) loadInterior();
       else if (interior && d > INTERIOR_UNLOAD) unloadInterior();
       updateVisibility(px, py, pz);
