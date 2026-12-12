@@ -7,7 +7,7 @@ import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildi
 
 import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperativeFixtures } from '../src/buildings/cooperativeEntrance';
 import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/postOfficeLayout';
-import { clubCorner, sortingBins } from '../src/buildings/basementClubLayout';
+import { clubCorner, racingOffice, sortingBins } from '../src/buildings/basementClubLayout';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
@@ -65,8 +65,10 @@ for(const [index,[id,base]] of levels.entries()) {
   };
   if(id==='B1'){
     room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,basementHallFront);
-    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B04',[19,2,33,basementHallFront]);row(['B05','B06','B07'],37,72,-5,basementHallFront);
-    Object.assign(f.spaces.find(s=>s.code==='B06')!,{code:'B106',name:'GA B106 會議室'});
+    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B04',[19,2,33,basementHallFront]);
+    room('B05',[racingOffice.left,-5,racingOffice.right,basementHallFront],{name:'雲科大方程式賽車隊辦公室',glazedDoor:true});
+    room('B106',[racingOffice.right,-5,62.85,basementHallFront],{name:'GA B106 會議室'});
+    room('B07',[62.85,-5,72,basementHallFront]);
     room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
     column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
   } else if(id==='1F'){
@@ -398,6 +400,10 @@ for(const [index,[id,base]] of levels.entries()) {
       extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
     // The classroom by the B1 whiteboard has a permanently closed frontage.
     f.openings=f.openings.filter(o=>o.label!=='B07 室' && o.label!=='GA B106 會議室');
+    const officeDoor=f.openings.find(o=>o.label==='雲科大方程式賽車隊辦公室')!;
+    const {frontDoor,backDoor,doorWidth}=racingOffice;
+    officeDoor.a=[frontDoor-doorWidth/2,basementHallFront];officeDoor.b=[frontDoor+doorWidth/2,basementHallFront];
+    open('h',basementHallFront,backDoor,doorWidth,'door','工廠');
     const clubDoor=f.openings.find(o=>o.label==='熱音社')!;
     clubDoor.a=[7.18,basementHallFront];clubDoor.b=[8.20,basementHallFront];
     open('h',basementHallFront,10.64,2.36,'open','');

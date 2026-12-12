@@ -1,6 +1,6 @@
 import { addHealthLiftFront } from './healthLiftFront';
 import { CylinderGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture, type Group } from 'three';
-import { basementLift, clubCorner, sortingBins } from './basementClubLayout';
+import { basementLift, clubCorner, racingOffice, sortingBins } from './basementClubLayout';
 import { stairLevels } from './bookshopStair';
 
 export function addBasementClubCorner(root:Group,
@@ -78,7 +78,9 @@ export function addBasementClubCorner(root:Group,
   }
   // End wall at the whiteboard corner, seen looking down the stair passage.
   const roomLeft=60.3, roomWidth=wallX-roomLeft, faceZ=startZ+.15;
-  const endWall=elevation(roomLeft+roomWidth/2,faceZ,roomWidth,false,c=>{
+  const meetingLeft=racingOffice.right, meetingWidth=11.6, meetingRight=meetingLeft+meetingWidth;
+  const endWall=elevation((meetingRight+wallX)/2,faceZ,wallX-meetingRight,false,c=>{
+    c.translate(roomLeft-meetingRight,0);
     const glazing=(x:number,y:number,w:number,h:number)=>{
       const light=c.createLinearGradient(x,y,x+w*.72,y+h);
       light.addColorStop(0,'#eee8cd');light.addColorStop(.57,'#d9d2b6');light.addColorStop(1,'#b7bcb0');
@@ -95,7 +97,7 @@ export function addBasementClubCorner(root:Group,
   });
   endWall.rotation.y=0;
   // B106 continues the tiled B07 frontage toward the far end of the gallery.
-  const meetingLeft=48.7, meetingWidth=roomLeft-meetingLeft;
+
   const meetingWall=elevation(meetingLeft+meetingWidth/2,faceZ,meetingWidth,false,c=>{
     function curtains(x:number,y:number,w:number,h:number,blue:boolean){
       c.fillStyle='#889393';c.fillRect(x,y,w,h);
@@ -117,12 +119,13 @@ export function addBasementClubCorner(root:Group,
       c.fillStyle=g;c.fillRect(x+.06,height-2.13,w-.12,1.12);
     }
     darkDoor(.55,.94);
-    curtains(3.15,height-2.52,2.47,1.58,false);
-    curtains(6.36,height-2.55,.83,2.52,true);
+    curtains(2.94,height-2.52,2.47,1.58,false);
+    c.save();c.translate(14.38,0);c.scale(-1,1);
+    curtains(7.19,height-2.55,1.65,2.52,true);c.restore();
     darkDoor(7.19,.83);darkDoor(8.02,.83);
     curtains(8.85,height-2.55,1.65,2.52,true);
     c.strokeStyle='#d9b438';c.lineWidth=.035;
-    for(const r of [.09,.16]){c.beginPath();c.arc(10.19,height-.27,r,0,Math.PI*2);c.stroke();}
+    for(const x of [5.85,10.19])for(const r of [.09,.16]){c.beginPath();c.arc(x,height-.27,r,0,Math.PI*2);c.stroke();}
     c.fillStyle='#414849';c.fillRect(7.19,height-2.55,1.66,.29);
     plaque(c,10.73,'GA B106','會議室');
     c.fillStyle='#fbf5e8';c.fillRect(2.15,1.08,.58,.53);
@@ -139,14 +142,59 @@ export function addBasementClubCorner(root:Group,
     for(const v of [y,y+h-.055])detail(x+w/2,v,w,.055,.085,frame);
   }
   meetingFrame(.55,.94,.02,2.25,[]);
-  meetingFrame(3.15,2.47,.94,1.58,[3.79,5.0]);detail(4.385,2.20,2.47,.05,.075,frame);
-  detail(4.385,.91,2.57,.035,.135,0x73716a);
-  meetingFrame(6.36,4.14,.02,2.55,[7.19,8.02,8.85,9.68]);
-  detail(8.43,2.24,4.14,.06,.085,frame);
+  meetingFrame(2.94,2.47,.94,1.58,[3.79,5.0]);detail(4.175,2.20,2.47,.05,.075,frame);
+  detail(4.175,.91,2.57,.035,.135,0x73716a);
+  meetingFrame(5.54,4.96,.02,2.55,[6.36,7.19,8.02,8.85,9.68]);
+  detail(8.02,2.24,4.96,.06,.085,frame);
   for(const u of [1.36,7.92,8.12])detail(u,1.03,.032,.24,.12,0xa7a69c);
   detail(2.44,.26,.62,1.02,.105,0xa54237);
   detail(2.44,.55,.36,.39,.119,0xe6d6bb);
   detail(2.26,1.10,.075,.075,.126,0xe35b45);
+
+  // A pair of clear openings keeps the actual hinged office doors usable.
+  const {left,right,frontDoor,backDoor,doorWidth}=racingOffice;
+  const office=elevation((left+right)/2,faceZ,right-left,false,c=>{
+    const banner=(x:number,title:string,english:string)=>{
+      const y=.47,w=1.54,h=1.28;
+      c.fillStyle='#292831';c.fillRect(x,y,w,h);
+      c.strokeStyle='#967c58';c.lineWidth=.009;c.beginPath();c.moveTo(x,y+h*.82);
+      c.lineTo(x+w*.65,y+h*.94);c.lineTo(x+w,y+h*.65);c.stroke();
+      c.textAlign='center';c.fillStyle='#e8e5df';c.font='.085px sans-serif';
+      c.fillText('雲科大方程式賽車隊',x+w/2,y+.30);
+      c.font='bold .27px serif';c.fillText(title,x+w/2,y+.78);
+      c.font='.085px sans-serif';c.fillText(english,x+w/2,y+1.01);
+    };
+    banner(2.05,'工廠','WORKSHOP');banner(10.94,'辦公室','OFFICE');
+    for(let i=0;i<3;i++){
+      const x=10.98+i*.49;c.fillStyle='#ebe2c9';c.fillRect(x,1.78,.45,.42);
+      c.fillStyle='#344355';c.beginPath();c.arc(x+.23,1.89,.071,0,Math.PI*2);c.fill();
+      c.fillRect(x+.12,1.98,.22,.09);c.fillStyle='#813e36';c.font='bold .047px sans-serif';
+      c.fillText('JOIN THE TEAM',x+.225,2.15);
+    }
+    for(const [x,w] of [[4.02,2.55],[7.13,3.15]]){
+      const glass=c.createLinearGradient(x,1,x+w,2.7);
+      glass.addColorStop(0,'#b9c7c6');glass.addColorStop(.6,'#e0e3d8');glass.addColorStop(1,'#a4b3b1');
+      c.fillStyle=glass;c.fillRect(x,height-2.49,w,1.55);
+    }
+    for(const x of [frontDoor,backDoor])c.clearRect(x-left-doorWidth/2,height-2.4,doorWidth,2.4);
+  });
+  office.rotation.y=0;office.material.alphaTest=.5;
+  const fixture=(u:number,y:number,w:number,h:number,d:number,color:number)=>
+    block(left+u,base+y,faceZ+d/2,w,h,d,color);
+  for(const [u,w] of [[4.02,2.55],[7.13,3.15]] as const){
+    for(const x of [u,u+w/3,u+2*w/3,u+w])fixture(x,.94,.056,1.55,.08,frame);
+    for(const y of [.94,2.14,2.44])fixture(u+w/2,y,w,.05,.085,frame);
+    fixture(u+w/2,.90,w+.07,.04,.12,0x777971);
+  }
+  // Display board below the recruitment prints; its toe sits forward of the wall.
+  const display=new Mesh(new PlaneGeometry(1.44,1.30),new MeshStandardMaterial({color:0xb99d88}));
+  display.position.set(left+11.71,base+.67,faceZ+.12);display.rotation.x=-.13;root.add(display);
+  for(const u of [2.47,2.86]){
+    const tank=new Mesh(new CylinderGeometry(.083,.083,.42,14),new MeshStandardMaterial({color:0xb13b30}));
+    tank.position.set(left+u,base+.66,faceZ+.11);root.add(tank);
+    fixture(u,.86,.045,.09,.14,0x4e4b42);fixture(u+.033,.94,.13,.032,.13,0x383937);
+    fixture(u,.60,.09,.13,.195,0xeadab8);
+  }
 
   const trim=(x:number,y:number,w:number,h:number,d:number,color:number)=>
     block(roomLeft+x,base+y,faceZ+d/2,w,h,d,color);
