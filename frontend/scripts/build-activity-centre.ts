@@ -7,7 +7,7 @@ import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildi
 
 import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperativeFixtures } from '../src/buildings/cooperativeEntrance';
 import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/postOfficeLayout';
-import { clubCorner } from '../src/buildings/basementClubLayout';
+import { clubCorner, sortingBins } from '../src/buildings/basementClubLayout';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
@@ -223,6 +223,8 @@ for(const [index,[id,base]] of levels.entries()) {
     // The basement wall sits farther back than the counselling frontage above.
     concreteBox(basementSideWallX,13,0,.14,height,12);
     const {frontX,wallX,frontZ,endZ}=clubCorner;
+    for(const bin of sortingBins) extras.colliders.push({
+      c:[frontX-.05-bin.d/2,bin.h/2,bin.z],h:[bin.d/2,bin.h/2,bin.w/2]});
     extras.colliders.push({c:[(frontX+wallX)/2,height/2,(frontZ+endZ)/2],
       h:[(wallX-frontX)/2,height/2,(endZ-frontZ)/2]});
     stairSolid((rear+turn)/2,axisZ+radius+.32,0,turn-rear,.68,.64);

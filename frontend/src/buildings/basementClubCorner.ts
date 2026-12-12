@@ -1,11 +1,13 @@
-import { Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture, type Group } from 'three';
-import { clubCorner } from './basementClubLayout';
+import { CylinderGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture, type Group } from 'three';
+import { basementLift, clubCorner, sortingBins } from './basementClubLayout';
 import { stairLevels } from './bookshopStair';
 
 export function addBasementClubCorner(root:Group,
   block:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void,
   texture:(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void)=>CanvasTexture) {
   const {wallX,frontX,frontZ,endZ,startZ}=clubCorner;
+  // Keep the finish in front of both the 14 cm partition and the 20 cm generated room wall.
+  const classroomFace=wallX-.145;
   const base=stairLevels[0], height=stairLevels[1]-base;
   block((wallX+frontX)/2,base,(frontZ+endZ)/2,wallX-frontX,height,endZ-frontZ,0xd8d2c2);
 
@@ -25,7 +27,7 @@ export function addBasementClubCorner(root:Group,
       draw(c);
     });
     const panel=new Mesh(new PlaneGeometry(width,height),new MeshStandardMaterial({map,roughness:.72}));
-    panel.position.set(x,base+height/2,z);panel.rotation.y=alongZ?-Math.PI/2:Math.PI;root.add(panel);
+    panel.position.set(x,base+height/2,z);panel.rotation.y=alongZ?-Math.PI/2:Math.PI;root.add(panel);return panel;
   }
   function plaque(c:CanvasRenderingContext2D,x:number,title:string,name:string){
     c.fillStyle='#786645';c.fillRect(x,1.1,.60,.29);c.fillStyle='#e9dcb4';c.fillRect(x+.014,1.114,.572,.26);
@@ -57,7 +59,7 @@ export function addBasementClubCorner(root:Group,
   // Model the reveals, rails and hardware in the same local axes as the glazing.
   function doorFrame(start:number,alongZ:boolean,curtain:boolean){
     function bar(u:number,y:number,w:number,h:number,depth:number,color:number){
-      if(alongZ)block(wallX-.075-depth/2,base+y,startZ+start+u,depth,h,w,color);
+      if(alongZ)block(classroomFace-depth/2,base+y,startZ+start+u,depth,h,w,color);
       else block(wallX-start-u,base+y,frontZ-.012-depth/2,w,h,depth,color);
     }
     const metal=0x2c3030;
@@ -75,9 +77,9 @@ export function addBasementClubCorner(root:Group,
   }
   doorFrame(classroomDoor,true,false);
   doorFrame(equipmentDoor,false,true);
-  block(wallX-.13,base+height-2.34,startZ+chalkStart+2.725,.12,.045,5.45,0x786149);
-  block(wallX-.13,base+height-2.31,startZ+whiteStart+1.63,.11,.032,3.26,0x9b988d);
-  elevation(wallX-.075,(startZ+frontZ)/2,frontZ-startZ,true,c=>{
+  block(classroomFace-.055,base+height-2.34,startZ+chalkStart+2.725,.12,.045,5.45,0x786149);
+  block(classroomFace-.055,base+height-2.31,startZ+whiteStart+1.63,.11,.032,3.26,0x9b988d);
+  elevation(classroomFace,(startZ+frontZ)/2,frontZ-startZ,true,c=>{
     c.save();c.translate(chalkStart-.75,0);
     c.fillStyle='#584435';c.fillRect(.75,.84,5.45,1.48);
     c.fillStyle='#28514c';c.fillRect(.80,.89,5.35,1.37);
@@ -99,5 +101,69 @@ export function addBasementClubCorner(root:Group,
     c.fillStyle='#faf0ce';c.fillRect(.39,1.93,.52,.58);c.fillStyle='#992e29';c.font='bold .12px sans-serif';c.fillText('消防栓',.65,2.13);
     door(c,equipmentDoor,true);
   });
-  elevation(frontX-.012,(frontZ+endZ)/2,endZ-frontZ,true,()=>{});
+  elevation(frontX-.012,(frontZ+endZ)/2,endZ-frontZ,true,c=>{
+    for(const [z,text] of [[23.53,'一般回收'],[24.32,'資源回收']] as const){
+      c.fillStyle='#f1eddf';c.fillRect(z-frontZ-.14,1.39,.28,.39);
+      c.fillStyle='#44453e';c.font='.085px sans-serif';c.textAlign='center';c.fillText(text,z-frontZ,1.61,.25);
+    }
+  });
+  const liftFace=basementLift.wallX+.15, liftZ=basementLift.z;
+  const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>
+    block(x,base+y,z,w,h,d,color);
+  // The lift faces the bins. The two service doors meet around the far corner.
+  const liftWall=elevation(liftFace,(frontZ+endZ)/2,endZ-frontZ,true,c=>{
+    const u=endZ-liftZ;
+    c.fillStyle='#b6aa98';c.fillRect(u-1.04,height-2.42,2.08,2.42);
+    c.fillStyle='#585853';c.fillRect(u-.80,height-2.19,1.60,2.19);
+    for(const side of [-1,1]){
+      const a=u+side*.396-.389,metal=c.createLinearGradient(a,0,a+.778,0);
+      metal.addColorStop(0,'#8b8c85');metal.addColorStop(.52,'#b8b8ac');metal.addColorStop(1,'#97978f');
+      c.fillStyle=metal;c.fillRect(a,height-2.13,.778,2.11);
+    }
+    c.fillStyle='#303233';c.fillRect(u+.84,2.11,.16,.46);
+    c.fillStyle='#efb66a';c.font='.082px sans-serif';c.fillText('B1',u+.86,2.26);
+    c.beginPath();c.arc(u+.92,2.45,.032,0,Math.PI*2);c.fill();
+    c.fillStyle='#453b38';c.fillRect(.07,height-2.13,.88,2.13);
+    c.fillStyle='#74796e';c.fillRect(.11,height-2.08,.80,2.02);
+    c.fillStyle='#dad1b9';c.fillRect(.33,1.94,.36,.16);
+    c.fillStyle='#242426';c.font='.085px sans-serif';c.fillText('工具間',.36,2.05);
+    for(let i=0;i<7;i++)c.fillRect(.28,3.12+i*.035,.42,.015);
+  });
+  liftWall.rotation.y=Math.PI/2;
+  elevation((frontX+basementLift.wallX)/2,endZ-.15,frontX-basementLift.wallX,false,c=>{
+    c.fillStyle='#66665e';c.fillRect(.24,height-2.12,1.09,2.12);
+    c.fillStyle='#cbc8b9';c.fillRect(.28,height-2.08,1.01,2.04);
+    c.fillStyle='#968973';c.fillRect(.56,1.96,.40,.17);
+    c.fillStyle='#343635';c.font='.085px sans-serif';c.fillText('空調室',.61,2.08);
+    c.fillRect(1.23,2.63,.045,.06);
+    c.fillStyle='#333736';c.fillRect(2.03,1.04,1.36,.62);
+    c.fillStyle='#626866';for(let i=0;i<2;i++)c.fillRect(2.08+i*.64,1.09,.60,.52);
+  });
+  box(liftFace+.03,.005,liftZ,.10,.035,1.65,0x676960);
+  const tileMap=texture(384,384,c=>{
+    const colors=['#c6b49b','#cbbba3','#bda995','#d1bfa9'];
+    for(let j=0;j<6;j++)for(let i=0;i<6;i++){
+      c.fillStyle='#968a7b';c.fillRect(i*64,j*64,64,64);
+      c.fillStyle=j===1?'#626c65':(i===3||i===4)&&(j===3||j===4)?'#ab7965':colors[(i+3*j)%4]!;
+      c.fillRect(i*64+1,j*64+1,62,62);
+    }
+  });
+  const paving=new Mesh(new PlaneGeometry(frontX-basementLift.wallX,endZ-frontZ),
+    new MeshStandardMaterial({map:tileMap,roughness:.78}));
+  paving.rotation.x=-Math.PI/2;paving.position.set((frontX+basementLift.wallX)/2,base+.026,(frontZ+endZ)/2);
+  root.add(paving);
+  for(const bin of sortingBins){
+    const x=frontX-.05-bin.d/2;
+    if(bin.round){
+      for(const [y,h,r] of [[0,bin.h,bin.w*.48],[bin.h,.05,bin.w*.52]]){
+        const m=new Mesh(new CylinderGeometry(r,r*.90,h,20),new MeshStandardMaterial({color:bin.color}));
+        m.position.set(x,base+y+h/2,bin.z);root.add(m);
+      }
+    }else{
+      box(x,.03,bin.z,bin.d,bin.h-.03,bin.w,bin.color);
+      box(x,bin.h-.05,bin.z,bin.d+.04,.07,bin.w+.04,bin.color);
+      box(x,bin.h+.02,bin.z,bin.d-.085,.016,bin.w-.08,bin.color===0x536842?0xd7d4c8:0x333436);
+      if(bin.color!==0x49494a)box(x-bin.d/2-.005,bin.h*.45,bin.z,.014,.19,.17,0xf0ead9);
+    }
+  }
 }
