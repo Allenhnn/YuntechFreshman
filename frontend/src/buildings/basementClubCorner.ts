@@ -1,3 +1,4 @@
+import { addHealthLiftFront } from './healthLiftFront';
 import { CylinderGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture, type Group } from 'three';
 import { basementLift, clubCorner, sortingBins } from './basementClubLayout';
 import { stairLevels } from './bookshopStair';
@@ -111,35 +112,49 @@ export function addBasementClubCorner(root:Group,
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>
     block(x,base+y,z,w,h,d,color);
   // The lift faces the bins. The two service doors meet around the far corner.
-  const liftWall=elevation(liftFace,(frontZ+endZ)/2,endZ-frontZ,true,c=>{
-    const u=endZ-liftZ;
-    c.fillStyle='#b6aa98';c.fillRect(u-1.04,height-2.42,2.08,2.42);
-    c.fillStyle='#585853';c.fillRect(u-.80,height-2.19,1.60,2.19);
-    for(const side of [-1,1]){
-      const a=u+side*.396-.389,metal=c.createLinearGradient(a,0,a+.778,0);
-      metal.addColorStop(0,'#8b8c85');metal.addColorStop(.52,'#b8b8ac');metal.addColorStop(1,'#97978f');
-      c.fillStyle=metal;c.fillRect(a,height-2.13,.778,2.11);
-    }
-    c.fillStyle='#303233';c.fillRect(u+.84,2.11,.16,.46);
-    c.fillStyle='#efb66a';c.font='.082px sans-serif';c.fillText('B1',u+.86,2.26);
-    c.beginPath();c.arc(u+.92,2.45,.032,0,Math.PI*2);c.fill();
-    c.fillStyle='#453b38';c.fillRect(.07,height-2.13,.88,2.13);
-    c.fillStyle='#74796e';c.fillRect(.11,height-2.08,.80,2.02);
-    c.fillStyle='#dad1b9';c.fillRect(.33,1.94,.36,.16);
-    c.fillStyle='#242426';c.font='.085px sans-serif';c.fillText('工具間',.36,2.05);
-    for(let i=0;i<7;i++)c.fillRect(.28,3.12+i*.035,.42,.015);
-  });
+  const liftWall=elevation(liftFace,(frontZ+endZ)/2,endZ-frontZ,true,()=>{});
   liftWall.rotation.y=Math.PI/2;
-  elevation((frontX+basementLift.wallX)/2,endZ-.15,frontX-basementLift.wallX,false,c=>{
-    c.fillStyle='#66665e';c.fillRect(.24,height-2.12,1.09,2.12);
-    c.fillStyle='#cbc8b9';c.fillRect(.28,height-2.08,1.01,2.04);
-    c.fillStyle='#968973';c.fillRect(.56,1.96,.40,.17);
-    c.fillStyle='#343635';c.font='.085px sans-serif';c.fillText('空調室',.61,2.08);
-    c.fillRect(1.23,2.63,.045,.06);
-    c.fillStyle='#333736';c.fillRect(2.03,1.04,1.36,.62);
-    c.fillStyle='#626866';for(let i=0;i<2;i++)c.fillRect(2.08+i*.64,1.09,.60,.52);
-  });
-  box(liftFace+.03,.005,liftZ,.10,.035,1.65,0x676960);
+  const rearFace=endZ-.15;
+  elevation((frontX+basementLift.wallX)/2,rearFace,frontX-basementLift.wallX,false,()=>{});
+  addHealthLiftFront(root,box,texture,liftFace+.07,liftZ,base,'▲ B1');
+
+  // u follows the wall from the photograph's left to right; depth projects into the hall.
+  function fitting(side:boolean,u:number,y:number,width:number,h:number,depth:number,offset:number,color:number){
+    if(side)box(liftFace+offset+depth/2,y,endZ-u,depth,h,width,color);
+    else box(frontX-u,y,rearFace-offset-depth/2,width,h,depth,color);
+  }
+  function serviceDoor(side:boolean,start:number,width:number,color:number,title:string){
+    const h=2.38, frame=side?0x504139:0x817e71;
+    const piece=(u:number,y:number,w:number,partH:number,d:number,offset:number,tint:number)=>
+      fitting(side,start+u,y,w,partH,d,offset,tint);
+    piece(width/2,.015,width-.08,h-.065,.040,.002,color);
+    for(const u of [.026,width-.026])piece(u,0,.052,h,.090,.002,frame);
+    piece(width/2,h-.055,width-.104,.055,.090,.002,frame);
+    piece(width/2,0,width,.023,.105,.002,0x7e7a70);
+    piece(width-.13,1.00,.045,.16,.024,.043,0x797971);
+    piece(width-.17,1.08,.115,.029,.050,.061,0xb6b5a8);
+    if(side)for(let i=0;i<7;i++)piece(width/2,.18+i*.043,width*.52,.021,.018,.044,0x494b44);
+    const label=texture(240,94,c=>{
+      c.fillStyle='#9c8e72';c.fillRect(0,0,240,94);c.fillStyle='#d9d0b6';c.fillRect(5,5,230,84);
+      c.fillStyle='#343731';c.textAlign='center';c.font='bold 46px sans-serif';c.fillText(title,120,64);
+    });
+    const plaque=new Mesh(new PlaneGeometry(.34,.14),new MeshStandardMaterial({map:label}));
+    const mid=start+width/2;
+    plaque.position.set(side?liftFace+.049:frontX-mid,base+1.63,side?endZ-mid:rearFace-.049);
+    plaque.rotation.y=side?Math.PI/2:Math.PI;root.add(plaque);
+  }
+  serviceDoor(true,.07,.88,0x74796e,'工具間');
+  serviceDoor(false,.24,1.09,0xcbc8b9,'空調室');
+
+  const winU=2.71, winY=1.94, winW=1.36, winH=.62;
+  fitting(false,winU,winY,winW,winH,.022,.002,0x363d3d);
+  for(const offset of [-.32,.32])
+    fitting(false,winU+offset,winY+.04,.61,winH-.08,.018,.025,0x687879);
+  for(const offset of [-winW/2+.025,0,winW/2-.025])
+    fitting(false,winU+offset,winY,.05,winH,.085,.002,0x323939);
+  for(const y of [winY,winY+winH-.045])
+    fitting(false,winU,y,winW,.045,.085,.002,0x323939);
+  fitting(false,winU,winY-.035,winW+.06,.035,.14,.002,0x8c8981);
   const tileMap=texture(384,384,c=>{
     const colors=['#c6b49b','#cbbba3','#bda995','#d1bfa9'];
     for(let j=0;j<6;j++)for(let i=0;i<6;i++){

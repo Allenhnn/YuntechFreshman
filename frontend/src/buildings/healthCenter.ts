@@ -1,3 +1,4 @@
+import { addHealthLiftFront } from './healthLiftFront';
 import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, type CanvasTexture } from 'three';
 import { healthCenter as h } from './healthCenterLayout';
 
@@ -136,11 +137,7 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
     box(60.62,.90,z,.06,.055,.05,color);
   box(60.63,.61,20.96,.12,.035,.36,0xb3b6ad);
   label(60.60,1.095,20.96,.28,.07,'飲水機');
-  box(60.10,0,19.90,.14,2.30,1.61,0xbeb9a9);
-  box(60.18,.01,19.90,.028,2.06,1.30,0x423f38);
-  for(const z of [19.58,20.22])box(60.202,.025,z,.028,2.02,.628,0xa5a6a0);
-  sign(60.18,2.17,19.90,.23,.12,'▲ 1','#393934','#ecce86',east);
-  box(60.20,1.04,20.64,.04,.19,.08,0x616961);
+  addHealthLiftFront(root,box,texture,60.10,19.90,h.floor,'▲ 1');
   label(60.105,2.12,24.05,1.17,.18,'洗手間　♿');
   label(56.998,2.12,24.05,.88,.15,'無障礙廁所');
   for(const [x,title] of [[57.38,'男廁'],[59.05,'女廁']] as const)
