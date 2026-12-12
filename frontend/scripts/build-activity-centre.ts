@@ -1,3 +1,4 @@
+import { potteryBays } from '../src/buildings/potteryLayout';
 /** Rebuild the paired building from the B1, 1F, two complementary 2F and 3F drawings.
  * Plan X increases towards the activity wing; plan Y increases towards the street.
  * The two courtyard faces are registered to the existing north stair and glazed roof. */
@@ -65,7 +66,7 @@ for(const [index,[id,base]] of levels.entries()) {
   };
   if(id==='B1'){
     room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,basementHallFront);
-    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B04',[19,2,33,basementHallFront]);
+    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B104',[19,2,37,basementHallFront],{name:'GA B104 陶藝社'});
     room('B05',[racingOffice.left,-5,racingOffice.right,basementHallFront],{name:'雲科大方程式賽車隊辦公室',glazedDoor:true});
     room('B106',[racingOffice.right,-5,62.85,basementHallFront],{name:'GA B106 會議室'});
     room('B07',[62.85,-5,72,basementHallFront]);
@@ -142,7 +143,7 @@ for(const [index,[id,base]] of levels.entries()) {
     // The lakeside lawn continues at plaza level.
     // Glazed bays and structural piers below the original 1F terrace.
     for(const x of [1,7,13,21,27,34]) box(x,1.82,0,.50,height,.5,'partition');
-    for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75]]){
+    for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75],[34.25,37]]){
       extras.colliders.push({c:[(left+right)/2,height/2,1.84],h:[(right-left)/2,height/2,.09]});
     }
   }
@@ -320,6 +321,11 @@ for(const [index,[id,base]] of levels.entries()) {
     }
     // Turn the glazed gallery bay into a single-entry office. The two
     // adjoining rooms have their own entrances from the rear passage.
+    f.openings=f.openings.filter(o=>o.label!=='GA B104 陶藝社');
+    for(const [left,right] of potteryBays){
+      open('h',basementHallFront,(left+right)/2,right-left,'open','');
+      extras.colliders.push({c:[(left+right)/2,height/2,basementHallFront],h:[(right-left)/2,height/2,.08]});
+    }
     const officeDoor=f.openings.find(o=>o.label==='101 辦公室')!;
     Object.assign(officeDoor,{kind:'exit',a:[47.4,19],b:[48.6,19],frame:'dark',automatic:true,leafHeight:2.08});
     for(const [name,x,z] of [['104 室',45.75,28],['105 室',51.25,28],['117 室',57.62,23],['116 室',59.20,23]] as const){
@@ -400,6 +406,11 @@ for(const [index,[id,base]] of levels.entries()) {
       extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
     // The classroom by the B1 whiteboard has a permanently closed frontage.
     f.openings=f.openings.filter(o=>o.label!=='B07 室' && o.label!=='GA B106 會議室');
+    f.openings=f.openings.filter(o=>o.label!=='GA B104 陶藝社');
+    for(const [left,right] of potteryBays){
+      open('h',basementHallFront,(left+right)/2,right-left,'open','');
+      extras.colliders.push({c:[(left+right)/2,height/2,basementHallFront],h:[(right-left)/2,height/2,.08]});
+    }
     const officeDoor=f.openings.find(o=>o.label==='雲科大方程式賽車隊辦公室')!;
     const {frontDoor,backDoor,doorWidth}=racingOffice;
     officeDoor.a=[frontDoor-doorWidth/2,basementHallFront];officeDoor.b=[frontDoor+doorWidth/2,basementHallFront];

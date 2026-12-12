@@ -1,3 +1,4 @@
+import { addPotteryClub } from './potteryClub';
 import { addBasementClubCorner } from './basementClubCorner';
 import { addMusicClub } from './musicClub';
 import { addSelfServicePostOffice } from './selfServicePostOffice';
@@ -135,7 +136,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
       .lineTo(left+.8,6.6).lineTo(left,5.8).closePath();
     layPavers(patio,true,.099);
   }
-  for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75]]){
+  for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75],[34.25,37]]){
     const mid=(left+right)/2,width=right-left;
     block(mid,-2.39,1.84,width,.53,.17,0xa79d90);
     block(mid,-1.86,1.84,width,1.99,.09,0x576667);
@@ -516,6 +517,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   addCooperativeShop(root,block,texture);
   addSelfServicePostOffice(root,block,texture);
   addBasementClubCorner(root,block,texture);
+  addPotteryClub(root,block,texture);
   addMusicClub(root,block,texture);
   block(-22.23,shopBase,shopZ,1.14,2.10,.095,0x433c34);
   block(-22.23,shopBase+.035,shopZ-.064,1.01,1.99,.042,0x625e54);
