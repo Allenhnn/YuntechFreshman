@@ -94,6 +94,60 @@ export function addBasementClubCorner(root:Group,
     }
   });
   endWall.rotation.y=0;
+  // B106 continues the tiled B07 frontage toward the far end of the gallery.
+  const meetingLeft=48.7, meetingWidth=roomLeft-meetingLeft;
+  const meetingWall=elevation(meetingLeft+meetingWidth/2,faceZ,meetingWidth,false,c=>{
+    function curtains(x:number,y:number,w:number,h:number,blue:boolean){
+      c.fillStyle='#889393';c.fillRect(x,y,w,h);
+      for(let i=0;i<w;i+=.12){
+        const fold=c.createLinearGradient(x+i,0,x+i+.12,0);
+        fold.addColorStop(0,'#667776');fold.addColorStop(.56,'#a9b2ab');fold.addColorStop(1,'#778683');
+        c.fillStyle=fold;c.fillRect(x+i,y,Math.min(.12,w-i),h);
+      }
+      c.fillStyle='#a7b7ae';c.fillRect(x,y+h*.46,w,.08);
+      if(blue){
+        c.fillStyle='#244e81';c.beginPath();c.moveTo(x,y+h);
+        c.lineTo(x,y+h-.48);c.bezierCurveTo(x+w*.48,y+h-.32,x+w*.6,y+h-.06,x+w,y+h-.13);
+        c.lineTo(x+w,y+h);c.fill();
+      }
+    }
+    function darkDoor(x:number,w:number){
+      c.fillStyle='#3d3b38';c.fillRect(x,height-2.24,w,2.24);
+      const g=c.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'#303c40');g.addColorStop(.53,'#667170');g.addColorStop(1,'#394244');
+      c.fillStyle=g;c.fillRect(x+.06,height-2.13,w-.12,1.12);
+    }
+    darkDoor(.55,.94);
+    curtains(3.15,height-2.52,2.47,1.58,false);
+    curtains(6.36,height-2.55,.83,2.52,true);
+    darkDoor(7.19,.83);darkDoor(8.02,.83);
+    curtains(8.85,height-2.55,1.65,2.52,true);
+    c.strokeStyle='#d9b438';c.lineWidth=.035;
+    for(const r of [.09,.16]){c.beginPath();c.arc(10.19,height-.27,r,0,Math.PI*2);c.stroke();}
+    c.fillStyle='#414849';c.fillRect(7.19,height-2.55,1.66,.29);
+    plaque(c,10.73,'GA B106','會議室');
+    c.fillStyle='#fbf5e8';c.fillRect(2.15,1.08,.58,.53);
+    c.fillStyle='#a1b7c8';c.fillRect(2.19,1.12,.50,.45);
+    c.fillStyle='#715981';c.beginPath();c.moveTo(2.19,1.53);c.lineTo(2.37,1.28);
+    c.lineTo(2.49,1.40);c.lineTo(2.56,1.32);c.lineTo(2.69,1.53);c.fill();
+  });
+  meetingWall.rotation.y=0;
+  const detail=(u:number,y:number,w:number,h:number,d:number,color:number)=>
+    block(meetingLeft+u,base+y,faceZ+d/2,w,h,d,color);
+  const frame=0x292e30;
+  function meetingFrame(x:number,w:number,y:number,h:number,posts:number[]){
+    for(const u of [x,...posts,x+w])detail(u,y,.055,h,.08,frame);
+    for(const v of [y,y+h-.055])detail(x+w/2,v,w,.055,.085,frame);
+  }
+  meetingFrame(.55,.94,.02,2.25,[]);
+  meetingFrame(3.15,2.47,.94,1.58,[3.79,5.0]);detail(4.385,2.20,2.47,.05,.075,frame);
+  detail(4.385,.91,2.57,.035,.135,0x73716a);
+  meetingFrame(6.36,4.14,.02,2.55,[7.19,8.02,8.85,9.68]);
+  detail(8.43,2.24,4.14,.06,.085,frame);
+  for(const u of [1.36,7.92,8.12])detail(u,1.03,.032,.24,.12,0xa7a69c);
+  detail(2.44,.26,.62,1.02,.105,0xa54237);
+  detail(2.44,.55,.36,.39,.119,0xe6d6bb);
+  detail(2.26,1.10,.075,.075,.126,0xe35b45);
+
   const trim=(x:number,y:number,w:number,h:number,d:number,color:number)=>
     block(roomLeft+x,base+y,faceZ+d/2,w,h,d,color);
   const metal=0x303434;
