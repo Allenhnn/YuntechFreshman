@@ -395,6 +395,8 @@ for(const [index,[id,base]] of levels.entries()) {
   if(id==='B1'){
     for(const {x,z,w,d,h} of cooperativeFixtures)
       extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
+    // The classroom by the B1 whiteboard has a permanently closed frontage.
+    f.openings=f.openings.filter(o=>o.label!=='B07 室');
     const clubDoor=f.openings.find(o=>o.label==='熱音社')!;
     clubDoor.a=[7.18,basementHallFront];clubDoor.b=[8.20,basementHallFront];
     open('h',basementHallFront,10.64,2.36,'open','');

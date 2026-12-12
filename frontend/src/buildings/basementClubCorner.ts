@@ -76,6 +76,41 @@ export function addBasementClubCorner(root:Group,
       bar(u,.95,.03,.31,.12,0xb6b9b0);
     }
   }
+  // End wall at the whiteboard corner, seen looking down the stair passage.
+  const roomLeft=60.3, roomWidth=wallX-roomLeft, faceZ=startZ+.15;
+  const endWall=elevation(roomLeft+roomWidth/2,faceZ,roomWidth,false,c=>{
+    const glazing=(x:number,y:number,w:number,h:number)=>{
+      const light=c.createLinearGradient(x,y,x+w*.72,y+h);
+      light.addColorStop(0,'#eee8cd');light.addColorStop(.57,'#d9d2b6');light.addColorStop(1,'#b7bcb0');
+      c.fillStyle=light;c.fillRect(x,y,w,h);
+    };
+    glazing(3.15,height-2.57,3.86,1.67);
+    glazing(roomWidth-2.12,height-2.62,1.84,2.58);
+    // Soft privacy band and decals on the fixed entrance glazing.
+    c.fillStyle='#d6d5bf';c.fillRect(roomWidth-2.12,height-1.55,1.84,.44);
+    c.fillStyle='#8ba59b';
+    for(let i=0;i<6;i++){
+      c.beginPath();c.ellipse(roomWidth-1.85+i*.24,height-1.30+.05*Math.sin(i),.066,.036,i*.47,0,2*Math.PI);c.fill();
+    }
+  });
+  endWall.rotation.y=0;
+  const trim=(x:number,y:number,w:number,h:number,d:number,color:number)=>
+    block(roomLeft+x,base+y,faceZ+d/2,w,h,d,color);
+  const metal=0x303434;
+  function surround(x:number,y:number,w:number,h:number){
+    for(const u of [x+.035,x+w-.035])trim(u,y,.07,h,.085,metal);
+    for(const v of [y,y+h-.07])trim(x+w/2,v,w-.14,.07,.085,metal);
+  }
+  surround(3.15,.90,3.86,1.67);
+  for(const x of [4.02,6.14])trim(x,.96,.05,1.55,.058,metal);
+  trim(5.08,2.22,3.75,.055,.064,metal);
+  trim(5.08,.86,3.95,.045,.145,0x5a5951);
+  const entry=roomWidth-2.12;
+  surround(entry,.03,1.84,2.59);
+  trim(entry+.92,.08,.05,2.48,.060,metal);
+  trim(entry+.92,2.20,1.75,.065,.075,metal);
+  trim(entry+.82,.97,.032,.32,.12,0xa7a99e);
+  trim(entry+.92,.012,1.86,.026,.115,0x767871);
   doorFrame(classroomDoor,true,false);
   doorFrame(equipmentDoor,false,true);
   block(classroomFace-.055,base+height-2.34,startZ+chalkStart+2.725,.12,.045,5.45,0x786149);
