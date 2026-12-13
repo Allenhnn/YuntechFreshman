@@ -66,8 +66,9 @@ for(const [index,[id,base]] of levels.entries()) {
   };
   if(id==='B1'){
     room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});
-    row(['B35','B34'],-32,-12,-5,basementHallFront);
-    room('B33',[-12,-5,-2,basementHallFront],{name:'雲院書城二手書店',glazedDoor:true});
+    room('B35',[-29,-5,-22,basementHallFront]);
+    room('B34',[-22,-5,-12,basementHallFront]);
+    room('B33',[-12,-5,-2,basementHallFront],{name:'雲院書城二手書店',glazedDoor:true,doubleLeaf:true});
     room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B104',[19,2,37,basementHallFront],{name:'GA B104 陶藝社'});
     room('B05',[racingOffice.left,-5,racingOffice.right,basementHallFront],{name:'雲科大方程式賽車隊辦公室',glazedDoor:true});
     room('B106',[racingOffice.right,-5,62.85,basementHallFront],{name:'GA B106 會議室'});
@@ -224,11 +225,9 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const side of [-1,1]) stairSolid((turn+nose)/2,axisZ+side*radius,half,nose-turn,.96,.12);
   }
   if(id==='B1'){
-    // World (158.2,149.1) projects to plan X -33.02. Return to B35 and B131.
-    const endX=-33.02;
-    concreteBox(endX-.10,13,0,.2,height,12);
-    concreteBox((endX-32)/2,6.92,0,-32-endX,height,.16);
-    // B131 already extends to X -34 on the other side.
+    // Continue beside the stair to the lake-facing line of B39 and B35 (Z -5).
+    // The room edges supply both sides south of Z 1. Keep the mouth open.
+    concreteBox(-33.1,10,0,.2,height,18);
 
     // The basement wall sits farther back than the counselling frontage above.
     concreteBox(basementSideWallX,13,0,.14,height,12);
@@ -438,10 +437,13 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const [x,z,w,d,h] of [[.46,3.8,.66,1.06,1.9],[3.85,2.29,3.68,.38,1.88],
       [1.26,5.48,.46,.48,.84],[1.27,4.68,.42,1.08,2.02]])
       extras.colliders.push({c:[x+postLeft,h/2,z+postDepthOffset],h:[w/2,h/2,d/2]});
-    // Fixed sidelights flank a manually operated glazed door.
+    // Keep the four-metre passage clear, with service doors facing the plaza.
+    for(const [label,x] of [['B35 室',-25.5],['B39 室',-34.5]] as const)
+      Object.assign(f.openings.find(o=>o.label===label)!,{a:[x-.6,-5],b:[x+.6,-5]});
+    // Six equal bays: two fixed panes, paired hinged leaves, two fixed panes.
     const usedBooks=f.openings.find(o=>o.label==='雲院書城二手書店')!;
-    Object.assign(usedBooks,{kind:'door',a:[-9.85,7],b:[-8.65,7],label:''});
-    for(const [a,b] of [[-11.65,-9.85],[-8.65,-6.65]]){
+    Object.assign(usedBooks,{kind:'door',a:[-10,7],b:[-8.3,7],label:''});
+    for(const [a,b] of [[-11.7,-10],[-8.3,-6.6]]){
       open('h',7,(a+b)/2,b-a,'open','');
       extras.colliders.push({c:[(a+b)/2,1.2,7],h:[(b-a)/2,1.2,.06]});
     }

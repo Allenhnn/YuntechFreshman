@@ -40,6 +40,7 @@ export interface Space {
   customEdge?: boolean;
   /** A hinged glass leaf with a dark metal frame. */
   glazedDoor?: boolean;
+  doubleLeaf?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */

@@ -334,7 +334,9 @@ export function createHandBuiltBuilding(
           const ux = d.axis === 'h' ? 1 : 0, uy = 1 - ux;
           const nx = d.axis === 'h' ? 0 : d.room ?? 1, ny = d.axis === 'h' ? d.room ?? 1 : 0;
           const hinge = (t: number): [number, number] => (d.axis === 'h' ? [t, d.at] : [d.at, t]);
-          const parts: [number, number, number][] = [[d.from, 1, len]]; // classroom doors are single leaves
+          const parts: [number, number, number][] = d.doubleLeaf
+            ? [[d.from, 1, len / 2], [d.to, -1, len / 2]]
+            : [[d.from, 1, len]];
           const cx = d.axis === 'h' ? (d.from + d.to) / 2 : d.at, cy = d.axis === 'h' ? d.at : (d.from + d.to) / 2;
           const [wx, wz] = xf.toWorld(cx, cy);
           // Closed, the leaf blocks the doorway.
