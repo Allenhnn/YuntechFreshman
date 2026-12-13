@@ -18,18 +18,19 @@ import { GeoBuilder } from '../campus/chunkBuilder';
 import { toGeometry } from '../campus/campusWorld';
 import { actions, gameStore } from '../state/store';
 import { FX, successFx } from '../ui/fx';
+import { TRACK, trackLayout } from './trackLayout';
 
 /**
  * The sports ground east of 司令台: pitch, running track, grandstand steps, flagpole, and the
  * track time-trial mini-game. Everything is laid out in a local frame on the OSM field:
  * +a along the long axis, +b across it, away from 司令台; the home straight is at b = -R.
  */
-const MARGIN = 1;
-const LANE_WIDTH = 5;
-const LANES = 4;
+/** Whole track width (all lanes) and lane count: see trackLayout.ts. */
+const LANE_WIDTH = TRACK.lanes * TRACK.laneWidth;
+const LANES = TRACK.lanes;
 const COUNTDOWN = 3;
 const GATES = 4;
-const GATE_REACH = 4.5;
+const GATE_REACH = LANE_WIDTH / 2 + 1; // any lane counts
 const START_REACH = 3.5;
 /** Beyond the track edge by this much (m) for this long (s) ends the run. */
 const OFF_TRACK_MARGIN = 3;
@@ -127,38 +128,13 @@ function banner(text: string, sub: string, bg: string, tracker: ResourceTracker)
 
 export function createPlayground(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): Playground | null {
   const stand = campus.buildings.find((b) => b.name === '司令台');
-  const standX = stand ? stand.outer.filter((_, i) => i % 2 === 0).reduce((a, v) => a + v, 0) / (stand.outer.length / 2) : 0;
-  const field = campus.fields
-    .filter((f) => f.kind === 'soccer')
-    .sort((p, q) => Math.abs(p.outer[0]! - standX) - Math.abs(q.outer[0]! - standX))[0];
-  if (!field || field.outer.length !== 8) return null;
-
-  // --- Field frame ---------------------------------------------------------------------------
-  const o = field.outer;
-  const cx = (o[0]! + o[2]! + o[4]! + o[6]!) / 4, cz = (o[1]! + o[3]! + o[5]! + o[7]!) / 4;
-  const edge = (i: number): [number, number, number] => {
-    const j = (i + 1) % 4;
-    const dx = o[j * 2]! - o[i * 2]!, dz = o[j * 2 + 1]! - o[i * 2 + 1]!;
-    return [dx, dz, Math.hypot(dx, dz)];
-  };
-  const long = edge(0)[2] >= edge(1)[2] ? edge(0) : edge(1);
-  const short = edge(0)[2] >= edge(1)[2] ? edge(1) : edge(0);
-  let ax = long[0] / long[2], az = long[1] / long[2];
-  let theta = Math.atan2(-az, ax);
-  // Group rotation maps local +x to (ax, az) and local +z to (sin θ, cos θ); keep +b away from 司令台.
-  if (stand && Math.sin(theta) * (standX - cx) > 0) {
-    ax = -ax;
-    az = -az;
-    theta = Math.atan2(-az, ax);
-  }
-  const bx = Math.sin(theta), bz = Math.cos(theta);
-  const toWorld = (a: number, b: number): [number, number] => [cx + a * ax + b * bx, cz + a * az + b * bz];
-  const toLocal = (x: number, z: number): [number, number] => [(x - cx) * ax + (z - cz) * az, (x - cx) * bx + (z - cz) * bz];
-
-  const outerR = short[2] / 2 - MARGIN;
-  const S = Math.max(0, long[2] - 2 * outerR - 2 * MARGIN);
-  const innerR = outerR - LANE_WIDTH;
-  const R = outerR - LANE_WIDTH / 2; // the racing line
+  // --- Track frame (trackLayout.ts: bigger than the OSM field, 8 lanes) ---------------------------
+  const layout = trackLayout(campus);
+  if (!layout) return null;
+  const { cx, cz, ax, az, theta, toWorld, toLocal, S, innerR, outerR } = layout;
+  const R = outerR - LANE_WIDTH / 2; // the racing line: the middle of the track
+  /** Pitch half-length / half-width: 94 × 60 m, its corners inside the inner kerb. */
+  const HL = 47, HW = 30;
   const lap = 2 * S + 2 * Math.PI * R;
 
   const root = new Group();
@@ -182,8 +158,8 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
   for (let k = 0; k < 10; k++) {
     // Mown stripes across the pitch.
     if (k % 2) continue;
-    const w = 75 / 10;
-    quad(grass, -37.5 + k * w, -22, -37.5 + (k + 1) * w, 22, 0.055);
+    const w = (2 * HL) / 10;
+    quad(grass, -HL + k * w, -HW, -HL + (k + 1) * w, HW, 0.055);
   }
   addFlat(grass, 0x4f8a3c, 5);
 
@@ -203,18 +179,17 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
     quad(white, a0 - L, b0 - L, a0 + L, b1 + L, 0.07);
     quad(white, a1 - L, b0 - L, a1 + L, b1 + L, 0.07);
   };
-  const HL = 37.5, HW = 22;
   rect(-HL, -HW, HL, HW);
   quad(white, -L, -HW, L, HW, 0.07);
   for (const s of [-1, 1]) {
-    rect(Math.min(s * HL, s * (HL - 14)), -14, Math.max(s * HL, s * (HL - 14)), 14);
-    rect(Math.min(s * HL, s * (HL - 5)), -7, Math.max(s * HL, s * (HL - 5)), 7);
+    rect(Math.min(s * HL, s * (HL - 16.5)), -20.16, Math.max(s * HL, s * (HL - 16.5)), 20.16); // penalty area
+    rect(Math.min(s * HL, s * (HL - 5.5)), -9.16, Math.max(s * HL, s * (HL - 5.5)), 9.16); // goal area
   }
   const CIRCLE = 48;
   for (let i = 0; i < CIRCLE; i++) {
     const t0 = (i / CIRCLE) * Math.PI * 2, t1 = ((i + 1) / CIRCLE) * Math.PI * 2;
     const v = (r: number, t: number): number => white.vertex(Math.cos(t) * r, 0.07, Math.sin(t) * r, 0, 1, 0, 0, 0);
-    const p = v(6.8, t0), q = v(7, t0), r = v(7, t1), s = v(6.8, t1);
+    const p = v(9.0, t0), q = v(9.15, t0), r = v(9.15, t1), s = v(9.0, t1);
     white.triUp(p, q, r);
     white.triUp(p, r, s);
   }

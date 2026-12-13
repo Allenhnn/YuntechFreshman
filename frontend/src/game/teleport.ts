@@ -34,11 +34,11 @@ export function outsideRing(r: Ring, x: number, z: number, margin = OUTSIDE_MARG
 /**
  * Teleport target on the ground plane. OSM extrusions are solid (no interior), so a point inside
  * one moves to the nearest point on its outline, pushed outward. Hand-built buildings
- * (`replacedBy`) have walkable interiors and are left alone.
+ * (`replacedBy`) have walkable interiors and are left alone, unless sealed (exterior only).
  */
 export function safeTeleportTarget(campus: CampusData, x: number, z: number): { x: number; z: number; outsideOf: string | null } {
   for (const b of campus.buildings) {
-    if (b.replacedBy || !pointInRing(x, z, b.outer)) continue;
+    if ((b.replacedBy && !b.sealed) || !pointInRing(x, z, b.outer)) continue;
     if (b.holes.some((h) => pointInRing(x, z, h))) continue; // courtyard
     return { ...outsideRing(b.outer, x, z), outsideOf: b.name ?? '建築' };
   }

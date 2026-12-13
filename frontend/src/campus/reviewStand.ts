@@ -102,8 +102,11 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     tread: std(0xaaa69e, 0.92),
     seat: std(0xa8433c, 0.7),
     green: std(0x3d9a6b, 0.7),
-    roof: std(0x8e8d88, 0.95),
-    soffit: std(0x7c7b77, 0.95),
+    roof: std(0x7a7873, 0.95), // weathered fair-faced concrete (photos 6909 / 6948)
+    soffit: std(0x6c6a66, 0.95),
+    concrete: std(0xb9b6af, 0.85),
+    mosaic: std(0xa8a6a1, 0.9),
+    steel: std(0xb8bbbd, 0.35, 0.7),
     column: std(0xa9bcc5, 0.6),
     platform: std(0xc9bfae, 0.9),
     door: std(0x4d5c56, 0.6, 0.2),
@@ -235,6 +238,23 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   box(M.door, 2.2, 2.6, 0.1, doorX, 0, -HW - 0.05);
   box(M.white, 2.6, 0.25, 0.25, doorX, 2.6, -HW - 0.12);
   for (const dx of [-0.15, 0.15]) box(M.knob, 0.06, 0.25, 0.08, doorX + dx, 1.0, -HW - 0.14);
+  // Back face between the platform stairs (photos 6949–6971): grey mosaic on the platform storey with
+  // stainless grille doors (選手休息區), a white balcony parapet, barred windows above.
+  const backRuns = [-RX, ...passes.flatMap((x) => [x - PASS / 2, x + PASS / 2]), RX];
+  for (let k = 0; k < backRuns.length; k += 2) {
+    const x0 = backRuns[k]! + 0.3, x1 = backRuns[k + 1]! - 0.3, w = x1 - x0, xm = (x0 + x1) / 2;
+    if (w < 1) continue;
+    box(M.mosaic, w, 3.4 - P_H, 0.05, xm, P_H, zWall - 0.03);
+    box(M.white, w + 0.6, 0.9, 0.6, xm, 3.4, zWall - 0.3);
+    for (let x = x0 + 1.6; x <= x1 - 1.6; x += 3.6) {
+      box(M.dark, 1.9, 1.1, 0.06, x, 4.6, zWall - 0.04);
+      for (let b = -0.8; b <= 0.81; b += 0.2) box(M.metal, 0.03, 1.1, 0.04, x + b, 4.6, zWall - 0.08);
+    }
+    for (let x = x0 + 2.5; x <= x1 - 2.5; x += 7.5) {
+      box(M.steel, 1.2, 2.2, 0.06, x, P_H, zWall - 0.06);
+      for (let y = P_H + 0.25; y < P_H + 2.1; y += 0.22) box(M.dark, 1.0, 0.04, 0.04, x, y, zWall - 0.1);
+    }
+  }
   // Middle: a white volume between the columns, up toward the roof.
   box(M.white, 10, 9.2 - BACK_H, 4, 0, BACK_H, zBack - 0.5);
 
@@ -245,7 +265,14 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     put(M.column, new CylinderGeometry(0.45, 0.45, h, 16).translate(x, BACK_H + h / 2, zBack + 0.6));
     solid(0.9, h, 0.9, x, BACK_H, zBack + 0.6);
   }
-  const roofBack = -HW - 0.4, roofFront = HW + 1.6;
+  // The roof reaches back over the 司令台 platform (photos 6949 / 6950), on a row of tall round columns.
+  const roofBack = -HW - P_D + 0.2, roofFront = HW + 1.6;
+  const PF = -HW - P_D;
+  for (let k = 0; k < 6; k++) {
+    const x = -RX + 1.2 + ((2 * RX - 2.4) * k) / 5;
+    put(M.concrete, new CylinderGeometry(0.5, 0.5, SOFFIT_BACK, 18).translate(x, SOFFIT_BACK / 2, PF + 0.7));
+    solid(1.0, SOFFIT_BACK, 1.0, x, 0, PF + 0.7);
+  }
   const curve: [number, number][] = [];
   for (let k = 0; k <= 12; k++) {
     const t = k / 12, z = zBack + (roofFront - zBack) * t;
@@ -263,7 +290,7 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   for (const side of [-1, 1]) {
     const x0 = side > 0 ? RX : -P_HALF, x1 = side > 0 ? P_HALF : -RX, xm = (x0 + x1) / 2;
     slab(x0, x1, pFront + STAIR_N * S_RUN, -HW);
-    for (let k = 0; k < STAIR_N; k++) box(M.tread, P_STAIR, (P_H / STAIR_N) * (k + 1), S_RUN, xm, 0, pFront + (k + 0.5) * S_RUN, true);
+    for (let k = 0; k < STAIR_N; k++) box(M.green, P_STAIR, (P_H / STAIR_N) * (k + 1), S_RUN, xm, 0, pFront + (k + 0.5) * S_RUN, true); // green steps (photos)
     for (const z of [pFront, -HW]) box(M.metal, 0.05, 1, 0.05, side * P_HALF, P_H, z); // stair-side rail posts
     box(M.metal, 0.05, 0.05, P_D, side * P_HALF, P_H + 1, -HW - P_D / 2);
   }
