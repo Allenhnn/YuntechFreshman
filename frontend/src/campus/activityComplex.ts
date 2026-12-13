@@ -38,7 +38,9 @@ const roofLeft=-.52, noseStart=6.35;
 export const lakeWing=[
   ...Array.from({length:7},(_,i)=>-22+i),
   ...Array.from({length:10},(_,i)=>-16+1.1*(i+1)),
-  ...Array.from({length:4},(_,i)=>-5+(roofLeft+5)*(i+1)/4)
+  ...Array.from({length:3},(_,i)=>-5+(roofLeft+5)*(i+1)/4),
+  // Use the exact endpoint. Overshooting by even one ulp makes the fractional power NaN.
+  roofLeft
 ].map(x=>[x,noseStart+(16.4-noseStart)*Math.sin((roofLeft-x)/(roofLeft+22)*Math.PI/2)**.85] as const);
 
 /** Local x along a surveyed wall, z out toward the plaza, y above grade. */

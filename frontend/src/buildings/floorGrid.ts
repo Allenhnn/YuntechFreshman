@@ -112,7 +112,8 @@ export function applyOpenings(segments: readonly Segment[], openings: readonly O
     for (const cut of cuts) {
       matched.add(cut.o);
       if (cut.from > cur + 1e-6) pieces.push({ ...s, from: cur, to: cut.from });
-      pieces.push({ ...s, from: cut.from, to: cut.to, opening: cut.o.kind, ...(cut.o.label ? { label: cut.o.label } : {}) });
+      // An explicit empty label suppresses the automatic room-name plate.
+      pieces.push({ ...s, from: cut.from, to: cut.to, opening: cut.o.kind, ...(cut.o.label !== undefined ? { label: cut.o.label } : {}) });
       cur = cut.to;
     }
     if (s.to > cur + 1e-6) pieces.push({ ...s, from: cur });

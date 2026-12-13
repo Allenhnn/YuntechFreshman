@@ -550,6 +550,35 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   const measure=addHealthCenter(root,block,texture);
   addA12Gallery(root,block);
   addGA107Frontage(root,block,texture);
+  // B33: the hinged centre leaf comes from the floor plan.
+  const booksY=stairLevels[0];
+  const shopFrame=0x262625;
+  for(const [left,right] of [[-11.65,-9.85],[-8.65,-6.65]]){
+    const mid=(left+right)/2;
+    const pane=new Mesh(new PlaneGeometry(right-left,2.3),glass);
+    pane.position.set(mid,booksY+1.15,7);root.add(pane);
+    for(const x of [left,mid,right])block(x,booksY,7,.057,2.33,.105,shopFrame);
+    block(mid,booksY+.03,7,right-left,.08,.11,shopFrame);
+    block(mid,booksY+2.36,7,right-left,1.24,.16,0xb4afa4);
+  }
+  block(-9.15,booksY+2.30,7,5.1,.10,.17,shopFrame);
+  block(-9.15,booksY+2.42,7.23,5.5,.14,.56,0xe0dace);
+  for(const x of [-11.2,-10.2,-9.2,-8.2,-7.2])
+    block(x,booksY+2.40,7.36,.17,.025,.14,0xffedbd);
+  block(-6.28,booksY+1.10,7.14,.7,1.05,.10,0x67443b);
+  // Reading bench and two rows of books, with a clear aisle between them.
+  block(-12.66,booksY+.45,7.34,1.36,.09,.47,0x805131);
+  for(const x of [-13.26,-12.06])block(x,booksY,7.34,.09,.45,.43,0x633f29);
+  const bindings=[0x6e8988,0xad6854,0xe4c89a,0x4f5a6e,0xb29768,0x814b44,0xe8dfcc];
+  for(const x of [-11.4,-7.1]){
+    for(const z of [1.68,4.92])block(x,booksY,z,.48,2,.06,0x715237);
+    for(let row=0;row<=5;row++){
+      const y=booksY+.12+row*.37;
+      block(x,y,3.3,.48,.04,3.3,0x987452);
+      if(row<5)for(let i=0;i<30;i++)
+        block(x,y+.04,1.77+i*.105,.36,.21+.023*((i*3+row)%5),.098,bindings[(i*5+row)%7]!);
+    }
+  }
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -565,6 +594,15 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     c.fillStyle=bg;c.fillRect(0,0,384,128);c.fillStyle=ink;c.textAlign='center';
     c.font='bold 86px sans-serif';c.fillText(title,192,94,354);
   });
+  panel(.66,.99,-6.28,booksY+1.625,7.196,0,texture(400,600,c=>{
+    c.fillStyle='#57332f';c.fillRect(0,0,400,600);
+    c.strokeStyle=c.fillStyle='#f5e6c9';c.lineWidth=6;c.strokeRect(34,42,332,317);
+    for(let i=0;i<14;i++)c.fillRect(60+i*21,85+(i%4)*23,8+i%3*3,210-(i%4)*23);
+    c.textAlign='center';c.font='bold 62px serif';c.fillText('雲院書城',200,437);
+    c.font='bold 79px serif';c.fillText('二手書店',200,550);
+  }));
+  for(const [x,label] of [[-8.15,'二手書店'],[-7.15,'影印中心']] as const)
+    panel(.94,.18,x,booksY+1.04,7.058,0,placard(label,'#e0daca','#413931'));
   for(const x of lakeDoors.centers){
     const y=stairLevels[0]+lakeDoors.height, z=lakeDoors.z;
     const exitMap=placard('↙ 出口','#008843','#ffffff');
