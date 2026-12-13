@@ -198,7 +198,7 @@ for(const [index,[id,base]] of levels.entries()) {
     space('萊爾富','lobby',[[-11,0,-3,6.7]],{});
     concreteBox(-18.5,6.7,0,15,height,.16);
     concreteBox((-3+wingEdge)/2,6.7,0,3+wingEdge,height,.16);
-    f.blankWalls=[{a:[wingEdge,10],b:[wingEdge,15.6]}];
+    f.blankWalls=[{a:[wingEdge,-5],b:[wingEdge,25]}];
   }
   // Both flights meet the rear gallery at storey height and share a half-storey turn.
   const stairSolid=(x:number,z:number,bottom:number,w:number,h:number,d:number)=>{
@@ -313,19 +313,18 @@ for(const [index,[id,base]] of levels.entries()) {
     open('h',4,-28.2,1.05,'door','男廁');
     open('h',4,-25.35,1.18,'door','無障礙廁所');
     open('h',4,-23.2,1.05,'door','女廁');
-    open('h',6.7,-7,8,'open','萊爾富');
+    // Only the middle pair slides. The shop supplies the fixed glass on each side.
+    for(const x of [-9.51,-4.49]) open('h',6.7,x,2.98,'open','');
+    f.openings.push({kind:'exit',a:[-8.02,6.7],b:[-5.98,6.7],label:'萊爾富',
+      automatic:true,frame:'dark',leafHeight:1.97});
     for(const [z,label] of [[8.4,'翼廊'],[17.4,'雲院書城']] as const) {
-      open('v',wingEdge,z,1.8,'exit',label);
+      f.openings.push({kind:'exit',a:[wingEdge,z-.90],b:[wingEdge,z+.90],
+        automatic:true,frame:'dark',leafHeight:2.08,label});
       f.openings.push({kind:'exit',a:[westEdge,z-.90],b:[westEdge,z+.90],
         automatic:true,frame:'dark',leafHeight:2.08,label:z===17.4?'A12出口':'中庭入口'});
     }
     // Turn the glazed gallery bay into a single-entry office. The two
     // adjoining rooms have their own entrances from the rear passage.
-    f.openings=f.openings.filter(o=>o.label!=='GA B104 陶藝社');
-    for(const [left,right] of potteryBays){
-      open('h',basementHallFront,(left+right)/2,right-left,'open','');
-      extras.colliders.push({c:[(left+right)/2,height/2,basementHallFront],h:[(right-left)/2,height/2,.08]});
-    }
     const officeDoor=f.openings.find(o=>o.label==='101 辦公室')!;
     Object.assign(officeDoor,{kind:'exit',a:[47.4,19],b:[48.6,19],frame:'dark',automatic:true,leafHeight:2.08});
     for(const [name,x,z] of [['104 室',45.75,28],['105 室',51.25,28],['117 室',57.62,23],['116 室',59.20,23]] as const){

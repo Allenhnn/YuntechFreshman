@@ -1,19 +1,22 @@
-import { CanvasTexture, Color, DoubleSide, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Vector2, type Group } from 'three';
-import { potteryBays } from './potteryLayout';
+import { CanvasTexture, Color, DoubleSide, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Vector2, Group } from 'three';
+import { studioBays, potteryShift } from './potteryLayout';
 import { stairLevels } from './bookshopStair';
 
-export function addPotteryClub(root:Group,
+export function addPotteryClub(parent:Group,
   block:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void,
   texture:(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void)=>CanvasTexture){
+  const root=new Group();
+  root.position.x=potteryShift;
+  parent.add(root);
   const base=stairLevels[0], z=7, frame=0x242b2c;
   const box=(x:number,y:number,depth:number,w:number,h:number,d:number,col:number)=>
-    block(x,base+y,depth,w,h,d,col);
+    block(x+potteryShift,base+y,depth,w,h,d,col);
   function picture(x:number,y:number,depth:number,w:number,h:number,map:CanvasTexture,lean=0){
     const mesh=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,transparent:true,roughness:.78}));
     mesh.position.set(x,base+y,depth);mesh.rotation.x=lean;root.add(mesh);
   }
   const glass=new MeshStandardMaterial({color:0xa9bdc0,transparent:true,opacity:.17,depthWrite:false,side:DoubleSide,roughness:.24});
-  for(const [i,[l,r]] of potteryBays.entries()){
+  for(const [i,[l,r]] of studioBays.entries()){
     const bottom=i===1?.83:.035,top=2.79,w=r-l,mid=(l+r)/2;
     box(mid,top,z,w,3.6-top,.20,0xc5c1b6);
     if(i===1)box(mid,0,z,w,bottom,.20,0xaaa69a);
@@ -29,9 +32,9 @@ export function addPotteryClub(root:Group,
       c.fillStyle=ink;c.font='bold 86px sans-serif';c.fillText(label,256,96,490);});
   }
   // The club's wall plate ends two floor tiles before the workshop doorway.
-  box(36.12,1.53,7.125,.75,.28,.045,0x827765);
-  picture(36.12,1.67,7.154,.70,.23,textMap('GA B104 陶藝社','#ddd4ba','#302f2e'));
-  picture(29.07,2.54,7.065,1.45,.34,textMap('㉝陶藝社','#28395a','#f5ecd8'));
+  box(36.12-potteryShift,1.53,7.125,.75,.28,.045,0x827765);
+  picture(36.12-potteryShift,1.67,7.154,.70,.23,textMap('GA B104 陶藝社','#ddd4ba','#302f2e'));
+  picture(29.07,2.19,7.09,1.45,.25,textMap('33 陶藝社','#28395a','#f5ecd8'));
   picture(32.06,1.93,7.065,.63,.17,textMap('GA B104','#bf965e','#261f20'));
   picture(29.10,1.06,7.073,.23,.19,textMap('推','#1c2a39','#92d4ee'));
   for(const [i,x] of [28.60,29.54].entries()){
@@ -40,7 +43,7 @@ export function addPotteryClub(root:Group,
       c.beginPath();c.ellipse(118,158,65,80,-.28,0,2*Math.PI);c.fill();c.fillStyle='#fbf3d4';
       c.textAlign='center';c.font='bold 30px sans-serif';c.fillText(i?'拉坯體驗':'陶藝工坊',120,55);
       for(let n=0;n<4;n++)c.fillRect(25,263+n*13,188-12*n,5);
-    });picture(x,1.74,7.067,.43,.62,print);
+    });picture(x,1.69,7.067,.43,.62,print);
   }
   const motif=texture(640,256,c=>{
     c.fillStyle='#205b82';c.beginPath();c.moveTo(0,243);c.bezierCurveTo(120,-98,245,23,343,154);
