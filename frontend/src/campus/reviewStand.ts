@@ -1,11 +1,15 @@
 import {
   BoxGeometry,
+  CanvasTexture,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
+  PlaneGeometry,
   Quaternion,
+  RepeatWrapping,
+  SRGBColorSpace,
   Shape,
   Vector3,
   type BufferGeometry,
@@ -97,6 +101,31 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
 
   const std = (color: number, roughness = 0.88, metalness = 0): MeshStandardMaterial =>
     tracker.material(new MeshStandardMaterial({ color, roughness, metalness }));
+  /** Grey speckled stone (terrazzo) of the walls facing the track (photos 6897 / 6910); repeat per UV unit. */
+  const speckleCanvas = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = '#b4b0a8';
+      g.fillRect(0, 0, 128, 128);
+      let seed = 7;
+      const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 900; i++) {
+        const v = rnd();
+        g.fillStyle = v < 0.45 ? '#8f8b84' : v < 0.8 ? '#cdc9c1' : '#6e6a64';
+        g.fillRect(Math.floor(rnd() * 128), Math.floor(rnd() * 128), 1 + Math.floor(rnd() * 2), 1 + Math.floor(rnd() * 2));
+      }
+    }
+    return c;
+  })();
+  const speckled = (ru: number, rv: number): MeshStandardMaterial => {
+    const t = tracker.texture(new CanvasTexture(speckleCanvas));
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.repeat.set(ru, rv);
+    return tracker.material(new MeshStandardMaterial({ map: t, roughness: 0.85 }));
+  };
   const M = {
     white: std(0xdedbd3),
     tread: std(0xaaa69e, 0.92),
@@ -107,6 +136,8 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     concrete: std(0xb9b6af, 0.85),
     mosaic: std(0xa8a6a1, 0.9),
     steel: std(0xb8bbbd, 0.35, 0.7),
+    stoneBox: speckled(12, 1.2),
+    stoneExt: speckled(0.5, 0.5),
     column: std(0xa9bcc5, 0.6),
     platform: std(0xc9bfae, 0.9),
     door: std(0x4d5c56, 0.6, 0.2),
@@ -179,7 +210,7 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
       for (let k = 0; k < N; k++) box(M.tread, w, P_H + ((FRONT_H - P_H) * (k + 1)) / N, len / N, x, 0, zWall + (k + 0.5) * (len / N), true);
       for (const side of [-1, 1]) {
         const wx = x + side * (w / 2 + 0.1);
-        profile(M.white, [[HW, 0], [HW, FRONT_H + 0.9], [zFront, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 0.25], [zBack, 0]], wx - 0.1, wx + 0.1);
+        profile(M.stoneExt, [[HW, 0], [HW, FRONT_H + 0.9], [zFront, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 0.25], [zBack, 0]], wx - 0.1, wx + 0.1);
         solid(0.2, FRONT_H + 0.9, HW - zBack, wx, 0, (HW + zBack) / 2);
       }
       continue;
@@ -203,8 +234,35 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   const pd = HW - zFront, pzc = (HW + zFront) / 2;
   for (let k = 0; k < cuts.length; k += 2) {
     const x0 = cuts[k]!, x1 = cuts[k + 1]!;
-    box(M.white, x1 - x0, FRONT_H + 0.9, pd, (x0 + x1) / 2, 0, pzc, true);
+    box(M.stoneBox, x1 - x0, FRONT_H + 0.9, pd, (x0 + x1) / 2, 0, pzc, true);
     box(M.green, x1 - x0, 0.08, pd + 0.02, (x0 + x1) / 2, FRONT_H + 0.9, pzc);
+  }
+  // The yellow 「田徑場跑道使用方式」 board on the front wall, facing the track (photos 6897 / 6911).
+  {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 300;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = '#f3d84e';
+      g.fillRect(0, 0, 512, 300);
+      g.fillStyle = '#2f8a4e';
+      g.fillRect(0, 0, 512, 74);
+      g.fillStyle = '#ffffff';
+      g.font = "800 46px system-ui, 'PingFang TC', sans-serif";
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('田徑場跑道使用方式', 256, 39);
+      g.fillStyle = '#2a2a2a';
+      g.textAlign = 'left';
+      g.font = "700 28px system-ui, 'PingFang TC', sans-serif";
+      ['競速練習　使用 1–3 跑道', '慢跑健走　使用 4–6 跑道', '一般運動　使用 7–8 跑道', '請勿於跑道上騎乘自行車'].forEach((line, i) => g.fillText(line, 28, 112 + i * 50));
+    }
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    const sign = new Mesh(tracker.geometry(new PlaneGeometry(3.2, 1.9)), tracker.material(new MeshStandardMaterial({ map: t, roughness: 0.6 })));
+    sign.position.set(0.21 * f.length * 0.5, 1.2, HW + 0.03);
+    root.add(sign);
   }
   const STEPS = 7, STEP = FRONT_H / STEPS, RUN = 0.3;
   for (const x of gaps) {
@@ -214,7 +272,7 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   // End walls following the rake.
   for (const side of [-1, 1]) {
     const x = side * (HL - 0.2);
-    profile(M.white, [[HW, 0], [HW, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 1.1], [zBack, 0]], x - 0.2, x + 0.2);
+    profile(M.stoneExt, [[HW, 0], [HW, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 1.1], [zBack, 0]], x - 0.2, x + 0.2);
     solid(0.4, rowTop(ROWS - 1) + 1.1, HW - zBack, x, 0, (HW + zBack) / 2);
   }
 
@@ -265,20 +323,19 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     put(M.column, new CylinderGeometry(0.45, 0.45, h, 16).translate(x, BACK_H + h / 2, zBack + 0.6));
     solid(0.9, h, 0.9, x, BACK_H, zBack + 0.6);
   }
-  // The roof reaches back over the 司令台 platform (photos 6949 / 6950), on a row of tall round columns.
+  // The roof reaches back over the 司令台 platform (photos 6949 / 6950); 使用者 2026-12-14：背面那六根高柱拿掉.
   const roofBack = -HW - P_D + 0.2, roofFront = HW + 1.6;
-  const PF = -HW - P_D;
-  for (let k = 0; k < 6; k++) {
-    const x = -RX + 1.2 + ((2 * RX - 2.4) * k) / 5;
-    put(M.concrete, new CylinderGeometry(0.5, 0.5, SOFFIT_BACK, 18).translate(x, SOFFIT_BACK / 2, PF + 0.7));
-    solid(1.0, SOFFIT_BACK, 1.0, x, 0, PF + 0.7);
-  }
-  const curve: [number, number][] = [];
-  for (let k = 0; k <= 12; k++) {
-    const t = k / 12, z = zBack + (roofFront - zBack) * t;
-    curve.push([z, SOFFIT_BACK + 1.6 * t * t]);
-  }
-  profile(M.roof, [[roofBack, SOFFIT_BACK], ...curve, [roofFront + 0.15, SOFFIT_BACK + 2.15], [roofFront * 0.3, SOFFIT_BACK + 1.75], [roofBack, SOFFIT_BACK + 1.5]], -HL - 1.2, HL + 1.2);
+  // Section: a U (使用者 2026-12-14：頂部再 U 一點): lowest over the column line, both edges sweeping up,
+  // the front (over the seats) further than the back.
+  const zLow = zBack + 0.6, RISE_F = 2.6, RISE_B = 2.0, THICK = 0.5, N = 16;
+  const soffitAt = (z: number): number => z >= zLow
+    ? SOFFIT_BACK + RISE_F * ((z - zLow) / (roofFront - zLow)) ** 2
+    : SOFFIT_BACK + RISE_B * ((zLow - z) / (zLow - roofBack)) ** 2;
+  const bottom: [number, number][] = [], top: [number, number][] = [];
+  for (let k = 0; k <= N; k++) { const z = roofBack + ((zLow - roofBack) * k) / N; bottom.push([z, soffitAt(z)]); }
+  for (let k = 1; k <= N; k++) { const z = zLow + ((roofFront - zLow) * k) / N; bottom.push([z, soffitAt(z)]); }
+  for (let k = bottom.length - 1; k >= 0; k--) top.push([bottom[k]![0], bottom[k]![1] + THICK + (k === 0 || k === bottom.length - 1 ? 0.15 : 0)]);
+  profile(M.roof, [...bottom, ...top], -HL - 1.2, HL + 1.2);
 
   // --- 司令台 platform in front of the court-side wall; stairs at both ends face the courts --------
   const pFront = -HW - P_D, STAIR_N = 6, S_RUN = 0.4;

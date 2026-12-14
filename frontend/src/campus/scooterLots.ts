@@ -46,6 +46,8 @@ export const SCOOTER_LOTS: readonly ScooterLot[] = [
   // 使用者 2026-12-14：體育場這兩座不要棚子。
   { name: '機車停車場（龍潭路・運動區東段）', ring: [244.6, -138.1, 349.3, -165.9, 352.6, -153.3, 247.9, -125.5], canopy: false },
   // 6.2 m deep: one back-to-back pair of rows needs ≥ 5.6 m (the first ring, 5 m, came out bare asphalt).
+  // 使用者 2026-12-14：球場與司令台之間那段停車道（司令台以北）改成機車停車場（照片 6839 / 6834）.
+  { name: '機車停車場（球場與司令台之間）', ring: [245.41, -61.57, 234.73, -120.57, 249.48, -123.25, 260.16, -64.25], canopy: false },
   { name: '機車停車場（龍潭路・運動區西段）', ring: [199.06, -126.48, 238.96, -138.08, 240.69, -132.13, 200.79, -120.53], canopy: false },
 ];
 

@@ -25,12 +25,17 @@ import {
   type Scene,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusBuilding, CampusData, Ring } from './campusTypes';
 import { campusTreeGeometry } from './campusWorld';
 import { pointInRing } from '../bikes/bikeStations';
 import { trackLayout, type TrackLayout } from '../playground/trackLayout';
+import { SCOOTER_LOTS } from './scooterLots';
+
+/** The scooter lot that replaced the north half of the court-side lane. */
+export const LANE_LOT = '機車停車場（球場與司令台之間）';
 
 /**
  * 運動區（使用者 2026-12-14，照 Google Earth 3D／空拍）：
@@ -97,6 +102,22 @@ const ccw = (r: Ring): Ring => {
  * and add it as a sealed building drawn by this module; the pool's extrusion is drawn here too.
  */
 export function markSportsArea(campus: CampusData): void {
+  // 使用者 2026-12-14：體育館東北角往中山路那段步道（320,61 → 400,47）不要有.
+  campus.roads = campus.roads.filter((r) => !(r.kind === 'walkway' && r.points.length === 4 && Math.abs(r.points[0]! - 320) < 1 && Math.abs(r.points[2]! - 400) < 1));
+  // 使用者 2026-12-14：打叉那段（停車道北端接龍潭路的步道）拿掉；停車道北段（司令台以北）改成機車停車場.
+  campus.roads = campus.roads.filter((r) => !(r.kind === 'walkway' && r.points.length === 4 && Math.abs(r.points[0]! - 241.8) < 0.5 && Math.abs(r.points[3]! + 140.7) < 0.5));
+  const lane = campus.roads.find((r) => r.kind === 'service' && r.points.length === 6 && Math.abs(r.points[2]! - 253.73) < 0.5 && Math.abs(r.points[3]! + 60.71) < 0.5);
+  // The walk down the courts' west side stops at the courts' south end, not beside the slope (使用者 2026-12-14).
+  const westWalk = campus.roads.find((r) => r.kind === 'walkway' && r.points.length === 4 && Math.abs(r.points[0]! - 216.43) < 0.5 && Math.abs(r.points[1]! - 88.14) < 0.5);
+  if (westWalk) { westWalk.points[0] = 214.2; westWalk.points[1] = 76.3; }
+  // …and the lane (double yellow line) runs on to the lot's south edge instead of a driveway.
+  if (lane) lane.points = [...lane.points.slice(0, 4), 253.32, -63.1];
+  // 使用者 2026-12-14：圈起來那段人行道（南側球場南端那條步道接到路口的西段 276,70 → 216,88 → 211,89）拿掉.
+  const walk = campus.roads.find((r) => r.kind === 'walkway' && r.points.length >= 14 && Math.abs(r.points[r.points.length - 2]! - 211) < 1.5 && Math.abs(r.points[r.points.length - 1]! - 89) < 1.5);
+  if (walk) {
+    const k = walk.points.findIndex((v, i) => i % 2 === 0 && Math.abs(v - 276) < 1.5 && Math.abs(walk.points[i + 1]! - 70) < 1.5);
+    if (k >= 0) walk.points = walk.points.slice(0, k + 2);
+  }
   const i = campus.fields.findIndex((f) => f.kind === 'soccer' && pointInRing(GYM.cx, GYM.cz, f.outer));
   if (i >= 0 && !campus.buildings.some((b) => b.id === GYM_ID)) {
     const [field] = campus.fields.splice(i, 1);
@@ -148,7 +169,8 @@ function segFrame([ax, az, bx, bz]: [number, number, number, number]): { f: Fram
   const len = Math.hypot(bx - ax, bz - az);
   return { f: { cx: ax, cz: az, yaw: Math.atan2((bx - ax) / len, (bz - az) / len) }, len };
 }
-const PARK = { road: 2.5, slab: 8.3, stall: 7.6, bay: 2.5, trim: 5, northZ: -15 };
+// road: half-width of the service road after widenCampusRoads (8 m); bays run from its edge to the slope foot.
+const PARK = { road: 4.0, slab: 8.3, stall: 8.3, bay: 2.5, trim: 5, northZ: -15 };
 
 /**
  * The stretch of a segment that gets car bays: only south of world z = PARK.northZ (使用者 2026-12-14
@@ -171,15 +193,79 @@ export function sportsAreaClearings(campus: CampusData): Ring[] {
     const r = t.outerR + 15, ha = t.S / 2 + t.outerR + 15; // out past the grass bank
     out.push(ringOf({ cx: t.cx, cz: t.cz, yaw: t.theta }, [[-ha, -r], [ha, -r], [ha, r], [-ha, r]]));
   }
-  if (campus.buildings.some((b) => b.id === GYM_ID)) out.push(ringOf(GYM, [[-44, -56], [56, -56], [56, 8], [40, 8], [40, 33], [-46, 33]]));
+  if (campus.buildings.some((b) => b.id === GYM_ID)) out.push(ringOf(GYM, [[-44, -56], [1.6, -61.5], [56, -62.5], [56, 8], [40, 8], [40, 33], [-46, 33]]));
   for (const s of parkingRoad(campus)) {
     const { f, len } = segFrame(s);
     // The whole strip stays tree-free, also where the car bays were taken out (使用者 2026-12-14：不要長樹).
     out.push(ringOf(f, [[PARK.road - 0.5, 0], [PARK.slab + 0.5, 0], [PARK.slab + 0.5, len], [PARK.road - 0.5, len]]));
   }
   const areas = courtAreas(campus);
-  for (const a of areas) out.push(ringOf(a.f, [[a.hx, -a.hz], [a.hx + 4.5, -a.hz], [a.hx + 4.5, a.hz], [a.hx, a.hz]]));
+  for (const a of areas) {
+    out.push(ringOf(a.f, [[a.hx, -a.hz], [a.hx + 4.5, -a.hz], [a.hx + 4.5, a.hz], [a.hx, a.hz]]));
+    out.push(ringOf(a.f, [[-a.hx - 6, -a.hz], [-a.hx, -a.hz], [-a.hx, a.hz], [-a.hx - 6, a.hz]])); // west walk + sidewalk
+  }
+  const sb = slopeBox(campus);
+  if (sb) out.push(ringOf(sb.f, [[sb.x0 - 8, sb.zN - 1], [sb.x1 + 4, sb.zN - 1], [sb.x1 + 4, sb.zS + 3], [sb.x0 - 8, sb.zS + 3]]));
+  out.push(...baseballClearings(campus));
   return out;
+}
+
+/**
+ * North-west of the gym (使用者 2026-12-14 截圖＋照片 6986 / 6987): the ground rises from the road
+ * junction at z ≈ 99 up toward the south end of the courts; along its west side a switchback
+ * accessible ramp. World-aligned box (x east, z south).
+ */
+// 使用者 2026-12-14：上坡由西（路口）往東（體育館北側），無障礙坡道沿北側、貼著球場的綠色圍網；
+// 整塊對齊球場（不再用正南北的框），東緣對齊體育館北側那排椰子樹.
+const SLOPE = { h: 0.8, ramp: 1.8, gap: 0.3, west: [222.4, 88] as const, east: [254, 92] as const, south: [237, 99.5] as const };
+
+/** Local (x, z) of a world point in a frame. */
+function toLocal(f: Frame, x: number, z: number): [number, number] {
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw), dx = x - f.cx, dz = z - f.cz;
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/** The slope's box in the south court area's frame: x across (east), z along (south). */
+function slopeBox(campus: CampusData): { f: Frame; x0: number; xFlat: number; x1: number; zN: number; zS: number } | null {
+  const a = courtAreas(campus)[2];
+  if (!a) return null;
+  const x0 = toLocal(a.f, ...SLOPE.west)[0], x1 = toLocal(a.f, ...SLOPE.east)[0];
+  return { f: a.f, x0, x1, xFlat: x1 - 6, zN: a.hz + 0.55, zS: toLocal(a.f, ...SLOPE.south)[1] };
+}
+
+/** Sidewalk along the east side of the service road west of the gym (使用者 2026-12-14). */
+// Starts south of the slope (使用者 2026-12-14：坡地前那段灰色人行道拿掉).
+const SIDEWALK_PTS: [number, number][] = [[212.83, 101.5], [213.7, 107], [217.4, 166.2]];
+const SIDEWALK = { in: 4.1, out: 5.8 }; // the service roads are widened to 8 m at load (widenCampusRoads)
+
+// --- 棒球場 (OSM pitch sport=baseball; 使用者 2026-12-14：照 Google 地圖空拍和 Google Earth 3D 建) ---------
+// Home plate in the north-west corner, the foul lines run east (first base) and south (third base),
+// the outfield fence follows the OSM arc. A large dirt infield (≈ 55 m), grass beyond, a dirt warning
+// track, a roofed blue-grey stand along each line near home, a tall backstop, bullpens in foul ground.
+interface Baseball { f: Frame; fence: [number, number][] }
+
+function baseballFrame(campus: CampusData): Baseball | null {
+  const field = campus.fields.find((fd) => fd.kind === 'soccer' && fd.outer.length >= 16 && pointInRing(320, 340, fd.outer));
+  if (!field) return null;
+  const o = field.outer, n = o.length / 2;
+  let h = 0;
+  for (let i = 1; i < n; i++) if (o[i * 2]! + o[i * 2 + 1]! < o[h * 2]! + o[h * 2 + 1]!) h = i;
+  const hx = o[h * 2]!, hz = o[h * 2 + 1]!;
+  // The neighbour more to the east is the end of the first-base line.
+  const nA = (h + 1) % n, nB = (h + n - 1) % n;
+  const first = o[nA * 2]! > o[nB * 2]! ? nA : nB, dir = first === nA ? 1 : -1;
+  const ux = o[first * 2]! - hx, uz = o[first * 2 + 1]! - hz, L = Math.hypot(ux, uz);
+  const f: Frame = { cx: hx, cz: hz, yaw: Math.atan2(-uz / L, ux / L) };
+  const fence: [number, number][] = [];
+  for (let k = 1; k < n; k++) { const i = (h + dir * k + n) % n; fence.push(toLocal(f, o[i * 2]!, o[i * 2 + 1]!)); }
+  return { f, fence };
+}
+
+/** Local rectangles kept free of the tree scatter (stands, backstop, bullpens). */
+const BB_CLEAR: [number, number, number, number][] = [[-16, -12, 32, -1], [-12, -16, -1, 32], [48, -5, 70, -0.5], [-6, 52, -0.5, 74]];
+export function baseballClearings(campus: CampusData): Ring[] {
+  const b = baseballFrame(campus);
+  return b ? BB_CLEAR.map(([x0, z0, x1, z1]) => ringOf(b.f, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])) : [];
 }
 
 export interface SportsArea { dispose(): void }
@@ -249,8 +335,12 @@ export function createSportsArea(
     tyre: std(0x222326, 0.9),
     carGlass: std(0x2b3640, 0.2, 0.4),
     acUnit: std(0xd6d6d2, 0.5),
+    netRoll: std(0x1c2220, 0.9),
     berm: std(0x5d8f42, 0.95, 0, { flatShading: true }),
     brickWalk: decal(0x9a5844, 3),
+    pavers: decal(0xa8a69f, 3),
+    rampSlab: std(0xb4b1a9, 0.92), // convex blocks only (no UVs)
+    whiteFloor: std(0xb4b1a9, 0.92),
   };
   const decals = new Set<Material>([M.slab, M.paint, M.brick, M.stamp, M.tile, M.tileFrame, M.pebble, M.stone, M.asphalt, M.yellow, M.lawn, M.apron, M.blueBand]);
 
@@ -394,6 +484,10 @@ export function createSportsArea(
   }
   buildCourtSurrounds();
   buildFenceFigures();
+  buildCourtSlope();
+  buildRoadSidewalk();
+  buildLotGates();
+  buildBaseball();
 
   for (const [mat, list] of parts) {
     const mesh = new Mesh(tracker.geometry(mergeGeometries(list)!), mat);
@@ -522,10 +616,12 @@ export function createSportsArea(
         flat(f, i % 2 ? M.stone : M.pebble, sq(x, z, 1.35), 0.055);
       }
     }
-    // Lawn strips along the walls: palms, brass posts with a rope.
+    // North of the gym out to the walk: paved like the sidewalks (使用者 2026-12-14), palms and rope kept.
+    flat(f, M.pavers, [[-44, -55.5], [1.6, -60.5], [37, -61.3], [37, -31.1], [-44, -31.1]], 0.045);
+    // …and on to the north–south walk, north of the link roof (使用者 2026-12-14：那塊草皮換成地板).
+    flat(f, M.pavers, [[36.8, -61.3], [46.6, -61.8], [46.6, -45.8], [36.8, -45.8]], 0.045);
     const lawnN = [[-26.3, -4], [6, 28.5]] as const;
     for (const [x0, x1] of lawnN) {
-      flat(f, M.lawn, [[x0, NZ - 2.9], [x1, NZ - 2.9], [x1, NZ], [x0, NZ]], 0.05);
       ropeLine(f, x0, NZ - 2.9, x1, NZ - 2.9);
       for (let x = x0 + 3; x < x1 - 1; x += 7.5) palm(f, x, NZ - 1.5);
     }
@@ -545,15 +641,7 @@ export function createSportsArea(
     for (const x of [42, 50.5]) for (let z = LZ0 + 3; z <= LZ1 - 2; z += 7.5) box(f, M.gymLow, 0.6, LY, 0.6, x, 0, z, true);
     for (const z of [LZ0 + 1, -38.5]) box(f, M.gymLow, 0.6, LY, 0.6, LX0 + 0.6, 0, z, true); // north of the gym the west edge stands free
     for (const x of [-11, 22]) palm(f, x, 27.5, 7);
-    // Car park at the north-west corner: asphalt, white bays, yellow line with yellow posts.
-    flat(f, M.asphalt, [[-42, -56], [-12, -56], [-12, -41.5], [-42, -41.5]], 0.05);
-    for (let x = -41; x <= -13; x += 2.5) flat(f, M.paint, [[x - 0.06, -47], [x + 0.06, -47], [x + 0.06, -41.8], [x - 0.06, -41.8]], 0.06);
-    flat(f, M.yellow, [[-42, -41.8], [-12, -41.8], [-12, -41.55], [-42, -41.55]], 0.06);
-    for (let x = -39.75, k = 0; x <= -14; x += 2.5, k++) if ((k * 7) % 3 !== 0) car(f, x, -44.4, false, k * 5 + 1);
-    for (let x = -40; x <= -13; x += 5) {
-      put(f, M.bollard, new CylinderGeometry(0.08, 0.08, 0.9, 8).translate(x, 0.45, -41.7));
-      put(f, M.canopy, new CylinderGeometry(0.085, 0.085, 0.12, 8).translate(x, 0.62, -41.7));
-    }
+    // (The north-west car park is gone, 使用者 2026-12-14: see buildCourtSlope.)
     // South and west: raised planters with the blue tile stripe, globe lamps, the stone sign pillar.
     planter(f, -36, 28, -13, 30.5);
     planter(f, 24, 28, 38, 30.5);
@@ -747,6 +835,195 @@ export function createSportsArea(
   }
 
   // =============================================================================================
+  // North-west of the gym: ground rising eastward from the road junction, an accessible ramp along the
+  // courts' fence on its north side. World-aligned (x east, z south).
+  function buildCourtSlope(): void {
+    const sb = slopeBox(campus);
+    if (!sb) return;
+    const { f, x0, xFlat, x1, zN, zS } = sb;
+    const { h, ramp, gap } = SLOPE;
+    const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+    const block = (pts: Vector3[]): void => {
+      put(f, M.rampSlab, new ConvexGeometry(pts));
+      hull(f, pts.map((p) => [p.x, p.y, p.z] as [number, number, number]));
+    };
+    const zA = zN + ramp + gap, BANK = 2.5;
+    const slopeFloor = decal(0xb4b1a9, 2);
+    // Rising part (west → east), its south edge banked down.
+    block([V(x0, 0, zA), V(xFlat, 0, zA), V(xFlat, h, zA), V(x0, 0, zS + BANK), V(xFlat, 0, zS + BANK), V(xFlat, h, zS), V(x0, 0.01, zS)]);
+    // Level top by the gym, banked down to the east and the south.
+    block([V(xFlat, 0, zA), V(x1 + 3, 0, zA), V(xFlat, h, zA), V(x1, h, zA), V(xFlat, h, zS), V(x1, h, zS), V(xFlat, 0, zS + BANK), V(x1 + 3, 0, zS + BANK)]);
+    // Accessible ramp along the court fence: sloped runs with level landings, handrails both sides.
+    const z0 = zN, z1 = zN + ramp;
+    const RUN = (x1 - x0 - 4) / 3, LAND = 2, step = h / 3;
+    let x = x0, y = 0;
+    const legs: [number, number, number, number][] = [];
+    for (let k = 0; k < 3; k++) {
+      legs.push([x, x + RUN, y, y + step]);
+      x += RUN; y += step;
+      const xe = k < 2 ? x + LAND : x1;
+      legs.push([x, xe, y, y]);
+      x = xe;
+    }
+    for (const [xa, xb, ya, yb] of legs) {
+      if (xb - xa < 0.05) continue;
+      block([V(xa, 0, z0), V(xb, 0, z0), V(xa, 0, z1), V(xb, 0, z1), V(xa, Math.max(ya, 0.01), z0), V(xb, yb, z0), V(xa, Math.max(ya, 0.01), z1), V(xb, yb, z1)]);
+      const len = xb - xa, tilt = Math.atan2(yb - ya, len);
+      for (const zr of [z0 + 0.05, z1 - 0.05]) {
+        put(f, M.lampPole, new BoxGeometry(len, 0.05, 0.05).rotateZ(tilt).translate((xa + xb) / 2, (ya + yb) / 2 + 0.85, zr));
+        put(f, M.lampPole, new BoxGeometry(0.04, 0.85, 0.04).translate(xa, ya + 0.425, zr));
+      }
+    }
+    boxXZ(f, M.concrete, x0, z1, x1, zA, 0, 0.1); // kerb between ramp and slope
+    // Between the court's south fence and the gym's north paving, east of the slope: light floor too
+    // (使用者 2026-12-14：塗色處換成白色地板).
+    const area = courtAreas(campus)[2]!;
+    flat(f, slopeFloor, [[x1, zN - 0.3], [area.hx + 4.3, zN - 0.3], [area.hx + 4.3, zN + 7], [x1, zN + 7]], 0.044);
+    // The lawn left between the slope's west end and the road: paved light like the slope (使用者 2026-12-14).
+    flat(f, slopeFloor, [[x0 - 7, zN - 0.3], [x0 + 0.1, zN - 0.3], [x0 + 0.1, zS + BANK], [x0 - 7, zS + BANK]], 0.045);
+  }
+
+  // =============================================================================================
+  // 棒球場.
+  function buildBaseball(): void {
+    const b = baseballFrame(campus);
+    if (!b) return;
+    const { f, fence } = b;
+    const dirt = decal(0xb98a5e, 3), track = decal(0xa47650, 3.5), turf = decal(0x4a8f3e, 3.5), chalk = decal(0xf4f2ea, 5);
+    const roof = std(0x6f8494, 0.6, 0.3), wall = std(0x2f6a3f, 0.8), cap = std(0xe2c13a, 0.6), seat = std(0x3d6fa8, 0.6), mound = std(0xb07f55, 0.95);
+    const arc = (r: number, a0: number, a1: number, n = 24): [number, number][] => {
+      const pts: [number, number][] = [];
+      for (let k = 0; k <= n; k++) { const t = a0 + ((a1 - a0) * k) / n; pts.push([r * Math.cos(t), r * Math.sin(t)]); }
+      return pts;
+    };
+    // Dirt: the big infield fan, and a circle round home plate.
+    flat(f, dirt, [[0, 0], ...arc(55, -0.08, Math.PI / 2 + 0.08)], 0.05);
+    flat(f, dirt, arc(9, 0, Math.PI * 2, 32), 0.05);
+    // Warning track: 5 m inside the fence.
+    const inner = fence.map(([x, z]) => { const r = Math.hypot(x, z); return [(x * (r - 5)) / r, (z * (r - 5)) / r] as [number, number]; });
+    flat(f, track, [...fence, ...inner.reverse()], 0.052);
+    // Foul lines, bases, home plate, the mound and its rubber.
+    const lineEnd = (p: [number, number]): number => Math.hypot(p[0], p[1]);
+    flat(f, chalk, [[0, -0.05], [lineEnd(fence[0]!), -0.05], [lineEnd(fence[0]!), 0.05], [0, 0.05]], 0.06);
+    flat(f, chalk, [[-0.05, 0], [0.05, 0], [0.05, lineEnd(fence[fence.length - 1]!)], [-0.05, lineEnd(fence[fence.length - 1]!)]], 0.06);
+    for (const [x, z] of [[27.43, 0], [27.43, 27.43], [0, 27.43]]) box(f, M.canopy, 0.38, 0.08, 0.38, x!, 0, z!);
+    box(f, M.canopy, 0.43, 0.05, 0.43, 0.2, 0, 0.2);
+    put(f, mound, new CylinderGeometry(2.74, 2.9, 0.25, 24).translate(13.04, 0.125, 13.04));
+    box(f, M.canopy, 0.6, 0.06, 0.15, 13.04, 0.25, 13.04);
+    // Outfield fence: a low green padded wall with a yellow cap, foul poles at the ends.
+    for (let i = 0; i + 1 < fence.length; i++) {
+      const [x0, z0] = fence[i]!, [x1, z1] = fence[i + 1]!;
+      const len = Math.hypot(x1 - x0, z1 - z0), turn = Math.atan2(-(z1 - z0), x1 - x0), xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+      put(f, wall, new BoxGeometry(len + 0.3, 2.2, 0.3).rotateY(turn).translate(xm, 1.1, zm));
+      put(f, cap, new BoxGeometry(len + 0.3, 0.1, 0.34).rotateY(turn).translate(xm, 2.25, zm));
+      const [wx, wz] = toWorld(f, xm, zm);
+      solid({ cx: wx, cz: wz, yaw: f.yaw + turn }, len, 2.3, 0.3, 0, 0, 0);
+    }
+    for (const p of [fence[0]!, fence[fence.length - 1]!]) put(f, cap, new CylinderGeometry(0.12, 0.15, 12, 8).translate(p[0], 6, p[1]));
+    // Backstop: a tall dark net round the back of home plate.
+    const net = std(0x24302a, 0.8, 0, { transparent: true, opacity: 0.45, side: DoubleSide, depthWrite: false });
+    const back = arc(13, Math.PI * 0.55, Math.PI * 1.95, 16);
+    for (let i = 0; i + 1 < back.length; i++) {
+      const [x0, z0] = back[i]!, [x1, z1] = back[i + 1]!;
+      const len = Math.hypot(x1 - x0, z1 - z0), turn = Math.atan2(-(z1 - z0), x1 - x0);
+      put(f, net, new PlaneGeometry(len, 7).rotateY(turn).translate((x0 + x1) / 2, 3.5, (z0 + z1) / 2));
+      put(f, M.lampPole, new CylinderGeometry(0.08, 0.08, 7.2, 8).translate(x0, 3.6, z0));
+      const [wx, wz] = toWorld(f, (x0 + x1) / 2, (z0 + z1) / 2);
+      solid({ cx: wx, cz: wz, yaw: f.yaw + turn }, len, 3, 0.1, 0, 0, 0);
+    }
+    // Roofed stands along both lines near home: five rows rising away from the field, a blue-grey roof.
+    const ROWS = 5, TREAD = 1.0, RISE = 0.4;
+    const stand = (along: 'x' | 'z'): void => {
+      // Work in (s, t): s along the line (2 → 30), t away from it (front 3 → back 3 + 5).
+      const P = (s2: number, t: number): [number, number] => (along === 'x' ? [s2, -t] : [-t, s2]);
+      const rect = (mat: Material, s0: number, s1: number, t0: number, t1: number, y0: number, hgt: number, collide = false): void => {
+        const [ax, az] = P(s0, t0), [bx, bz] = P(s1, t1);
+        boxXZ(f, mat, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y0, hgt, collide);
+      };
+      for (let i = 0; i < ROWS; i++) {
+        rect(M.tread, 2, 30, 3 + i * TREAD, 3 + ROWS * TREAD, 0, RISE * (i + 1), true);
+        rect(seat, 2.2, 29.8, 3 + i * TREAD + 0.15, 3 + i * TREAD + 0.5, RISE * (i + 1), 0.3);
+      }
+      rect(M.concrete, 2, 30, 3 + ROWS * TREAD, 3 + ROWS * TREAD + 0.3, 0, 2.6, true); // back wall
+      rect(M.concrete, 2, 30, 2.6, 3, 0, 1.0, true); // front parapet
+      for (let s2 = 2.3; s2 <= 30; s2 += 5.5) rect(M.lampPole, s2, s2 + 0.25, 3 + ROWS * TREAD, 3 + ROWS * TREAD + 0.25, 0, 5.0, true);
+      rect(roof, 1.5, 30.5, 2.2, 3 + ROWS * TREAD + 0.6, 5.0, 0.3);
+    };
+    stand('x');
+    stand('z');
+    // Bullpens: strips of turf with a mound, in foul ground beside each line.
+    flat(f, turf, [[48, -0.8], [68, -0.8], [68, -4.2], [48, -4.2]], 0.055);
+    flat(f, turf, [[-0.8, 52], [-0.8, 72], [-4.2, 72], [-4.2, 52]], 0.055);
+    put(f, mound, new CylinderGeometry(1.2, 1.4, 0.2, 16).translate(52, 0.1, -2.5));
+    put(f, mound, new CylinderGeometry(1.2, 1.4, 0.2, 16).translate(-2.5, 0.1, 56));
+  }
+
+  // =============================================================================================
+  // Scooter lots: a driveway in and one out, each with a boom barrier (使用者 2026-12-14：出口柵欄設在
+  // 靠近機車的地方，不是龍潭路那頭; the entrance barrier stands at the road end of its driveway).
+  function buildLotGates(): void {
+    const W: Frame = { cx: 0, cz: 0, yaw: 0 };
+    const red = std(0xc8312b, 0.5);
+    const lotAsphalt = decal(0x2c2d2f, 1); // matches how the scooter lots' floor renders (near black)
+    const roadFloor = decal(0x4b4c4f, 1);
+    // The junction where the three lots meet (使用者 2026-12-14：橘框整塊用機車格的黑色地板).
+    flat(W, lotAsphalt, [[234.73, -120.57], [249.48, -123.25], [247.9, -125.5], [244.6, -138.1], [238.96, -138.08], [236.2, -128]], 0.03);
+    /** Barrier: post at (px, pz), arm reaching `len` along (dx, dz), lowered. */
+    const barrier = (px: number, pz: number, dx: number, dz: number, len: number): void => {
+      box(W, red, 0.32, 1.05, 0.32, px, 0, pz, true);
+      box(W, M.canopy, 0.34, 0.12, 0.34, px, 0.7, pz);
+      const yaw = Math.atan2(-dz, dx), n = Math.round(len / 0.5);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) * (len / n) + 0.2;
+        put(W, k % 2 ? M.canopy : red, new BoxGeometry(len / n, 0.07, 0.07).rotateY(yaw).translate(px + dx * t, 0.95, pz + dz * t));
+      }
+    };
+    type Gate = { lot: string; a0: number; a1: number; d0: number; d1: number; bar: [number, number, 'a' | 'd', number] | null };
+    // In lot coordinates (a along p0→p1, d along p0→p3); bar = post (a, d), arm along a or d, length.
+    const gates: Gate[] = [
+      // 運動區西段: exit at its west end (barrier just past the last bays), entrance at its east end.
+      { lot: '機車停車場（龍潭路・運動區西段）', a0: -5, a1: 0.2, d0: -6, d1: 6.2, bar: [-4.7, 1.2, 'a', 4.4] },
+      // 運動區東段: exit at the east end (photo: 出口), entrance at the west end.
+      { lot: '機車停車場（龍潭路・運動區東段）', a0: 108.1, a1: 113.5, d0: -7, d1: 13, bar: [109.3, 1.5, 'd', 5] },
+    ];
+    for (const g of gates) {
+      const lot = SCOOTER_LOTS.find((l) => l.name === g.lot);
+      if (!lot) continue;
+      const r = lot.ring, L = Math.hypot(r[2]! - r[0]!, r[3]! - r[1]!), ux = (r[2]! - r[0]!) / L, uz = (r[3]! - r[1]!) / L;
+      const D = Math.hypot(r[6]! - r[0]!, r[7]! - r[1]!), vx = (r[6]! - r[0]!) / D, vz = (r[7]! - r[1]!) / D;
+      const at = (a: number, d: number): [number, number] => [r[0]! + ux * a + vx * d, r[1]! + uz * a + vz * d];
+      let { a0, a1, d0, d1, bar } = g;
+      if (a0 === 0 && a1 === 0) {
+        // West lot entrance: at its east end, shared paving with the neighbouring exit.
+        a0 = L - 0.2; a1 = L + 4.5; d0 = -2.5; d1 = 6.2; bar = [L + 0.3, -1.2, 'a', 3.8];
+      }
+      // Driveways in the lots' own dark floor; the west lot's west exit like the road it meets (使用者 2026-12-14).
+      const roadLike = g.lot === '機車停車場（龍潭路・運動區西段）' && a1 <= 0.3;
+      flat(W, roadLike ? roadFloor : lotAsphalt, [at(a0, d0), at(a1, d0), at(a1, d1), at(a0, d1)], 0.03);
+      if (!bar) continue;
+      const [pa, pd, along, len] = bar;
+      const [px, pz] = at(pa, pd);
+      barrier(px, pz, along === 'a' ? ux : vx, along === 'a' ? uz : vz, len);
+    }
+  }
+
+  /** Grey paver sidewalk along the east side of the service road west of the gym, kerbed. */
+  function buildRoadSidewalk(): void {
+    const W: Frame = { cx: 0, cz: 0, yaw: 0 };
+    for (let i = 0; i + 1 < SIDEWALK_PTS.length; i++) {
+      const [ax, az] = SIDEWALK_PTS[i]!, [bx, bz] = SIDEWALK_PTS[i + 1]!;
+      const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
+      const nx = dz, nz = -dx; // east of a southbound segment
+      const o = SIDEWALK.in, w = SIDEWALK.out;
+      // Overlap a little at the joints.
+      const ex = dx * 0.3, ez = dz * 0.3;
+      flat(W, M.pavers, [[ax + nx * o - ex, az + nz * o - ez], [bx + nx * o + ex, bz + nz * o + ez], [bx + nx * w + ex, bz + nz * w + ez], [ax + nx * w - ex, az + nz * w - ez]], 0.055);
+      const kx = ax + nx * (o - 0.1), kz = az + nz * (o - 0.1);
+      put(W, M.concrete, new BoxGeometry(0.2, 0.15, len + 0.6).rotateY(Math.atan2(dx, dz)).translate(kx + (bx - ax) / 2, 0.075, kz + (bz - az) / 2));
+    }
+  }
+
+  // =============================================================================================
   // 中山路 side of the track (Street View 2024): white athlete silhouettes on the boundary iron fence.
   function buildFenceFigures(): void {
     const poses: ((g: CanvasRenderingContext2D) => void)[] = [
@@ -796,6 +1073,7 @@ export function createSportsArea(
   // Around the courts: parking strip, court-side steps, fences, tree row.
   function buildCourtSurrounds(): void {
     const areas = courtAreas(campus);
+    const pits: [number, number][] = [];
     // Parking along the west side of the service road (stalls at right angles, white lines, wheel stops).
     for (const s of parkingRoad(campus)) {
       const { f, len } = segFrame(s);
@@ -810,7 +1088,13 @@ export function createSportsArea(
         if (k < n) box(f, M.concrete, 0.18, 0.14, 1.5, PARK.stall - 0.6, 0.05, z + PARK.bay / 2);
         // About half the bays are taken (photos), deterministic.
         const h = Math.abs(Math.sin(f.cx * 0.13 + k * 12.9898) * 43758.5453) % 1;
-        if (k < n && h < 0.45) car(f, (PARK.road + PARK.stall) / 2 + 0.3, z + PARK.bay / 2, true, h * 60);
+        // Every fifth bay is a tree pit at the bays' back (photo 6927); otherwise about half are taken.
+        if (k < n && k % 5 === 2) {
+          const [px, pz] = toWorld(f, PARK.stall - 0.9, z + PARK.bay / 2);
+          pits.push([px, pz]);
+          flat(f, M.lawn, sq(PARK.stall - 0.9, z + PARK.bay / 2, 0.7), 0.075);
+          boxXZ(f, M.concrete, PARK.stall - 1.65, z + PARK.bay / 2 - 0.75, PARK.stall - 0.15, z + PARK.bay / 2 + 0.75, 0, 0.12);
+        } else if (k < n && h < 0.45) car(f, (PARK.road + PARK.stall) / 2, z + PARK.bay / 2, true, h * 60);
       }
       flat(f, M.paint, [[PARK.stall - 0.06, z0], [PARK.stall + 0.06, z0], [PARK.stall + 0.06, z0 + n * PARK.bay], [PARK.stall - 0.06, z0 + n * PARK.bay]], 0.07);
     }
@@ -823,19 +1107,23 @@ export function createSportsArea(
     const ST = { n: 3, tread: 0.5, rise: 0.2 };
     const topY = ST.n * ST.rise, x0 = (a: CourtArea): number => a.hx + 0.3, xTop = (a: CourtArea): number => x0(a) + ST.n * ST.tread;
     for (const a of areas) {
+      const bermMat = M.berm;
       for (let i = 0; i < ST.n; i++) {
         boxXZ(a.f, M.steps, x0(a) + i * ST.tread, -a.hz + 0.5, xTop(a), a.hz - 0.5, 0, ST.rise * (i + 1), true);
         boxXZ(a.f, M.concrete, x0(a) + i * ST.tread, -a.hz + 0.5, x0(a) + i * ST.tread + 0.05, a.hz - 0.5, ST.rise * (i + 1) - 0.03, 0.04);
       }
-      boxXZ(a.f, M.berm, xTop(a), -a.hz + 0.5, a.hx + 3.1, a.hz - 0.5, 0, topY, true);
-      profileZ(a.f, M.berm, [[a.hx + 3.1, 0], [a.hx + 3.1, topY], [a.hx + 4.3, 0]], -a.hz + 0.5, a.hz - 0.5);
+      boxXZ(a.f, bermMat, xTop(a), -a.hz + 0.5, a.hx + 3.1, a.hz - 0.5, 0, topY, true);
+      profileZ(a.f, bermMat, [[a.hx + 3.1, 0], [a.hx + 3.1, topY], [a.hx + 4.3, 0]], -a.hz + 0.5, a.hz - 0.5);
       hull(a.f, [[a.hx + 3.1, 0, -a.hz + 0.5], [a.hx + 3.1, topY, -a.hz + 0.5], [a.hx + 4.3, 0, -a.hz + 0.5], [a.hx + 3.1, 0, a.hz - 0.5], [a.hx + 3.1, topY, a.hz - 0.5], [a.hx + 4.3, 0, a.hz - 0.5]]);
       for (const zEnd of [-a.hz + 0.5, a.hz - 0.5]) {
         // The ends slope down too.
         const s2 = Math.sign(zEnd);
-        profileX(a.f, M.berm, [[zEnd, 0], [zEnd, topY], [zEnd + s2 * 1.2, 0]], x0(a), a.hx + 3.1);
+        profileX(a.f, bermMat, [[zEnd, 0], [zEnd, topY], [zEnd + s2 * 1.2, 0]], x0(a), a.hx + 3.1);
       }
       flat(a.f, M.brickWalk, [[-a.hx - 3.6, -a.hz], [-a.hx - 0.5, -a.hz], [-a.hx - 0.5, a.hz], [-a.hx - 3.6, a.hz]], 0.05);
+      // Where the second tree row stood: a grey paver sidewalk (photo 7057), a kerb on its outer edge.
+      flat(a.f, M.pavers, [[-a.hx - 5.8, -a.hz], [-a.hx - 3.6, -a.hz], [-a.hx - 3.6, a.hz], [-a.hx - 5.8, a.hz]], 0.05);
+      boxXZ(a.f, M.concrete, -a.hx - 6.0, -a.hz, -a.hx - 5.8, a.hz, 0, 0.12);
       for (let z = -a.hz + 9; z <= a.hz - 9; z += 18) lamp(a.f, a.hx + 2.7, z);
       // A tall floodlight mast in the middle of each area's east strip (photo 6975).
       put(a.f, M.lampPole, new CylinderGeometry(0.14, 0.24, 15, 8).translate(a.hx + 2.4, 7.5, 0));
@@ -917,17 +1205,40 @@ export function createSportsArea(
         const zg = gapAt(a, areas[i + 1]!);
         run(f, -hx - O, zg, hx + O, zg); // between this area and the next
       }
+      // The volleyball area does have a fence along its east side, just inside the steps (photos 6945 / 6946).
+      if (i === 1) run(f, hx + 0.15, zN, hx + 0.15, zS);
+      // Basketball areas: ball-stop nets rolled up on tall poles at the east edge (photos 6934–6939).
+      if (i !== 1) {
+        for (const zz of [-hz * 0.45, hz * 0.05, hz * 0.5]) {
+          for (const dz of [-0.45, 0.45]) put(f, M.lampPole, new CylinderGeometry(0.05, 0.05, 3.4, 8).translate(hx - 0.5, 1.7, zz + dz));
+          put(f, M.netRoll, new CylinderGeometry(0.42, 0.36, 2.6, 10).translate(hx - 0.5, 1.6, zz));
+          solid(f, 0.8, 3, 1.2, hx - 0.5, 0, zz);
+        }
+      }
+      // Yellow-and-white bollards along the foot of the east bank, by the parking lane (photos 6945–6947).
+      for (let zz = -hz + 2; zz <= hz - 2; zz += 4) {
+        if (toWorld(f, hx + 4.7, zz)[1] > PARK.northZ - 1) continue; // the car bays take that stretch
+        put(f, M.bollard, new CylinderGeometry(0.08, 0.08, 0.9, 8).translate(hx + 4.7, 0.45, zz));
+        for (const yb of [0.55, 0.75]) put(f, M.canopy, new CylinderGeometry(0.085, 0.085, 0.07, 8).translate(hx + 4.7, yb, zz));
+      }
     });
 
     // Tree rows along both long sides of the courts (west: beyond the low wall; east: in the grass strip).
-    const spots: [number, number, number, number][] = []; // x, z, scale, ground height
+    const spots: [number, number, number, number][] = pits.map(([x, z]) => [x, z, 1.0, 0.12]); // x, z, scale, ground height
     for (const a of areas) {
       for (let z = -a.hz + 3; z <= a.hz - 3; z += 6.5) {
-        for (const lx of [-a.hx - 4.4, a.hx + 2.4]) {
+        // The north area's row now stands east of the new scooter lot (使用者 2026-12-14：框進來的樹往操場挪).
+        for (const lx of a === areas[0] ? [] : [a.hx + 2.4]) { // the west row gave way to a sidewalk (使用者 2026-12-14)
           const [x, wz] = toWorld(a.f, lx, z + (lx > 0 ? 3.2 : 0));
           spots.push([x, wz, 1.05 + 0.2 * Math.abs(Math.sin(x * 3.7 + wz)), lx > 0 ? 0.6 : 0]);
         }
       }
+    }
+    const lotA = SCOOTER_LOTS.find((l) => l.name === LANE_LOT);
+    if (lotA) {
+      const r = lotA.ring, L = Math.hypot(r[2]! - r[0]!, r[3]! - r[1]!), ux = (r[2]! - r[0]!) / L, uz = (r[3]! - r[1]!) / L;
+      const D = Math.hypot(r[6]! - r[0]!, r[7]! - r[1]!), vx = (r[6]! - r[0]!) / D, vz = (r[7]! - r[1]!) / D;
+      for (let a = 4; a <= L - 3; a += 7) spots.push([r[0]! + ux * a + vx * (D + 2.2), r[1]! + uz * a + vz * (D + 2.2), 1.1, 0]);
     }
     // A row of trees along the back of the scooter lot by 龍潭路 (photos 6835 / 6837).
     for (let t2 = 0.04; t2 <= 0.97; t2 += 0.075) {
