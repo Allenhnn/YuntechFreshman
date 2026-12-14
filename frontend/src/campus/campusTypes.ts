@@ -58,6 +58,8 @@ export type FieldKind = 'soccer' | 'court' | 'track' | 'park';
 export interface CampusField {
   kind: FieldKind;
   outer: Ring;
+  /** Shown on the map and in its search (set at load time, e.g. 籃球場 / 排球場 / 棒球場). */
+  name?: string;
 }
 
 export interface CampusData {

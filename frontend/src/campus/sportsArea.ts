@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
@@ -102,6 +103,13 @@ const ccw = (r: Ring): Ring => {
  * and add it as a sealed building drawn by this module; the pool's extrusion is drawn here too.
  */
 export function markSportsArea(campus: CampusData): void {
+  // Map names for the courts and the baseball field (使用者 2026-12-14：地圖上要顯示).
+  const centre = (r: Ring): [number, number] => { let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]!; z += r[i + 1]!; } return [x / (r.length / 2), z / (r.length / 2)]; };
+  const courts = campus.fields.filter((fd) => fd.kind === 'court' && fd.outer.length === 8 && centre(fd.outer)[0] < 270 && centre(fd.outer)[1] > -150 && centre(fd.outer)[1] < 100)
+    .sort((p, q) => centre(p.outer)[1] - centre(q.outer)[1]);
+  courts.forEach((fd, i) => { fd.name = i === 1 ? '排球場' : '籃球場'; });
+  const bb = campus.fields.find((fd) => fd.kind === 'soccer' && fd.outer.length >= 16 && pointInRing(320, 340, fd.outer));
+  if (bb) bb.name = '棒球場';
   // 使用者 2026-12-14：體育館東北角往中山路那段步道（320,61 → 400,47）不要有.
   campus.roads = campus.roads.filter((r) => !(r.kind === 'walkway' && r.points.length === 4 && Math.abs(r.points[0]! - 320) < 1 && Math.abs(r.points[2]! - 400) < 1));
   // 使用者 2026-12-14：打叉那段（停車道北端接龍潭路的步道）拿掉；停車道北段（司令台以北）改成機車停車場.
@@ -190,7 +198,7 @@ export function sportsAreaClearings(campus: CampusData): Ring[] {
   const t = trackLayout(campus);
   if (t) {
     // The apron and terraces round the track (a box round the whole oval).
-    const r = t.outerR + 15, ha = t.S / 2 + t.outerR + 15; // out past the grass bank
+    const r = t.outerR + 18, ha = t.S / 2 + t.outerR + 15; // out past the grass bank and the steel tower
     out.push(ringOf({ cx: t.cx, cz: t.cz, yaw: t.theta }, [[-ha, -r], [ha, -r], [ha, r], [-ha, r]]));
   }
   if (campus.buildings.some((b) => b.id === GYM_ID)) out.push(ringOf(GYM, [[-44, -56], [1.6, -61.5], [56, -62.5], [56, 8], [40, 8], [40, 33], [-46, 33]]));
@@ -469,13 +477,6 @@ export function createSportsArea(
     t.colorSpace = SRGBColorSpace;
     return std(0xffffff, 0.6, 0, { map: t });
   };
-  /** A sign board facing local −z (n = −1) or +z (n = 1), centred at (x, y, z). */
-  const board = (f: Frame, text: string, w: number, h: number, x: number, y: number, z: number, n: 1 | -1): void => {
-    const mesh = new Mesh(tracker.geometry(new PlaneGeometry(w, h).rotateY(n > 0 ? 0 : Math.PI).translate(x, y, z + n * 0.08).rotateY(f.yaw).translate(f.cx, 0, f.cz)), sign(text, w, h));
-    scene.add(mesh);
-    meshes.push(mesh);
-  };
-
   buildGym();
   buildPool();
   const t = trackLayout(campus);
@@ -598,7 +599,6 @@ export function createSportsArea(
     for (let x = -6.6; x <= 17.6; x += 2.2) boxXZ(f, M.frame, x - 0.05, EZ, x + 0.05, EZ + 0.12, 0.45, EH - 1.4);
     boxXZ(f, M.dark, 3, EZ, 8, EZ + 0.1, 0.45, 2.6);
     boxXZ(f, M.gymWall, -7.2, EZ, 18.2, EZ + 2.6, EH - 1.0, 0.4);
-    board(f, '雲科大體育館（經國館）', 9, 0.9, 5.5, EH - 0.5, EZ + 2.6, 1);
     for (let k = 0; k < 3; k++) boxXZ(f, M.concrete, -7.2, EZ, 18.2, EZ + 1.5 - k * 0.5, 0, 0.15 * (k + 1), true);
     buildGymGrounds(f, NZ, X1);
   }
@@ -606,7 +606,9 @@ export function createSportsArea(
   // Around the gym (photos). Same frame as the gym.
   function buildGymGrounds(f: Frame, NZ: number, X1: number): void {
     // Stamped concrete all round (the building stands on it), stopping short of the skating rink.
-    flat(f, M.stamp, [[-44, -50], [56, -50], [56, 8], [40, 8], [40, 30], [-44, 30]], 0.035);
+    // (South-west of the entrance it stops at the building: that corner is lawn with the boardwalk,
+    // 使用者 2026-12-14：木棧道在南側.)
+    flat(f, M.stamp, [[-44, -50], [56, -50], [56, 8], [40, 8], [40, 30], [-14, 30], [-14, 12], [-44, 12]], 0.035);
     // Between the gym and the pool: grey square tiles with framed pebble / stone panels.
     flat(f, M.tile, [[X1 + 3, -46], [55, -46], [55, 4], [X1 + 3, 4]], 0.045);
     let i = 0;
@@ -629,29 +631,140 @@ export function createSportsArea(
     ropeLine(f, X1 + 2.9, -30, X1 + 2.9, -3);
     ropeLine(f, X1 + 2.9, 3, X1 + 2.9, 10);
     palm(f, X1 + 1.5, 7.5, 8); // the rest of the east lawn is under the link roof
+    // Plaza details (photos 6998 / 7002): red folding barriers, round manhole covers.
+    {
+      const red = std(0xc8282a, 0.5, 0.2);
+      for (const [x, z, r] of [[X1 + 9, -24, 0.4], [X1 + 14, -12, -0.7]] as const) {
+        const g = [new BoxGeometry(1.3, 0.12, 0.08).translate(0, 0.75, 0), new BoxGeometry(1.3, 0.08, 0.06).translate(0, 0.35, 0),
+          new BoxGeometry(0.08, 0.8, 0.08).translate(-0.6, 0.4, 0), new BoxGeometry(0.08, 0.8, 0.08).translate(0.6, 0.4, 0),
+          new BoxGeometry(0.1, 0.05, 0.5).translate(-0.6, 0.02, 0), new BoxGeometry(0.1, 0.05, 0.5).translate(0.6, 0.02, 0)];
+        for (const gg of g) put(f, red, gg.rotateY(r).translate(x, 0, z));
+      }
+      const iron = std(0x4a4440, 0.8, 0.5);
+      for (const [x, z] of [[X1 + 7.5, -30], [X1 + 13, -4.5], [X1 + 6, -16]] as const) put(f, iron, new CylinderGeometry(0.35, 0.35, 0.03, 18).translate(x, 0.06, z));
+    }
     // Link roof between the gym and the pool (使用者 2026-12-14; photo 7214: a glazed roof light): a flat
     // concrete roof on square columns over the plaza, a raised glass strip down the middle.
     const LX0 = X1, LX1 = 55.2, LZ0 = -46, LZ1 = 2, LY = 7.0; // the whole plaza along the pool's west side
     boxXZ(f, M.gymLow, LX0, LZ0, LX1, LZ1, LY, 0.6);
     boxXZ(f, M.gymWall, LX0, LZ0 - 0.15, LX1, LZ0 + 0.15, LY - 0.25, 1.05); // fascia
     boxXZ(f, M.gymWall, LX0, LZ1 - 0.15, LX1, LZ1 + 0.15, LY - 0.25, 1.05);
-    boxXZ(f, M.glass, 43.6, LZ0 + 2, 48.6, LZ1 - 2, LY + 0.6, 0.8);
-    for (let z = LZ0 + 2; z <= LZ1 - 2 + 0.01; z += 2.2) box(f, M.mullion, 5.1, 0.84, 0.08, 46.1, LY + 0.6, z);
-    boxXZ(f, M.mullion, 46.05, LZ0 + 2, 46.15, LZ1 - 2, LY + 1.4, 0.06);
+    // The roof light is a pitched glass ridge on a low kerb, gable ends glazed too (photos 7203–7216).
+    {
+      const gx0 = 43.6, gx1 = 48.6, gm = (gx0 + gx1) / 2, base = LY + 0.6, ridge = base + 0.5 + 1.8, kz0 = LZ0 + 2, kz1 = LZ1 - 2;
+      boxXZ(f, M.gymLow, gx0 - 0.2, kz0, gx1 + 0.2, kz1, base, 0.5);
+      profileZ(f, M.glass, [[gx0, base + 0.5], [gx1, base + 0.5], [gm, ridge]], kz0, kz1);
+      const slope = Math.atan2(ridge - base - 0.5, gm - gx0), half = Math.hypot(gm - gx0, ridge - base - 0.5);
+      for (let z = kz0; z <= kz1 + 0.01; z += 2.2) {
+        for (const sx of [-1, 1]) put(f, M.mullion, new BoxGeometry(half, 0.08, 0.08).rotateZ(sx * -slope).translate(gm + sx * (gm - gx0) / 2, base + 0.5 + (ridge - base - 0.5) / 2 + 0.03, z));
+      }
+      for (const sx of [-1, 1]) for (let t = 0.33; t < 1; t += 0.33) {
+        const x = gm + sx * (gm - gx0) * t, y = ridge - (ridge - base - 0.5) * t + 0.04;
+        boxXZ(f, M.mullion, x - 0.03, kz0, x + 0.03, kz1, y - 0.03, 0.06);
+      }
+      boxXZ(f, M.mullion, gm - 0.06, kz0, gm + 0.06, kz1, ridge - 0.02, 0.1);
+    }
     for (const x of [42, 50.5]) for (let z = LZ0 + 3; z <= LZ1 - 2; z += 7.5) box(f, M.gymLow, 0.6, LY, 0.6, x, 0, z, true);
     for (const z of [LZ0 + 1, -38.5]) box(f, M.gymLow, 0.6, LY, 0.6, LX0 + 0.6, 0, z, true); // north of the gym the west edge stands free
     for (const x of [-11, 22]) palm(f, x, 27.5, 7);
     // (The north-west car park is gone, 使用者 2026-12-14: see buildCourtSlope.)
     // South and west: raised planters with the blue tile stripe, globe lamps, the stone sign pillar.
-    planter(f, -36, 28, -13, 30.5);
     planter(f, 24, 28, 38, 30.5);
     planter(f, -44, -22, -41.5, -2);
-    planter(f, -44, 2, -41.5, 20);
-    for (const x of [-38, -20, 0, 20, 36]) lamp(f, x, 32.5);
+    planter(f, -44, 2, -41.5, 10);
+    for (const x of [0, 20, 36]) lamp(f, x, 32.5);
     for (const z of [-40, -24, -8]) lamp(f, 56.5, z);
-    for (const z of [-30, -10, 12]) lamp(f, -46, z);
-    box(f, M.granite, 1.6, 0.3, 1.0, -41, 0, 25.5, true);
-    box(f, M.granite, 1.0, 4.5, 0.45, -41, 0.3, 25.5, true);
+    for (const z of [-30, -10]) lamp(f, -46, z);
+    // 「P 學生專用停車場」 post signs at the planter ends by the road (photos 7027–7030): a dark grey
+    // blade with a blue panel on top, an arrow plate below.
+    // Wayfinding totem (photo 7337): a tall dark blade, arrow plates for 體育館 and 游泳館 on its face.
+    {
+      const tx = -8, tz = 32.6;
+      box(f, M.dark, 0.86, 3.2, 0.22, tx, 0, tz, true);
+      for (const [label, y] of [['體育館', 2.0], ['游泳館', 1.55]] as const) {
+        box(f, M.canopy, 0.1, 0.05, 0.02, tx + 0.28, y - 0.21, tz + 0.12); // arrow stroke under the name
+        const mesh = new Mesh(tracker.geometry(new PlaneGeometry(0.76, 0.3).translate(tx, y, tz + 0.115).rotateY(f.yaw).translate(f.cx, 0, f.cz)), sign(label, 0.76, 0.3));
+        scene.add(mesh);
+        meshes.push(mesh);
+      }
+    }
+    for (const x of [-12.4, 39]) {
+      box(f, M.dark, 0.5, 2.8, 0.14, x, 0, 30.9, true);
+      box(f, std(0x2f5fa8, 0.5), 0.46, 0.46, 0.16, x, 2.25, 30.9);
+      box(f, M.canopy, 0.08, 0.32, 0.17, x - 0.08, 2.32, 30.9);
+      box(f, M.canopy, 0.18, 0.08, 0.17, x, 2.56, 30.9);
+      box(f, M.canopy, 0.25, 0.04, 0.17, x, 0.6, 30.9);
+    }
+    buildBoardwalk(f);
+  }
+
+  // South of the gym (photos 7234–7304, 使用者 2026-12-14：體育館後方的木棧道，在南側): a lawn by the
+  // building, a wooden boardwalk zig-zagging west from the entrance plaza, spurs out to railed viewing
+  // decks over a reedy pond, conifers beyond it, disc-top lamps, small information plates, palms and
+  // shrubs. Same frame as the gym (local +z = south).
+  function buildBoardwalk(f: Frame): void {
+    const wood = std(0x9c6c55, 0.85), woodDark = std(0x6e4a3a, 0.9), rail = std(0x4a4440, 0.6, 0.5);
+    const plate = std(0x6f9e78, 0.5);
+    const H = 0.22, W = 1.7;
+    /** A straight deck from a to b, w wide, planks across it. */
+    const deck = (ax: number, az: number, bx: number, bz: number, w = W): void => {
+      const len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bx - ax, bz - az);
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      put(f, wood, new BoxGeometry(w, H, len + 0.02).rotateY(ang).translate(mx, H / 2, mz));
+      for (let t = 0.3; t < len; t += 0.6) put(f, woodDark, new BoxGeometry(w, 0.01, 0.025).translate(0, H + 0.003, t - len / 2).rotateY(ang).translate(mx, 0, mz));
+      const ux = Math.sin(ang), uz = Math.cos(ang), nx = uz * (w / 2), nz = -ux * (w / 2);
+      const c = [[ax - nx, az - nz], [ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz]];
+      hull(f, c.flatMap(([x, z]) => [[x!, 0, z!], [x!, H, z!]] as [number, number, number][]));
+    };
+    const discLamp = (x: number, z: number): void => {
+      put(f, M.lampPole, new CylinderGeometry(0.05, 0.07, 3.2, 8).translate(x, 1.6, z));
+      put(f, M.lampPole, new CylinderGeometry(0.42, 0.42, 0.07, 18).translate(x, 3.25, z));
+      put(f, M.globe, new CylinderGeometry(0.36, 0.36, 0.03, 18).translate(x, 3.2, z));
+    };
+    const infoPlate = (x: number, z: number, yaw: number): void => {
+      put(f, rail, new BoxGeometry(0.06, 0.6, 0.06).translate(x, 0.3, z));
+      put(f, plate, new BoxGeometry(0.6, 0.04, 0.42).rotateX(-0.6).rotateY(yaw).translate(x, 0.66, z));
+    };
+    const shrub = (x: number, z: number, r = 0.8): void => put(f, M.hedge, new SphereGeometry(r, 9, 7).scale(1.2, 0.8, 1.1).translate(x, r * 0.6, z));
+    const conifer = (x: number, z: number, h: number): void => {
+      put(f, M.palmTrunk, new CylinderGeometry(0.15, 0.2, 1.2, 6).translate(x, 0.6, z));
+      put(f, M.hedge, new ConeGeometry(h * 0.22, h, 8).translate(x, 1 + h / 2, z));
+      solid(f, 0.5, h, 0.5, x, 0, z);
+    };
+    // South-west of the gym, between its south face and the long court to the south: the boardwalk runs
+    // east–west along the building, spurs go south to railed decks over a reedy pond, a row of conifers
+    // stands beyond the pond. Local +z = south.
+    // The water is 東池 (ponds.ts): its north bank runs from about (−48.6, 31.8) to (−17.5, 37.5) here,
+    // its south bank at z ≈ 48.8.
+    const X0 = -52, X1 = -15; // west end … the entrance plaza
+    const pondN = (x: number): number => 31.8 + 0.183 * (x + 48.6), pondS = (_x: number): number => 48.8;
+    for (let x = X0 + 1; x <= X1; x += 5.5) conifer(x + (Math.abs(x) % 2), 50.6, 6 + (Math.abs(x * 7) % 3));
+    // The main run: from the entrance plaza west along the building, zig-zagging, to the far corner.
+    deck(-18.3, 27.5, -14.7, 27.5, 3.6); // landing at the plaza edge
+    const run: [number, number][] = [[-18.3, 27.5], [-26, 27.5], [-30, 31.5], [-40, 31.5], [-44, 27.5], [-52, 27.5], [-52, 20]];
+    for (let i = 0; i + 1 < run.length; i++) deck(run[i]![0], run[i]![1], run[i + 1]![0], run[i + 1]![1]);
+    // Spurs south to the viewing decks (photos 7258 / 7272 / 7283), and a footbridge across the pond (7302).
+    for (const [sx, sz] of [[-22, 27.5], [-35, 31.5], [-48, 27.5]] as const) {
+      const pz = pondN(sx) + 0.6;
+      deck(sx, sz, sx, pz - 1.6);
+      deck(sx - 1.6, pz, sx + 1.6, pz, 3.2);
+      for (const [x0, z0, x1, z1] of [[sx - 1.6, pz + 1.6, sx + 1.6, pz + 1.6], [sx - 1.6, pz - 1.6, sx - 1.6, pz + 1.6], [sx + 1.6, pz - 1.6, sx + 1.6, pz + 1.6]] as const) {
+        for (let k = 0; k <= 2; k++) box(f, rail, 0.07, 1.0, 0.07, x0 + ((x1 - x0) * k) / 2, H, z0 + ((z1 - z0) * k) / 2);
+        for (const y of [0.55, 1.0]) boxXZ(f, rail, Math.min(x0, x1) - 0.03, Math.min(z0, z1) - 0.03, Math.max(x0, x1) + 0.03, Math.max(z0, z1) + 0.03, H + y, 0.05);
+        solid(f, Math.abs(x1 - x0) + 0.08, 1.2 + H, Math.abs(z1 - z0) + 0.08, (x0 + x1) / 2, 0, (z0 + z1) / 2); // invisible guard
+      }
+      infoPlate(sx + 1.3, pz - 2.4, 0);
+    }
+    deck(-29, 31.5, -29, pondS(-29) + 1.5, 1.5);
+    for (const x of [-29.8, -28.2]) {
+      for (let z = pondN(-29) - 1; z <= pondS(-29) + 1.1; z += 1.5) box(f, rail, 0.06, 1.0, 0.06, x, H, z);
+      boxXZ(f, rail, x - 0.03, pondN(-29) - 1.1, x + 0.03, pondS(-29) + 1.2, H + 1.0, 0.05);
+      solid(f, 0.08, 1.2 + H, pondS(-29) - pondN(-29) + 2.3, x, 0, (pondN(-29) + pondS(-29)) / 2 + 0.05);
+    }
+    for (const [x, z] of [[-21, 26], [-28, 33], [-38, 33], [-46, 26], [-53.4, 24]] as const) discLamp(x, z);
+    for (const [x, z] of [[-24, 29.2], [-42, 33.2], [-50, 29.2]] as const) infoPlate(x, z, 0);
+    for (const [x, z] of [[-20, 31], [-33, 35], [-41, 24.5], [-49.5, 32], [-55, 26]] as const) palm(f, x, z, 6);
+    for (const [x, z] of [[-24, 24.8], [-32, 28.8], [-38, 28.8], [-45.5, 33], [-54, 30], [-18, 33]] as const) shrub(x, z);
   }
 
   // =============================================================================================
@@ -756,6 +869,40 @@ export function createSportsArea(
       const [x, z] = toWorld(f, -S / 2 + ((k + 0.5) * S) / N, 0);
       piece({ cx: x, cz: z, yaw: f.yaw }, S / N + 0.02, S / N + 0.02, k === Math.floor(N / 2), k % 4 === 1);
     }
+    // Steel frame tower (judging / filming) by the terrace end at 司令台's north end (photos 6927 / 6980):
+    // four legs, three grated decks, a zig-zag stair on one side, railings.
+    {
+      const bT = -(outerR + 4.6 + 3 + BERM + 2.5);
+      const ends = [-1, 1].map((e2) => ({ a: e2 * (S / 2 + 2), z: toWorld(f, e2 * (S / 2 + 2), bT)[1] }));
+      const aT = ends[0]!.z < ends[1]!.z ? ends[0]!.a : ends[1]!.a; // the northern end
+      const [tx, tz] = toWorld(f, aT, bT);
+      const T: Frame = { cx: tx, cz: tz, yaw: f.yaw };
+      const steelT = std(0x8a9096, 0.45, 0.6), grate = std(0x3e4347, 0.7, 0.4);
+      const H = 8.1, W2 = 1.6;
+      for (const [lx, lz] of [[-W2, -W2], [W2, -W2], [-W2, W2], [W2, W2]] as const) box(T, steelT, 0.16, H, 0.16, lx, 0, lz, true);
+      for (const y of [2.7, 5.4, H]) {
+        box(T, grate, W2 * 2 + 0.2, 0.1, W2 * 2 + 0.2, 0, y - 0.1, 0, true);
+        if (y === H) continue; // the top deck carries the cabin
+        for (const [rx, rz, rw, rd] of [[0, -W2, W2 * 2, 0.05], [0, W2, W2 * 2, 0.05], [-W2, 0, 0.05, W2 * 2]] as const) box(T, steelT, rw, 0.05, rd, rx, y + 1.0, rz);
+        // Cross bracing between decks.
+        put(T, steelT, new BoxGeometry(0.06, 3.3, 0.06).rotateX(0.75).translate(-W2, y - 1.35, 0));
+        put(T, steelT, new BoxGeometry(0.06, 3.3, 0.06).rotateX(-0.75).translate(W2, y - 1.35, 0));
+      }
+      // Zig-zag stair on the +x side: a flight per storey, alternating direction.
+      for (let k = 0; k < 3; k++) {
+        const y0 = k * 2.7, dir = k % 2 ? -1 : 1, run = 3.4;
+        const tilt = Math.atan2(2.7, run) * -dir;
+        put(T, grate, new BoxGeometry(0.9, 0.08, Math.hypot(run, 2.7)).rotateX(tilt).translate(W2 + 0.6, y0 + 1.35, 0));
+        put(T, steelT, new BoxGeometry(0.04, 0.04, Math.hypot(run, 2.7)).rotateX(tilt).translate(W2 + 1.05, y0 + 2.25, 0));
+      }
+      // Enclosed grey cabin on the top deck, a band of windows all round, flat roof (photos 6917–6920).
+      const cabin = std(0x767d83, 0.6, 0.35), CW = W2 * 2 + 0.6, CH = 2.4;
+      box(T, cabin, CW, CH, CW, 0, H, 0, true);
+      box(T, M.glass, CW + 0.04, 0.9, CW - 0.5, 0, H + 1.0, 0);
+      box(T, M.glass, CW - 0.5, 0.9, CW + 0.04, 0, H + 1.0, 0);
+      box(T, steelT, CW + 0.4, 0.15, CW + 0.4, 0, H + CH, 0, true);
+      solid(T, W2 * 2 + 1.6, 1.2, W2 * 2 + 0.4, 0.6, 0, 0); // base keep-out
+    }
     // West straight: terraces either side of 司令台 only (photo 6880), closed by ochre walls next to it.
     const stand = campus.buildings.find((b) => b.name === '司令台');
     let sMin = Infinity, sMax = -Infinity;
@@ -767,10 +914,22 @@ export function createSportsArea(
       if (byStand(ac)) continue;
       const [x, z] = toWorld(f, ac, 0);
       const seg: Frame = { cx: x, cz: z, yaw: f.yaw + Math.PI }; // local +z = −b (west), local +x = −a
-      piece(seg, pw + 0.02, pw + 0.02, false, false);
       const nextIn = k < N - 1 && byStand(ac + pw), prevIn = k > 0 && byStand(ac - pw);
-      if (nextIn) box(seg, M.orangeCurb, 0.3, RISE * STEPS + 0.25, STEPS * TREAD + 0.9, -pw / 2, 0, r0 + (STEPS * TREAD) / 2 - 0.45, true);
-      if (prevIn) box(seg, M.orangeCurb, 0.3, RISE * STEPS + 0.25, STEPS * TREAD + 0.9, pw / 2, 0, r0 + (STEPS * TREAD) / 2 - 0.45, true);
+      if (nextIn || prevIn) {
+        // Next to 司令台: a paved walk between ochre walls with steel rails instead of terrace
+        // (photos 6889 / 6890), from the apron out past the grass bank.
+        const far = nextIn ? pw / 2 : -pw / 2, len = STEPS * TREAD + BERM + 1;
+        flat(seg, M.slab, [[-pw / 2, r0 - 0.9], [pw / 2, r0 - 0.9], [pw / 2, r0 + len], [-pw / 2, r0 + len]], 0.056);
+        const wallH = RISE * STEPS + 0.25;
+        profileX(seg, M.orangeCurb, [[r0 - 0.9, 0], [r0 - 0.9, wallH], [r0 + STEPS * TREAD, wallH], [r0 + len, 0.3], [r0 + len, 0]], far - 0.15, far + 0.15);
+        hull(seg, [[far - 0.15, 0, r0 - 0.9], [far + 0.15, 0, r0 - 0.9], [far - 0.15, wallH, r0 - 0.9], [far + 0.15, wallH, r0 - 0.9],
+          [far - 0.15, wallH, r0 + STEPS * TREAD], [far + 0.15, wallH, r0 + STEPS * TREAD], [far - 0.15, 0, r0 + len], [far + 0.15, 0, r0 + len]]);
+        const inner = far - Math.sign(far) * 0.45;
+        for (let zz = r0 - 0.5; zz <= r0 + len - 0.3; zz += 1.8) box(seg, M.lampPole, 0.05, 0.9, 0.05, inner, 0, zz);
+        boxXZ(seg, M.lampPole, inner - 0.025, r0 - 0.5, inner + 0.025, r0 + len - 0.3, 0.9, 0.05);
+        continue;
+      }
+      piece(seg, pw + 0.02, pw + 0.02, false, false);
     }
   }
 
@@ -875,12 +1034,21 @@ export function createSportsArea(
       }
     }
     boxXZ(f, M.concrete, x0, z1, x1, zA, 0, 0.1); // kerb between ramp and slope
+    // The ramp's top landing ran out at full height: bank it down east like the level top (使用者：紫框斷層).
+    block([V(x1, 0, z0), V(x1 + 3, 0, z0), V(x1, h, z0), V(x1, h, zA), V(x1 + 3, 0, zA), V(x1, 0, zA)]);
     // Between the court's south fence and the gym's north paving, east of the slope: light floor too
     // (使用者 2026-12-14：塗色處換成白色地板).
     const area = courtAreas(campus)[2]!;
     flat(f, slopeFloor, [[x1, zN - 0.3], [area.hx + 4.3, zN - 0.3], [area.hx + 4.3, zN + 7], [x1, zN + 7]], 0.044);
     // The lawn left between the slope's west end and the road: paved light like the slope (使用者 2026-12-14).
     flat(f, slopeFloor, [[x0 - 7, zN - 0.3], [x0 + 0.1, zN - 0.3], [x0 + 0.1, zS + BANK], [x0 - 7, zS + BANK]], 0.045);
+    // The grass edge left between the slope's south side and the road (使用者 截圖4): light floor out
+    // under the road layer (0.04).
+    flat(f, slopeFloor, [[x0 - 7, zS + BANK - 0.2], [x1 + 3, zS + BANK - 0.2], [x1 + 3, zS + BANK + 4], [x0 - 7, zS + BANK + 4]], 0.03);
+    // …and the grass edge along its west side, out under the north–south road (使用者 截圖4).
+    flat(f, slopeFloor, [[x0 - 12, zN - 0.3], [x0 - 6.9, zN - 0.3], [x0 - 6.9, zS + BANK + 4], [x0 - 12, zS + BANK + 4]], 0.03);
+    // The lawn south of that strip, east of the slope's bank, down to the crosswalk: light floor too (使用者：粉框).
+    flat(f, slopeFloor, [[x1 + 2.5, zN + 6.9], [area.hx + 4.3, zN + 6.9], [area.hx + 4.3, zS + BANK], [x1 + 2.5, zS + BANK]], 0.043);
   }
 
   // =============================================================================================
@@ -1080,6 +1248,16 @@ export function createSportsArea(
       const span = parkSpan(f, len);
       if (!span) continue;
       const [z0, z1] = span;
+      // South end, between the last stall and the crosswalk: the lawn there is light floor like the
+      // strip beside it (使用者 2026-12-14 截圖粉框).
+      if (Math.max(s[1], s[3]) > 60) {
+        const light = decal(0xb4b1a9, 2);
+        flat(f, light, [[PARK.road, -4], [PARK.slab + 6, -4], [PARK.slab + 6, z0 - 0.9], [PARK.road, z0 - 0.9]], 0.081);
+        flat(f, light, [[PARK.slab, z0 - 1], [PARK.slab + 6, z0 - 1], [PARK.slab + 6, z0 + 3], [PARK.slab, z0 + 3]], 0.081); // beside the first stalls
+        // Under the crosswalk at the road's end, where the lane is narrower than the zebra (使用者 截圖2)：
+        // light floor below the road layer (0.04), so only the grass gap shows it.
+        flat(f, light, [[-6, -6], [PARK.road + 0.5, -6], [PARK.road + 0.5, 3], [-6, 3]], 0.03);
+      }
       flat(f, M.slab, [[PARK.road, z0 - 1], [PARK.slab, z0 - 1], [PARK.slab, z1 + 1], [PARK.road, z1 + 1]], 0.05);
       const n = Math.floor((z1 - z0) / PARK.bay);
       for (let k = 0; k <= n; k++) {
@@ -1112,13 +1290,21 @@ export function createSportsArea(
         boxXZ(a.f, M.steps, x0(a) + i * ST.tread, -a.hz + 0.5, xTop(a), a.hz - 0.5, 0, ST.rise * (i + 1), true);
         boxXZ(a.f, M.concrete, x0(a) + i * ST.tread, -a.hz + 0.5, x0(a) + i * ST.tread + 0.05, a.hz - 0.5, ST.rise * (i + 1) - 0.03, 0.04);
       }
-      boxXZ(a.f, bermMat, xTop(a), -a.hz + 0.5, a.hx + 3.1, a.hz - 0.5, 0, topY, true);
-      profileZ(a.f, bermMat, [[a.hx + 3.1, 0], [a.hx + 3.1, topY], [a.hx + 4.3, 0]], -a.hz + 0.5, a.hz - 0.5);
-      hull(a.f, [[a.hx + 3.1, 0, -a.hz + 0.5], [a.hx + 3.1, topY, -a.hz + 0.5], [a.hx + 4.3, 0, -a.hz + 0.5], [a.hx + 3.1, 0, a.hz - 0.5], [a.hx + 3.1, topY, a.hz - 0.5], [a.hx + 4.3, 0, a.hz - 0.5]]);
-      for (const zEnd of [-a.hz + 0.5, a.hz - 0.5]) {
+      // The southernmost strip stops short: the corner by the crosswalk is light floor (使用者 2026-12-14 粉框).
+      const last = a === areas[areas.length - 1], zS = last ? a.hz - 3.5 : a.hz - 0.5;
+      if (last) flat(a.f, decal(0xb4b1a9, 2), [[x0(a), zS], [a.hx + 4.6, zS], [a.hx + 4.6, a.hz + 0.6], [x0(a), a.hz + 0.6]], 0.082);
+      boxXZ(a.f, bermMat, xTop(a), -a.hz + 0.5, a.hx + 3.1, zS, 0, topY, true);
+      profileZ(a.f, bermMat, [[a.hx + 3.1, 0], [a.hx + 3.1, topY], [a.hx + 4.3, 0]], -a.hz + 0.5, zS);
+      hull(a.f, [[a.hx + 3.1, 0, -a.hz + 0.5], [a.hx + 3.1, topY, -a.hz + 0.5], [a.hx + 4.3, 0, -a.hz + 0.5], [a.hx + 3.1, 0, zS], [a.hx + 3.1, topY, zS], [a.hx + 4.3, 0, zS]]);
+      for (const zEnd of [-a.hz + 0.5, zS]) {
         // The ends slope down too.
         const s2 = Math.sign(zEnd);
         profileX(a.f, bermMat, [[zEnd, 0], [zEnd, topY], [zEnd + s2 * 1.2, 0]], x0(a), a.hx + 3.1);
+      }
+      // Round clipped shrubs on the grass strip between the roadside trees (photos 7054–7099).
+      for (let z = -a.hz + 4.6; z <= a.hz - 1; z += 8.4) {
+        const r = 0.55 + 0.12 * Math.abs(Math.sin(z * 1.7 + a.f.cx));
+        put(a.f, M.hedge, new SphereGeometry(r, 9, 7).scale(1, 0.85, 1).translate(-a.hx - 6.9, r * 0.8, z));
       }
       flat(a.f, M.brickWalk, [[-a.hx - 3.6, -a.hz], [-a.hx - 0.5, -a.hz], [-a.hx - 0.5, a.hz], [-a.hx - 3.6, a.hz]], 0.05);
       // Where the second tree row stood: a grey paver sidewalk (photo 7057), a kerb on its outer edge.
@@ -1231,6 +1417,14 @@ export function createSportsArea(
         for (const lx of a === areas[0] ? [] : [a.hx + 2.4]) { // the west row gave way to a sidewalk (使用者 2026-12-14)
           const [x, wz] = toWorld(a.f, lx, z + (lx > 0 ? 3.2 : 0));
           spots.push([x, wz, 1.05 + 0.2 * Math.abs(Math.sin(x * 3.7 + wz)), lx > 0 ? 0.6 : 0]);
+        }
+      }
+      // The roadside row west of the courts stops halfway along the south area: carry it on to the
+      // area's south end, same line and spacing (使用者 截圖3：這邊沒有樹怪怪的).
+      if (a === areas[areas.length - 1]) {
+        for (let z = 9.5; z <= a.hz; z += 8.4) {
+          const [x, wz] = toWorld(a.f, -a.hx - 6.1, z);
+          spots.push([x, wz, 1.05 + 0.2 * Math.abs(Math.sin(x * 3.7 + wz)), 0]);
         }
       }
     }

@@ -195,7 +195,45 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
   }
   // Start / finish line across the home straight.
   quad(white, -0.2, -outerR, 0.2, -innerR, 0.072);
+  // Staggered 200 m starts round the east bend (photos 6881–6886: short white lines across each lane,
+  // further round the bend lane by lane), and a 100 m line across the back straight's far end.
+  const lw = TRACK.laneWidth;
+  const arcQuad = (t: number, r0: number, r1: number, half: number): void => {
+    const v = (r: number, tt: number): number => white.vertex(S / 2 + r * Math.sin(tt), 0.072, -r * Math.cos(tt), 0, 1, 0, 0, 0);
+    const p = v(r0, t - half / r0), q = v(r1, t - half / r1), r2 = v(r1, t + half / r1), w = v(r0, t + half / r0);
+    white.triUp(p, q, r2);
+    white.triUp(p, r2, w);
+  };
+  for (let k = 1; k < LANES; k++) {
+    const rIn = innerR + k * lw, rc = rIn + lw / 2;
+    arcQuad((Math.PI * k * lw) / rc, rIn + 0.08, rIn + lw - 0.08, 0.06);
+  }
+  quad(white, -S / 2 + 0.3, innerR, -S / 2 + 0.6, outerR, 0.072);
+  // Relay exchange zone marks: small chevrons either side of the finish line in every lane.
+  for (let k = 0; k < LANES; k++) {
+    const b = -(innerR + (k + 0.5) * lw);
+    for (const a of [-10, 10]) quad(white, a - 0.05, b - 0.45, a + 0.05, b + 0.45, 0.072);
+  }
   addFlat(white, 0xf6f4ee, 7);
+  // Lane numbers painted just behind the finish line.
+  for (let k = 0; k < LANES; k++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = '#f6f4ee';
+      g.font = 'bold 52px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(k + 1), 32, 36);
+    }
+    const tex = tracker.texture(new CanvasTexture(c));
+    const num = new Mesh(
+      tracker.geometry(new PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(-1.6, 0.075, -(innerR + (k + 0.5) * lw))),
+      tracker.material(new MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 })),
+    );
+    root.add(num);
+  }
 
   // --- Goals, start gantry, moving checkpoint gate --------------------------------------------
   const paint = tracker.material(new MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.5 }));
@@ -207,6 +245,20 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
   const goals = new Mesh(tracker.geometry(mergeGeometries(goalParts)!), paint);
   goals.castShadow = true;
   root.add(goals);
+  // A stack of hurdles on the infield by the back straight (photos 6884 / 6886): white bars on grey frames.
+  {
+    const frame = tracker.material(new MeshStandardMaterial({ color: 0x8c9196, roughness: 0.5, metalness: 0.5 }));
+    const parts: BufferGeometry[] = [], bars: BufferGeometry[] = [];
+    for (let k = 0; k < 6; k++) {
+      const a = -S / 2 + 6 + k * 0.35, b = innerR - 4;
+      for (const side of [-0.55, 0.55]) {
+        parts.push(box(0.04, 0.76, 0.04, a, 0.38, b + side));
+        parts.push(box(0.7, 0.04, 0.04, a - 0.3, 0.02, b + side));
+      }
+      bars.push(box(0.05, 0.12, 1.2, a, 0.8, b));
+    }
+    root.add(new Mesh(tracker.geometry(mergeGeometries(parts)!), frame), new Mesh(tracker.geometry(mergeGeometries(bars)!), paint));
+  }
   const net = new Mesh(tracker.geometry(mergeGeometries([-1, 1].map((s) => new PlaneGeometry(7.3, 2.4).rotateY(Math.PI / 2).translate(s * (HL + 1), 1.2, 0)))!), tracker.material(new MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, side: DoubleSide, depthWrite: false })));
   root.add(net);
 

@@ -126,6 +126,7 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     t.repeat.set(ru, rv);
     return tracker.material(new MeshStandardMaterial({ map: t, roughness: 0.85 }));
   };
+  const red = std(0xc42a24, 0.5);
   const M = {
     white: std(0xdedbd3),
     tread: std(0xaaa69e, 0.92),
@@ -288,7 +289,28 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     // 出口: the ends are passages, roofed over, dark inside.
     const x = side * (HL - EXIT / 2);
     box(M.white, EXIT, BACK_H - 3, zBack + HW, x, 3, (zBack - HW) / 2, true);
-    box(M.dark, EXIT - 0.2, 3, zBack + HW - 0.6, x, 0, (zBack - HW) / 2 + 0.3, true);
+    // Open right through to the track (photos 6953 / 6968): mosaic walls both sides, a light concrete
+    // floor, a strip light under the slab, a round column at the court-side mouth, a drinking fountain.
+    const len = zBack + HW, zc = (zBack - HW) / 2;
+    for (const wx of [x - side * (EXIT / 2 - 0.1), x + side * (EXIT / 2 - 0.1)]) box(M.mosaic, 0.2, 3, len, wx, 0, zc, true);
+    box(M.concrete, EXIT - 0.4, 0.03, len, x, 0, zc);
+    box(M.white, 0.25, 0.08, 1.2, x, 2.9, zc);
+    put(M.mosaic, new CylinderGeometry(0.35, 0.35, 3, 16).translate(x - side * (EXIT / 2 - 0.45), 1.5, -HW + 0.5));
+    solid(0.7, 3, 0.7, x - side * (EXIT / 2 - 0.45), 0, -HW + 0.5);
+    box(M.steel, 0.45, 1.0, 0.4, x + side * (EXIT / 2 - 0.45), 0, zc + 1.5, true);
+    box(M.metal, 0.4, 0.06, 0.35, x + side * (EXIT / 2 - 0.45), 1.0, zc + 1.5);
+    // Passage fittings (photos 6951–6970): a red fire-extinguisher cabinet, a white notice board,
+    // a CCTV camera on the column at the mouth, a speaker under the slab.
+    const wIn = (s2: number): number => x + s2 * side * (EXIT / 2 - 0.21); // inner faces of the two walls
+    box(red, 0.12, 0.75, 0.5, wIn(1) - side * 0.06, 0.8, zc - 3);
+    box(M.white, 0.13, 0.1, 0.4, wIn(1) - side * 0.065, 1.2, zc - 3);
+    box(M.metal, 0.06, 1.0, 1.6, wIn(-1) + side * 0.03, 1.1, zc + 0.5);
+    box(M.white, 0.04, 0.9, 1.5, wIn(-1) + side * 0.06, 1.15, zc + 0.5);
+    const camX = x - side * (EXIT / 2 - 0.45);
+    box(M.metal, 0.08, 0.08, 0.25, camX, 2.65, -HW + 0.12);
+    box(M.white, 0.14, 0.12, 0.3, camX, 2.5, -HW - 0.1);
+    box(M.dark, 0.08, 0.08, 0.02, camX, 2.52, -HW - 0.26);
+    box(M.white, 0.3, 0.3, 0.2, x, 2.55, zc + 3);
     box(M.sign, 1.6, 0.5, 0.08, x, 3.3, -HW - 0.04);
   }
   // A door near the left end as seen from the courts (local +x is on the left when facing +z).
@@ -311,6 +333,10 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     for (let x = x0 + 2.5; x <= x1 - 2.5; x += 7.5) {
       box(M.steel, 1.2, 2.2, 0.06, x, P_H, zWall - 0.06);
       for (let y = P_H + 0.25; y < P_H + 2.1; y += 0.22) box(M.dark, 1.0, 0.04, 0.04, x, y, zWall - 0.1);
+      // Barred transom over each grille door (photos 6951 / 6970).
+      box(M.steel, 1.2, 0.05, 0.06, x, P_H + 2.2, zWall - 0.06);
+      box(M.dark, 1.2, 0.7, 0.04, x, P_H + 2.25, zWall - 0.04);
+      for (let b = -0.5; b <= 0.51; b += 0.125) box(M.steel, 0.03, 0.7, 0.05, x + b, P_H + 2.25, zWall - 0.08);
     }
   }
   // Middle: a white volume between the columns, up toward the roof.
