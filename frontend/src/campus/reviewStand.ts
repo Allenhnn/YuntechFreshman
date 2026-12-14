@@ -126,12 +126,32 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     t.repeat.set(ru, rv);
     return tracker.material(new MeshStandardMaterial({ map: t, roughness: 0.85 }));
   };
-  const red = std(0xc42a24, 0.5);
+  const drawingMat = ((): MeshStandardMaterial => {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 64;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = '#e4e1d9'; g.fillRect(0, 0, 512, 64);
+      g.strokeStyle = '#8f8b83'; g.lineWidth = 2;
+      for (let k = 0; k < 4; k++) {
+        const x = 64 + k * 128;
+        g.beginPath(); g.arc(x - 14, 30, 12, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(x + 16, 26, 7, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.moveTo(x + 16, 33); g.lineTo(x + 14, 48); g.lineTo(x + 6, 58); g.moveTo(x + 14, 48); g.lineTo(x + 24, 58);
+        g.moveTo(x + 4, 38); g.lineTo(x + 28, 36); g.stroke();
+      }
+    }
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    return tracker.material(new MeshStandardMaterial({ map: t, roughness: 0.8 }));
+  })();
+  const red = std(0xc42a24, 0.5), wood = std(0x8a6642, 0.8), woodDark = std(0x5e4329, 0.85);
   const M = {
     white: std(0xdedbd3),
     tread: std(0xaaa69e, 0.92),
-    seat: std(0xa8433c, 0.7),
-    green: std(0x3d9a6b, 0.7),
+    seat: std(0x6e2a33, 0.7), // maroon benches (Street View)
+    aisle: std(0x5bb8a6, 0.75), // teal aisle steps (Street View)
+    green: std(0x4fae9c, 0.7),
     roof: std(0x7a7873, 0.95), // weathered fair-faced concrete (photos 6909 / 6948)
     soffit: std(0x6c6a66, 0.95),
     concrete: std(0xb9b6af, 0.85),
@@ -139,7 +159,7 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     steel: std(0xb8bbbd, 0.35, 0.7),
     stoneBox: speckled(12, 1.2),
     stoneExt: speckled(0.5, 0.5),
-    column: std(0xa9bcc5, 0.6),
+    column: std(0xdcd9d1, 0.6),
     platform: std(0xc9bfae, 0.9),
     door: std(0x4d5c56, 0.6, 0.2),
     knob: std(0xc9c4b8, 0.3, 0.8),
@@ -218,8 +238,8 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     } {
       for (let i = 0; i < ROWS; i++) {
         const z1 = zFront - i * TREAD;
-        box(M.tread, w, i ? rowTop(i) - RISE / 2 : rowTop(0), TREAD / 2, x, 0, z1 - TREAD / 4, true);
-        box(M.tread, w, rowTop(i), TREAD / 2, x, 0, z1 - TREAD * 0.75, true);
+        box(M.aisle, w, i ? rowTop(i) - RISE / 2 : rowTop(0), TREAD / 2, x, 0, z1 - TREAD / 4, true);
+        box(M.aisle, w, rowTop(i), TREAD / 2, x, 0, z1 - TREAD * 0.75, true);
       }
     }
     for (const side of [-1, 1]) {
@@ -237,6 +257,29 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     const x0 = cuts[k]!, x1 = cuts[k + 1]!;
     box(M.stoneBox, x1 - x0, FRONT_H + 0.9, pd, (x0 + x1) / 2, 0, pzc, true);
     box(M.green, x1 - x0, 0.08, pd + 0.02, (x0 + x1) / 2, FRONT_H + 0.9, pzc);
+    // Dark louvred vents low in the front wall (Street View), clear of the yellow board.
+    for (let vx = x0 + 2.2; vx <= x1 - 2.2; vx += 5) {
+      if (Math.abs(vx - 0.105 * f.length) < 2.4) continue;
+      box(M.dark, 1.3, 0.6, 0.04, vx, 0.45, HW + 0.02);
+      for (let k = 0; k < 5; k++) box(M.metal, 1.3, 0.035, 0.05, vx, 0.5 + k * 0.11, HW + 0.05);
+    }
+  }
+  // Red banner on the front parapet (Street View: 「防疫期間 請戴好口罩！」).
+  {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 80;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = '#c8232c'; g.fillRect(0, 0, 512, 80);
+      g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = "700 40px system-ui, 'PingFang TC', sans-serif";
+      g.fillText('防疫期間 請戴好口罩！', 256, 42);
+    }
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    const banner = new Mesh(tracker.geometry(new PlaneGeometry(3.6, 0.56)), tracker.material(new MeshStandardMaterial({ map: t, roughness: 0.7 })));
+    banner.position.set(0, FRONT_H + 0.35, HW + 1.72); // on the projecting box in the middle (Street View)
+    root.add(banner);
   }
   // The yellow 「田徑場跑道使用方式」 board on the front wall, facing the track (photos 6897 / 6911).
   {
@@ -266,15 +309,51 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     root.add(sign);
   }
   const STEPS = 7, STEP = FRONT_H / STEPS, RUN = 0.3;
+  // Front stairs, redone after the Street View front photo (使用者 2026-12-15：階梯設計依照片重新設計):
+  // near each end a teal stair climbs along the wall toward the middle to a landing at the end aisle;
+  // the middle has no stair but a projecting box with the red banner over a dark opening; the passages
+  // keep their straight stairs down to the track (teal); a low plinth step runs along the whole front.
+  box(M.stoneBox, 2 * sideIn, 0.22, 0.7, 0, 0, HW + 0.35, true);
   for (const x of gaps) {
     box(M.tread, widthOf(x), FRONT_H, pd, x, 0, pzc, true);
-    for (let k = 0; k < STEPS - 1; k++) box(M.tread, widthOf(x), STEP * (k + 1), RUN, x, 0, HW + (STEPS - 1 - k) * RUN - RUN / 2, true);
+    if (x === aisles[2]) {
+      box(M.stoneBox, 5.4, 1.1, 1.7, x, FRONT_H - 0.2, HW + 0.85, true); // the projecting box
+      box(M.dark, 3.4, FRONT_H - 0.25, 0.06, x, 0.22, HW + 0.03); // dark opening below it
+      for (let k = 0; k < 6; k++) box(M.metal, 3.4, 0.04, 0.05, x, 0.35 + k * 0.18, HW + 0.07);
+      continue;
+    }
+    if (x === aisles[0] || x === aisles[4]) {
+      const sx = Math.sign(x), w = widthOf(x), SW = 1.2, NS = 7, RUN2 = 0.38;
+      const zS0 = HW, zS1 = HW + SW, xTop = x + sx * (w / 2), xBot = xTop + sx * NS * RUN2; // bottom toward the end
+      box(M.aisle, w, FRONT_H, SW, x, 0, (zS0 + zS1) / 2, true); // landing in front of the gap
+      for (let k = 0; k < NS; k++) {
+        const xa = xBot - sx * k * RUN2, h = (FRONT_H * (k + 1)) / (NS + 1);
+        box(M.aisle, RUN2, h, SW, xa - (sx * RUN2) / 2, 0, (zS0 + zS1) / 2, true);
+      }
+      // A grey wedge on the track side, just above the treads, so the teal stair shows from the track.
+      const lo = Math.min(xBot, x - sx * (w / 2)), hi = Math.max(xBot, x - sx * (w / 2));
+      const cheekPts: [number, number][] = sx > 0
+        ? [[lo, 0], [lo, FRONT_H + 0.15], [xTop, FRONT_H + 0.15], [hi, 0.25], [hi, 0]]
+        : [[lo, 0], [lo, 0.25], [xTop, FRONT_H + 0.15], [hi, FRONT_H + 0.15], [hi, 0]];
+      const sh = new Shape();
+      cheekPts.forEach(([px, py], i) => (i ? sh.lineTo(px, py) : sh.moveTo(px, py)));
+      sh.closePath();
+      put(M.stoneExt, new ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false }).translate(0, 0, zS1));
+      solid(hi - lo, FRONT_H + 0.15, 0.2, (lo + hi) / 2, 0, zS1 + 0.1);
+      continue;
+    }
+    for (let k = 0; k < STEPS - 1; k++) box(M.aisle, widthOf(x), STEP * (k + 1), RUN, x, 0, HW + (STEPS - 1 - k) * RUN - RUN / 2, true);
   }
   // End walls following the rake.
   for (const side of [-1, 1]) {
     const x = side * (HL - 0.2);
     profile(M.stoneExt, [[HW, 0], [HW, FRONT_H + 0.9], [zBack, rowTop(ROWS - 1) + 1.1], [zBack, 0]], x - 0.2, x + 0.2);
     solid(0.4, rowTop(ROWS - 1) + 1.1, HW - zBack, x, 0, (HW + zBack) / 2);
+    // On the end face (Street View): a dark window with a red notice above, low in the front block.
+    const xo = side * (HL + 0.02);
+    box(M.dark, 0.04, 0.8, 1.6, xo, 0.9, HW - 2.2);
+    for (let k = 0; k < 4; k++) box(M.metal, 0.05, 0.8, 0.04, xo, 0.9, HW - 2.9 + k * 0.45);
+    box(red, 0.04, 0.35, 1.1, xo, 1.85, HW - 2.2);
   }
 
   // --- Back block: the wall facing the courts --------------------------------------------------
@@ -326,9 +405,17 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
     if (w < 1) continue;
     box(M.mosaic, w, 3.4 - P_H, 0.05, xm, P_H, zWall - 0.03);
     box(M.white, w + 0.6, 0.9, 0.6, xm, 3.4, zWall - 0.3);
+    // Line drawings of athletes on the balcony parapet (Street View), facing the courts.
+    {
+      const plane = new Mesh(tracker.geometry(new PlaneGeometry(w + 0.4, 0.8).rotateY(Math.PI)), drawingMat);
+      plane.position.set(xm, 3.85, zWall - 0.62);
+      root.add(plane);
+    }
     for (let x = x0 + 1.6; x <= x1 - 1.6; x += 3.6) {
-      box(M.dark, 1.9, 1.1, 0.06, x, 4.6, zWall - 0.04);
-      for (let b = -0.8; b <= 0.81; b += 0.2) box(M.metal, 0.03, 1.1, 0.04, x + b, 4.6, zWall - 0.08);
+      // Wooden louvred windows (Street View), a white frame round each.
+      box(M.white, 2.1, 1.3, 0.05, x, 4.5, zWall - 0.03);
+      box(wood, 1.9, 1.1, 0.06, x, 4.6, zWall - 0.05);
+      for (let y = 4.65; y < 5.65; y += 0.12) box(woodDark, 1.9, 0.03, 0.05, x, y, zWall - 0.1);
     }
     for (let x = x0 + 2.5; x <= x1 - 2.5; x += 7.5) {
       box(M.steel, 1.2, 2.2, 0.06, x, P_H, zWall - 0.06);
@@ -362,6 +449,19 @@ export function createReviewStand(scene: Scene, physics: RAPIER.World, campus: C
   for (let k = 1; k <= N; k++) { const z = zLow + ((roofFront - zLow) * k) / N; bottom.push([z, soffitAt(z)]); }
   for (let k = bottom.length - 1; k >= 0; k--) top.push([bottom[k]![0], bottom[k]![1] + THICK + (k === 0 || k === bottom.length - 1 ? 0.15 : 0)]);
   profile(M.roof, [...bottom, ...top], -HL - 1.2, HL + 1.2);
+  // Tall round white columns along the back, from the ground up to the roof's underside (Street View;
+  // 使用者 2026-12-15：要加回來), each with a lamp and a small camera box near the top. Kept clear of the
+  // platform's end stairs.
+  {
+    const zc = -HW - 0.55, top = soffitAt(zc);
+    for (let x = -HL + 4; x <= HL - 4 + 0.01; x += (2 * HL - 8) / 8) {
+      if (Math.abs(Math.abs(x) - P_HALF) < 2.2) continue;
+      put(M.column, new CylinderGeometry(0.42, 0.42, top, 16).translate(x, top / 2, zc));
+      solid(0.84, top, 0.84, x, 0, zc);
+      box(M.metal, 0.22, 0.3, 0.25, x, top - 2.2, zc - 0.5);
+      box(M.white, 0.3, 0.12, 0.4, x, top - 1.5, zc - 0.55);
+    }
+  }
 
   // --- 司令台 platform in front of the court-side wall; stairs at both ends face the courts --------
   const pFront = -HW - P_D, STAIR_N = 6, S_RUN = 0.4;

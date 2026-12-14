@@ -21,7 +21,8 @@ import {
   SphereGeometry,
   TorusGeometry,
   Vector3,
-  type BufferGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
   type Material,
   type Scene,
 } from 'three';
@@ -198,8 +199,8 @@ export function sportsAreaClearings(campus: CampusData): Ring[] {
   const t = trackLayout(campus);
   if (t) {
     // The apron and terraces round the track (a box round the whole oval).
-    const r = t.outerR + 18, ha = t.S / 2 + t.outerR + 15; // out past the grass bank and the steel tower
-    out.push(ringOf({ cx: t.cx, cz: t.cz, yaw: t.theta }, [[-ha, -r], [ha, -r], [ha, r], [-ha, r]]));
+    // The whole framed bank (使用者 2026-12-15 截圖紅框), a little beyond its edges.
+    out.push(ringOf({ cx: t.cx, cz: t.cz, yaw: t.theta }, [[-102, -82], [95, -79], [95, 81], [-102, 55]]));
   }
   if (campus.buildings.some((b) => b.id === GYM_ID)) out.push(ringOf(GYM, [[-44, -56], [1.6, -61.5], [56, -62.5], [56, 8], [40, 8], [40, 33], [-46, 33]]));
   for (const s of parkingRoad(campus)) {
@@ -326,7 +327,7 @@ export function createSportsArea(
     asphalt: decal(0x5b5c5e, 2),
     yellow: decal(0xe2b23a, 5),
     lawn: decal(0x5f8f45, 2),
-    apron: decal(0x4c6a5c, 2),
+    apron: decal(0x2f8577, 2), // teal all round the track (aerial view)
     blueBand: decal(0x6f95bd, 3),
     palmTrunk: std(0x8a7a62, 0.95),
     palmLeaf: std(0x3d6b2d, 0.85, 0, { side: DoubleSide }),
@@ -477,6 +478,8 @@ export function createSportsArea(
     t.colorSpace = SRGBColorSpace;
     return std(0xffffff, 0.6, 0, { map: t });
   };
+  /** Trees standing on the raised level round the track (filled by buildTrackApron, planted with the others). */
+  const bankTrees: [number, number, number, number][] = [];
   buildGym();
   buildPool();
   const t = trackLayout(campus);
@@ -833,12 +836,15 @@ export function createSportsArea(
     // no tall stand on the east side, only these): a hedge with an orange kerb on the apron's edge, then
     // five low white steps with green stair aisles, floodlight poles on top. The west ends, by 司令台,
     // are closed by orange retaining walls.
-    const STEPS = 5, TREAD = 0.6, RISE = 0.3, r0 = outerR + 4.6, SEG = 34;
+    // 使用者 2026-12-15：高低差誇張一點 — eight steps (2.4 m) instead of five.
+    const STEPS = 8, TREAD = 0.6, RISE = 0.3, r0 = outerR + 4.6, SEG = 34;
+    const flowerHedge = std(0xd06a2c, 0.9, 0, { flatShading: true });
     /** One piece of terrace in a frame whose local +z points away from the track, x along it. */
-    const BERM = 6;
-    const piece = (seg: Frame, wIn: number, w: number, aisle: boolean, lampHere: boolean, wOut = w): void => {
+    const BERM = 12; // the grass bank reaches well out behind the terraces (使用者 2026-12-15：隆起擴張遠一點)
+    const piece = (seg: Frame, wIn: number, w: number, aisle: boolean, lampHere: boolean, wOut = w, ownBank = true): void => {
       if (!aisle) {
-        box(seg, M.hedge, wIn, 0.7, 0.7, 0, 0, r0 - 0.45);
+        box(seg, M.hedge, wIn, 0.55, 0.7, 0, 0, r0 - 0.45);
+        box(seg, flowerHedge, wIn, 0.18, 0.72, 0, 0.55, r0 - 0.45); // orange flowers on top (Street View)
         box(seg, M.orangeCurb, wIn, 0.18, 0.12, 0, 0, r0 - 0.84);
       }
       for (let i = 0; i < STEPS; i++) box(seg, aisle ? M.green : M.standWall, w, RISE * (i + 1), TREAD * (STEPS - i), 0, 0, r0 + i * TREAD + (TREAD * (STEPS - i)) / 2, true);
@@ -846,8 +852,10 @@ export function createSportsArea(
       // 順勢而上，不要斷層). wOut covers the wider outer edge on the bends.
       const zt = r0 + STEPS * TREAD, hTop = RISE * STEPS;
       box(seg, M.orangeCurb, w, 0.12, 0.28, 0, hTop, zt - 0.14); // ochre coping along the top (photos 6866 / 6872)
-      profileX(seg, M.berm, [[zt - 0.05, 0], [zt - 0.05, hTop], [zt + BERM, 0]], -wOut / 2, wOut / 2);
-      hull(seg, [[-wOut / 2, 0, zt], [wOut / 2, 0, zt], [-wOut / 2, hTop, zt], [wOut / 2, hTop, zt], [-wOut / 2, 0, zt + BERM], [wOut / 2, 0, zt + BERM]]);
+      if (ownBank) {
+        profileX(seg, M.berm, [[zt - 0.05, 0], [zt - 0.05, hTop], [zt + BERM, 0]], -wOut / 2, wOut / 2);
+        hull(seg, [[-wOut / 2, 0, zt], [wOut / 2, 0, zt], [-wOut / 2, hTop, zt], [wOut / 2, hTop, zt], [-wOut / 2, 0, zt + BERM], [wOut / 2, 0, zt + BERM]]);
+      }
       if (lampHere) {
         put(seg, M.lampPole, new CylinderGeometry(0.12, 0.18, 12, 8).translate(0, RISE * STEPS + 6, r0 + STEPS * TREAD - 0.4));
         put(seg, M.lampPole, new BoxGeometry(1.6, 0.5, 0.3).translate(0, RISE * STEPS + 12, r0 + STEPS * TREAD - 0.6));
@@ -861,52 +869,267 @@ export function createSportsArea(
         const ux = end * Math.cos(tm), uz = Math.sin(tm);
         const seg: Frame = { cx: ox, cz: oz, yaw: f.yaw + Math.atan2(ux, uz) };
         const w = (r0 + STEPS * TREAD) * (tb - ta) + 0.05;
-        piece(seg, r0 * (tb - ta), w, k % 7 === 3, k % 9 === 4, (r0 + STEPS * TREAD + BERM) * (tb - ta) + 0.1);
+        piece(seg, r0 * (tb - ta), w, k % 7 === 3, k % 9 === 4, (r0 + STEPS * TREAD + BERM) * (tb - ta) + 0.1, false);
       }
     }
     const N = Math.max(1, Math.round(S / 3.2));
     for (let k = 0; k < N; k++) {
       const [x, z] = toWorld(f, -S / 2 + ((k + 0.5) * S) / N, 0);
-      piece({ cx: x, cz: z, yaw: f.yaw }, S / N + 0.02, S / N + 0.02, k === Math.floor(N / 2), k % 4 === 1);
+      piece({ cx: x, cz: z, yaw: f.yaw }, S / N + 0.02, S / N + 0.02, k === Math.floor(N / 2), k % 4 === 1, S / N + 0.02, false);
+    }
+    // The big grass bank (使用者 2026-12-15 截圖紅框): from a 2 m wide level top behind the terraces it
+    // slopes all the way out to the framed area's edge — up to the scooter lots in the north and west,
+    // to 中山路 in the east (askew, like the road), to the gym plaza in the south. 司令台's straight is left
+    // as it was (its terraces keep their own bank). Local (a, b) = (x, z) of the track frame.
+    {
+      // Street View from the car parks: the ground round the track is a raised level, ending in a short
+      // steep grass bank with a yellow wall along its crest; white stairs with yellow cheeks climb it.
+      const H = RISE * STEPS, rTop = r0 + STEPS * TREAD, PLAT = 2, SLOPE = 5;
+      const STAIRS_A = [42, 58, -45, -62]; // on the west side, by the car parks either side of 司令台 (使用者 螢光筆)
+      const nearStair = (a: number, b: number): boolean => b < 0 && STAIRS_A.some((sa) => Math.abs(a - sa) < 1.7);
+      const crestPts: { a: number; b: number }[] = [], footPts: { a: number; b: number }[] = [];
+      const frame: [number, number][] = [[93, -77], [93, 67 + 0.134 * 93], [-100, 67 - 0.134 * 100], [-100, -80]];
+      const hit = (a: number, b: number, na: number, nb: number): number => {
+        let best = Infinity;
+        for (let i = 0; i < frame.length; i++) {
+          const [p0a, p0b] = frame[i]!, [p1a, p1b] = frame[(i + 1) % frame.length]!;
+          const ea = p1a - p0a, eb = p1b - p0b, den = na * eb - nb * ea;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((p0a - a) * eb - (p0b - b) * ea) / den, u = ((p0a - a) * nb - (p0b - b) * na) / den;
+          if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t);
+        }
+        return best;
+      };
+      // Samples round the terrace top, in order: east straight (north-bound), north bend, west straight
+      // (skipped), south bend.
+      const smp: { a: number; b: number; na: number; nb: number; skip: boolean }[] = [];
+      for (let a = -S / 2; a < S / 2; a += 3) smp.push({ a, b: rTop, na: 0, nb: 1, skip: false });
+      for (let k = 0; k <= 30; k++) { const th = Math.PI / 2 - (Math.PI * k) / 30; smp.push({ a: S / 2 + rTop * Math.cos(th), b: rTop * Math.sin(th), na: Math.cos(th), nb: Math.sin(th), skip: false }); }
+      for (let a = S / 2 - 3; a > -S / 2; a -= 3) smp.push({ a, b: -rTop, na: 0, nb: -1, skip: true });
+      for (let k = 0; k <= 30; k++) { const th = -Math.PI / 2 - (Math.PI * k) / 30; smp.push({ a: -S / 2 + rTop * Math.cos(th), b: rTop * Math.sin(th), na: Math.cos(th), nb: Math.sin(th), skip: false }); }
+      const pos: number[] = [];
+      const tri = (p: number[], q: number[], r: number[]): void => { pos.push(...p, ...q, ...r); };
+      for (let i = 0; i < smp.length; i++) {
+        const A = smp[i]!, B = smp[(i + 1) % smp.length]!;
+        if (A.skip || B.skip) continue;
+        const ends = [A, B].map((s2) => {
+          const t = Math.max(PLAT + 1.5, hit(s2.a, s2.b, s2.na, s2.nb)), tc = Math.max(PLAT, t - SLOPE);
+          return {
+            top: [s2.a, H, s2.b], edge: [s2.a + s2.na * tc, H, s2.b + s2.nb * tc], foot: [s2.a + s2.na * t, 0, s2.b + s2.nb * t], base: [s2.a, 0, s2.b],
+          };
+        });
+        const [e0, e1] = ends as [typeof ends[0], typeof ends[0]];
+        // Winding so the faces point up (local +z = b, +x = a).
+        tri(e0.top, e1.edge, e1.top); tri(e0.top, e0.edge, e1.edge);
+        tri(e0.edge, e1.foot, e1.edge); tri(e0.edge, e0.foot, e1.foot);
+        hull(f, [e0.base, e1.base, e0.top, e1.top, e0.edge, e1.edge, e0.foot, e1.foot] as [number, number, number][]);
+        crestPts.push({ a: e0.edge[0]!, b: e0.edge[2]! }, { a: e1.edge[0]!, b: e1.edge[2]! });
+        // Trees on the level, between the terrace top and the crest (使用者 2026-12-15：坡上面種一些樹木),
+        // kept off 司令台's ends (towers, ramps), the torch, the stairs and the floodlight poles.
+        {
+          const ta = e0.top, te = e0.edge, span = Math.hypot(te[0]! - ta[0]!, te[2]! - ta[2]!);
+          const ma = (ta[0]! + te[0]!) / 2, mb = (ta[2]! + te[2]!) / 2;
+          const blocked = (mb < 0 && Math.abs(ma) < 40) || (mb > 0 && Math.abs(ma - 12) < 6) || nearStair(ma, mb);
+          if (i % 3 === 0 && span > 3.2 && !blocked) {
+            const [wx, wz] = toWorld(f, ma, mb);
+            bankTrees.push([wx, wz, 1.0 + 0.25 * Math.abs(Math.sin(i * 1.7)), H]);
+          }
+        }
+        footPts.push({ a: e0.foot[0]!, b: e0.foot[2]! }, { a: e1.foot[0]!, b: e1.foot[2]! });
+      }
+      // Yellow wall along the crest and a low concrete kerb along the foot, on the car-park (west) side.
+      const seg2 = (p: { a: number; b: number }, q: { a: number; b: number }, mat: Material, y0: number, h: number, th: number): void => {
+        const len = Math.hypot(q.a - p.a, q.b - p.b);
+        if (len < 0.05) return;
+        const ang = Math.atan2(q.b - p.b, q.a - p.a);
+        put(f, mat, new BoxGeometry(len + 0.05, h, th).rotateY(-ang).translate((p.a + q.a) / 2, y0 + h / 2, (p.b + q.b) / 2));
+        const nx = -Math.sin(ang) * th / 2, nz = Math.cos(ang) * th / 2;
+        hull(f, [[p.a - nx, y0, p.b - nz], [p.a + nx, y0, p.b + nz], [q.a - nx, y0, q.b - nz], [q.a + nx, y0, q.b + nz],
+          [p.a - nx, y0 + h, p.b - nz], [p.a + nx, y0 + h, p.b + nz], [q.a - nx, y0 + h, q.b - nz], [q.a + nx, y0 + h, q.b + nz]]);
+      };
+      for (let i = 0; i + 1 < crestPts.length; i += 2) {
+        const p = crestPts[i]!, q = crestPts[i + 1]!, ma = (p.a + q.a) / 2, mb = (p.b + q.b) / 2;
+        if (mb > -10 || nearStair(ma, mb)) continue;
+        seg2(p, q, M.orangeCurb, H - 0.2, 1.0, 0.3);
+        const fp = footPts[i]!, fq = footPts[i + 1]!;
+        seg2(fp, fq, M.concrete, 0, 0.35, 0.45);
+      }
+      // The stairs: white treads with yellow cheek walls, from the car park up to the crest.
+      const stairWhite = std(0xe9e7e1, 0.8);
+      for (const sa of STAIRS_A) {
+        const tf = hit(sa, -rTop, 0, -1);
+        if (!Number.isFinite(tf)) continue;
+        const bFoot = -rTop - tf, bCrest = bFoot + SLOPE + 0.3, NS = 9, W = 2.4, run = (bCrest - bFoot) / NS;
+        for (let k = 0; k < NS; k++) boxXZ(f, stairWhite, sa - W / 2, bFoot + k * run, sa + W / 2, bCrest + 0.5, 0, (H * (k + 1)) / NS, true);
+        for (const sx of [-1, 1]) {
+          const xc = sa + sx * (W / 2 + 0.15);
+          const shp: [number, number][] = [[bFoot - 0.2, 0], [bFoot - 0.2, 0.55], [bCrest, H + 0.55], [bCrest + 0.8, H + 0.55], [bCrest + 0.8, 0]];
+          profileX(f, M.orangeCurb, shp, xc - 0.15, xc + 0.15);
+          solid(f, 0.3, H + 0.55, bCrest - bFoot + 1, xc, 0, (bFoot + bCrest) / 2 + 0.3);
+        }
+      }
+      const g = new BufferGeometry();
+      g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      if ((g.getAttribute('normal').getY(0) ?? 1) < 0) { for (let i = 0; i < pos.length; i += 9) { for (let k = 0; k < 3; k++) { const t2 = pos[i + 3 + k]!; pos[i + 3 + k] = pos[i + 6 + k]!; pos[i + 6 + k] = t2; } } g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); }
+      const uv: number[] = [];
+      for (let i = 0; i < pos.length; i += 3) uv.push(pos[i]! / 4, pos[i + 2]! / 4);
+      g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+      put(f, M.berm, g);
+    }
+    // --- Field events (使用者 2026-12-14/15: satellite view and Street View, no photos of their own) ------
+    {
+      const chalk = decal(0xf4f2ea, 6), rubber = decal(0xa4473a, 4.5), sand = decal(0xd8c59a, 6), disc = decal(0x9a9890, 5.5);
+      const steelF = std(0xe8e8e4, 0.45, 0.4);
+      // Long jump on the east apron: a rubber runway with a sand pit at each end (使用者：兩邊都有沙坑),
+      // white edge lines, a take-off board before each pit, concrete rims.
+      // Aerial view: the pits sit near the two ends of the straight.
+      const bJ = outerR + 2.5, pits: [number, number][] = [[-27, -19.5], [19.5, 27]];
+      flat(f, rubber, [[-19.5, bJ - 0.61], [19.5, bJ - 0.61], [19.5, bJ + 0.61], [-19.5, bJ + 0.61]], 0.058);
+      for (const db of [-0.61, 0.61]) flat(f, chalk, [[-19.5, bJ + db - 0.025], [19.5, bJ + db - 0.025], [19.5, bJ + db + 0.025], [-19.5, bJ + db + 0.025]], 0.06);
+      for (const ab of [-18.5, 18.3]) boxXZ(f, M.canopy, ab, bJ - 0.61, ab + 0.2, bJ + 0.61, 0, 0.065);
+      // The infield ends beyond the pitch (the D areas inside the bends) are red rubber (aerial view).
+      flatRing(f, decal(0x8a3a33, 5.5), stadium(L.innerR), [[-47, -30], [47, -30], [47, 30], [-47, 30]], 0.052);
+      for (const [p0, p1] of pits) {
+        flat(f, sand, [[p0, bJ - 1.3], [p1, bJ - 1.3], [p1, bJ + 1.3], [p0, bJ + 1.3]], 0.07);
+        for (const [x0, z0, x1, z1] of [[p0 - 0.15, bJ - 1.45, p1 + 0.15, bJ - 1.3], [p0 - 0.15, bJ + 1.3, p1 + 0.15, bJ + 1.45], [p0 - 0.15, bJ - 1.3, p0, bJ + 1.3], [p1, bJ - 1.3, p1 + 0.15, bJ + 1.3]] as const) boxXZ(f, M.concrete, x0, z0, x1, z1, 0, 0.12);
+      }
+      // Torch in the middle of the east terraces (Street View): a wide pink stair with red-brown cheeks
+      // from the apron up to a platform above the top step, a slender red pedestal and a wide red-orange
+      // bowl, a yellow emblem board on a brown pillar either side of the stair head, three flagpoles
+      // behind, and a mosaic mural (athletes in ochre and grey) on the terrace either side.
+      {
+        const aT = 12, zTop = r0 + STEPS * TREAD, hTop = RISE * STEPS, Wst = 3.4, NST = 10;
+        const pink = std(0xe3c9c9, 0.8), cheek = std(0x8f3b33, 0.8), torchRed = std(0xd2452c, 0.55, 0.2);
+        const z0 = outerR + 4.15, hP = hTop + 0.6; // stair foot (in front of the hedge line) and platform height
+        for (let i = 0; i < NST; i++) {
+          const zz = z0 + ((zTop - z0) * i) / NST;
+          boxXZ(f, pink, aT - Wst / 2, zz, aT + Wst / 2, zTop + 1.6, 0, (hP * (i + 1)) / NST, true);
+          boxXZ(f, M.canopy, aT - Wst / 2, zz - 0.02, aT + Wst / 2, zz + 0.04, (hP * (i + 1)) / NST - 0.04, 0.05);
+        }
+        for (const sx of [-1, 1]) {
+          const xc = aT + sx * (Wst / 2 + 0.2);
+          profileX(f, cheek, [[z0, 0], [z0, 0.35], [zTop, hP + 0.35], [zTop + 1.6, hP + 0.35], [zTop + 1.6, 0]], xc - 0.2, xc + 0.2);
+          // Emblem boards on brown pillars at the stair head.
+          const xb = aT + sx * (Wst / 2 + 0.95);
+          boxXZ(f, cheek, xb - 0.55, zTop - 0.3, xb + 0.55, zTop + 0.3, 0, hP + 0.5, true);
+          boxXZ(f, std(0xe0b84a, 0.6), xb - 0.6, zTop - 0.36, xb + 0.6, zTop - 0.3, hP - 0.4, 1.0);
+          put(f, std(0x9c6a1c, 0.5, 0.5), new TorusGeometry(0.22, 0.05, 6, 16).translate(xb, hP + 0.1, zTop - 0.38));
+        }
+        const zc = zTop + 0.6;
+        put(f, torchRed, new CylinderGeometry(0.16, 0.26, 2.6, 12).translate(aT, hP + 1.3, zc));
+        put(f, torchRed, new CylinderGeometry(1.35, 0.25, 0.55, 24, 1, true).translate(aT, hP + 2.85, zc));
+        put(f, torchRed, new CylinderGeometry(0.26, 0.26, 0.06, 16).translate(aT, hP + 2.58, zc));
+        put(f, std(0xb5361f, 0.6), new TorusGeometry(1.35, 0.06, 6, 28).rotateX(Math.PI / 2).translate(aT, hP + 3.12, zc));
+        solid(f, 0.6, 3.2, 0.6, aT, hP, zc);
+        for (const dx of [-1.6, 0, 1.6]) {
+          put(f, M.canopy, new CylinderGeometry(0.05, 0.07, 10, 8).translate(aT + dx, hTop + 5, zTop + 1.4 + Math.abs(dx) * 0.2));
+          box(f, M.dark, 0.6, 0.3, 0.6, aT + dx, hTop, zTop + 1.4 + Math.abs(dx) * 0.2);
+        }
+        // Murals: a picture laid on the terrace slope either side of the stair.
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 128;
+        const g = c.getContext('2d');
+        if (g) {
+          g.fillStyle = '#ecebe6'; g.fillRect(0, 0, 512, 128);
+          const fig = (x: number, col: string): void => {
+            g.fillStyle = col;
+            g.beginPath(); g.arc(x, 34, 11, 0, Math.PI * 2); g.fill();
+            g.fillRect(x - 7, 46, 14, 38);
+            g.save(); g.translate(x, 60); g.rotate(-0.7); g.fillRect(0, -4, 34, 8); g.restore();
+            g.save(); g.translate(x, 84); g.rotate(0.5); g.fillRect(0, -5, 36, 10); g.restore();
+            g.save(); g.translate(x, 84); g.rotate(2.2); g.fillRect(0, -5, 34, 10); g.restore();
+          };
+          g.fillStyle = '#d8c48a'; g.fillRect(20, 70, 470, 40);
+          ['#c99a3a', '#8e8a80', '#d4a94a', '#6f6c66', '#c27f2e'].forEach((col, i) => fig(60 + i * 95, col));
+        }
+        const tex = tracker.texture(new CanvasTexture(c));
+        tex.colorSpace = SRGBColorSpace;
+        const muralM = std(0xffffff, 0.85, 0, { map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+        const slopeLen = Math.hypot(zTop - r0, hTop), tilt = Math.atan2(hTop, zTop - r0), yMid = RISE + ((zTop - r0) / 2) * (RISE / TREAD) + 0.02;
+        for (const sx of [-1, 1]) {
+          const xm = aT + sx * (Wst / 2 + 1.6 + 4);
+          put(f, muralM, new PlaneGeometry(8, slopeLen).rotateX(-Math.PI / 2 + tilt).rotateY(Math.PI).translate(xm, yMid, (r0 + zTop) / 2));
+        }
+      }
+      // Hammer / discus cage just inside the south-east bend (使用者 截圖 + Street View): a red rubber pad,
+      // the concrete circle, a low white frame round the back with the green net let down onto it, tall white
+      // poles, the two front poles taller with ladder-like gates, sector lines into the infield.
+      {
+        const [qx, qz] = toWorld(f, -S / 2 - 13.9, 28.6);
+        const Q: Frame = { cx: qx, cz: qz, yaw: f.yaw + 0.58 }; // local +x: the throwing direction, into the infield
+        const ringPts = (r: number, n = 36): [number, number][] => Array.from({ length: n }, (_, k) => [r * Math.cos((2 * Math.PI * k) / n), r * Math.sin((2 * Math.PI * k) / n)]);
+        flat(Q, rubber, ringPts(4.6), 0.062);
+        flat(Q, disc, ringPts(1.3), 0.07);
+        flatRing(Q, chalk, ringPts(1.28), ringPts(1.22), 0.075);
+        for (const sgn of [-1, 1]) {
+          const ang = sgn * 0.305, L2 = 22;
+          flat(Q, chalk, [[4.6 * Math.cos(ang), 4.6 * Math.sin(ang) - 0.04], [L2 * Math.cos(ang), L2 * Math.sin(ang) - 0.04], [L2 * Math.cos(ang), L2 * Math.sin(ang) + 0.04], [4.6 * Math.cos(ang), 4.6 * Math.sin(ang) + 0.04]], 0.072);
+        }
+        const R2 = 3.6, netG = std(0x2c7c6c, 0.9);
+        const pole = (px: number, pz: number, h: number): void => { box(Q, steelF, 0.14, h, 0.14, px, 0, pz, true); };
+        for (let k = 0; k <= 6; k++) {
+          const t = Math.PI / 2 + (Math.PI * k) / 6, px = R2 * Math.cos(t), pz = -R2 * Math.sin(t);
+          pole(px, pz, 7);
+          // low white frame and the bunched net along the back
+          const t2 = Math.PI / 2 + (Math.PI * (k + 1)) / 6;
+          if (k < 6) {
+            const qx2 = R2 * Math.cos(t2), qz2 = -R2 * Math.sin(t2), len = Math.hypot(qx2 - px, qz2 - pz), ang = Math.atan2(qx2 - px, qz2 - pz);
+            put(Q, steelF, new BoxGeometry(0.08, 0.08, len).rotateY(ang).translate((px + qx2) / 2, 0.32, (pz + qz2) / 2));
+            put(Q, netG, new BoxGeometry(0.35, 0.28, len).rotateY(ang).translate((px + qx2) / 2, 0.14, (pz + qz2) / 2));
+          }
+        }
+        for (const sz of [-R2, R2]) {
+          pole(1.6, sz, 9.5);
+          pole(1.6, sz * 1.18, 9.5);
+          for (let y = 5.5; y <= 9.2; y += 1.2) box(Q, steelF, 0.06, 0.06, Math.abs(sz) * 0.18, 1.6, y, sz * 1.09);
+          boxXZ(Q, steelF, 0, sz - 0.04, 1.6, sz + 0.04, 0.28, 0.08);
+          put(Q, netG, new BoxGeometry(1.6, 0.28, 0.35).translate(0.8, 0.14, sz));
+        }
+      }
     }
     // Steel frame tower (judging / filming) by the terrace end at 司令台's north end (photos 6927 / 6980):
     // four legs, three grated decks, a zig-zag stair on one side, railings.
-    {
-      const bT = -(outerR + 4.6 + 3 + BERM + 2.5);
-      const ends = [-1, 1].map((e2) => ({ a: e2 * (S / 2 + 2), z: toWorld(f, e2 * (S / 2 + 2), bT)[1] }));
-      const aT = ends[0]!.z < ends[1]!.z ? ends[0]!.a : ends[1]!.a; // the northern end
+    // One at each end of 司令台 (使用者 2026-12-15：司令台左邊也要有).
+    for (const aT of [-(S / 2 + 2), S / 2 + 2]) {
+      const bT = -(outerR + 4.6 + 3 + 6 + 2.5); // where it stood when the bank was 6 m wide
       const [tx, tz] = toWorld(f, aT, bT);
       const T: Frame = { cx: tx, cz: tz, yaw: f.yaw };
+      // It stands on the raised level round the track now (使用者 2026-12-15：把塔墊高).
+      const LIFT = RISE * STEPS;
+      const boxT = (fr: Frame, m: Material, w: number, h: number, d: number, x: number, y0: number, z: number, c = false): void => box(fr, m, w, h, d, x, y0 + LIFT, z, c);
+      const putT = (fr: Frame, m: Material, g: BufferGeometry): void => put(fr, m, g.translate(0, LIFT, 0));
+      const solidT = (fr: Frame, w: number, h: number, d: number, x: number, y0: number, z: number): void => solid(fr, w, h, d, x, y0 + LIFT, z);
       const steelT = std(0x8a9096, 0.45, 0.6), grate = std(0x3e4347, 0.7, 0.4);
       const H = 8.1, W2 = 1.6;
-      for (const [lx, lz] of [[-W2, -W2], [W2, -W2], [-W2, W2], [W2, W2]] as const) box(T, steelT, 0.16, H, 0.16, lx, 0, lz, true);
+      for (const [lx, lz] of [[-W2, -W2], [W2, -W2], [-W2, W2], [W2, W2]] as const) boxT(T, steelT, 0.16, H, 0.16, lx, 0, lz, true);
       for (const y of [2.7, 5.4, H]) {
-        box(T, grate, W2 * 2 + 0.2, 0.1, W2 * 2 + 0.2, 0, y - 0.1, 0, true);
+        boxT(T, grate, W2 * 2 + 0.2, 0.1, W2 * 2 + 0.2, 0, y - 0.1, 0, true);
         if (y === H) continue; // the top deck carries the cabin
-        for (const [rx, rz, rw, rd] of [[0, -W2, W2 * 2, 0.05], [0, W2, W2 * 2, 0.05], [-W2, 0, 0.05, W2 * 2]] as const) box(T, steelT, rw, 0.05, rd, rx, y + 1.0, rz);
+        for (const [rx, rz, rw, rd] of [[0, -W2, W2 * 2, 0.05], [0, W2, W2 * 2, 0.05], [-W2, 0, 0.05, W2 * 2]] as const) boxT(T, steelT, rw, 0.05, rd, rx, y + 1.0, rz);
         // Cross bracing between decks.
-        put(T, steelT, new BoxGeometry(0.06, 3.3, 0.06).rotateX(0.75).translate(-W2, y - 1.35, 0));
-        put(T, steelT, new BoxGeometry(0.06, 3.3, 0.06).rotateX(-0.75).translate(W2, y - 1.35, 0));
+        putT(T, steelT, new BoxGeometry(0.06, 3.3, 0.06).rotateX(0.75).translate(-W2, y - 1.35, 0));
+        putT(T, steelT, new BoxGeometry(0.06, 3.3, 0.06).rotateX(-0.75).translate(W2, y - 1.35, 0));
       }
       // Zig-zag stair on the +x side: a flight per storey, alternating direction.
       for (let k = 0; k < 3; k++) {
         const y0 = k * 2.7, dir = k % 2 ? -1 : 1, run = 3.4;
         const tilt = Math.atan2(2.7, run) * -dir;
-        put(T, grate, new BoxGeometry(0.9, 0.08, Math.hypot(run, 2.7)).rotateX(tilt).translate(W2 + 0.6, y0 + 1.35, 0));
-        put(T, steelT, new BoxGeometry(0.04, 0.04, Math.hypot(run, 2.7)).rotateX(tilt).translate(W2 + 1.05, y0 + 2.25, 0));
+        putT(T, grate, new BoxGeometry(0.9, 0.08, Math.hypot(run, 2.7)).rotateX(tilt).translate(W2 + 0.6, y0 + 1.35, 0));
+        putT(T, steelT, new BoxGeometry(0.04, 0.04, Math.hypot(run, 2.7)).rotateX(tilt).translate(W2 + 1.05, y0 + 2.25, 0));
       }
       // Enclosed grey cabin on the top deck, a band of windows all round, flat roof (photos 6917–6920).
       const cabin = std(0x767d83, 0.6, 0.35), CW = W2 * 2 + 0.6, CH = 2.4;
-      box(T, cabin, CW, CH, CW, 0, H, 0, true);
-      box(T, M.glass, CW + 0.04, 0.9, CW - 0.5, 0, H + 1.0, 0);
-      box(T, M.glass, CW - 0.5, 0.9, CW + 0.04, 0, H + 1.0, 0);
-      box(T, steelT, CW + 0.4, 0.15, CW + 0.4, 0, H + CH, 0, true);
-      solid(T, W2 * 2 + 1.6, 1.2, W2 * 2 + 0.4, 0.6, 0, 0); // base keep-out
+      boxT(T, cabin, CW, CH, CW, 0, H, 0, true);
+      boxT(T, M.glass, CW + 0.04, 0.9, CW - 0.5, 0, H + 1.0, 0);
+      boxT(T, M.glass, CW - 0.5, 0.9, CW + 0.04, 0, H + 1.0, 0);
+      boxT(T, steelT, CW + 0.4, 0.15, CW + 0.4, 0, H + CH, 0, true);
+      solidT(T, W2 * 2 + 1.6, 1.2, W2 * 2 + 0.4, 0.6, 0, 0); // base keep-out
     }
     // West straight: terraces either side of 司令台 only (photo 6880), closed by ochre walls next to it.
     const stand = campus.buildings.find((b) => b.name === '司令台');
     let sMin = Infinity, sMax = -Infinity;
-    if (stand) for (let i = 0; i < stand.outer.length; i += 2) { const [a] = L.toLocal(stand.outer[i]!, stand.outer[i + 1]!); sMin = Math.min(sMin, a - 3); sMax = Math.max(sMax, a + 3); }
+    if (stand) for (let i = 0; i < stand.outer.length; i += 2) { const [a] = L.toLocal(stand.outer[i]!, stand.outer[i + 1]!); sMin = Math.min(sMin, a - 1.5); sMax = Math.max(sMax, a + 1.5); } // ±1.5 m: room for a ramp at both ends (使用者：坡道兩側都要有)
     const pw = S / N;
     const byStand = (ac: number): boolean => ac + pw / 2 > sMin && ac - pw / 2 < sMax;
     for (let k = 0; k < N; k++) {
@@ -916,17 +1139,35 @@ export function createSportsArea(
       const seg: Frame = { cx: x, cz: z, yaw: f.yaw + Math.PI }; // local +z = −b (west), local +x = −a
       const nextIn = k < N - 1 && byStand(ac + pw), prevIn = k > 0 && byStand(ac - pw);
       if (nextIn || prevIn) {
-        // Next to 司令台: a paved walk between ochre walls with steel rails instead of terrace
-        // (photos 6889 / 6890), from the apron out past the grass bank.
-        const far = nextIn ? pw / 2 : -pw / 2, len = STEPS * TREAD + BERM + 1;
-        flat(seg, M.slab, [[-pw / 2, r0 - 0.9], [pw / 2, r0 - 0.9], [pw / 2, r0 + len], [-pw / 2, r0 + len]], 0.056);
+        // Next to 司令台 (photos 6889 / 6890, Street View): a concrete ramp climbing away from the track over
+        // the bank and down behind it, low grey parapets with a steel rail on the stand side, the ochre wall
+        // of the grass bank on the terrace side, a flagpole on a black base at the corner on the apron.
+        const far = nextIn ? pw / 2 : -pw / 2, len = STEPS * TREAD + BERM + 1, sF = Math.sign(far);
+        const zA = r0 - 0.9, zB = r0 + STEPS * TREAD, zC = zB + 1.2, zD = r0 + len, hR = 0.9;
+        const x0r = far - sF * 0.3, x1r = -far + sF * 0.15; // ramp between the ochre wall and the stand-side parapet
+        const rx0 = Math.min(x0r, x1r), rx1 = Math.max(x0r, x1r);
+        const rampP: [number, number][] = [[zA, 0], [zA, 0.02], [zB, hR], [zC, hR], [zD, 0.02], [zD, 0]];
+        profileX(seg, M.concrete, rampP, rx0, rx1);
+        hull(seg, [[rx0, 0, zA], [rx1, 0, zA], [rx0, hR, zB], [rx1, hR, zB], [rx0, 0, zB], [rx1, 0, zB]]);
+        hull(seg, [[rx0, 0, zB], [rx1, 0, zB], [rx0, hR, zB], [rx1, hR, zB], [rx0, hR, zC], [rx1, hR, zC], [rx0, 0, zC], [rx1, 0, zC]]);
+        hull(seg, [[rx0, 0, zC], [rx1, 0, zC], [rx0, hR, zC], [rx1, hR, zC], [rx0, 0, zD], [rx1, 0, zD]]);
         const wallH = RISE * STEPS + 0.25;
         profileX(seg, M.orangeCurb, [[r0 - 0.9, 0], [r0 - 0.9, wallH], [r0 + STEPS * TREAD, wallH], [r0 + len, 0.3], [r0 + len, 0]], far - 0.15, far + 0.15);
         hull(seg, [[far - 0.15, 0, r0 - 0.9], [far + 0.15, 0, r0 - 0.9], [far - 0.15, wallH, r0 - 0.9], [far + 0.15, wallH, r0 - 0.9],
           [far - 0.15, wallH, r0 + STEPS * TREAD], [far + 0.15, wallH, r0 + STEPS * TREAD], [far - 0.15, 0, r0 + len], [far + 0.15, 0, r0 + len]]);
-        const inner = far - Math.sign(far) * 0.45;
-        for (let zz = r0 - 0.5; zz <= r0 + len - 0.3; zz += 1.8) box(seg, M.lampPole, 0.05, 0.9, 0.05, inner, 0, zz);
-        boxXZ(seg, M.lampPole, inner - 0.025, r0 - 0.5, inner + 0.025, r0 + len - 0.3, 0.9, 0.05);
+        // Grey parapet on the stand side, following the ramp, a steel rail along its top.
+        const px = -far + sF * 0.05;
+        profileX(seg, M.gymLow, rampP.map(([z, y]) => [z, y + (y > 0.01 ? 0.85 : 0)] as [number, number]).map(([z, y], i) => (i === 0 || i === rampP.length - 1 ? [z, 0] : [z, y]) as [number, number]), px - 0.1, px + 0.1);
+        const railY = (z: number): number => (z < zB ? hR * (z - zA) / (zB - zA) : z < zC ? hR : hR * (zD - z) / (zD - zC)) + 0.85;
+        for (const [za, zb] of [[zA + 0.2, zB], [zB, zC], [zC, zD - 0.2]] as const) {
+          const ya = railY(za) + 0.2, yb = railY(zb) + 0.2, L2 = Math.hypot(zb - za, yb - ya);
+          put(seg, M.lampPole, new BoxGeometry(0.05, 0.05, L2).rotateX(-Math.atan2(yb - ya, zb - za)).translate(px - sF * 0.25, (ya + yb) / 2, (za + zb) / 2));
+        }
+        for (let zz = zA + 0.2; zz <= zD - 0.2; zz += 1.6) box(seg, M.lampPole, 0.04, 0.2 + 0.85, 0.04, px - sF * 0.25, railY(zz) - 0.85, zz);
+        // Flagpole on a black base at the corner, out on the apron.
+        box(seg, M.dark, 1.1, 0.25, 1.1, far + sF * 0.4, 0, r0 - 2.0, true);
+        box(seg, M.canopy, 0.9, 0.04, 0.9, far + sF * 0.4, 0.25, r0 - 2.0);
+        put(seg, M.canopy, new CylinderGeometry(0.06, 0.09, 10, 8).translate(far + sF * 0.4, 5.25, r0 - 2.0));
         continue;
       }
       piece(seg, pw + 0.02, pw + 0.02, false, false);
@@ -1006,15 +1247,60 @@ export function createSportsArea(
       put(f, M.rampSlab, new ConvexGeometry(pts));
       hull(f, pts.map((p) => [p.x, p.y, p.z] as [number, number, number]));
     };
-    const zA = zN + ramp + gap, BANK = 2.5;
+    const BANK = 2.5;
     const slopeFloor = decal(0xb4b1a9, 2);
-    // Rising part (west → east), its south edge banked down.
-    block([V(x0, 0, zA), V(xFlat, 0, zA), V(xFlat, h, zA), V(x0, 0, zS + BANK), V(xFlat, 0, zS + BANK), V(xFlat, h, zS), V(x0, 0.01, zS)]);
-    // Level top by the gym, banked down to the east and the south.
-    block([V(xFlat, 0, zA), V(x1 + 3, 0, zA), V(xFlat, h, zA), V(x1, h, zA), V(xFlat, h, zS), V(x1, h, zS), V(xFlat, 0, zS + BANK), V(x1 + 3, 0, zS + BANK)]);
-    // Accessible ramp along the court fence: sloped runs with level landings, handrails both sides.
-    const z0 = zN, z1 = zN + ramp;
-    const RUN = (x1 - x0 - 4) / 3, LAND = 2, step = h / 3;
+    // 使用者 2026-12-15（照片 7048 / 7049）：the whole plaza climbs from the road up toward the gym. Across it,
+    // north to south: (1) an accessible ramp with rails along the court fence, (2) hedges stepping up in
+    // terraces, (3) a broad sloping walkway with the 「體育館」 stone pillar, (4) more stepped hedges by the gym.
+    // 使用者 2026-12-15：上坡平緩一點 — 1 m high, and a long gentle bank down at the east end.
+    const HT = 1.0, xT = x1 - 2, EB = 7; // height at the top; where the rise ends; east bank length
+    const z0 = zN, z1 = zN + 2.0;            // (1) ramp
+    const zB2a = z1 + 0.3, zB2b = zB2a + 5;   // (2) hedges
+    const zW1 = zB2b + 7;                     // (3) walkway from zB2b to zW1
+    // (4) hedges from zW1 to zS
+    // The walkway: one sloping slab, level at the top, banked down east.
+    block([V(x0, 0, zB2b), V(x0, 0.01, zW1), V(xT, HT, zB2b), V(xT, HT, zW1), V(x1, HT, zB2b), V(x1, HT, zW1), V(x1 + EB, 0, zB2b), V(x1 + EB, 0, zW1)]);
+    // The stepped hedge terraces: each step a concrete planter a little higher, the hedge on its tread.
+    const K = 6, planterM = M.planter;
+    for (const [za, zb] of [[zB2a, zB2b], [zW1, zS]] as const) {
+      for (let k = 0; k < K - 1; k++) {
+        const xa = x0 + ((xT - x0) * k) / K, xb = x0 + ((xT - x0) * (k + 1)) / K;
+        const yk = (HT * (k + 1)) / K;
+        boxXZ(f, planterM, xa, za + 0.1, x1, zb - 0.1, 0, Math.max(0.12, yk - 0.3), true);
+        boxXZ(f, M.hedge, xa + 0.15, za + 0.25, xb, zb - 0.25, Math.max(0.12, yk - 0.3), 0.55);
+      }
+      // The top row is no hedge but paving, level with the walkway (使用者：圈起來的那一階不要).
+      const xLast = x0 + ((xT - x0) * (K - 1)) / K;
+      block([V(xLast, 0, za + 0.1), V(xLast, 0, zb - 0.1), V(xLast, HT * (K - 1) / K, za + 0.1), V(xLast, HT * (K - 1) / K, zb - 0.1),
+        V(xT, HT, za + 0.1), V(xT, HT, zb - 0.1), V(x1, HT, za + 0.1), V(x1, HT, zb - 0.1), V(x1 + EB, 0, za + 0.1), V(x1 + EB, 0, zb - 0.1)]);
+    }
+    // Low concrete edges along the walkway, following its slope.
+    for (const ze of [zB2b, zW1]) {
+      const len = Math.hypot(xT - x0, HT), tilt = Math.atan2(HT, xT - x0);
+      put(f, M.concrete, new BoxGeometry(len, 0.25, 0.2).rotateZ(tilt).translate((x0 + xT) / 2, HT / 2 + 0.12, ze));
+      boxXZ(f, M.concrete, xT, ze - 0.1, x1, ze + 0.1, HT, 0.25);
+    }
+    // South side banked down to the gym's paving.
+    block([V(x0, 0, zS), V(x0, 0, zS + BANK), V(xT, HT, zS), V(x1, HT, zS), V(x1 + EB, 0, zS), V(x1 + EB, 0, zS + BANK)]);
+    // The 「體育館 Gymnasium」 granite pillar in a hedge planter near the walkway's foot (photos 7048 / 7049).
+    {
+      // In the hedge terraces on the court side, at their foot (使用者 2026-12-15 箭頭).
+      const zm = (zB2a + zB2b) / 2, px = x0 + (xT - x0) / K / 2;
+      box(f, M.granite, 0.95, 4.2, 0.5, px, 0.1, zm, true);
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 512;
+      const g = c.getContext('2d');
+      if (g) {
+        g.fillStyle = '#8f8c86'; g.fillRect(0, 0, 128, 512);
+        g.fillStyle = '#efece4'; g.textAlign = 'center'; g.font = "700 64px system-ui, 'PingFang TC', sans-serif";
+        ['體', '育', '館'].forEach((ch, i) => g.fillText(ch, 64, 110 + i * 80));
+      }
+      const tex = tracker.texture(new CanvasTexture(c));
+      tex.colorSpace = SRGBColorSpace;
+      put(f, std(0xffffff, 0.8, 0, { map: tex }), new PlaneGeometry(0.8, 3.2).rotateY(-Math.PI / 2).translate(px - 0.48, 2.3, zm));
+    }
+    // (1) Accessible ramp along the court fence: sloped runs with level landings, handrails both sides.
+    const RUN = (xT - x0 - 4) / 3, LAND = 2, step = HT / 3;
     let x = x0, y = 0;
     const legs: [number, number, number, number][] = [];
     for (let k = 0; k < 3; k++) {
@@ -1033,9 +1319,10 @@ export function createSportsArea(
         put(f, M.lampPole, new BoxGeometry(0.04, 0.85, 0.04).translate(xa, ya + 0.425, zr));
       }
     }
-    boxXZ(f, M.concrete, x0, z1, x1, zA, 0, 0.1); // kerb between ramp and slope
-    // The ramp's top landing ran out at full height: bank it down east like the level top (使用者：紫框斷層).
-    block([V(x1, 0, z0), V(x1 + 3, 0, z0), V(x1, h, z0), V(x1, h, zA), V(x1 + 3, 0, zA), V(x1, 0, zA)]);
+    boxXZ(f, M.concrete, x0, z1, x1, zB2a, 0, 0.1);
+    // The ramp's top landing, banked down east.
+    block([V(x1, 0, z0), V(x1 + EB, 0, z0), V(x1, HT, z0), V(x1, HT, z1), V(x1 + EB, 0, z1), V(x1, 0, z1)]);
+    void h; void gap; void xFlat; void ramp;
     // Between the court's south fence and the gym's north paving, east of the slope: light floor too
     // (使用者 2026-12-14：塗色處換成白色地板).
     const area = courtAreas(campus)[2]!;
@@ -1411,6 +1698,7 @@ export function createSportsArea(
 
     // Tree rows along both long sides of the courts (west: beyond the low wall; east: in the grass strip).
     const spots: [number, number, number, number][] = pits.map(([x, z]) => [x, z, 1.0, 0.12]); // x, z, scale, ground height
+    spots.push(...bankTrees);
     for (const a of areas) {
       for (let z = -a.hz + 3; z <= a.hz - 3; z += 6.5) {
         // The north area's row now stands east of the new scooter lot (使用者 2026-12-14：框進來的樹往操場挪).
