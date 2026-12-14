@@ -60,6 +60,7 @@ import { createPlayground } from './playground/playground';
 import { trackLayout } from './playground/trackLayout';
 import { createCourts } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
+import { combineGames, createFieldGames } from './minigames/fieldGames';
 import { addCafeteriaSign } from './buildings/cafeteriaSign';
 import { createSkyBridge } from './buildings/skyBridge';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
@@ -89,7 +90,7 @@ import { PONDS, activityLakeBank, waterLevel, createPonds, pondAt } from './camp
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
-import { createSportsArea, markSportsArea, sportsAreaClearings } from './campus/sportsArea';
+import { createSportsArea, fieldEventSites, markSportsArea, sportsAreaClearings } from './campus/sportsArea';
 import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dormG';
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
@@ -492,7 +493,8 @@ async function boot(): Promise<void> {
   const playground = createPlayground(scene, physics, campus, sceneResources);
   actions.setRaceStart(playground?.startSpot ?? null);
   const courts = createCourts(scene, physics, campus, sceneResources);
-  const sports = createSportsGames(scene, sceneResources, courts, playground?.pitch ?? null);
+  // Ball games on the courts and pitch, plus 跳遠 / 鉛球 / 棒球打擊 at the field events (fieldGames.ts).
+  const sports = combineGames(createSportsGames(scene, sceneResources, courts, playground?.pitch ?? null), createFieldGames(scene, sceneResources, fieldEventSites(campus)));
   addCafeteriaSign(scene, campus, sceneResources);
   const mainGate = createMainGate(scene, physics, campus, sceneResources);
   const guanyun = createGuanyunTower(scene, physics, campus, sceneResources);

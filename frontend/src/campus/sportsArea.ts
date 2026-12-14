@@ -66,7 +66,7 @@ export const LANE_LOT = '機車停車場（球場與司令台之間）';
 export const GYM_ID = 234786949;
 export const POOL_ID = 234786958;
 
-interface Frame { cx: number; cz: number; yaw: number }
+export interface Frame { cx: number; cz: number; yaw: number }
 
 /** Local (x, z) in a frame → world. Local +x is (cos yaw, −sin yaw), local +z is (sin yaw, cos yaw). */
 function toWorld(f: Frame, x: number, z: number): [number, number] {
@@ -272,6 +272,40 @@ function baseballFrame(campus: CampusData): Baseball | null {
 
 /** Local rectangles kept free of the tree scatter (stands, backstop, bullpens). */
 const BB_CLEAR: [number, number, number, number][] = [[-16, -12, 32, -1], [-12, -16, -1, 32], [48, -5, 70, -0.5], [-6, 52, -0.5, 74]];
+/** A place for a field mini-game: an origin, and the unit direction of play (world, horizontal). */
+export interface FieldSite { x: number; z: number; dx: number; dz: number }
+/**
+ * Where the field mini-games happen (minigames/fieldGames.ts), from the same layout as the models:
+ * the long jump runway (origin: the south take-off board, play: toward the south pit), the throwing
+ * circle (play: down the sector) and home plate (play: toward the pitcher's mound; `fence` is the
+ * outfield fence in the same frame as `home`: x along the first-base line, z along the third-base line).
+ */
+export function fieldEventSites(campus: CampusData): {
+  longJump: (FieldSite & { pitLen: number; runup: number }) | null;
+  shotPut: FieldSite | null;
+  baseball: (FieldSite & { home: Frame; fence: [number, number][] }) | null;
+} {
+  const L = trackLayout(campus);
+  let longJump = null, shotPut = null;
+  if (L) {
+    const f: Frame = { cx: L.cx, cz: L.cz, yaw: L.theta };
+    const bJ = L.outerR + 2.5;
+    const [bx, bz] = toWorld(f, -18.4, bJ), [px, pz] = toWorld(f, -19.5 - 1, bJ);
+    const d = Math.hypot(px - bx, pz - bz);
+    longJump = { x: bx, z: bz, dx: (px - bx) / d, dz: (pz - bz) / d, pitLen: 7.5, runup: 30 };
+    const [qx, qz] = toWorld(f, -L.S / 2 - 13.9, 28.6);
+    const yaw = f.yaw + 0.58;
+    shotPut = { x: qx, z: qz, dx: Math.cos(yaw), dz: -Math.sin(yaw) };
+  }
+  const bb = baseballFrame(campus);
+  let baseball = null;
+  if (bb) {
+    const [mx, mz] = toWorld(bb.f, 13.04, 13.04), d = Math.hypot(mx - bb.f.cx, mz - bb.f.cz);
+    baseball = { x: bb.f.cx, z: bb.f.cz, dx: (mx - bb.f.cx) / d, dz: (mz - bb.f.cz) / d, home: bb.f, fence: bb.fence };
+  }
+  return { longJump, shotPut, baseball };
+}
+
 export function baseballClearings(campus: CampusData): Ring[] {
   const b = baseballFrame(campus);
   return b ? BB_CLEAR.map(([x0, z0, x1, z1]) => ringOf(b.f, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])) : [];
