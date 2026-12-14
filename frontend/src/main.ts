@@ -1673,11 +1673,13 @@ async function boot(): Promise<void> {
       const r = model.root;
       const head = r.getObjectByName('head');
       if (!joints || !head) return null;
-      const home = { parent: r.parent, p: r.position.clone(), q: r.quaternion.clone(), s: r.scale.clone(), v: r.visible };
+      const home = { parent: r.parent, p: r.position.clone(), s: r.scale.clone(), v: r.visible };
       lentBody = () => {
         home.parent?.add(r);
         r.position.copy(home.p);
-        r.quaternion.copy(home.q);
+        // Upright again: renderSync only writes rotation.y. Restoring a quaternion turned more than 90° comes
+        // back as Euler (π, π − y, π), and from then on the character walked mirrored.
+        r.rotation.set(0, Transform.rotY[eid]!, 0);
         r.scale.copy(home.s);
         r.visible = home.v;
         for (const j of jointRest) { j.o.position.copy(j.p); j.o.quaternion.copy(j.q); j.o.scale.copy(j.s); }

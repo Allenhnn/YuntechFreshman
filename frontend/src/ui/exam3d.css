@@ -31,14 +31,20 @@ body.exam-mode #ui-root > :not(.screen):not(.fade):not(.top-cd), body.exam-mode 
 .ex-pill.warn { background: rgba(150, 40, 30, 0.78); }
 .ex-keys { position: absolute; right: 16px; top: 70px; display: flex; flex-direction: column; align-items: flex-end; gap: 7px; pointer-events: none; }
 
-.ex-sus { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border-radius: 999px; background: #fde4dc; color: #c0392b; font-size: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); pointer-events: none; }
+/* Just below the countdown bar (.top-cd), which holds the top centre. */
+.ex-sus { position: absolute; top: 118px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border-radius: 999px; background: #fde4dc; color: #c0392b; font-size: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); pointer-events: none; }
 .ex-sus b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #c0392b; color: #fff; font-weight: 400; }
 .ex-sus.hot { animation: ex-shake 0.25s linear infinite; }
 .ex-sus span, .ex-searching span { width: 120px; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.12); overflow: hidden; }
 .ex-sus span i { display: block; height: 100%; background: #e5484d; }
 .ex-searching span { background: rgba(255, 255, 255, 0.25); }
 .ex-searching span i { display: block; height: 100%; background: #5cc47f; }
-@keyframes ex-shake { 0%, 100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 2px)); } 75% { transform: translateX(calc(-50% + 2px)); } }
+@keyframes ex-shake { 0%, 100% { translate: 0; } 25% { translate: -2px; } 75% { translate: 2px; } }
+/* No room beside the status card: the countdown goes under it on the left, then the warning. */
+@media (max-width: 1060px) {
+  body.exam-mode .top-cd { top: 142px; left: 16px; transform: none; animation: none; }
+  .ex-sus { top: 246px; left: 16px; transform: none; }
+}
 
 .ex-caught { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, transparent 35%, rgba(200, 20, 30, 0.5)); pointer-events: none; animation: fade-in 0.15s ease; }
 .ex-caught div { padding: 12px 24px; border-radius: 18px; background: #fff; color: #c0392b; font-size: 22px; box-shadow: var(--shadow); }
