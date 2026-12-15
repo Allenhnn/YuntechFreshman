@@ -296,26 +296,42 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   };
   // Recess the lake entrance to the ends of the room walls. Sliding leaves
   // pass in front of the fixed sidelights when the plaza sensors trigger.
-  for (const x of lakeDoors.centers) {
-    const {z, span, clearWidth, height} = lakeDoors;
+  for (const {x,z,exit:code} of lakeDoors.entries) {
+    const {span, clearWidth, height} = lakeDoors;
     const base=stairLevels[0], sideWidth=(span-clearWidth)/2;
-    // A3 vestibule, looking out from the basement hall.
+    const a5=code==='A5';
     for(const side of [-1,1]){
-      const wall=x+side*(span/2-.10), board=x+side*3.42;
-      block(wall,base,4.5,.06,1.46,5,0xaba598);
-      block(wall,base+1.46,4.5,.075,.085,5,0x716d62);
-      block(board,base+.79,7.15,2.44,1.36,.12,0x694832);
-      block(board,base+.85,7.22,2.32,1.24,.035,0x19403b);
-      block(board,base+.78,7.25,2.45,.05,.16,0x886143);
+      const wall=x+side*(span/2-.10);
+      const length=a5?6:5;
+      block(wall,base,z+length/2,.06,1.46,length,0xaba598);
+      block(wall,base+1.46,z+length/2,.075,.085,length,0x716d62);
+      if(a5 && side<0)continue;
+      const board=x+side*(a5?3.86:3.42), width=a5?3.26:2.44;
+      block(board,base+.79,7.15,width,1.36,.12,0x694832);
+      block(board,base+.85,7.22,width-.12,1.24,.035,0x19403b);
+      block(board,base+.78,7.25,width+.01,.05,.16,0x886143);
     }
-    block(x-1.79,base+.32,5.65,.18,1.04,.66,0xb32b23);
-    block(x-1.69,base+.51,5.65,.025,.56,.40,0xf4e2ca);
-    block(x-1.69,base+1.19,5.86,.035,.075,.075,0xff7053);
-    for(const depth of [4.78,5.06]){
+    if(a5){
+      // A shallow, lit recess against the intact B39 wall. No door interaction.
+      const jamb=x-1.84, doorZ=z+1.48;
+      block(jamb,base,doorZ,.065,2.35,1.17,0x605f4e);
+      block(jamb+.04,base+.07,doorZ,.04,2.21,1.03,0xc6c594);
+      for(const dz of [-.57,.57])block(jamb+.06,base,doorZ+dz,.14,2.38,.095,0xebe5ce);
+      block(jamb+.06,base+2.29,doorZ,.14,.10,1.23,0xebe5ce);
+      block(jamb+.085,base+.085,doorZ,.18,.025,1.1,0x586756);
+      block(jamb+.11,base+1.01,doorZ+.36,.09,.045,.16,0x595447);
+      block(jamb,base+1.69,doorZ+.90,.045,.21,.43,0x75664d);
+    }else{
+      block(x-1.79,base+.32,5.65,.18,1.04,.66,0xb32b23);
+      block(x-1.69,base+.51,5.65,.025,.56,.40,0xf4e2ca);
+      block(x-1.69,base+1.19,5.86,.035,.075,.075,0xff7053);
+    }
+    const tankX=x+(a5?-1.75:1.75);
+    for(const depth of a5?[-1.24,-.96]:[4.78,5.06]){
       const tank=new Mesh(new CylinderGeometry(.083,.096,.48,16),new MeshStandardMaterial({color:0xc3271c}));
-      tank.position.set(x+1.75,base+.67,depth);root.add(tank);
-      block(x+1.75,base+.91,depth,.06,.08,.06,frame);
-      block(x+1.75,base+.99,depth,.055,.035,.17,frame);
+      tank.position.set(tankX,base+.67,depth);root.add(tank);
+      block(tankX,base+.91,depth,.06,.08,.06,frame);
+      block(tankX,base+.99,depth,.055,.035,.17,frame);
     }
     for(const offset of [-1.36,0,1.36]){
       block(x+offset,base+height+.31,z+.09,.51,.19,.09,0xe4eddf);
@@ -623,8 +639,8 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     sheen.addColorStop(0,'#26373e55');sheen.addColorStop(.62,'#e1f4ff33');sheen.addColorStop(1,'#29404044');
     c.fillStyle=sheen;c.fillRect(0,0,1024,256);
   }));
-  for(const x of lakeDoors.centers){
-    const y=stairLevels[0]+lakeDoors.height, z=lakeDoors.z;
+  for(const {x,z,exit:code} of lakeDoors.entries){
+    const y=stairLevels[0]+lakeDoors.height;
     const exitMap=placard('↙ 出口','#008843','#ffffff');
     for(const offset of [-1.36,0,1.36]){
       const lamp=new Mesh(new PlaneGeometry(.48,.16),new MeshStandardMaterial({
@@ -632,8 +648,11 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
       }));
       lamp.position.set(x+offset,y+.405,z+.14);root.add(lamp);
     }
-    panel(.58,.155,x,y+.066,z+.11,0,placard('A3出口','#252b42','#fffbea'));
-    panel(.37,.135,x-1.67,stairLevels[0]+.91,5.65,Math.PI/2,placard('消防栓','#fae8cf','#ba3024'));
+    panel(.58,.155,x,y+.066,z+.11,0,placard(code+'出口','#252b42','#fffbea'));
+    if(code==='A5'){
+      panel(.39,.17,x-1.813,stairLevels[0]+1.795,z+2.38,Math.PI/2,placard('GA B39','#d5caa7','#403a2c'));
+      panel(.53,.14,x-1.86,stairLevels[0]+1.58,-1.10,Math.PI/2,placard('滅火器','#b83a2a','#fff4df'));
+    }else panel(.37,.135,x-1.67,stairLevels[0]+.91,5.65,Math.PI/2,placard('消防栓','#fae8cf','#ba3024'));
   }
   // Follow the actual concrete facets. From the lake, plan X decreases to the right.
   const banner=new PlaneGeometry(1,1,4,1);

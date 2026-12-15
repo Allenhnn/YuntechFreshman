@@ -65,7 +65,7 @@ for(const [index,[id,base]] of levels.entries()) {
     codes.forEach((code,i)=>room(code,[x0,+(y0+i*step).toFixed(1),x1,+(y0+(i+1)*step).toFixed(1)]));
   };
   if(id==='B1'){
-    room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});
+    room('B131',[-29,19,-2,27],{name:'員生消費合作社 B131'});
     room('B35',[-29,-5,-22,basementHallFront]);
     room('B34',[-22,-5,-12,basementHallFront]);
     room('B33',[-12,-5,-2,basementHallFront],{name:'雲院書城二手書店',glazedDoor:true,doubleLeaf:true});
@@ -133,8 +133,8 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='2F') space('觀眾席上方挑空','void',[[-57,-4,-36,16]],{noCeiling:false});
   if(id==='B1') {
-    for (const x of lakeDoors.centers) {
-      const {z, clearWidth, height:leafHeight, span, label} = lakeDoors;
+    for (const {x,z} of lakeDoors.entries) {
+      const {clearWidth, height:leafHeight, span, label} = lakeDoors;
       f.openings.push({kind:'open', a:[x-clearWidth/2,z], b:[x+clearWidth/2,z],
         automatic:true, frame:'dark', leafHeight, label});
       const sideWidth = (span-clearWidth)/2;
@@ -225,9 +225,9 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const side of [-1,1]) stairSolid((turn+nose)/2,axisZ+side*radius,half,nose-turn,.96,.12);
   }
   if(id==='B1'){
-    // Continue beside the stair to the lake-facing line of B39 and B35 (Z -5).
-    // The room edges supply both sides south of Z 1. Keep the mouth open.
-    concreteBox(-33.1,10,0,.2,height,18);
+    // Align with B39 at X -33. B131 supplies the opposite return to the back wall.
+    concreteBox(-33,14,0,.2,height,26);
+    concreteBox(-31,27,0,4,height,.2);
 
     // The basement wall sits farther back than the counselling frontage above.
     concreteBox(basementSideWallX,13,0,.14,height,12);
@@ -271,6 +271,8 @@ for(const [index,[id,base]] of levels.entries()) {
     const left=coop.x-coop.width/2, right=coop.x+coop.width/2;
     space('合作社入口前廊','corridor',[[left,coop.apronFront,right,coop.z]],{group:'hall',noCeiling:true});
     space('員生消費合作社','corridor',[[left,coop.z,right,7]]);
+    // Keep a floor-plan boundary at the A5 sensor, continuous with the main hall.
+    space('A5出口前廊','corridor',[[-33,-5,-29,7]],{group:'hall'});
     space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});
     space('書城下方中庭','lobby',[bookshopWell],{group:'hall',noCeiling:true});
   }
@@ -453,7 +455,7 @@ for(const [index,[id,base]] of levels.entries()) {
     const storeDoor=f.openings.find(o=>o.label==='員生消費合作社 B131')!;
     Object.assign(storeDoor,{kind:'open',a:[shop.x+shop.doorWidth/2,shop.z],b:[shop.x-shop.doorWidth/2,shop.z],
       frame:'dark',automatic:true,leafHeight:shop.doorHeight});
-    (f.blankWalls??=[]).push({a:[-34,19],b:[-2,19]});
+    (f.blankWalls??=[]).push({a:[-29,19],b:[-2,19]});
     // The fascia spans the full-height opening above the moving leaves.
     open('h',7,coop.x,coop.width,'open','中央通廊');
     f.openings.push({kind:'open',a:[coop.x-coop.slidingWidth/2,coop.z],b:[coop.x+coop.slidingWidth/2,coop.z],
