@@ -11,7 +11,7 @@ import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/p
 import { clubCorner, racingOffice, sortingBins } from '../src/buildings/basementClubLayout';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
-import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
+import { hallGlazing, lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
@@ -274,6 +274,23 @@ for(const [index,[id,base]] of levels.entries()) {
     const left=coop.x-coop.width/2, right=coop.x+coop.width/2;
     space('合作社入口前廊','corridor',[[left,coop.apronFront,right,coop.z]],{group:'hall',noCeiling:true});
     space('員生消費合作社','corridor',[[left,coop.z,right,7]]);
+    const {z,back,centers,width,clear,piers}=hallGlazing;
+    space('大廳玻璃門內側','corridor',[[0,z,34,back]],{group:'hall'});
+    const barrier=(x:number,depth:number,w:number,d:number)=>
+      extras.colliders.push({c:[x,height/2,depth],h:[w/2,height/2,d/2]});
+    let start=0;
+    for(const x of centers){
+      const left=x-clear/2;
+      barrier((start+left)/2,z,left-start,.16);
+      f.openings.push({kind:'open',a:[left,z],b:[x+clear/2,z],automatic:true,
+        frame:'dark',leafHeight:lakeDoors.height,label:lakeDoors.label});
+      start=x+clear/2;
+      barrier(x,back-.18,width,.14);
+      for(const side of [-1,1])barrier(x+side*width/2,(back+z)/2,.14,back-z);
+    }
+    barrier((start+34)/2,z,34-start,.16);
+    for(const x of piers)barrier(x,z-.14,.62,.5);
+    barrier(-24.76,18.81,1.42,.35);
     // Keep a floor-plan boundary at the A5 sensor, continuous with the main hall.
     space('A5出口前廊','corridor',[[-33,-5,-29,7]],{group:'hall'});
     space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});

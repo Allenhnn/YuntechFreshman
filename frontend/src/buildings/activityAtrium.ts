@@ -1,3 +1,4 @@
+import { addHallGlazing } from './hallGlazing';
 import { addA5Hall } from './a5Hall';
 import { addPotteryClub } from './potteryClub';
 import { addBasementClubCorner } from './basementClubCorner';
@@ -608,6 +609,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     }
   }
   addA5Hall(root,block,texture);
+  addHallGlazing(root,block,texture);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
