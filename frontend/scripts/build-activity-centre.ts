@@ -66,7 +66,10 @@ for(const [index,[id,base]] of levels.entries()) {
   };
   if(id==='B1'){
     room('B131',[-29,19,-2,27],{name:'員生消費合作社 B131'});
-    room('B35',[-29,-5,-22,basementHallFront]);
+    room('B35',[-29,-.1,-22,basementHallFront]);
+    space('A5 廁所前廊','corridor',[[-29,-2.5,-25.4,-.1]],{group:'A5 washrooms'});
+    space('A5 女廁','toilet',[[-29,-5,-25.4,-2.5]]);
+    space('A5 男廁','toilet',[[-25.4,-5,-22,-.1]]);
     room('B34',[-22,-5,-12,basementHallFront]);
     room('B33',[-12,-5,-2,basementHallFront],{name:'雲院書城二手書店',glazedDoor:true,doubleLeaf:true});
     room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B104',[19,2,37,basementHallFront],{name:'GA B104 陶藝社'});
@@ -439,9 +442,27 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const [x,z,w,d,h] of [[.46,3.8,.66,1.06,1.9],[3.85,2.29,3.68,.38,1.88],
       [1.26,5.48,.46,.48,.84],[1.27,4.68,.42,1.08,2.02]])
       extras.colliders.push({c:[x+postLeft,h/2,z+postDepthOffset],h:[w/2,h/2,d/2]});
-    // Keep the four-metre passage clear, with service doors facing the plaza.
-    for(const [label,x] of [['B35 室',-25.5],['B39 室',-34.5]] as const)
+    // Service access stays away from the three closed doors along the A5 passage.
+    for(const [label,x] of [['B34 室',-17],['B39 室',-34.5]] as const)
       Object.assign(f.openings.find(o=>o.label===label)!,{a:[x-.6,-5],b:[x+.6,-5]});
+    Object.assign(f.openings.find(o=>o.label==='B35 室')!,{a:[-22,2.4],b:[-22,3.6]});
+    open('v',-29,-1.3,1.7,'open','廁所前廊');
+    open('h',-2.5,-26.8,1.2,'open','女廁');
+    open('v',-25.4,-1.3,1.2,'open','男廁');
+    for(const [x,z,ry] of [[-28.42,-4.32,-Math.PI/2],[-28.42,-3.18,-Math.PI/2],
+      [-24.78,-4.4,Math.PI],[-23.7,-4.4,Math.PI],[-22.62,-4.4,Math.PI]]){
+      extras.items.push({kind:'toilet',x,y:0,z,ry,sx:1,sy:1,sz:1,tint:0});
+      extras.colliders.push({c:[x,.24,z],h:[.29,.24,.29]});
+    }
+    for(const [wall,z] of [[-25.4,-3.75],[-22,-1.38]]){
+      for(const dz of [-.30,.30])
+        extras.items.push({kind:'sink',x:wall-.38,y:0,z:z+dz,ry:Math.PI/2,sx:1,sy:1,sz:1,tint:0});
+      extras.items.push({kind:'mirror',x:wall-.14,y:1.12,z,ry:0,sx:.03,sy:.88,sz:1.25,tint:0});
+      extras.colliders.push({c:[wall-.38,.45,z],h:[.28,.45,.60]});
+    }
+    for(const x of [-25.27,-24.24,-23.16,-22.13])
+      extras.colliders.push({c:[x,1,-4.25],h:[.025,1,.65]});
+    extras.colliders.push({c:[-28.25,1,-3.75],h:[.65,1,.025]});
     // Six equal bays: two fixed panes, paired hinged leaves, two fixed panes.
     const usedBooks=f.openings.find(o=>o.label==='雲院書城二手書店')!;
     Object.assign(usedBooks,{kind:'door',a:[-10,7],b:[-8.3,7],label:''});

@@ -1,3 +1,4 @@
+import { addA5Hall } from './a5Hall';
 import { addPotteryClub } from './potteryClub';
 import { addBasementClubCorner } from './basementClubCorner';
 import { addMusicClub } from './musicClub';
@@ -303,8 +304,10 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     for(const side of [-1,1]){
       const wall=x+side*(span/2-.10);
       const length=a5?6:5;
-      block(wall,base,z+length/2,.06,1.46,length,0xaba598);
-      block(wall,base+1.46,z+length/2,.075,.085,length,0x716d62);
+      if(!a5 || side<0){
+        block(wall,base,z+length/2,.06,1.46,length,0xaba598);
+        block(wall,base+1.46,z+length/2,.075,.085,length,0x716d62);
+      }
       if(a5 && side<0)continue;
       const board=x+side*(a5?3.86:3.42), width=a5?3.26:2.44;
       block(board,base+.79,7.15,width,1.36,.12,0x694832);
@@ -604,6 +607,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
         block(x,y+.04,1.77+i*.105,.36,.21+.023*((i*3+row)%5),.098,bindings[(i*5+row)%7]!);
     }
   }
+  addA5Hall(root,block,texture);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
