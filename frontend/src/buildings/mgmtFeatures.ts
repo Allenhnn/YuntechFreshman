@@ -1,15 +1,20 @@
 import {
   BoxGeometry,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   CylinderGeometry,
   DoubleSide,
+  ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
   RepeatWrapping,
   SRGBColorSpace,
+  Shape,
+  ShapeGeometry,
   Vector3,
   type Scene,
 } from 'three';
@@ -363,6 +368,243 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
         g.add(m);
       }
       solidAt(ma, (x0 + x1) / 2, FH + Hh / 2, z, D / 2, Hh / 2, W / 2);
+    }
+  }
+
+  // --- 管一 2F 空橋盡頭的交誼學習區（使用者 2026-12-16 照片＋提案圖）：plan x 34.5–41、y 45.5–66.5。 ---------------------
+  // Black "ribbon" desks that drop from the ceiling down the east OSB wall and bend out into a table (4, each 2.3 m out
+  // from the wall, three loose chairs a side), one shorter desk by the north window (a chair a side), a pale curved floor
+  // inlay, a handrail along the window, and a notice board with a big 「2」 on the store room's wall.
+  if (ma) {
+    const g = planGroup(scene, ma, 'MA 2F commons');
+    groups.push(g);
+    const B = FH, CEIL = 3.3, TOP = 0.76;
+    const black = tracker.material(new MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.55 }));
+    const lamp = tracker.material(new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e0, emissiveIntensity: 0.9 }));
+    const steel = tracker.material(new MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.35, metalness: 0.7 }));
+    const add = (geo: BoxGeometry | ShapeGeometry | CylinderGeometry | ExtrudeGeometry, m: MeshStandardMaterial, shadow = true): Mesh => {
+      const mesh = new Mesh(tracker.geometry(geo), m);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+      return mesh;
+    };
+    const box = (m: MeshStandardMaterial, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, solid = false): void => {
+      add(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, B + (y0 + y1) / 2, (z0 + z1) / 2), m);
+      if (solid) solidAt(ma, (x0 + x1) / 2, B + (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2);
+    };
+    // OSB particle-board panels on the east wall over a bare concrete dado.
+    const osb = tracker.material(new MeshStandardMaterial({
+      map: (() => {
+        const t = canvas(256, 256, (c) => {
+          c.fillStyle = '#c9b48f'; c.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 900; i++) {
+            const v = 150 + ((i * 97) % 80);
+            c.fillStyle = `rgb(${v + 30},${v + 12},${v - 25})`;
+            c.save(); c.translate((i * 53) % 256, (i * 131) % 256); c.rotate(i); c.fillRect(-6, -2, 12, 4); c.restore();
+          }
+        }, tracker);
+        t.repeat.set(9, 1);
+        return t;
+      })(), roughness: 0.9,
+    }));
+    box(osb, 40.86, 40.9, 0.95, 2.75, 48.1, 66.4); // starts past the opening into the 2F corridor (y 45.5–48): it blocked the way
+    // Above the OSB: no clerestory (blankWalls in ma.json), just black lighting tracks with spotlights between the desks
+    // (使用者照片：上面是燈具沒有窗戶).
+    for (const zc of [49.0, 53.0, 57.6, 62.2]) { // in the gaps between the desks
+      box(black, 40.8, 40.86, 2.97, 3.0, zc - 0.8, zc + 0.8); // the track
+      for (const dz of [-0.55, 0, 0.55]) {
+        box(black, 40.74, 40.8, 2.88, 2.97, zc + dz - 0.015, zc + dz + 0.015); // stem
+        add(new CylinderGeometry(0.045, 0.06, 0.16, 12).rotateZ(Math.PI / 2 - 0.5).translate(40.68, B + 2.84, zc + dz), black);
+      }
+    }
+    // Pale curved floor inlay (lighter terrazzo), its edge sweeping from the stair side to the east wall.
+    const inlay = new Shape();
+    inlay.moveTo(34.6, -50);
+    inlay.quadraticCurveTo(40.5, -52, 40.85, -58);
+    inlay.lineTo(40.85, -66.4); inlay.lineTo(34.6, -66.4); inlay.lineTo(34.6, -50);
+    const inlayMat = tracker.material(new MeshStandardMaterial({ color: 0xd8cbb4, roughness: 0.5 }));
+    add(new ShapeGeometry(inlay, 24).rotateX(-Math.PI / 2).translate(0, B + 0.085, 0), inlayMat, false);
+    // A ribbon desk (使用者：轉角做圓角): one continuous black band — along the ceiling, down the wall, a rounded bend into
+    // the table top, and a rounded bend down into the waterfall end at the tip. The band's centre line is offset into a
+    // thin profile and extruded across the desk's width (plan y z0..z1); colliders stay simple boxes.
+    const RIB = 0.05;
+    const desk = (wall: number, tip: number, z0: number, z1: number): void => {
+      const dir = Math.sign(tip - wall), xw = wall + dir * 0.03, h = TOP - RIB / 2, top = CEIL - 0.05, R0 = 0.3, R1 = 0.28, R2 = 0.22;
+      const pts: [number, number][] = [];
+      const arc = (cx: number, cy: number, r: number, a0: number, a1: number): void => {
+        for (let i = 0; i <= 10; i++) { const t = a0 + ((a1 - a0) * i) / 10; pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); }
+      };
+      // Angles measured in the (plan x, height) plane; for dir −1 mirror x by flipping cos.
+      const A = (deg: number): number => (deg * Math.PI) / 180;
+      const arcD = (cx: number, cy: number, r: number, d0: number, d1: number): void => {
+        for (let i = 0; i <= 10; i++) { const t = A(d0 + ((d1 - d0) * i) / 10); pts.push([cx + dir * r * Math.cos(t), cy + r * Math.sin(t)]); }
+      };
+      void arc;
+      pts.push([wall + dir * 1.4, top]);
+      arcD(xw + dir * R0, top - R0, R0, 90, 180);            // ceiling → wall
+      arcD(xw + dir * R1, h + R1, R1, 180, 270);             // wall → table
+      arcD(tip - dir * R2, h - R2, R2, 90, 0);               // table → waterfall end
+      pts.push([tip, 0]);
+      const outer: [number, number][] = [], inner: [number, number][] = [];
+      pts.forEach((p, i) => {
+        const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!;
+        const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+        const nx = -dy / L, ny = dx / L;
+        outer.push([p[0] + (nx * RIB) / 2, p[1] + (ny * RIB) / 2]);
+        inner.push([p[0] - (nx * RIB) / 2, p[1] - (ny * RIB) / 2]);
+      });
+      const sh = new Shape();
+      sh.moveTo(outer[0]![0], outer[0]![1]);
+      for (const [x, y] of outer.slice(1)) sh.lineTo(x, y);
+      for (const [x, y] of inner.reverse()) sh.lineTo(x, y);
+      const geo = new ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: false, curveSegments: 1 }).translate(0, B, z0);
+      add(geo, black);
+      for (const k of [0.45, 0.8, 1.15]) box(lamp, Math.min(wall + dir * k, wall + dir * (k + 0.12)), Math.max(wall + dir * k, wall + dir * (k + 0.12)), top - RIB / 2 - 0.011, top - RIB / 2 - 0.001, (z0 + z1) / 2 - 0.06, (z0 + z1) / 2 + 0.06);
+      // Colliders: the top and the waterfall end.
+      const tx0 = Math.min(wall, tip), tx1 = Math.max(wall, tip);
+      solidAt(ma, (tx0 + tx1) / 2, B + TOP - RIB / 2, (z0 + z1) / 2, (tx1 - tx0) / 2, RIB / 2, (z1 - z0) / 2);
+      solidAt(ma, tip - dir * 0.03, B + TOP / 2, (z0 + z1) / 2, 0.03, TOP / 2, (z1 - z0) / 2);
+    };
+    // A loose black chair at (x, z) turned by yaw (seat 0.45 m, thin steel legs).
+    const chair = (x: number, z: number, yaw: number): void => {
+      const c = new Group();
+      yaw += Math.PI; // 使用者：椅子轉 180 度（原本背對桌子）
+      c.position.set(x, B, z); c.rotation.y = yaw;
+      const part = (m: MeshStandardMaterial, sx: number, sy: number, sz: number, px: number, py: number, pz: number): void => {
+        const mesh = new Mesh(tracker.geometry(new BoxGeometry(sx, sy, sz).translate(px, py, pz)), m);
+        mesh.castShadow = mesh.receiveShadow = true;
+        c.add(mesh);
+      };
+      part(black, 0.46, 0.05, 0.44, 0, 0.46, 0);
+      part(black, 0.46, 0.4, 0.04, 0, 0.7, -0.22);
+      for (const [lx, lz] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]] as const) part(steel, 0.025, 0.45, 0.025, lx, 0.225, lz);
+      g.add(c);
+      solidAt(ma, x, B + 0.4, z, 0.23, 0.4, 0.23, yaw);
+    };
+    // Deterministic scatter (no Math.random: the same every load).
+    const jit = (k: number): number => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) - 0.5; };
+    let seed = 1;
+    // Moved back 1.6 m so the last desk lines up with the window desk (使用者：右邊四張桌子整體往後移，最後一張跟左邊那張平行).
+    for (const z of [50.4, 55.0, 59.6, 64.2]) {
+      desk(40.9, 38.6, z - 0.3, z + 0.9); // 1.2 m wide (使用者：桌子寬一倍)
+      for (let k = 0; k < 3; k++) {
+        const x = 38.95 + k * 0.72 + jit(seed++) * 0.25;
+        // Pulled out 0.25–0.6 m, turned a little this way or that; north side faces south (yaw π), south side faces north.
+        chair(x, z - 0.65 - (0.25 + (jit(seed++) + 0.5) * 0.35), Math.PI + jit(seed++) * 0.9);
+        chair(x, Math.min(65.95, z + 1.25 + (0.25 + (jit(seed++) + 0.5) * 0.35)), jit(seed++) * 0.9); // clear of the window rail
+      }
+    }
+    // The desk by the north window, out from the west wall; a chair each side.
+    desk(34.6, 37.0, 63.9, 65.1); // the wall face (centre line 34.5 + half a wall): at 34.5 the band sat inside the wall
+    chair(35.9 + jit(seed++) * 0.3, 63.2, Math.PI + 0.35);
+    chair(36.2 + jit(seed++) * 0.3, 65.85, -0.4);
+    // Handrail along the window wall.
+    box(steel, 34.6, 40.9, 0.9, 0.95, 66.22, 66.28);
+    for (let x = 35; x < 40.9; x += 1.3) box(steel, x - 0.02, x + 0.02, 0, 0.9, 66.23, 66.27);
+    // Notice board and a big 「2」 on the store room's east wall (x 34.5, plan y 45.5–47.5), facing the commons.
+    const board = tracker.material(new MeshStandardMaterial({
+      map: canvas(256, 160, (c) => {
+        c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 256, 160);
+        c.strokeStyle = '#5a4a3a'; c.lineWidth = 8; c.strokeRect(4, 4, 248, 152);
+        const posters: [number, number, number, number, string][] = [[20, 22, 40, 56, '#e9e3cf'], [70, 18, 44, 60, '#d2406a'], [120, 26, 38, 54, '#f2c94c'], [168, 20, 46, 62, '#3b6fb5'], [24, 92, 52, 50, '#ffffff'], [90, 90, 40, 56, '#e07a3f'], [150, 96, 70, 46, '#ffffff']];
+        for (const [x, y, w, h, col] of posters) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+      }, tracker), roughness: 0.8,
+    }));
+    // On the 2F corridor's north wall (the toilet block, y 56) facing the stair hall (使用者照片：長公告欄、「2」、滅火器).
+    box(board, 31.3, 34.3, 1.0, 2.2, 55.86, 55.9);
+    const two = tracker.material(new MeshStandardMaterial({
+      map: canvas(64, 64, (c) => {
+        c.fillStyle = '#2b2d30'; c.fillRect(0, 0, 64, 64);
+        c.fillStyle = '#ffffff'; c.font = 'bold 48px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2', 32, 35);
+      }, tracker), roughness: 0.6,
+    }));
+    add(new BoxGeometry(0.34, 0.34, 0.03).translate(33.6, B + 2.55, 55.88), two);
+    // Two fire extinguishers on the floor by the board.
+    const red = tracker.material(new MeshStandardMaterial({ color: 0xc0262d, roughness: 0.45 }));
+    for (const x of [30.95, 31.15]) {
+      add(new CylinderGeometry(0.075, 0.075, 0.5, 14).translate(x, B + 0.25, 55.75), red);
+      add(new CylinderGeometry(0.02, 0.02, 0.08, 8).translate(x, B + 0.54, 55.75), black);
+    }
+    // --- 樓梯 B 區（使用者照片＋草圖）: granite low wall on 2F between the hall and the flight up from 1F, a safety net
+    // over it, and glass-block panels on the south wall stepping up with the flight to 3F.
+    // The granite low wall stands beside the flight up to 3F, at its foot (使用者：框起來的牆移到上樓的樓梯口); the
+    // flight up from 1F keeps the plain parapet of its rail opening.
+    // 使用者草圖（藍線）：the low walls run along the well's two hall sides — east (x 33.5) and north (y 51.7).
+    // Finished like the bridge's parapet (使用者：矮牆材質跟空橋牆壁一樣): the interior wall paint, whose bottom 2 m is the
+    // mosaic dado — UVs measured from the floor, 2 m per repeat, as the generated walls do.
+    const paintMat = ma.interiorMaterials.paint;
+    const lowWall = (x0: number, x1: number, z0: number, z1: number, h: number): void => {
+      const geo = new BoxGeometry(x1 - x0, h, z1 - z0);
+      const uv = geo.attributes.uv!, n = geo.attributes.normal!, pos = geo.attributes.position!;
+      for (let i = 0; i < uv.count; i++) {
+        const along = Math.abs(n.getX(i)) > 0.5 ? pos.getZ(i) + (z0 + z1) / 2 : pos.getX(i) + (x0 + x1) / 2;
+        uv.setXY(i, along / 2, (pos.getY(i) + h / 2) / 2);
+      }
+      add(geo.translate((x0 + x1) / 2, B + h / 2, (z0 + z1) / 2), paintMat);
+      solidAt(ma, (x0 + x1) / 2, B + h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
+    };
+    lowWall(33.4, 33.6, 47.2, 51.8, 0.95);
+    lowWall(31.5, 33.4, 51.6, 51.8, 0.95);
+    box(steel, 33.47, 33.53, 1.08, 1.12, 47.2, 51.75); // steel rail on top, as on the bridge
+    box(steel, 31.5, 33.5, 1.08, 1.12, 51.67, 51.73);
+    for (const [x, z] of [[33.5, 49.4], [32.5, 51.7]] as const) box(steel, x - 0.015, x + 0.015, 0.95, 1.08, z - 0.015, z + 0.015);
+    // Steel handrails along both sides of every flight of stair B, following the slope, with posts (使用者：樓梯旁加扶手).
+    const tube = (p0: [number, number, number], p1: [number, number, number], r = 0.025): void => {
+      const v = new Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = v.length();
+      const m = add(new CylinderGeometry(r, r, L, 10), steel);
+      m.position.set((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2);
+      m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), v.normalize());
+    };
+    const RAIL = 0.9;
+    const flights: [number, number, number, number, number, 'x' | 'y'][] = [
+      // [from, to (along, low → high), lateral a, lateral b, low elevation (relative to 2F), axis]
+      [33.5, 31.5, 45.7, 47.05, -3.6, 'x'], [47.2, 51.0, 30.1, 31.4, -1.8, 'y'],
+      [33.5, 31.5, 45.7, 47.05, 0, 'x'], [47.2, 51.0, 30.1, 31.4, 1.8, 'y'],
+    ];
+    for (const [f0, f1, l0, l1, e0] of flights.map((q) => q)) {
+      const axis = flights.find((q) => q[0] === f0 && q[4] === e0)![5];
+      const P = (al: number, lat: number, h: number): [number, number, number] => (axis === 'x' ? [al, B + h, lat] : [lat, B + h, al]);
+      for (const lat of [l0, l1]) {
+        tube(P(f0, lat, e0 + RAIL), P(f1, lat, e0 + 1.8 + RAIL));
+        for (let k = 0; k <= 3; k++) {
+          const al = f0 + ((f1 - f0) * k) / 3, h = e0 + (1.8 * k) / 3;
+          tube(P(al, lat, h), P(al, lat, h + RAIL), 0.018);
+        }
+      }
+    }
+    const net = tracker.material(new MeshStandardMaterial({
+      map: canvas(128, 128, (c) => {
+        c.clearRect(0, 0, 128, 128); c.strokeStyle = '#efefe8'; c.lineWidth = 3;
+        for (let i = 0; i <= 128; i += 32) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(128, i); c.stroke(); }
+      }, tracker), transparent: true, alphaTest: 0.3, side: DoubleSide, roughness: 0.9,
+    }));
+    (net.map as CanvasTexture).repeat.set(1, 3);
+    // The well between the two flights (使用者草圖) is open from 1F to 3F. Like the photo: the net hangs from the open side of the flight up to 3F (x 31.45, its underside rising 5.2 → 7.0 m)
+    // down onto the east low wall (x 33.5, 2F + 0.9 m), a slanted sheet over the well.
+    {
+      const geo = new BufferGeometry();
+      const pos = [31.45, 5.2 - FH, 47.2, 31.45, 7.0 - FH, 51.0, 33.5, 0.9, 51.0, 33.5, 0.9, 47.2].map((v, i) => (i % 3 === 1 ? v + B : v));
+      geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new Float32BufferAttribute([0, 1, 3.5, 1, 3.5, 0, 0, 0], 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      geo.computeVertexNormals();
+      const m = new Mesh(tracker.geometry(geo), net);
+      g.add(m);
+    }
+    const glassBlock = tracker.material(new MeshStandardMaterial({
+      map: canvas(128, 128, (c) => {
+        c.fillStyle = '#9fb7bd'; c.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+          const g = c.createLinearGradient(i * 32, j * 32, i * 32 + 30, j * 32 + 30);
+          g.addColorStop(0, '#e9f4f6'); g.addColorStop(1, '#b9d0d5');
+          c.fillStyle = g; c.fillRect(i * 32 + 2, j * 32 + 2, 28, 28);
+        }
+      }, tracker), roughness: 0.2, metalness: 0.1, emissive: 0x334044, emissiveIntensity: 0.4,
+    }));
+    (glassBlock.map as CanvasTexture).repeat.set(4, 6);
+    for (const [x0, x1, y0, y1] of [[32.8, 33.6, 1.0, 2.6], [32.0, 32.8, 1.5, 3.0], [30.2, 32.0, 2.3, 3.2]] as const) {
+      add(new BoxGeometry(x1 - x0, y1 - y0, 0.03).translate((x0 + x1) / 2, B + (y0 + y1) / 2, 45.62), glassBlock, false);
     }
   }
 

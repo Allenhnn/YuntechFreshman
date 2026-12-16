@@ -914,7 +914,7 @@ function corridorProps(plan: FloorPlan, grid: FloorGrid, base: number, keepOut: 
   // --- Fire-hose cabinets on corridor walls.
   const cands: { axis: 'h' | 'v'; at: number; t: number; n: 1 | -1; h: number }[] = [];
   for (const s of plan.spaces) {
-    if (!isCirc(s) || s.furnish === 'hallBench' || s.furnish === 'lounge' || s.furnish === 'panelHall') continue; // benches line that wall (管一 2F 走廊); 小木屋裡沒有消防栓（使用者）
+    if (!isCirc(s) || s.furnish === 'hallBench' || s.furnish === 'lounge' || s.furnish === 'panelHall' || s.furnish === 'commons') continue; // 管一 2F 交誼學習區：緞帶桌貼牆，不放消防栓 // benches line that wall (管一 2F 走廊); 小木屋裡沒有消防栓（使用者）
     for (const [x0, y0, x1, y1] of s.rects) {
       const alongX = x1 - x0 >= y1 - y0;
       const len = alongX ? x1 - x0 : y1 - y0;

@@ -337,3 +337,14 @@
 | 管一 2F 東端門＋冷氣架（使用者街景照） | 2F 走廊 x 62 開門、黑框對開門；門外平台 x 61.9–63.3；從平台北端到弧形外牆一根梁（x 61.6–62.8，頂在 2F 樓板高），梁上三台室外機，可站 | `ma.json`、`mgmtFeatures.ts`、`main.ts` |
 | 管一弧形東端拿掉樓梯（使用者街景照） | 刪 stair-101、ma-D0a/b 與兩個平台；該處 1F 併入 MA101-semi、2F 併入 void-201（貼弧線的階梯狀 rect）；弧形外牆 arc 從 y 48 起整個半圓；1F 走廊 y 48、x 55–62 改 open | `ma.json`、`mgmtFeatures.ts` |
 | 管一弧形東端接縫（使用者截圖） | 平台改 x 61.6–63.3、厚 0.45 與梁一體；MA101-semi／void-201 南、北緣都至少比弧線內收 0.25 m；1F corridor-n 三個開口面補 3.25–3.6 m 混凝土橫梁 | `ma.json`、`mgmtFeatures.ts` |
+| 管一 2F 交誼學習區（使用者照片＋提案） | bridge 縮到 y 45.5，新 commons（lobby，furnish commons，不放消防栓）x 34.5–41、y 45.5–66.5；北牆 glassWalls；stair-B 東側 rail；MA209-2 女廁、MA209-1 男廁＋toilet-2n 前室；緞帶桌／椅子／OSB／弧形地板／欄杆／公告欄在 mgmtFeatures | `ma.json`、`mgmtFeatures.ts`、`furniture.ts`、`buildingTypes.ts` |
+| 管一 2F 交誼區修正（使用者） | OSB 板 y 48.1 起（讓出 corridor-n 入口 y 45.5–48）；緞帶桌改 ExtrudeGeometry 連續帶狀，轉角半徑 0.3／0.28／0.22 m，碰撞仍用方塊 | `mgmtFeatures.ts` |
+| 管一 2F 交誼區燈具／靠窗桌（使用者） | 2F blankWalls 加 x 41、y 48–66.5（不出高窗），mgmtFeatures 加 4 組軌道燈；靠窗緞帶桌 wall 34.5→34.6（牆面） | `ma.json`、`mgmtFeatures.ts` |
+| 管一 2F 交誼區桌寬／椅子方向（使用者） | 緞帶桌寬 0.6→1.2 m（中心不動，椅子往外推 0.3 m）；chair() yaw 加 π | `mgmtFeatures.ts` |
+| 管一 2F 交誼區桌子後移（使用者） | 東牆緞帶桌中心 49.1/53.7/58.3/62.9 → 50.7/55.3/59.9/64.5（對齊靠窗桌 64.5）；軌道燈 49.0/53.0/57.6/62.2；北側椅子限制在 y ≤ 65.95 | `mgmtFeatures.ts` |
+| 管一樓梯 B 區（使用者照片＋草圖） | ma-B0a/B1a [32.2,45.6,34.4,47.15] x 往西上、ma-B0b/B1b [30.05,47.2,31.35,50.8] y 往北上；轉角平台 [30,45.5,32.2,47.2]@1.8/5.4；stair-B＋stair-B-hall（1F–3F）；mgmtFeatures：矮牆、扶手、斜網、玻璃磚、公告欄、滅火器 | `ma.json`、`mgmtFeatures.ts` |
+| 管一樓梯 B 挑空與矮牆（使用者草圖） | stair-B rects [30,45.5,33.5,47.2]、[30,47.2,31.5,51]、[31.5,47.2,33.5,51.7]；ma-B?a [31.5,45.6,33.5,47.15]、ma-B?b [30.05,47.2,31.45,51]；rail x 33.5、y 51.7；矮牆／扶手／斜網／玻璃磚跟著移 | `ma.json`、`mgmtFeatures.ts` |
+| 管一樓梯 B 可走（使用者） | Stair 新增 walk 旗標：buildStairCurtains 不做簾牆／E 門口，buildBuildingMeshes 每階加碰撞、半層平台加碰撞；ma-B0a/b、B1a/b 設 walk；矮牆改用 interiorMaterials.paint（馬賽克牆裙）＋鋼扶手 | `buildingTypes.ts`、`buildingMesh.ts`、`ma.json`、`mgmtFeatures.ts` |
+| 管一樓梯 B 灰色樓板（使用者） | Space 新增 openShaft：buildModelledFloor 不在該空間頂上畫 roof 面（1F、2F 的 stair-B 設，3F 頂層保留）；walk 梯段每階加深色 nosing | `buildingTypes.ts`、`buildingMesh.ts`、`ma.json` |
+| 管一樓梯 B 1F 打開（使用者） | 1F 的 x 33.5、y 51.7、x 31.5（51–51.7）由 rail 改 open，y 51（x 30–31.5）加 open | `ma.json` |
+| 管二 3F 外牆對齊 4F（使用者） | 3F MB302–MB318 西緣 x 50.6 → 48.7（4F shell 西緣） | `mb.json` |
