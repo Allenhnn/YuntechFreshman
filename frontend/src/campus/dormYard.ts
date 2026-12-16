@@ -336,8 +336,11 @@ const SWING = Math.PI * 0.48;
 export interface DormYard {
   /** Footprints (rectangles) of every solid piece — walls, gate posts, sheds — for route planning. */
   readonly blockers: number[][];
-  /** Per frame (sensor gates); returns true on the frame a gate starts to open (for a sound). */
-  update(dt: number, px: number, py: number, pz: number): boolean;
+  /**
+   * Per frame (sensor gates); returns true on the frame a gate starts to open (for a sound). `lock`: no gate
+   * opens (新手教學), and `refused` is called while you stand at one that would have.
+   */
+  update(dt: number, px: number, py: number, pz: number, lock?: boolean, refused?: () => void): boolean;
   /** Card readers on the outside of the card gates (`dormYard:card:<gate index>`), for 「按 E 刷學生證」. */
   readonly interactables: { id: string; prompt: string; x: number; y: number; z: number; radius: number }[];
   /** A good swipe at card gate `index`: it opens while you stay near, and locks again once you have gone. */
@@ -967,7 +970,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
 
   return {
     blockers,
-    update(dt, px, py, pz) {
+    update(dt, px, py, pz, lock = false, refused) {
       let started = false;
       for (const g of gates) {
         const d = Math.hypot(px - g.x, pz - g.z);
@@ -975,8 +978,10 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         // courtyard it opens as you come, like the others.
         const c = g.card;
         if (c && (d > CLOSE_R || py >= 1.5)) c.unlocked = false;
-        const allowed = !g.shut && (!c || c.unlocked || (px - c.cx) * c.inX + (pz - c.cz) * c.inZ > 0.3);
-        const want = py < 1.5 && d < OPEN_R && allowed ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
+        const usable = !g.shut && (!c || c.unlocked || (px - c.cx) * c.inX + (pz - c.cz) * c.inZ > 0.3);
+        const allowed = usable && !lock;
+        if (lock && usable && py < 1.5 && d < 3) refused?.();
+        const want = lock ? 0 : py < 1.5 && d < OPEN_R && allowed ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
         if (want === 1 && g.target === 0) started = true;
         g.target = want;
         if (g.open === g.target) continue;

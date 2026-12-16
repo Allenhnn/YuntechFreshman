@@ -175,7 +175,7 @@ export const WAKE_VN: VnLine[] = [
 ];
 /** Out of the dorm on Day 1: the bikes outside (the clock stops while it is read). */
 export const BIKE_VN: VnLine[] = [
-  { who: '', text: '衝出宿舍大門——門口停了一整排腳踏車。' },
+  { who: '', text: '宿舍門口停了一整排腳踏車。' },
   { who: '你', text: '用走的一定來不及……騎腳踏車去！' },
   { who: '教學', text: '走到腳踏車旁邊按 E 就能騎上去，W A S D 控制方向，再按一次 E 下車。' },
   { who: '教學', text: '騎車比走路快很多，但小心別撞到路人！要進建築物前先下車。' },
@@ -209,7 +209,7 @@ export const DAYS: Day[] = [
     title: '遲到危機與學餐猜拳',
     steps: [
       { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '老師正準備點名！你人咧？？快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
-      { id: '1-T', text: '新手教學：學會基本操作', place: DORM, cond: { t: 'tutorial' } },
+      { id: '1-T', text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
       { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', cond: { t: 'class' } },
       { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', cond: { t: 'scene', scene: 'stayAwake' } },
       { id: '1-4', text: '下課了，到學生餐廳和室友同一桌吃飯：猜拳輸的人請客！', place: CAFETERIA, cond: { t: 'talk', prompt: '按 E 和室友一起吃飯（猜拳）', scene: 'lunch' }, at: hm(12, 0), msg: { from: ROOMMATE, text: '我跟小胖在學餐佔好位子了，快來！今天老規矩，猜拳輸的請客 ✊✌️🖐', replies: [{ text: '馬上到！', answer: '快喔，飯要冷了 🍛' }, { text: '今天換我贏 ✊', answer: '哈哈你上次連輸三把耶，等著請客吧 😏' }, { text: '可以不要猜拳嗎…', answer: '不行！老規矩就是老規矩 🤣 不過輸了可以上訴一次' }] } },

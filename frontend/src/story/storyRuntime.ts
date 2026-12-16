@@ -50,6 +50,8 @@ export interface StoryDeps {
   seatIn(building: string, room: string): boolean;
   /** Fades and puts the player outside the dorm's front door (then `after`). */
   goOutsideDorm(after: () => void): void;
+  /** The dorm's front door (world) and the outward unit normal, toward the courtyard; null if unknown. */
+  dormDoor: { x: number; z: number; outX: number; outZ: number } | null;
   bikeStations: readonly { name: string; x: number; z: number }[];
   /** Walkable surface height at (x, z) (raised plazas, steps). */
   groundAt(x: number, z: number): number;
@@ -140,6 +142,10 @@ export interface StoryRuntime {
   seatLock(): string | null;
   /** The race step is on (the campus clears its traffic, the runners take the course). */
   readonly racing: boolean;
+  /** 新手教學 is on: you stay in the dorm courtyard, so its gates and the front door stay shut. */
+  readonly confined: boolean;
+  /** Says why a gate does not open while `confined` (at most every few seconds). */
+  refuseLeave(): void;
   /** Sneaking out of class: the player can only crouch-walk. */
   readonly forceCrouch: boolean;
   /** Movement speed multiplier (race stamina). */
@@ -326,6 +332,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** The step the automatic navigation was started for. */
   let autoNavFor: string | null = null;
   /** 新手教學 progress: the task index and where it started. */
+  /** Being taken to the courtyard; seconds until the next 「還不能離開」 message. */
+  let tutMoving = false;
+  let tutWarned = 0;
+  const refuseLeave = (): void => {
+    if (tutWarned > 0) return;
+    tutWarned = 3;
+    toast('🚧 還沒完成新手教學，不能離開這裡！');
+  };
   let tut: { i: number; x: number; z: number; walked: number; jumps: number; hold: number } | null = null;
   /** Seconds of lecture heard in the classroom (the class gets going before drowsiness sets in). */
   let lectureT = 0;
@@ -394,6 +408,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     wasInClass = false;
     storyActions.setLive({ sneak: null });
     tut = null;
+    tutMoving = false;
     lectureT = 0;
     bellRung = false;
     storyActions.setLive({ tutorial: null, lecture: null });
@@ -526,6 +541,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const coneGeo = d.tracker.geometry(new ConeGeometry(0.22, 0.7, 10));
   coneGeo.translate(0, 0.35, 0);
   const coneMat = d.tracker.material(new MeshStandardMaterial({ color: 0xff6d00, roughness: 0.6 }));
+  /**
+   * 新手教學 area (使用者：宿舍門出來的院子，未完成不能離開大門): the 學生宿舍C courtyard, closed by the wings and
+   * walls; its two gates stay shut meanwhile (dormYard.update). Corners (x, z): the gate walls' ends in
+   * dormYard.ts BASE_GATES, and the C3 block behind the lobby door.
+   */
+  const TUT_YARD = [-46, 309, -44.9, 324, -41.4, 347.1, -41, 356, 2.7, 356, 16, 340, 11.4, 327.7, 9, 319.3, 9, 309];
   /**
    * Speed pads (使用者：加速帶要明顯很多，有時會顯示破碎): bright, opaque, larger, scrolling chevrons, and
    * laid on the ground point by point (a flat plane on a slope cut into it and showed in pieces).
@@ -960,7 +981,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const nav = gameStore.getState().nav;
     if (nav) add('nav', { x: nav.x, z: nav.z }, '🏁', 0x2f6fd0, true);
     const tgt = step ? stepTarget(step) : null;
-    const there = step && (step.cond.t === 'talk' ? closeTo(step.cond.scene, f) && inPlace(f, step.place) : inPlace(f, step.place));
+    const there = step && (step.cond.t === 'tutorial' || (step.cond.t === 'talk' ? closeTo(step.cond.scene, f) && inPlace(f, step.place) : inPlace(f, step.place)));
     if (step && tgt && step.cond.t !== 'run' && !there && !(nav && Math.hypot(nav.x - tgt.x, nav.z - tgt.z) < 20)) add('main', tgt, ICON[step.cond.t] ?? '📍', 0xf08a24, true);
     if (!on()) return out;
     if (cardAt) add('card', cardAt, '✨', 0x4fc3f7);
@@ -1181,8 +1202,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       case 'vn':
         if (r.id === 'wakeVn' && step?.cond.t === 'getUp') { d.standUp(); advance(true); }
         if (r.id === 'tutorialDoneVn' && step?.cond.t === 'tutorial') {
-          // Out the front door, and how to ride a bike (the clock waits).
-          d.goOutsideDorm(() => window.setTimeout(() => open({ kind: 'vn', id: 'bikeVn', lines: BIKE_VN }), 500));
+          // You are already outside the front door: how to ride a bike (the clock waits).
+          window.setTimeout(() => open({ kind: 'vn', id: 'bikeVn', lines: BIKE_VN }), 500);
         }
         if (r.id === 'bikeVn' && step?.cond.t === 'tutorial') advance(true);
         if (r.id === 'lunchVn' && step?.cond.t === 'talk' && step.cond.scene === 'lunch') {
@@ -1521,7 +1542,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       lastNpcs = npcSpecs();
       // Story mode navigates by itself: once per step, toward its target (the race steers on its own).
       const cur = on() ? currentStep() : null;
-      if (cur && f.playing && !st().scene && cur.id !== autoNavFor && cur.cond.t !== 'run' && cur.cond.t !== 'getUp' && cur.cond.t !== 'phoneRollcall' && !f.lying) {
+      if (cur && f.playing && !st().scene && cur.id !== autoNavFor && cur.cond.t !== 'run' && cur.cond.t !== 'getUp' && cur.cond.t !== 'tutorial' && cur.cond.t !== 'phoneRollcall' && !f.lying) {
         const tgt = stepTarget(cur);
         autoNavFor = cur.id;
         if (tgt && Math.hypot(tgt.x - f.x, tgt.z - f.z) > 15 && !inPlace(f, cur.place)) d.navigate(tgt.x, tgt.z, cur.place, true);
@@ -1635,9 +1656,27 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }
     // 新手教學: walk, jump, phone, bag — each checked off as you do it.
     if (step?.cond.t === 'tutorial') {
-      if (!tut) tut = { i: 0, x: f.x, z: f.z, walked: 0, jumps: f.jumps, hold: 0 };
+      // It happens in the courtyard outside the dorm's front door: taken there from anywhere else (the
+      // room upstairs, a save, the map), and the gates and the front door stay shut until it is done.
+      const away = !!d.dormDoor && (Math.abs(f.y) > 2 || !inRing(f.x, f.z, TUT_YARD));
+      if (tutMoving) { /* fading to the courtyard */ }
+      else if (away) {
+        tutMoving = true;
+        d.goOutsideDorm(() => { tutMoving = false; });
+      } else {
+        if (!tut) {
+          tut = { i: 0, x: f.x, z: f.z, walked: 0, jumps: f.jumps, hold: 0 };
+          toast('📍 先在宿舍門口完成新手教學');
+        }
+        // Not back in through the lobby door either.
+        if (d.dormDoor) {
+          const o = d.dormDoor, depth = (f.x - o.x) * o.outX + (f.z - o.z) * o.outZ;
+          if (depth < 0.3) { d.shove(o.outX * (0.3 - depth), o.outZ * (0.3 - depth)); refuseLeave(); }
+        }
+        tutWarned -= dt;
+      }
     }
-    if (step?.cond.t === 'tutorial' && tut && tut.i >= 0) {
+    if (step?.cond.t === 'tutorial' && tut && tut.i >= 0 && !tutMoving) {
       tut.walked += Math.min(1, Math.hypot(f.x - tut.x, f.z - tut.z)); // distance walked, any direction
       tut.x = f.x; tut.z = f.z;
       if (tut.hold > 0) {
@@ -1871,7 +1910,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       }
       const timer = null;
       storyActions.setLive({
-        distance: step!.cond.t !== 'run' && inPlace(f, step!.place) && (step!.cond.t !== 'talk' || closeTo(step!.cond.scene, f)) ? 0 : Math.round(dist),
+        distance: step!.cond.t === 'tutorial' ? 0 : step!.cond.t !== 'run' && inPlace(f, step!.place) && (step!.cond.t !== 'talk' || closeTo(step!.cond.scene, f)) ? 0 : Math.round(dist),
         bearing: idx,
         timer,
         countdown: classTimer ? cdOf(Math.max(0, Math.ceil(cls.t)), cls.limit, `${step!.place} ${step!.room ?? ''}`.trim()) : null,
@@ -1947,6 +1986,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (step.id === '1-1' && !wakeVnDone) return '';
       return null;
     },
+    refuseLeave,
+    get confined() { return on() && currentStep()?.cond.t === 'tutorial'; },
     get forceCrouch() { return sneak !== null; },
     get racing() { return on() && currentStep()?.cond.t === 'run'; },
     roomGate(building: string, room: string | undefined): string | null {
@@ -1967,6 +2008,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     guide() {
       const step = currentStep();
       if (!step) { toast('目前沒有主線任務'); return; }
+      if (step.cond.t === 'tutorial') { toast('📍 就在這裡：照著畫面下方的提示做'); return; }
       const t = run && step.cond.t === 'run' ? run.points[run.next] : stepTarget(step);
       if (t) d.navigate(t.x, t.z, step.place, false, !!run && step.cond.t === 'run');
     },
