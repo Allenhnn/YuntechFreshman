@@ -233,6 +233,8 @@ export function createHandBuiltBuilding(
     const entries: [MeshBuffers | null, Material][] = [
       [part.facade, campus.facade],
       [part.paint, finish.paint],
+      [part.standardPaint, imats.paint],
+      [part.standardFloor, imats.floor],
       [part.roof, campus.roof],
       [part.floor, finish.floor],
       [part.ceiling, imats.ceiling],

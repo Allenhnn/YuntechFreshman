@@ -44,7 +44,11 @@ for(const [index,[id,base]] of levels.entries()) {
     east.splice(1,2,[-55,-10,-22,-5],[-40,-15,-22,-10],[-22,-6,-2,-5]);
   }
   // Lay out the open court first so enclosed rooms and wings keep their footprint.
-  if(id==='B1') space('湖側下沉廣場','lobby',[pondCourt],{group:'hall',noCeiling:true});
+  if(id==='B1') {
+    space('湖側下沉廣場','lobby',[pondCourt],{group:'hall',noCeiling:true,standardFloor:true});
+    // The covered walkway in front of the auditorium is outdoors, including its return.
+    space('表演廳戶外走道','corridor',east.splice(1,2),{group:'hall',standardFloor:true});
+  }
   if(id==='3F') {
     space('三樓連廊','corridor',[[-33,3,0,27],[36,2,68,26]],{group:'hall'});
   } else space('兩翼走廊','corridor',[...west,...east],{group:'hall'});
@@ -234,8 +238,7 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='B1'){
     // Align with B39 at X -33. B131 supplies the opposite return to the back wall.
-    concreteBox(-33,14,0,.2,height,26);
-    concreteBox(-31,27,0,4,height,.2);
+    f.partitions=[{axis:'v',at:-33,from:1,to:27.1},{axis:'h',at:27,from:-33.1,to:-29}];
 
     // The basement wall sits farther back than the counselling frontage above.
     concreteBox(basementSideWallX,13,0,.14,height,12);
@@ -482,9 +485,9 @@ for(const [index,[id,base]] of levels.entries()) {
       extras.colliders.push({c:[x,.24,24.46],h:[.3,.24,.3]},
         {c:[wall+side*.38,.43,22.62],h:[.28,.43,.32]});
     }
-    // Service access stays away from the three closed doors along the A5 passage.
-    for(const [label,x] of [['B34 室',-17],['B39 室',-34.5]] as const)
-      Object.assign(f.openings.find(o=>o.label===label)!,{a:[x-.6,-5],b:[x+.6,-5]});
+    // Continuous outside wall along the A5 approach. Keep the automatic exit.
+    const sealed=new Set(['B34 室','B37 室','B40 室','B39 室']);
+    f.openings=f.openings.filter(o=>!sealed.has(o.label??''));
     Object.assign(f.openings.find(o=>o.label==='B35 室')!,{a:[-22,2.4],b:[-22,3.6]});
     open('v',-29,-1.3,1.7,'open','廁所前廊');
     open('h',-2.5,-26.8,1.2,'open','女廁');

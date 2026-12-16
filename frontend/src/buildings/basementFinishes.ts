@@ -21,11 +21,6 @@ export function paintBasementFloor(c:CanvasRenderingContext2D,size:number){
 export function paintBasementWall(c:CanvasRenderingContext2D,width:number,height:number){
   c.fillStyle='#e3ded0';c.fillRect(0,0,width,height);
   const top=height-2.28;
-  c.fillStyle='#86847d';c.fillRect(0,top,width,2.28);
-  for(let row=0;row<31;row++)for(let col=0;col<Math.ceil(width/.075);col++){
-    const gray=142+((col*29+row*17+col*row)%31);
-    c.fillStyle='rgb('+gray+','+(gray-2)+','+(gray-9)+')';
-    c.fillRect(col*.075,top+row*.075,.069,.069);
-  }
+  c.fillStyle='#9d9d9b';c.fillRect(0,top,width,2.28);
   c.fillStyle='#565854';c.fillRect(0,top-.02,width,.065);c.fillRect(0,height-.09,width,.09);
 }

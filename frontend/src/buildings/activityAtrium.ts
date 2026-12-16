@@ -595,8 +595,8 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   addA5Hall(root,block,texture);
   addHallGlazing(root,block,texture);
   // Window sills in full-height plan openings have no generated wall behind them.
-  const sillMap=texture(720,720,c=>{
-    c.scale(200,200);paintBasementWall(c,3.6,3.6);
+  const sillMap=texture(180,180,c=>{
+    c.scale(50,50);paintBasementWall(c,3.6,3.6);
   });
   sillMap.wrapS=RepeatWrapping;
   const sillFinish=new MeshStandardMaterial({map:sillMap,roughness:.72});

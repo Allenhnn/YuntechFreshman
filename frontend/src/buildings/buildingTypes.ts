@@ -34,6 +34,8 @@ export interface Space {
   legendArea?: number;
   /** Open to the floor above (stair halls under a void): no ceiling quad or ceiling collider. */
   noCeiling?: boolean;
+  /** Use the base building floor finish instead of a level-specific one. */
+  standardFloor?: boolean;
   /** Spaces sharing a group are one room split only to vary the ceiling (no wall between them). */
   group?: string;
   /** Void only: its edges get no generated railing (a hand-built parapet stands there); rooms beside it get walls. */
@@ -97,6 +99,8 @@ export interface FloorPlan {
   elevator?: { landing: Vec2; facing: Vec2 };
   stalls?: Stall[];
   fixtures?: Fixture[];
+  /** Free-standing full-height walls within a continuous space. */
+  partitions?: { axis: 'h' | 'v'; at: number; from: number; to: number }[];
   /** Wall stretches [a, b] that stay solid (no window band) even where the style glazes exterior walls. */
   blankWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */

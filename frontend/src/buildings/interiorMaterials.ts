@@ -153,7 +153,7 @@ export function createActivityBasementMaterials(renderer:WebGLRenderer,tracker:R
   const tiles=canvasTexture(896,19,paintBasementFloor,renderer,tracker);
   // Floor UVs are in 60 cm units, wall UVs in 2 m units.
   tiles.repeat.setScalar(.6/floorPeriod);
-  const wall=canvasTexture(720,20,(c,size)=>{
+  const wall=canvasTexture(180,20,(c,size)=>{
     c.scale(size/3.6,size/3.6);
     paintBasementWall(c,3.6,3.6);
   },renderer,tracker);
