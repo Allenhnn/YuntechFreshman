@@ -812,7 +812,7 @@ export function createDormCUnitDecor(scene: Scene, physics: RAPIER.World, tracke
     mesh.receiveShadow = m !== view && m !== light;
     root.add(mesh);
   }
-  mergeStatic(root, tracker, 60); // closed rooms
+  mergeStatic(root, tracker, { within: 60 }); // closed rooms
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

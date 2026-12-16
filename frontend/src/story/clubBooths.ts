@@ -122,7 +122,7 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
     root.add(g);
   });
   scene.add(root);
-  for (const g of root.children) mergeStatic(g, tracker, 70); // each on its own: a click finds its booth by its group. In the B1 hall
+  for (const g of root.children) mergeStatic(g, tracker, { within: 70 }); // each on its own: a click finds its booth by its group. In the B1 hall
   return { root, dispose: () => { scene.remove(root); } };
 }
 

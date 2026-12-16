@@ -29,13 +29,42 @@ function isPlain(m: Material): m is MeshStandardMaterial {
 /** Roughness to the nearest 0.1 on dull surfaces, where less than that does not show; glossy ones keep theirs. */
 const sheen = (m: MeshStandardMaterial): number => (m.roughness < 0.4 ? m.roughness : Math.round(m.roughness * 10) / 10);
 
-interface Bucket { material: Material; plain: boolean; castShadow: boolean; receiveShadow: boolean; attributes: string[]; meshes: Mesh[] }
+/**
+ * For `foldSheen`: opaque surfaces with at most a colour map. Colour, roughness and metalness all go into the
+ * vertices, so only a different texture (or cut-out, or offset) still needs a mesh of its own.
+ */
+function isFoldable(m: Material, g: BufferGeometry): m is MeshStandardMaterial {
+  if (m.type !== 'MeshStandardMaterial' || m.transparent || !m.colorWrite || !m.depthWrite || m.vertexColors) return false;
+  const s = m as MeshStandardMaterial;
+  return s.emissive.getHex() === 0 && !s.wireframe && (!s.map || !!g.getAttribute('uv'))
+    && TEXTURES.every((k) => k === 'map' || !(s as unknown as Record<string, Texture | null>)[k]);
+}
+
+/** A standard material that takes its colour, roughness and metalness from the vertices (`sheen`: x, y). */
+function foldedMaterial(like: MeshStandardMaterial): MeshStandardMaterial {
+  const m = like.clone();
+  m.color.set(0xffffff);
+  m.vertexColors = true;
+  m.flatShading = false; // flat pieces bring flat normals
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute vec2 sheen;\nvarying vec2 vSheen;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSheen = sheen;');
+    shader.fragmentShader = `varying vec2 vSheen;\n${shader.fragmentShader}`
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSheen.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSheen.y;');
+  };
+  m.customProgramCacheKey = () => 'foldSheen';
+  return m;
+}
+
+interface Bucket { material: Material; plain: boolean; fold: boolean; castShadow: boolean; receiveShadow: boolean; attributes: string[]; meshes: Mesh[] }
 
 /**
- * Joins the still meshes under `root`. Call it when the piece is finished and in place. With `within`, the
- * whole piece is hidden from further away than that: things in closed rooms, which cannot be seen from there.
+ * Joins the still meshes under `root`. Call it when the piece is finished and in place.
+ * - `within`: the whole piece is hidden from further away than that: things in closed rooms, which cannot be
+ *   seen from there.
+ * - `foldSheen`: also joins materials that differ only in roughness, metalness or flat shading.
  */
-export function mergeStatic(root: Object3D, tracker: ResourceTracker, within = Infinity): void {
+export function mergeStatic(root: Object3D, tracker: ResourceTracker, { within = Infinity, foldSheen = false }: { within?: number; foldSheen?: boolean } = {}): void {
   root.updateWorldMatrix(true, true);
   const toRoot = new Matrix4().copy(root.matrixWorld).invert();
   const buckets = new Map<string, Bucket>();
@@ -53,14 +82,17 @@ export function mergeStatic(root: Object3D, tracker: ResourceTracker, within = I
     if (!mergeable(o, g, material)) { kept.add(g); return; }
     if (!g.boundingSphere) g.computeBoundingSphere();
     at.copy(g.boundingSphere!.center).applyMatrix4(o.matrixWorld).applyMatrix4(toRoot);
-    const plain = isPlain(material);
-    const attributes = (plain ? ['position', 'normal'] : Object.keys(g.attributes)).sort();
-    const look = plain
+    const fold = foldSheen && isFoldable(material, g);
+    const plain = !fold && isPlain(material);
+    const attributes = (fold ? ['position', 'normal', ...(material.map ? ['uv'] : [])] : plain ? ['position', 'normal'] : Object.keys(g.attributes)).sort();
+    const look = fold
+      ? ['fold', material.map?.uuid, material.alphaTest, material.side, material.shadowSide, material.polygonOffset, material.polygonOffsetFactor, material.polygonOffsetUnits, material.envMapIntensity, material.fog].join()
+      : plain
       ? [sheen(material), material.metalness, material.side, material.flatShading, material.polygonOffset, material.polygonOffsetFactor, material.polygonOffsetUnits, material.envMapIntensity, material.fog].join()
       : material.uuid;
     const key = [look, o.castShadow, o.receiveShadow, attributes.join('+'), Math.floor(at.x / CELL), Math.floor(at.z / CELL)].join('|');
     let b = buckets.get(key);
-    if (!b) buckets.set(key, (b = { material, plain, castShadow: o.castShadow, receiveShadow: o.receiveShadow, attributes, meshes: [] }));
+    if (!b) buckets.set(key, (b = { material, plain, fold, castShadow: o.castShadow, receiveShadow: o.receiveShadow, attributes, meshes: [] }));
     b.meshes.push(o);
   };
   visit(root);
@@ -71,19 +103,22 @@ export function mergeStatic(root: Object3D, tracker: ResourceTracker, within = I
     if (b.meshes.length < 2) { kept.add(b.meshes[0]!.geometry as BufferGeometry); continue; }
     const tint = b.plain && b.meshes.some((m) => !(m.material as MeshStandardMaterial).color.equals((b.material as MeshStandardMaterial).color));
     let material = b.material;
-    if (tint) {
+    if (b.fold || tint) {
       const look = key.split('|')[0]!;
       let shared = plainMaterials.get(look);
       if (!shared) {
-        const m = (b.material as MeshStandardMaterial).clone();
-        m.color.set(0xffffff);
-        m.vertexColors = true;
-        m.roughness = sheen(b.material as MeshStandardMaterial);
+        const like = b.material as MeshStandardMaterial;
+        const m = b.fold ? foldedMaterial(like) : like.clone();
+        if (!b.fold) {
+          m.color.set(0xffffff);
+          m.vertexColors = true;
+          m.roughness = sheen(like);
+        }
         plainMaterials.set(look, (shared = tracker.material(m)));
       }
       material = shared;
     }
-    const { geometry, centre } = join(b, toRoot, tint);
+    const { geometry, centre } = join(b, toRoot, b.fold || tint);
     const mesh = new Mesh(tracker.geometry(geometry), material);
     mesh.position.copy(centre); // transparent things are drawn far to near by their position
     mesh.castShadow = b.castShadow;
@@ -108,21 +143,30 @@ function mergeable(o: Mesh, g: BufferGeometry, material: Material | Material[]):
     && Object.values(g.attributes).every((a) => a instanceof BufferAttribute && !a.normalized && a.array instanceof Float32Array);
 }
 
+/** The same shape with a normal per triangle, as flat shading draws it. */
+function faceted(g: BufferGeometry): BufferGeometry {
+  const f = g.index ? g.toNonIndexed() : g.clone();
+  f.computeVertexNormals();
+  return f;
+}
+
 /** One geometry from a bucket's meshes, round its own centre in `root`'s space. */
 function join(b: Bucket, toRoot: Matrix4, tint: boolean): { geometry: BufferGeometry; centre: Vector3 } {
   let vertices = 0, indices = 0;
-  for (const m of b.meshes) {
-    const n = m.geometry.getAttribute('position').count;
+  const pieces = b.meshes.map((m) => ({ m, g: b.fold && (m.material as MeshStandardMaterial).flatShading ? faceted(m.geometry as BufferGeometry) : m.geometry as BufferGeometry }));
+  for (const { g } of pieces) {
+    const n = g.getAttribute('position').count;
     vertices += n;
-    indices += m.geometry.index?.count ?? n;
+    indices += g.index?.count ?? n;
   }
   const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
   const arrays = new Map(b.attributes.map((k) => [k, new Float32Array(vertices * b.meshes[0]!.geometry.getAttribute(k).itemSize)]));
   const colour = tint ? new Float32Array(vertices * 3) : null;
+  const gloss = b.fold ? new Float32Array(vertices * 2) : null;
   const matrix = new Matrix4(), v = new Vector3();
   let v0 = 0, i0 = 0;
-  for (const m of b.meshes) {
-    const g = m.geometry as BufferGeometry, n = g.getAttribute('position').count;
+  for (const { m, g } of pieces) {
+    const n = g.getAttribute('position').count;
     matrix.multiplyMatrices(toRoot, m.matrixWorld);
     const normals = matrix.clone().invert().transpose();
     for (const [k, to] of arrays) {
@@ -132,6 +176,7 @@ function join(b: Bucket, toRoot: Matrix4, tint: boolean): { geometry: BufferGeom
       else to.set((from.array as Float32Array).subarray(0, n * from.itemSize), v0 * from.itemSize);
     }
     if (colour) { const c = (m.material as MeshStandardMaterial).color; for (let i = 0; i < n; i++) c.toArray(colour, (v0 + i) * 3); }
+    if (gloss) { const s = m.material as MeshStandardMaterial; for (let i = v0; i < v0 + n; i++) { gloss[i * 2] = s.roughness; gloss[i * 2 + 1] = s.metalness; } }
     // A mirrored piece has its triangles the other way round.
     const flip = matrix.determinant() < 0, count = g.index?.count ?? n;
     for (let i = 0; i < count; i++) {
@@ -144,6 +189,7 @@ function join(b: Bucket, toRoot: Matrix4, tint: boolean): { geometry: BufferGeom
   const geometry = new BufferGeometry();
   for (const [k, a] of arrays) geometry.setAttribute(k, new BufferAttribute(a, a.length / vertices));
   if (colour) geometry.setAttribute('color', new BufferAttribute(colour, 3));
+  if (gloss) geometry.setAttribute('sheen', new BufferAttribute(gloss, 2));
   geometry.setIndex(new BufferAttribute(index, 1));
   geometry.computeBoundingBox();
   const centre = geometry.boundingBox!.getCenter(new Vector3());
