@@ -31,7 +31,7 @@ import { ResourceTracker } from './core/resources';
 import { RAPIER, initPhysics } from './physics/physics';
 import { Action, createInput } from './input/input';
 import { ToonPalette, createOutlineMaterial, createToonRamp } from './render/toon';
-import { createCampusWorld } from './campus/campusWorld';
+import { campusTreeGeometry, createCampusWorld } from './campus/campusWorld';
 import { facadeStyleOf, type FacadeData } from './campus/facadeTypes';
 import {
   buildingFootprintRings,
@@ -87,6 +87,7 @@ import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
 import { createDormCPlants, dormCPlantsClearings } from './campus/dormCPlants';
+import { createDormLawnPath, dormLawnPathClearings, reshapeDormLawnPath } from './campus/dormLawnPath';
 import { createGrassParking, grassParkingClearings } from './campus/grassParking';
 import { createDormCJunction, dormCJunctionClearings } from './campus/dormCJunction';
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
@@ -269,6 +270,7 @@ async function boot(): Promise<void> {
   widenCampusRoads(campus);
   widenCentralAxis(campus);
   streetscapeFixes(campus);
+  reshapeDormLawnPath(campus); // C、G 之間草地上的小徑改成平順的窄水泥路
   widenLawnRoads(campus); // 管院南邊大草地兩側的北環路、龍潭路往草地側加寬
   turnMgmtCollege(campus); // 管院轉正 2°（使用者 2026-12-10），道路不動
   addMgmtKerbWalk(campus); // 北環路北路緣旁新人行道（使用者 2026-12-10）
@@ -305,7 +307,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -456,6 +458,7 @@ async function boot(): Promise<void> {
   const dormPaving = createDormPaving(scene, campus, sceneResources); // 宿舍區步道換成宿服中心前的鋪面
   const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
   const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
+  const dormLawnPath = createDormLawnPath(scene, physics, campus, sceneResources, env.materials, campusTreeGeometry(), [...dormGTreeFree(), ...dormCJunctionClearings(), gPit.ring]); // C、G 之間的小徑、長草與棕櫚
   const grassParking = createGrassParking(scene, physics, campus, sceneResources); // 管院外面小路兩側的植草磚停車格
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F、圖書館、雲泰表演廳 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
@@ -2220,6 +2223,7 @@ async function boot(): Promise<void> {
     dormYard.dispose();
     dormPaving.dispose();
     dormCPlants.dispose();
+    dormLawnPath.dispose();
     grassParking.dispose();
     dormCJunction.dispose();
     constructionFence.dispose();

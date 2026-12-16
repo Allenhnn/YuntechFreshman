@@ -14,7 +14,6 @@ import {
   MeshStandardMaterial,
   Quaternion,
   RepeatWrapping,
-  SRGBColorSpace,
   Shape,
   ShapeGeometry,
   Vector3,
@@ -27,7 +26,7 @@ import { boundarySegments, rasterize } from '../buildings/floorGrid';
 import { createPlanTransform } from '../buildings/planTransform';
 import type { BuildingSource } from '../buildings/buildingTypes';
 import type { Ring } from './campusTypes';
-import { brickTexture } from './dormPaving';
+import { createRoadBridge } from './roadBridge';
 
 /**
  * 雲夢湖 (Lotus Pond, south of 學生活動中心, its arm running east between 表演廳 and 學生餐廳) and 荷花池
@@ -556,73 +555,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       made++;
     }
   }
-  // Bridges (使用者 2026-12-03 街景): a concrete deck under the road (its top just below the road surface), the 8 m
-  // asphalt road with a yellow edge line each side and no centre line, a 3 m sidewalk each side raised 15 cm (faded red
-  // pavers, white kerb), grey steel railings along the outer edges, and a concrete abutment block at each corner.
-  const deckMat = tracker.material(new MeshStandardMaterial({ color: 0x9a968d, roughness: 0.9 }));
-  const concrete = tracker.material(new MeshStandardMaterial({ color: 0xcfcbc2, roughness: 0.85 }));
-  const steel = tracker.material(new MeshStandardMaterial({ color: 0x8d9298, roughness: 0.45, metalness: 0.55 }));
-  const yellow = tracker.material(new MeshStandardMaterial({ color: 0xe8c22e, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }));
-  const kerb = tracker.material(new MeshStandardMaterial({ color: 0xe4e1da, roughness: 0.8 }));
-  const bc = document.createElement('canvas');
-  bc.width = bc.height = 256;
-  const bg = bc.getContext('2d');
-  if (bg) {
-    brickTexture(bg);
-    bg.fillStyle = 'rgba(196,186,182,0.5)'; // 橋上的磚曬到褪色：比路口的紅磚淡、偏灰（街景）
-    bg.fillRect(0, 0, 256, 256);
-  }
-  const walkTex = tracker.texture(new CanvasTexture(bc));
-  walkTex.wrapS = walkTex.wrapT = RepeatWrapping;
-  walkTex.anisotropy = 8;
-  walkTex.colorSpace = SRGBColorSpace;
-  for (const b of BRIDGES) {
-    const rot = Math.atan2(-b.uz, b.ux); // local +x along the road
-    const vx = -b.uz, vz = b.ux; // across
-    const q = { x: 0, y: Math.sin(rot / 2), z: 0, w: Math.cos(rot / 2) };
-    const put = (geo: BoxGeometry | CylinderGeometry, m: MeshStandardMaterial | MeshStandardMaterial[], a: number, y: number, c: number): void => {
-      const mesh = new Mesh(tracker.geometry(geo), m);
-      mesh.position.set(b.x + b.ux * a + vx * c, y, b.z + b.uz * a + vz * c);
-      mesh.rotation.y = rot;
-      mesh.castShadow = mesh.receiveShadow = true;
-      scene.add(mesh);
-      meshes.push(mesh);
-    };
-    const solid = (hx: number, hy: number, hz: number, a: number, y: number, c: number): void => {
-      colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz)
-        .setTranslation(b.x + b.ux * a + vx * c, y, b.z + b.uz * a + vz * c).setRotation(q)));
-    };
-    const L = b.length, W = b.width, ROAD = 8, WALK = (W - ROAD) / 2, KERB = 0.15;
-    put(new BoxGeometry(L, 0.3, W), deckMat, 0, -0.165, 0);
-    put(new BoxGeometry(L, 0.6, 0.3), concrete, 0, -0.3, W / 2 - 0.15); // fascia beams
-    put(new BoxGeometry(L, 0.6, 0.3), concrete, 0, -0.3, -W / 2 + 0.15);
-    const walkTop = tracker.material(new MeshStandardMaterial({ map: walkTex, roughness: 0.9 })); // 褪色的紅磚
-    const tex = walkTex.clone();
-    tex.repeat.set(L / 2, WALK / 2);
-    tex.needsUpdate = true;
-    walkTop.map = tracker.texture(tex);
-    for (const sg of [-1, 1]) {
-      // Yellow edge line on the asphalt, 0.4 m in from the kerb.
-      put(new BoxGeometry(L, 0.01, 0.12), yellow, 0, 0.075, sg * (ROAD / 2 - 0.4));
-      // Raised sidewalk: paver top, white kerb faces. Box faces: +x, −x, +y, −y, +z, −z.
-      const cw = sg * (ROAD / 2 + WALK / 2);
-      put(new BoxGeometry(L, KERB + 0.02, WALK), [kerb, kerb, walkTop, kerb, kerb, kerb], 0, (KERB + 0.02) / 2, cw);
-      solid(L / 2, (KERB + 0.02) / 2, WALK / 2, 0, (KERB + 0.02) / 2, cw);
-      // Steel railing on the outer edge: posts every ~2 m, a top rail and three bars.
-      const c = sg * (W / 2 - 0.12);
-      const n = Math.round(L / 2);
-      for (let i = 0; i <= n; i++) put(new BoxGeometry(0.08, 1.1, 0.08), steel, -L / 2 + (L * i) / n, KERB + 0.55, c);
-      put(new BoxGeometry(L, 0.06, 0.1), steel, 0, KERB + 1.08, c);
-      for (const h of [0.3, 0.55, 0.8]) put(new BoxGeometry(L, 0.035, 0.035), steel, 0, KERB + h, c);
-      solid(L / 2, 0.6, 0.08, 0, KERB + 0.6, c);
-      // Abutment blocks at both ends (bridge start), on the bank just outside the deck.
-      for (const e of [-1, 1]) {
-        put(new BoxGeometry(2.4, 1.1, 0.6), concrete, e * (L / 2 + 1.2), 0.55, sg * (W / 2 - 0.3));
-        put(new BoxGeometry(2.4, 0.12, 0.7), concrete, e * (L / 2 + 1.2), 1.14, sg * (W / 2 - 0.3)); // cap
-        solid(1.2, 0.6, 0.3, e * (L / 2 + 1.2), 0.6, sg * (W / 2 - 0.3));
-      }
-    }
-  }
+  const bridges = BRIDGES.map((b, i) => createRoadBridge(scene, physics, tracker, b, i === 0));
 
   const leafMesh = new InstancedMesh(tracker.geometry(new CylinderGeometry(0.5, 0.5, 0.02, 10, 1, false, 0.3, Math.PI * 2 - 0.6)), leafMat, Math.max(1, leaves.length));
   leaves.forEach((m, i) => leafMesh.setMatrixAt(i, m));
@@ -660,6 +593,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
     },
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);
+      for (const b of bridges) b.dispose();
       for (const m of meshes) m.removeFromParent();
       for (const s of splashes) s.mesh.removeFromParent();
     },
