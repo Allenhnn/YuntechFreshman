@@ -630,7 +630,8 @@ async function boot(): Promise<void> {
       if (name === '街宣') return { ...PROMO_STAND };
       if (name === '聯誼廣場') return { ...MIXER_PLAZA };
       if (name === '社團博覽會') return { ...FAIR_CENTRE };
-      if (name === '管院貓咪') { const c = centreOf('管理一館'); return c ? snapToRoad(c.x, c.z) : null; }
+      // On the lawn strip in front of 管理一館's bike sheds (使用者截圖圈的草地): snapped to the walk under the shed it stood on its roof.
+      if (name === '管院貓咪') return { x: -108.94, z: -138.84 }; // 北環路 t 119.3, 5.56 m north of its centreline (mid lawn)
       if (name === '操場黑狗' && playground) { const [x, z] = playground.pitch.toWorld(-24, 12); return { x, z }; }
       if (name === '宿舍大笨鳥') return { x: -9.5, z: 335 };
       if (name === '操場') return playground ? { ...playground.startSpot } : null;

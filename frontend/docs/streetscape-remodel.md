@@ -348,3 +348,4 @@
 | 管一樓梯 B 灰色樓板（使用者） | Space 新增 openShaft：buildModelledFloor 不在該空間頂上畫 roof 面（1F、2F 的 stair-B 設，3F 頂層保留）；walk 梯段每階加深色 nosing | `buildingTypes.ts`、`buildingMesh.ts`、`ma.json` |
 | 管一樓梯 B 1F 打開（使用者） | 1F 的 x 33.5、y 51.7、x 31.5（51–51.7）由 rail 改 open，y 51（x 30–31.5）加 open | `ma.json` |
 | 管二 3F 外牆對齊 4F（使用者） | 3F MB302–MB318 西緣 x 50.6 → 48.7（4F shell 西緣） | `mb.json` |
+| 管院貓咪位置（使用者截圖） | placeOf 管院貓咪 改成固定點 (-108.94, -138.84)：北環路中心線 t 119.3、往北 5.56 m，草地中央 | `main.ts` |
