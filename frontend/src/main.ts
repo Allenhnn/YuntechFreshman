@@ -34,6 +34,7 @@ import { ToonPalette, createOutlineMaterial, createToonRamp } from './render/too
 import { campusTreeGeometry, createCampusWorld } from './campus/campusWorld';
 import { facadeStyleOf, type FacadeData } from './campus/facadeTypes';
 import {
+  cameraTransparentHandles,
   buildingFootprintRings,
   buildingGroundHoles,
   createHandBuiltBuilding,
@@ -506,7 +507,15 @@ async function boot(): Promise<void> {
     }
   }
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
-  const buildings = (): readonly HandBuiltBuilding[] => [...handBuilt, ...interiors.active];
+  // Asked for many times a frame: a new list only when an interior has streamed in or out.
+  let allBuildings: readonly HandBuiltBuilding[] = [], allRevision = -1;
+  const buildings = (): readonly HandBuiltBuilding[] => {
+    if (allRevision !== interiors.revision) {
+      allRevision = interiors.revision;
+      allBuildings = [...handBuilt, ...interiors.active];
+    }
+    return allBuildings;
+  };
   const buildingById = (id: string): HandBuiltBuilding | undefined => buildings().find((b) => b.source.id === id);
   // A new game starts in 學生宿舍C 寢室 4 (使用者：最右邊那間寢室設為遊戲出生點), just inside its door facing the window;
   // the dorm C courtyard if the flat isn't there. A custom point only applies to respawning.
@@ -886,14 +895,16 @@ async function boot(): Promise<void> {
   const nearestSeat = (): Seat | null => {
     const px = Transform.x[eid]!, py = Transform.y[eid]!, pz = Transform.z[eid]!;
     let best: Seat | null = null, bestD = Infinity;
-    for (const st of [...buildings().flatMap((b) => b.seats), ...dormBeds]) {
-      {
+    const look = (list: readonly Seat[]): void => {
+      for (const st of list) {
         if (Math.abs(st.base - py) > 0.7) continue;
         const at = dormBedLadder.get(st) ?? st; // a loft bed is reached from its ladder
         const d = Math.hypot(at.x - px, at.z - pz);
         if (d < (dormBedLadder.has(st) ? 0.9 : st.kind === 'bed' ? 1.5 : 0.95) && d < bestD) { best = st; bestD = d; }
       }
-    }
+    };
+    for (const b of buildings()) look(b.seats);
+    look(dormBeds);
     return best;
   };
   /** Free floor beside a bed (the room side): the longer clear ray of the two sideways. */
@@ -1637,12 +1648,22 @@ async function boot(): Promise<void> {
     c.handle !== groundHandle || !(library.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || activity?.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || !!court?.contains(Transform.x[eid]!, Transform.z[eid]!) || dormPit.contains(Transform.x[eid]!, Transform.z[eid]!) || gPit.contains(Transform.x[eid]!, Transform.z[eid]!) || lakeBank.contains(Transform.x[eid]!, Transform.z[eid]!) || !!pondAt(Transform.x[eid]!, Transform.z[eid]!));
 
   const cameraFilter = (c: { handle: number }): boolean =>
-    groundFilter(c) && !env.isBoundaryCollider(c.handle) && !buildings().some((b) => b.isCameraTransparent(c.handle));
+    !cameraTransparentHandles.has(c.handle) && groundFilter(c) && !env.isBoundaryCollider(c.handle);
 
+  /** The lists of things to press E at, put together again only when the buildings change (each list keeps itself up to date). */
+  let interactLists: readonly (readonly Interactable[])[] = [], interactOf: readonly HandBuiltBuilding[] | null = null;
+  const interactables = (): readonly (readonly Interactable[])[] => {
+    const all = buildings();
+    if (all !== interactOf) {
+      interactOf = all;
+      interactLists = [...all.map((b) => b.interactables), toolProps.interactables, dormYard.interactables];
+    }
+    return interactLists;
+  };
   const nearestInteractable = (): Interactable | null => {
     let best: Interactable | null = null;
     let bestD = Infinity;
-    for (const it of [...buildings().flatMap((b) => b.interactables), ...toolProps.interactables, ...dormYard.interactables]) {
+    for (const list of interactables()) for (const it of list) {
       const d = Math.hypot(Transform.x[eid]! - it.x, Transform.z[eid]! - it.z);
       if (d < it.radius && d < bestD && Math.abs(Transform.y[eid]! - it.y) < 1.5) {
         best = it;

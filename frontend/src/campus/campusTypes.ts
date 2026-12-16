@@ -117,8 +117,8 @@ export interface ChunkBuild {
   marks: MeshBuffers | null;
   /** Classroom window panes cut into teaching-building walls (transparent; solid for collision). */
   glass: MeshBuffers | null;
-  /** Tree instances: [x, z, scale, rotation, colourShift] per tree. */
-  trees: Float32Array<ArrayBuffer>;
+  /** Tree instances, ready to upload: a 4 × 4 matrix and a canopy colour per tree; null without trees. */
+  trees: { matrices: Float32Array<ArrayBuffer>; colors: Float32Array<ArrayBuffer> } | null;
   /** Static collision for building walls + roofs (B2: trees, cars and kerbs are not collidable). */
   collider: { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } | null;
 }

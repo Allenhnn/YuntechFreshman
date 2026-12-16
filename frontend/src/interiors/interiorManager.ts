@@ -41,6 +41,8 @@ function candidate(key: string, name: string, buildings: readonly CampusBuilding
 export interface InteriorManager {
   /** Generated buildings currently loaded (for interactions, camera filters, level visibility). */
   readonly active: readonly HandBuiltBuilding[];
+  /** Goes up whenever `active` changes. */
+  readonly revision: number;
   /** `alt`: a second spot that also keeps an interior loaded (see HandBuiltBuilding.update). */
   update(px: number, py: number, pz: number, alt?: { x: number; y: number; z: number } | null): void;
   dispose(): void;
@@ -80,7 +82,9 @@ export function createInteriorManager(
   let lastPoll = -Infinity;
   let disposed = false;
 
+  let revision = 0;
   const syncActive = (): void => {
+    revision++;
     active.length = 0;
     active.push(...loaded.values());
   };
@@ -109,6 +113,7 @@ export function createInteriorManager(
 
   return {
     active,
+    get revision() { return revision; },
     update(px, py, pz, alt) {
       for (const b of active) b.update(px, py, pz, alt);
       const now = performance.now();

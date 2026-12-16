@@ -210,8 +210,6 @@ export interface HandBuiltBuilding {
   navSolids(level: string): NavSolid[];
   /** The interior paint / floor / … materials (hand-built extras match the generated walls). */
   readonly interiorMaterials: InteriorMaterials;
-  /** Furniture and stair-flight colliders block the player but not the camera's spring arm. */
-  isCameraTransparent(handle: number): boolean;
   /** True over the basement footprint, where the campus ground collider must be ignored. */
   isOverBasement(x: number, z: number): boolean;
   /** World rings where the visible campus ground is cut open. */
@@ -253,6 +251,10 @@ export function buildingFootprintRings(src: BuildingSource): Ring[] {
     ...xf.toWorld(a, b), ...xf.toWorld(c, b), ...xf.toWorld(c, d), ...xf.toWorld(a, d),
   ]);
 }
+
+const NO_SEATS: Seat[] = [];
+/** Furniture and stair-flight colliders of every loaded interior: they block the player but not the camera's spring arm. */
+export const cameraTransparentHandles: ReadonlySet<number> & { add(h: number): unknown; delete(h: number): boolean } = new Set<number>();
 
 export interface HandBuiltOptions {
   facadeStyle?: FacadeStyle;
@@ -412,7 +414,8 @@ export function createHandBuiltBuilding(
   }
   let interior: LoadedInterior | null = null;
   /** Colliders the camera passes through: furniture, stair ramps, guards and landings (tight shafts). */
-  const cameraTransparent = new Set<number>();
+  const cameraTransparent: number[] = [];
+  const seeThrough = (handle: number): void => { cameraTransparent.push(handle); cameraTransparentHandles.add(handle); };
 
   const loadInterior = (): void => {
     const tracker = new ResourceTracker(physics);
@@ -428,7 +431,7 @@ export function createHandBuiltBuilding(
     addPart(meshes.stairs, stairsGroup, tracker, false);
     const stairsFrom = colliders.length;
     addColliders(meshes.stairs.colliders, colliders);
-    for (let i = stairsFrom; i < colliders.length; i++) cameraTransparent.add(colliders[i]!.handle);
+    for (let i = stairsFrom; i < colliders.length; i++) seeThrough(colliders[i]!.handle);
     root.add(stairsGroup);
 
     const levels = meshes.levels.map((lvl) => {
@@ -438,7 +441,7 @@ export function createHandBuiltBuilding(
       addColliders(lvl.part.colliders, colliders);
       const before = colliders.length;
       addColliders(lvl.furnitureColliders, colliders);
-      for (let i = before; i < colliders.length; i++) cameraTransparent.add(colliders[i]!.handle);
+      for (let i = before; i < colliders.length; i++) seeThrough(colliders[i]!.handle);
 
       // Door leaves: closed doors (stairs not yet open) and elevator doors.
       for (const d of lvl.doors) {
@@ -456,7 +459,7 @@ export function createHandBuiltBuilding(
             .setTranslation(wx, d.base + 1.15, wz).setRotation(rapierRot));
           colliders.push(collider);
           if (!d.locked) markNavPassable(collider);
-          cameraTransparent.add(collider.handle);
+          seeThrough(collider.handle);
           const index = swingIndex.get(d)!;
           const door: SwingDoor = { index, collider, x: cx, y: cy, base: d.base, leaves: [], open: 0 };
           for (const [t, dir, w] of parts) {
@@ -525,7 +528,7 @@ export function createHandBuiltBuilding(
         stall.rotation.y = Math.atan2(st.facing[0], st.facing[1]);
         group.add(stall);
         addColliders([{ c: [st.at[0], lvl.base + 0.6, st.at[1] - st.facing[1] * 0.45], h: [st.width / 2, 0.6, 1.05] }], colliders);
-        cameraTransparent.add(colliders[colliders.length - 1]!.handle);
+        seeThrough(colliders[colliders.length - 1]!.handle);
       }
 
       // Free-standing directory boards.
@@ -559,7 +562,8 @@ export function createHandBuiltBuilding(
   const unloadInterior = (): void => {
     if (!interior) return;
     for (const c of interior.colliders) physics.removeCollider(c, false);
-    cameraTransparent.clear();
+    for (const h of cameraTransparent) cameraTransparentHandles.delete(h);
+    cameraTransparent.length = 0;
     for (const im of interior.instanced) im.dispose();
     for (const m of interior.mirrors) m.mesh.dispose();
     interior.root.removeFromParent();
@@ -679,7 +683,7 @@ export function createHandBuiltBuilding(
 
   return {
     source: src,
-    get seats() { return interior ? seats : []; },
+    get seats() { return interior ? seats : NO_SEATS; },
     footprintRings,
     interactables,
     stairPortals: meshes.portals,
@@ -714,7 +718,6 @@ export function createHandBuiltBuilding(
     },
     interiorMaterials: imats,
     groundHoles: buildingGroundHoles(src),
-    isCameraTransparent: (handle) => cameraTransparent.has(handle),
     isOverBasement(x, z) {
       if (!basementGrid) return false;
       const [px, py] = xf.toPlan(x, z);
