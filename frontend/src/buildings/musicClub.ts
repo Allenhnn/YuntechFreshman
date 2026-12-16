@@ -20,15 +20,6 @@ export function addMusicClub(root:Group,block:(x:number,y:number,z:number,w:numb
   const face=(x:number,y:number,z:number,w:number,h:number,mat:MeshStandardMaterial,yaw=0)=>{
     const m=new Mesh(new PlaneGeometry(w,h),mat);m.rotation.y=yaw;m.position.set(x,base+y,z);root.add(m);
   };
-  const tile=texture(512,320,c=>{
-    c.fillStyle='#928675';c.fillRect(0,0,512,320);
-    for(let row=0;row<10;row++)for(let col=0;col<16;col++){
-      c.fillStyle=row===6&&col>=3&&col<=7?'#bf8274':['#cebda7','#d4c6b2','#c9b9a4'][(row+col*2)%3]!;
-      c.fillRect(col*32+1,row*32+1,31,31);
-    }
-  });
-  const paving=new Mesh(new PlaneGeometry(7.96,4.76),new MeshStandardMaterial({map:tile}));
-  paving.rotation.x=-Math.PI/2;paving.position.set(10.90,base+.022,4.51);root.add(paving);
   for(const x of [8.5,11,13.5])for(const z of [3.6,5.7]){
     box(x,2.355,z,.64,.034,.62,0x969896);
     for(let i=0;i<3;i++)box(x-.19+i*.19,2.343,z,.14,.016,.55,0xfffae7);

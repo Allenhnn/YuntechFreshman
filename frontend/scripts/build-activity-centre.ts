@@ -1,3 +1,4 @@
+import { potteryBays } from '../src/buildings/potteryLayout';
 /** Rebuild the paired building from the B1, 1F, two complementary 2F and 3F drawings.
  * Plan X increases towards the activity wing; plan Y increases towards the street.
  * The two courtyard faces are registered to the existing north stair and glazed roof. */
@@ -7,12 +8,15 @@ import type { BuildingSource, FloorPlan, Rect, Space, Vec2 } from '../src/buildi
 
 import { cooperativeEntrance as coop, cooperativeStorefront as shop, cooperativeFixtures } from '../src/buildings/cooperativeEntrance';
 import { basementHallFront, postLeft, postDepthOffset } from '../src/buildings/postOfficeLayout';
+import { clubCorner, racingOffice, sortingBins } from '../src/buildings/basementClubLayout';
 import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
-import { lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
+import { hallGlazing, lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
 import { bookshopExit } from '../src/buildings/bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
+// Plan X of the B1 side wall at world (54.7, 164.8), rounded to the floor grid.
+const basementSideWallX=clubCorner.wallX;
 const bookshopWell: Rect = [-26,10,0,15.6];
 // Pond-side grade cut, ending inland of the curved stone bank of Yunmeng Lake.
 const pondCourt:Rect=[-32,-17.5,56,2];
@@ -40,14 +44,18 @@ for(const [index,[id,base]] of levels.entries()) {
     east.splice(1,2,[-55,-10,-22,-5],[-40,-15,-22,-10],[-22,-6,-2,-5]);
   }
   // Lay out the open court first so enclosed rooms and wings keep their footprint.
-  if(id==='B1') space('湖側下沉廣場','lobby',[pondCourt],{group:'hall',noCeiling:true});
+  if(id==='B1') {
+    space('湖側下沉廣場','lobby',[pondCourt],{group:'hall',noCeiling:true,standardFloor:true});
+    // The covered walkway in front of the auditorium is outdoors, including its return.
+    space('表演廳戶外走道','corridor',east.splice(1,2),{group:'hall',standardFloor:true});
+  }
   if(id==='3F') {
     space('三樓連廊','corridor',[[-33,3,0,27],[36,2,68,26]],{group:'hall'});
   } else space('兩翼走廊','corridor',[...west,...east],{group:'hall'});
   // Carry the street corner back to the existing wing on every level.
   // Room rectangles below still take precedence over the shared circulation.
   space('西翼街側轉角','corridor',[[42.08,25,55.28,30.05]],{group:'hall'});
-  if(id==='B1') space('地下一樓中央通廊','lobby',[[0,2,36,23]],{group:'hall'});
+  if(id==='B1') space('地下一樓中央通廊','lobby',[[0,2,36,hallGlazing.z]],{group:'hall'});
   if(id==='2F'||id==='3F') {
     space('中庭前後連橋','corridor',[[0,2.5,36,5],[0,17,36,20]],{group:'hall',noCeiling:true});
   }
@@ -61,10 +69,24 @@ for(const [index,[id,base]] of levels.entries()) {
     codes.forEach((code,i)=>room(code,[x0,+(y0+i*step).toFixed(1),x1,+(y0+(i+1)*step).toFixed(1)]));
   };
   if(id==='B1'){
-    room('B131',[-34,19,-2,27],{name:'員生消費合作社 B131'});row(['B35','B34','B33'],-32,-2,-5,basementHallFront);
-    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B04',[19,2,33,basementHallFront]);row(['B05','B06','B07'],37,72,-5,basementHallFront);
-    room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
-    column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
+    room('B131',[-29,19,-2,27],{name:'員生消費合作社 B131'});
+    room('B35',[-29,-.1,-22,basementHallFront]);
+    space('A5 廁所前廊','corridor',[[-29,-2.5,-25.4,-.1]],{group:'A5 washrooms'});
+    space('A5 女廁','toilet',[[-29,-5,-25.4,-2.5]]);
+    space('A5 男廁','toilet',[[-25.4,-5,-22,-.1]]);
+    room('B34',[-22,-5,-12,basementHallFront]);
+    room('B33',[-12,-5,-2,basementHallFront],{name:'雲院書城二手書店',glazedDoor:true,doubleLeaf:true});
+    room('B133',[postLeft,2+postDepthOffset,7.5+postLeft,basementHallFront],{name:'B133 自助郵局'});room('B32b',[7.5+postLeft,2,15,basementHallFront],{name:'熱音社',glazedDoor:true});room('B104',[19,2,37,basementHallFront],{name:'GA B104 陶藝社'});
+    room('B05',[racingOffice.left,-5,racingOffice.right,basementHallFront],{name:'雲科大方程式賽車隊辦公室',glazedDoor:true});
+    room('B106',[racingOffice.right,-5,62.85,basementHallFront],{name:'GA B106 會議室'});
+    room('B07',[62.85,-5,72,basementHallFront]);
+    room('B08',[75,4,87,25]);row(['B101','B102','B03'],40,72,19,27);
+    // A1 washrooms fill the former service gap all the way to B101.
+    space('A1 廁所前廊','corridor',[[36,19,40,21.8]],{group:'A1 washrooms'});
+    space('A1 男廁','toilet',[[34,19,36,25]],{code:'B10'});
+    space('A1 女廁','toilet',[[36,21.8,37.9,25]],{code:'B09'});
+    space('A1 無障礙廁所','toilet',[[37.9,21.8,40,25]]);
+    row(['B37','B40','B39'],-43,-33,-5,1);
   } else if(id==='1F'){
     room('133',[-56,19,-36,28]);row(['135','134'],-55,-40,26,29);
     room('131',[-23,19,-2,28]);room('132',[-21,-6,-7,5]);room('140',[-6,-4,-2,5]);
@@ -123,8 +145,8 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='2F') space('觀眾席上方挑空','void',[[-57,-4,-36,16]],{noCeiling:false});
   if(id==='B1') {
-    for (const x of lakeDoors.centers) {
-      const {z, clearWidth, height:leafHeight, span, label} = lakeDoors;
+    for (const {x,z} of lakeDoors.entries) {
+      const {clearWidth, height:leafHeight, span, label} = lakeDoors;
       f.openings.push({kind:'open', a:[x-clearWidth/2,z], b:[x+clearWidth/2,z],
         automatic:true, frame:'dark', leafHeight, label});
       const sideWidth = (span-clearWidth)/2;
@@ -136,7 +158,7 @@ for(const [index,[id,base]] of levels.entries()) {
     // The lakeside lawn continues at plaza level.
     // Glazed bays and structural piers below the original 1F terrace.
     for(const x of [1,7,13,21,27,34]) box(x,1.82,0,.50,height,.5,'partition');
-    for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75]]){
+    for(const [left,right] of [[1.25,6.75],[7.25,12.75],[21.25,26.75],[27.25,33.75],[34.25,37]]){
       extras.colliders.push({c:[(left+right)/2,height/2,1.84],h:[(right-left)/2,height/2,.09]});
     }
   }
@@ -191,7 +213,7 @@ for(const [index,[id,base]] of levels.entries()) {
     space('萊爾富','lobby',[[-11,0,-3,6.7]],{});
     concreteBox(-18.5,6.7,0,15,height,.16);
     concreteBox((-3+wingEdge)/2,6.7,0,3+wingEdge,height,.16);
-    f.blankWalls=[{a:[wingEdge,10],b:[wingEdge,15.6]}];
+    f.blankWalls=[{a:[wingEdge,-5],b:[wingEdge,25]}];
   }
   // Both flights meet the rear gallery at storey height and share a half-storey turn.
   const stairSolid=(x:number,z:number,bottom:number,w:number,h:number,d:number)=>{
@@ -215,8 +237,16 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const side of [-1,1]) stairSolid((turn+nose)/2,axisZ+side*radius,half,nose-turn,.96,.12);
   }
   if(id==='B1'){
-    // Close the B1 tile seam along the outer edge of the 3 m stair passage.
-    concreteBox(-29.1,13,0,.2,height,12);
+    // Align with B39 at X -33. B131 supplies the opposite return to the back wall.
+    f.partitions=[{axis:'v',at:-33,from:1,to:27.1},{axis:'h',at:27,from:-33.1,to:-29}];
+
+    // The basement wall sits farther back than the counselling frontage above.
+    concreteBox(basementSideWallX,13,0,.14,height,12);
+    const {frontX,wallX,frontZ,endZ}=clubCorner;
+    for(const bin of sortingBins) extras.colliders.push({
+      c:[frontX-.05-bin.d/2,bin.h/2,bin.z],h:[bin.d/2,bin.h/2,bin.w/2]});
+    extras.colliders.push({c:[(frontX+wallX)/2,height/2,(frontZ+endZ)/2],
+      h:[(wallX-frontX)/2,height/2,(endZ-frontZ)/2]});
     stairSolid((rear+turn)/2,axisZ+radius+.32,0,turn-rear,.68,.64);
     stairSolid(nose,axisZ,0,2.2,.50,radius*1.9);
   } else {
@@ -252,12 +282,39 @@ for(const [index,[id,base]] of levels.entries()) {
     const left=coop.x-coop.width/2, right=coop.x+coop.width/2;
     space('合作社入口前廊','corridor',[[left,coop.apronFront,right,coop.z]],{group:'hall',noCeiling:true});
     space('員生消費合作社','corridor',[[left,coop.z,right,7]]);
-    space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});
+    const {z,back,centers,width,clear,piers}=hallGlazing;
+    space('大廳玻璃門內側','corridor',[[hallGlazing.left,z,hallGlazing.right,back]],{group:'hall'});
+    const barrier=(x:number,depth:number,w:number,d:number)=>
+      extras.colliders.push({c:[x,height/2,depth],h:[w/2,height/2,d/2]});
+    let start:number=hallGlazing.left;
+    for(const x of centers){
+      const left=x-clear/2;
+      barrier((start+left)/2,z,left-start,.16);
+      f.openings.push({kind:'open',a:[left,z],b:[x+clear/2,z],automatic:true,
+        frame:'dark',leafHeight:lakeDoors.height,label:lakeDoors.label});
+      start=x+clear/2;
+      barrier(x,back-.18,width,.14);
+      for(const side of [-1,1])barrier(x+side*width/2,(back+z)/2,.14,back-z);
+    }
+    barrier((start+hallGlazing.right)/2,z,hallGlazing.right-start,.16);
+    for(const x of piers)barrier(x,z-.14,.62,.5);
+    barrier(-24.76,18.81,1.42,.35);
+    // Keep a floor-plan boundary at the A5 sensor, continuous with the main hall.
+    space('A5出口前廊','corridor',[[-33,-5,-29,7]],{group:'hall'});
+    space('地下連續通廊','corridor',[[-36,7,40,z]],{group:'hall'});
     space('書城下方中庭','lobby',[bookshopWell],{group:'hall',noCeiling:true});
   }
   const westRear=oppositeX(rear);
   space('西翼雙側走廊','corridor',[[westEdge,7,westRear,10],[westEdge,15.6,westRear,19],
     [westRear,7,westRear+3,19]],{group:'hall'});
+  if (id==='B1') {
+    // The surveyed end point (58.5, 154.7) lies at plan (66.11, 26.16).
+    // Extend into B03 so the room boundary supplies both returns and the end wall.
+    const left=63, right=basementSideWallX, mouth=19, end=26.2;
+    space('輔導中心地下室走道','corridor',[[left,mouth,right,end]],{group:'hall'});
+    (f.blankWalls??=[]).push({a:[left,mouth],b:[left,end]},
+      {a:[left,end],b:[right,end]}, {a:[right,mouth],b:[right,end]});
+  }
   const westWell:Rect=[westEdge,10,westRear,15.6];
   if(id==='B1') space('西翼下層中庭','lobby',[westWell],{group:'hall',noCeiling:true});
   else space('西翼通高樓井','void',[westWell],{noCeiling:true,customEdge:true,ceiling:height+.12});
@@ -291,9 +348,13 @@ for(const [index,[id,base]] of levels.entries()) {
     open('h',4,-28.2,1.05,'door','男廁');
     open('h',4,-25.35,1.18,'door','無障礙廁所');
     open('h',4,-23.2,1.05,'door','女廁');
-    open('h',6.7,-7,8,'open','萊爾富');
+    // Only the middle pair slides. The shop supplies the fixed glass on each side.
+    for(const x of [-9.51,-4.49]) open('h',6.7,x,2.98,'open','');
+    f.openings.push({kind:'exit',a:[-8.02,6.7],b:[-5.98,6.7],label:'',
+      automatic:true,frame:'dark',leafHeight:1.97});
     for(const [z,label] of [[8.4,'翼廊'],[17.4,'雲院書城']] as const) {
-      open('v',wingEdge,z,1.8,'exit',label);
+      f.openings.push({kind:'exit',a:[wingEdge,z-.90],b:[wingEdge,z+.90],
+        automatic:true,frame:'dark',leafHeight:2.08,label});
       f.openings.push({kind:'exit',a:[westEdge,z-.90],b:[westEdge,z+.90],
         automatic:true,frame:'dark',leafHeight:2.08,label:z===17.4?'A12出口':'中庭入口'});
     }
@@ -377,6 +438,17 @@ for(const [index,[id,base]] of levels.entries()) {
   if(id==='B1'){
     for(const {x,z,w,d,h} of cooperativeFixtures)
       extras.colliders.push({c:[x,h/2,z],h:[w/2,h/2,d/2]});
+    // The classroom by the B1 whiteboard has a permanently closed frontage.
+    f.openings=f.openings.filter(o=>o.label!=='B07 室' && o.label!=='GA B106 會議室');
+    f.openings=f.openings.filter(o=>o.label!=='GA B104 陶藝社');
+    for(const [left,right] of potteryBays){
+      open('h',basementHallFront,(left+right)/2,right-left,'open','');
+      extras.colliders.push({c:[(left+right)/2,height/2,basementHallFront],h:[(right-left)/2,height/2,.08]});
+    }
+    const officeDoor=f.openings.find(o=>o.label==='雲科大方程式賽車隊辦公室')!;
+    const {frontDoor,backDoor,doorWidth}=racingOffice;
+    officeDoor.a=[frontDoor-doorWidth/2,basementHallFront];officeDoor.b=[frontDoor+doorWidth/2,basementHallFront];
+    open('h',basementHallFront,backDoor,doorWidth,'door','工廠');
     const clubDoor=f.openings.find(o=>o.label==='熱音社')!;
     clubDoor.a=[7.18,basementHallFront];clubDoor.b=[8.20,basementHallFront];
     open('h',basementHallFront,10.64,2.36,'open','');
@@ -395,10 +467,59 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const [x,z,w,d,h] of [[.46,3.8,.66,1.06,1.9],[3.85,2.29,3.68,.38,1.88],
       [1.26,5.48,.46,.48,.84],[1.27,4.68,.42,1.08,2.02]])
       extras.colliders.push({c:[x+postLeft,h/2,z+postDepthOffset],h:[w/2,h/2,d/2]});
+    // The frosted B101/B102 fronts are fixed. Keep the full wall as their collider.
+    f.openings=f.openings.filter(o=>o.label!=='B101 室' && o.label!=='B102 室');
+    open('h',19,38.95,1.6,'open','A1 廁所前廊');
+    open('v',36,20.7,1.18,'open','男廁');
+    open('h',21.8,37.12,1.18,'open','女廁');
+    open('h',21.8,38.65,1.24,'open','無障礙廁所');
+    (f.blankWalls??=[]).push({a:[34,19],b:[40,19]});
+    extras.items.push({kind:'hydrant',x:37.52,y:.27,z:18.735,ry:0,sx:.88,sy:.85,sz:1,tint:0});
+    extras.colliders.push({c:[37.52,.95,18.735],h:[.33,.68,.125]},
+      {c:[39.57,.76,21.38],h:[.26,.76,.27]});
+    for(const [x,wall] of [[35,34],[36.95,36],[38.95,40]]){
+      const side=wall<x?1:-1;
+      extras.items.push({kind:'toilet',x,y:0,z:24.46,ry:0,sx:1,sy:1,sz:1,tint:0},
+        {kind:'sink',x:wall+side*.38,y:0,z:22.62,ry:-side*Math.PI/2,sx:1,sy:1,sz:1,tint:0},
+        {kind:'mirror',x:wall+side*.14,y:1.11,z:22.62,ry:0,sx:.03,sy:.82,sz:.72,tint:0});
+      extras.colliders.push({c:[x,.24,24.46],h:[.3,.24,.3]},
+        {c:[wall+side*.38,.43,22.62],h:[.28,.43,.32]});
+    }
+    // Continuous outside wall along the A5 approach. Keep the automatic exit.
+    const sealed=new Set(['B34 室','B37 室','B40 室','B39 室']);
+    f.openings=f.openings.filter(o=>!sealed.has(o.label??''));
+    Object.assign(f.openings.find(o=>o.label==='B35 室')!,{a:[-22,2.4],b:[-22,3.6]});
+    open('v',-29,-1.3,1.7,'open','廁所前廊');
+    open('h',-2.5,-26.8,1.2,'open','女廁');
+    open('v',-25.4,-1.3,1.2,'open','男廁');
+    for(const [x,z,ry] of [[-28.42,-4.32,-Math.PI/2],[-28.42,-3.18,-Math.PI/2],
+      [-24.78,-4.4,Math.PI],[-23.7,-4.4,Math.PI],[-22.62,-4.4,Math.PI]]){
+      extras.items.push({kind:'toilet',x,y:0,z,ry,sx:1,sy:1,sz:1,tint:0});
+      extras.colliders.push({c:[x,.24,z],h:[.29,.24,.29]});
+    }
+    for(const [wall,z] of [[-25.4,-3.75],[-22,-1.38]]){
+      for(const dz of [-.30,.30])
+        extras.items.push({kind:'sink',x:wall-.38,y:0,z:z+dz,ry:Math.PI/2,sx:1,sy:1,sz:1,tint:0});
+      extras.items.push({kind:'mirror',x:wall-.14,y:1.12,z,ry:0,sx:.03,sy:.88,sz:1.25,tint:0});
+      extras.colliders.push({c:[wall-.38,.45,z],h:[.28,.45,.60]});
+    }
+    for(const x of [-25.27,-24.24,-23.16,-22.13])
+      extras.colliders.push({c:[x,1,-4.25],h:[.025,1,.65]});
+    extras.colliders.push({c:[-28.25,1,-3.75],h:[.65,1,.025]});
+    // Six equal bays: two fixed panes, paired hinged leaves, two fixed panes.
+    const usedBooks=f.openings.find(o=>o.label==='雲院書城二手書店')!;
+    Object.assign(usedBooks,{kind:'door',a:[-10,7],b:[-8.3,7],label:''});
+    for(const [a,b] of [[-11.7,-10],[-8.3,-6.6]]){
+      open('h',7,(a+b)/2,b-a,'open','');
+      extras.colliders.push({c:[(a+b)/2,1.2,7],h:[(b-a)/2,1.2,.06]});
+    }
+    for(const x of [-11.4,-7.1])
+      extras.colliders.push({c:[x,1,3.3],h:[.24,1,1.65]});
+    extras.colliders.push({c:[-12.66,.24,7.34],h:[.68,.24,.24]});
     const storeDoor=f.openings.find(o=>o.label==='員生消費合作社 B131')!;
     Object.assign(storeDoor,{kind:'open',a:[shop.x+shop.doorWidth/2,shop.z],b:[shop.x-shop.doorWidth/2,shop.z],
       frame:'dark',automatic:true,leafHeight:shop.doorHeight});
-    (f.blankWalls??=[]).push({a:[-34,19],b:[-2,19]});
+    (f.blankWalls??=[]).push({a:[-29,19],b:[-2,19]});
     // The fascia spans the full-height opening above the moving leaves.
     open('h',7,coop.x,coop.width,'open','中央通廊');
     f.openings.push({kind:'open',a:[coop.x-coop.slidingWidth/2,coop.z],b:[coop.x+coop.slidingWidth/2,coop.z],

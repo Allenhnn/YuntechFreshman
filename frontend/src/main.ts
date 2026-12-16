@@ -3,7 +3,10 @@ import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_ROOM } from './story/storyData';
 import { wardrobeView } from './character/wardrobeView';
 import { playerName, studentId } from './state/playerName';
-import { lakesideEntrances } from './buildings/lakesideEntrances';
+import { flight as forecourt, forecourtStairs } from './buildings/forecourtStairs';
+import { basementLift } from './buildings/basementClubLayout';
+import { stairLevels } from './buildings/bookshopStair';
+import { hallGlazing, lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { createPhoneCamera } from './game/phoneCamera';
@@ -401,6 +404,35 @@ async function boot(): Promise<void> {
   addActivityEntrance(scene, sceneResources);
   const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   if(activity){
+    for(const {start,end,dir,bottom,doorX,exit} of forecourtStairs){
+      const px=end-dir*.9, pz=(forecourt.near+forecourt.far)/2;
+      const index=activity.stairPortals.length;
+      activity.stairPortals.push({at:[px,bottom,pz],to:[doorX,stairLevels[0]+.1,hallGlazing.z-1],
+        facing:[0,-1],up:false,level:'B1'});
+      const [x,z]=activity.planToWorld(px,pz);
+      activity.interactables.push({id:'activity-centre:stairs:'+index,x,z,y:bottom,
+        radius:1.72,prompt:'按 E 前往 B1 '+exit+' 自動門'});
+
+      const doorZ=hallGlazing.z-.25;
+      const [bx,bz]=activity.planToWorld(doorX,doorZ);
+      activity.stairPortals.push({at:[doorX,stairLevels[0],doorZ],
+        to:[start-dir*.8,forecourt.top+.05,(forecourt.guardEnd+forecourt.far)/2],
+        facing:[0,-1],up:true,level:'1F'});
+      activity.interactables.push({id:'activity-centre:stairs:'+(index+1),x:bx,z:bz,y:stairLevels[0],
+        radius:1.45,prompt:'按 E 返回 1F 花台旁樓梯口'});
+    }
+    const landings = [
+      {level:'B1',x:basementLift.wallX+.85,y:stairLevels[0],z:basementLift.z},
+      {level:'1F',x:60.95,y:healthCenter.floor,z:19.90},
+    ] as const;
+    for(const [from,to] of [[landings[0],landings[1]],[landings[1],landings[0]]] as const){
+      const index=activity.stairPortals.length;
+      activity.stairPortals.push({at:[from.x,from.y,from.z],to:[to.x,to.y,to.z],
+        facing:[1,0],up:to.y>from.y,level:to.level});
+      const [x,z]=activity.planToWorld(from.x,from.z);
+      activity.interactables.push({id:'activity-centre:stairs:'+index,x,z,y:from.y,
+        radius:1.15,prompt:'按 E 搭電梯到 '+to.level});
+    }
     const [x,z]=activity.planToWorld(healthCenter.scaleX,healthCenter.scaleZ);
     for(const [id,z,prompt] of [['ice',27.66,'按 E 取冰塊'],['tissue',26.63,'按 E 購買衛生紙'],['condoms',22.82,'按 E 購買保險套']] as const){
       const [wx,wz]=activity.planToWorld(60.70,z);

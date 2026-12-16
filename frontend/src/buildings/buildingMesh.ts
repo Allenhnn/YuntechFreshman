@@ -56,6 +56,7 @@ export interface DoorPanel {
   glazed?: boolean;
   /** swing: two leaves meeting in the middle, thin single glass (管一 2F 資管系辦前的雙開玻璃門). */
   pair?: boolean;
+  doubleLeaf?: boolean;
 }
 
 export interface PlateSpot {
@@ -81,6 +82,8 @@ export interface StairPortal {
 export interface BuildingPart {
   facade: MeshBuffers | null;
   paint: MeshBuffers | null;
+  standardPaint: MeshBuffers | null;
+  standardFloor: MeshBuffers | null;
   roof: MeshBuffers | null;
   floor: MeshBuffers | null;
   ceiling: MeshBuffers | null;
@@ -119,6 +122,8 @@ export interface BuildingMeshes {
 class PartBuilder {
   readonly facade = new GeoBuilder();
   readonly paint = new GeoBuilder();
+  readonly standardPaint = new GeoBuilder();
+  readonly standardFloor = new GeoBuilder();
   readonly roof = new GeoBuilder();
   readonly floor = new GeoBuilder();
   readonly ceiling = new GeoBuilder();
@@ -132,6 +137,8 @@ class PartBuilder {
     return {
       facade: this.facade.build(),
       paint: this.paint.build(),
+      standardPaint: this.standardPaint.build(),
+      standardFloor: this.standardFloor.build(),
       roof: this.roof.build(),
       floor: this.floor.build(),
       ceiling: this.ceiling.build(),
@@ -170,7 +177,7 @@ function horizontal(g: GeoBuilder, [x0, z0, x1, z1]: Rect, y: number, up: boolea
 }
 
 /** One face of a wall piece, offset from the boundary line toward `side` (−1 = a side, +1 = b side). */
-function wallFace(g: GeoBuilder, s: Segment, from: number, to: number, y0: number, y1: number, side: -1 | 1, facade: boolean, floorH: number, vBase = 0): void {
+function wallFace(g: GeoBuilder, s: Pick<Segment, 'axis' | 'at'>, from: number, to: number, y0: number, y1: number, side: -1 | 1, facade: boolean, floorH: number, vBase = 0): void {
   const off = (side * WALL_T) / 2;
   const len = to - from;
   const u0 = facade ? 0 : from / 2, u1 = facade ? Math.max(1, Math.round(len / BAY)) : to / 2;
@@ -187,7 +194,7 @@ function wallFace(g: GeoBuilder, s: Segment, from: number, to: number, y0: numbe
   }
 }
 
-function wallBox(s: Segment, from: number, to: number, y0: number, y1: number, t = WALL_T): ColliderBox {
+function wallBox(s: Pick<Segment, 'axis' | 'at'>, from: number, to: number, y0: number, y1: number, t = WALL_T): ColliderBox {
   const mid = (from + to) / 2, half = (to - from) / 2;
   return s.axis === 'h'
     ? { c: [mid, (y0 + y1) / 2, s.at], h: [half, (y1 - y0) / 2, t / 2] }
@@ -262,6 +269,7 @@ function buildModelledFloor(
   reach = 0,
   clerestory = false,
   windows = false,
+  standardRoomPaint = false,
 ): void {
   const { plan, grid, base } = lvl;
   const underground = base < 0;
@@ -401,7 +409,7 @@ function buildModelledFloor(
     if (kind === 'door' && (isRoom(A) || isRoom(B))) {
       const aIn = A?.kind === 'room' || (isRoom(A) && B?.kind !== 'room'); // a real room wins over a walled corridor
       const room = aIn ? A! : B!;
-      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
+      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, doubleLeaf: room.doubleLeaf, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
     }
 
     // Walls stop under a mezzanine floor that passes over them (checked per ~1 m so partial overlaps split).
@@ -558,8 +566,13 @@ function buildModelledFloor(
         // plainWalls: no painted windows either — the brick facade texture paints them, so these are grey concrete
         // (使用者：管理二館東側入口門周圍的牆壁都是純牆壁).
         const grey = (pane && darkWall(p, a, b)) || (exterior && plainWall(p, a, b)) || twoRow;
-        wallFace(!A && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, -1, !A && !underground && !grey, floorH, base);
-        wallFace(!B && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, 1, !B && !underground && !grey, floorH, base);
+        // A shared partition can have a corridor finish on one side and plain paint inside.
+        for (const side of [-1, 1] as const) {
+          const adjacent = side === -1 ? A : B;
+          const outside = !adjacent && !underground;
+          const paint = standardRoomPaint && adjacent?.kind === 'room' ? part.standardPaint : part.paint;
+          wallFace(outside ? (grey ? part.concrete : part.facade) : paint, p, a, b, b0, b1, side, outside && !grey, floorH, base);
+        }
       }
       capTop(part.roof, p, a, b, y1);
       part.colliders.push(wallBox(p, a, b, y0, y1));
@@ -614,13 +627,20 @@ function buildModelledFloor(
     }
   }
 
+  for (const wall of plan.partitions ?? []) {
+    const top = base + plan.bandTop;
+    for (const side of [-1, 1] as const)
+      wallFace(int.paint, wall, wall.from, wall.to, base, top, side, false, floorH, base);
+    int.colliders.push(wallBox(wall, wall.from, wall.to, base, top));
+  }
+
   // Floors, ceilings, slabs.
   plan.spaces.forEach((s, id) => {
     for (const r of regionRects(grid, (v) => v === id)) {
       const walkable = s.kind !== 'stair' && s.kind !== 'elevator' && s.kind !== 'void';
       // Stair and lift shafts on the lowest storey still get a floor finish (else the ground shows
       // under the flights); with a basement below, the shaft carries on down.
-      if (walkable || (base === 0 && !below && s.kind !== 'void')) horizontal(int.floor, r, base + FLOOR_Y, true, 0.6);
+      if (walkable || (base === 0 && !below && s.kind !== 'void')) horizontal(s.standardFloor ? int.standardFloor : int.floor, r, base + FLOOR_Y, true, 0.6);
       if (walkable && base !== 0) int.colliders.push(slabBox(r, base)); // grade-level floors stand on the ground
       if (base > 0 && s.kind !== 'stair' && s.kind !== 'void') horizontal(int.ceiling, r, base - 0.02, false, 1.2); // underside seen from the hall below
       if (!s.noCeiling) {
@@ -836,7 +856,8 @@ export function buildBuildingMeshes(src: BuildingSource): BuildingMeshes {
     const below = modelled[i - 1];
     const above = modelled[i + 1];
     // Only floors that sit directly on top of each other interact (B1 under 1F, 1F under its mezzanine).
-    buildModelledFloor(lvl, below && lvl.base - below.base <= fh + 0.01 && lvl.base > 0 ? below : undefined, above && above.base - lvl.base < lvl.plan.bandTop ? above : undefined, ext, int, doors, plates, fh, src.wallReach ?? 0, src.style?.clerestory ?? false, src.style?.windows ?? false);
+    buildModelledFloor(lvl, below && lvl.base - below.base <= fh + 0.01 && lvl.base > 0 ? below : undefined, above && above.base - lvl.base < lvl.plan.bandTop ? above : undefined, ext, int, doors, plates, fh, src.wallReach ?? 0, src.style?.clerestory ?? false, src.style?.windows ?? false,
+      src.id === 'activity-centre' && lvl.id === 'B1');
 
     // Furniture keeps clear of elevator landings, signs, doorways and stair ends on this level.
     const keepOut: KeepOut[] = [];

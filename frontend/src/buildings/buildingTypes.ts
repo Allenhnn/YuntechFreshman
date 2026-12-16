@@ -43,6 +43,8 @@ export interface Space {
   solidWalls?: boolean;
   /** Open to the floor above (stair halls under a void): no ceiling quad or ceiling collider. */
   noCeiling?: boolean;
+  /** Use the base building floor finish instead of a level-specific one. */
+  standardFloor?: boolean;
   /** Spaces sharing a group are one room split only to vary the ceiling (no wall between them). */
   group?: string;
   /** Void only: its edges get no generated railing (a hand-built parapet stands there); rooms beside it get walls. */
@@ -56,6 +58,7 @@ export interface Space {
   glazedDoor?: boolean;
   /** Corridor walled off with doors: its doors get hinged leaves like a room's (管理二館 1F 107 旁走道). */
   doorLeaves?: boolean;
+  doubleLeaf?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */
@@ -117,6 +120,8 @@ export interface FloorPlan {
   elevator?: { landing: Vec2; facing: Vec2 };
   stalls?: Stall[];
   fixtures?: Fixture[];
+  /** Free-standing full-height walls within a continuous space. */
+  partitions?: { axis: 'h' | 'v'; at: number; from: number; to: number }[];
   /** Wall stretches [a, b] that stay solid (no window band) even where the style glazes exterior walls. */
   blankWalls?: { a: Vec2; b: Vec2 }[];
   /** Exterior wall stretches [a, b] built as plain grey concrete: no glass and no windows painted on the facade (管理二館東側入口凹口). */
@@ -140,7 +145,7 @@ export interface FloorPlan {
    * stage): plan x / z, `y` above this floor's base. Colliders are axis-aligned boxes (centre, half size).
    */
   extras?: {
-    items: { kind: 'toilet' | 'table' | 'shelf' | 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'teakbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
+    items: { kind: 'hydrant' | 'toilet' | 'sink' | 'mirror' | 'table' | 'shelf' | 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'teakbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
     colliders: { c: [number, number, number]; h: [number, number, number] }[];
   };
 }

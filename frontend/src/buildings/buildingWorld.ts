@@ -28,7 +28,7 @@ import type { BuildingSource, Stall, Vec2 } from './buildingTypes';
 import { buildBuildingMeshes, DOOR_H, type BuildingMeshes, type BuildingPart, type ColliderBox, type StairPortal } from './buildingMesh';
 import { OUTSIDE, rasterize, regionRects } from './floorGrid';
 import { WALL_T } from './wallConst';
-import { createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
+import { createActivityBasementMaterials, createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
 import { buildPlates, paintDirectory, paintEntranceSign } from './signs';
 import { createFurnitureKit, instanceFurniture, type FurnitureKit } from './furnitureMeshes';
 
@@ -280,6 +280,7 @@ export function createHandBuiltBuilding(
   const exteriorConcrete = sceneTracker.material(new MeshStandardMaterial({ color: 0xb9b8b2, roughness: 0.92 }));
   /** Opaque, slightly reflective dark pane on the outside of highWindows (no view into the rooms). */
   const exteriorDarkGlass = sceneTracker.material(new MeshStandardMaterial({ color: 0x252b31, roughness: 0.18, metalness: 0.6 }));
+  const basementFinish = src.id==='activity-centre' ? createActivityBasementMaterials(renderer,sceneTracker) : undefined;
   const [ox, oz] = xf.toWorld(0, 0);
   const rot = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), xf.rotY);
   const rapierRot = { x: rot.x, y: rot.y, z: rot.z, w: rot.w };
@@ -313,12 +314,14 @@ export function createHandBuiltBuilding(
     }
   };
 
-  const addPart = (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean, glass: Material = imats.glass): void => {
+  const addPart = (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean, glass: Material = imats.glass, finish: Pick<InteriorMaterials, 'paint' | 'floor'> = imats): void => {
     const entries: [MeshBuffers | null, Material][] = [
       [part.facade, campus.facade],
-      [part.paint, imats.paint],
+      [part.paint, finish.paint],
+      [part.standardPaint, imats.paint],
+      [part.standardFloor, imats.floor],
       [part.roof, campus.roof],
-      [part.floor, imats.floor],
+      [part.floor, finish.floor],
       [part.ceiling, imats.ceiling],
       [part.glass, glass],
       [part.curtain, imats.curtain],
@@ -411,7 +414,7 @@ export function createHandBuiltBuilding(
     const levels = meshes.levels.map((lvl) => {
       const group = new Group();
       group.name = `level ${lvl.id}`;
-      addPart(lvl.part, group, tracker, false);
+      addPart(lvl.part, group, tracker, false, imats.glass, lvl.id === 'B1' ? basementFinish : imats);
       addColliders(lvl.part.colliders, colliders);
       const before = colliders.length;
       addColliders(lvl.furnitureColliders, colliders);
@@ -425,7 +428,7 @@ export function createHandBuiltBuilding(
           const ux = d.axis === 'h' ? 1 : 0, uy = 1 - ux;
           const nx = d.axis === 'h' ? 0 : d.room ?? 1, ny = d.axis === 'h' ? d.room ?? 1 : 0;
           const hinge = (t: number): [number, number] => (d.axis === 'h' ? [t, d.at] : [d.at, t]);
-          const parts: [number, number, number][] = d.pair ? [[d.from, 1, len / 2], [d.to, -1, len / 2]] : [[d.from, 1, len]]; // classroom doors are single leaves
+          const parts: [number, number, number][] = d.pair || d.doubleLeaf ? [[d.from, 1, len / 2], [d.to, -1, len / 2]] : [[d.from, 1, len]]; // classroom doors are single leaves
           const cx = d.axis === 'h' ? (d.from + d.to) / 2 : d.at, cy = d.axis === 'h' ? d.at : (d.from + d.to) / 2;
           const [wx, wz] = xf.toWorld(cx, cy);
           // Closed, the leaf blocks the doorway.

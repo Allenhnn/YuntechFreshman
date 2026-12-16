@@ -11,7 +11,7 @@ export const cooperativeStorefront = {
 } as const;
 
 export const cooperativeFixtures = [
-  ...[-5.0,-8.1,-14.5,-17.7,-21,-24.2,-27.4,-30.6].map((x,i)=>({
+  ...[-5.0,-8.1,-14.5,-17.7,-21,-24.2,-27.4].map((x,i)=>({
     kind:'shelf' as const,x,z:23.2,w:.95,d:3.05,h:1.38,category:i%3
   })),
   {kind:'counter' as const,x:-7.1,z:20.8,w:3.1,d:.76,h:.92},
