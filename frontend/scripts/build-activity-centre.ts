@@ -77,7 +77,12 @@ for(const [index,[id,base]] of levels.entries()) {
     room('B106',[racingOffice.right,-5,62.85,basementHallFront],{name:'GA B106 會議室'});
     room('B07',[62.85,-5,72,basementHallFront]);
     room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
-    column(['B10','B09'],34,39,19,25);row(['B37','B40','B39'],-43,-33,-5,1);
+    // A1 washrooms fill the former service gap all the way to B01.
+    space('A1 廁所前廊','corridor',[[36,19,40,21.8]],{group:'A1 washrooms'});
+    space('A1 男廁','toilet',[[34,19,36,25]],{code:'B10'});
+    space('A1 女廁','toilet',[[36,21.8,37.9,25]],{code:'B09'});
+    space('A1 無障礙廁所','toilet',[[37.9,21.8,40,25]]);
+    row(['B37','B40','B39'],-43,-33,-5,1);
   } else if(id==='1F'){
     room('133',[-56,19,-36,28]);row(['135','134'],-55,-40,26,29);
     room('131',[-23,19,-2,28]);room('132',[-21,-6,-7,5]);room('140',[-6,-4,-2,5]);
@@ -459,6 +464,22 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const [x,z,w,d,h] of [[.46,3.8,.66,1.06,1.9],[3.85,2.29,3.68,.38,1.88],
       [1.26,5.48,.46,.48,.84],[1.27,4.68,.42,1.08,2.02]])
       extras.colliders.push({c:[x+postLeft,h/2,z+postDepthOffset],h:[w/2,h/2,d/2]});
+    open('h',19,38.95,1.6,'open','A1 廁所前廊');
+    open('v',36,20.7,1.18,'open','男廁');
+    open('h',21.8,37.12,1.18,'open','女廁');
+    open('h',21.8,38.65,1.24,'open','無障礙廁所');
+    (f.blankWalls??=[]).push({a:[34,19],b:[40,19]});
+    extras.items.push({kind:'hydrant',x:37.52,y:.27,z:18.735,ry:0,sx:.88,sy:.85,sz:1,tint:0});
+    extras.colliders.push({c:[37.52,.95,18.735],h:[.33,.68,.125]},
+      {c:[39.57,.76,21.38],h:[.26,.76,.27]});
+    for(const [x,wall] of [[35,34],[36.95,36],[38.95,40]]){
+      const side=wall<x?1:-1;
+      extras.items.push({kind:'toilet',x,y:0,z:24.46,ry:0,sx:1,sy:1,sz:1,tint:0},
+        {kind:'sink',x:wall+side*.38,y:0,z:22.62,ry:-side*Math.PI/2,sx:1,sy:1,sz:1,tint:0},
+        {kind:'mirror',x:wall+side*.14,y:1.11,z:22.62,ry:0,sx:.03,sy:.82,sz:.72,tint:0});
+      extras.colliders.push({c:[x,.24,24.46],h:[.3,.24,.3]},
+        {c:[wall+side*.38,.43,22.62],h:[.28,.43,.32]});
+    }
     // Service access stays away from the three closed doors along the A5 passage.
     for(const [label,x] of [['B34 室',-17],['B39 室',-34.5]] as const)
       Object.assign(f.openings.find(o=>o.label===label)!,{a:[x-.6,-5],b:[x+.6,-5]});

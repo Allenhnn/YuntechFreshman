@@ -684,11 +684,14 @@ function corridorProps(plan: FloorPlan, grid: FloorGrid, base: number, keepOut: 
     }
   }
   cands.sort((p, q) => p.h - q.h);
+  const fixedCabinets = plan.extras?.items.filter(it=>it.kind==='hydrant') ?? [];
   const hydrants: [number, number][] = [];
   for (const c of cands) {
     const p = onWall(c.axis, c.at, c.t, c.n, WALL_T / 2 + 0.13);
     if (hydrants.some(([hx, hy]) => Math.hypot(hx - p.x, hy - p.y) < 18) || !clear(p.x, p.y, 0.6)) continue;
     hydrants.push([p.x, p.y]);
+    // Replace a generated cabinet locally without reshuffling the rest of the floor.
+    if (fixedCabinets.some(it => Math.hypot(it.x-p.x, it.z-p.y) < 18)) continue;
     taken.push([p.x, p.y, 0.6]);
     items.push({ kind: 'hydrant', x: p.x, y: base + 0.25, z: p.y, ry: p.ry, sx: 1, sy: 1, sz: 1, tint: 0 });
     solidBox(p.x, p.y, c.axis === 'h' ? 0.38 : 0.13, 0.8, c.axis === 'h' ? 0.13 : 0.38, 1.05);

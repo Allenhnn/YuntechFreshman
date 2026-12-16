@@ -56,6 +56,83 @@ export function addHallGlazing(root:Group,
     box(x,.55,18.64,.105,.18,.015,0xead9b9);
   }
 
+  // A1: the tiled return finishes just before the washroom entrance.
+  const mosaic=texture(768,256,c=>{
+    c.fillStyle='#827f73';c.fillRect(0,0,768,256);
+    for(let j=0;j<32;j++)for(let i=0;i<96;i++){
+      const v=166+Math.round(13*Math.sin(i*41+j*17+i*j*3));
+      c.fillStyle='rgb('+v+','+(v-4)+','+(v-14)+')';
+      c.fillRect(i*8,j*8,7.5,7.5);
+    }
+  });
+  const stone=new MeshStandardMaterial({map:mosaic,roughness:.82});
+  face(36.075,.78,18.879,4.15,1.4,stone);
+  box(36.075,1.48,18.88,4.15,.1,.05,0x767468);
+  box(36.075,.07,18.88,4.15,.1,.05,0x59594e);
+  box(38.95,2.64,19,1.6,.96,.2,plaster);
+  box(37.97,.14,18.82,.043,3.46,.043,0x922722);
+  label(37.52,1.84,18.85,.66,.22,'♿ 廁所','#193e68','#ffffff');
+  label(38.95,2.81,18.88,1.06,.28,'♿  男廁・女廁','#22476a','#ffffff');
+  label(36.24,2.51,18.86,.76,.18,'← 出口','#168351','#ffffff',true);
+  const notice=texture(512,316,c=>{
+    c.fillStyle='#fffbed';c.fillRect(0,0,512,316);
+    c.textAlign='center';c.fillStyle='#a33529';c.font='bold 57px sans-serif';
+    c.fillText('共同維護環境整潔',256,74,480);
+    c.fillRect(20,95,472,4);c.fillStyle='#293948';c.font='bold 39px sans-serif';
+    ['如廁後請沖水','洗手後請關緊水龍頭','請勿將雜物丟入馬桶'].forEach((t,i)=>c.fillText(t,256,159+i*61));
+  });
+  face(36.24,2,18.854,1.18,.73,new MeshStandardMaterial({map:notice}));
+  label(34.87,1.43,18.828,.65,.16,'滅火器','#a82920','#fffbee');
+  for(const x of [34.68,35.06]){
+    const tank=new Mesh(new CylinderGeometry(.105,.105,.51,16),red);
+    tank.position.set(x,base+.93,18.72);root.add(tank);
+    box(x,1.18,18.72,.06,.09,.06,steel);
+    box(x,1.26,18.72,.165,.032,.049,steel);
+    box(x+.118,.81,18.71,.028,.42,.032,steel);
+    box(x,.84,18.61,.115,.2,.014,0xeee2c4);
+  }
+  for(const x of [35.86,36.68]){
+    box(x,1.16,18.85,.13,.09,.035,0xece5d6);
+    box(x,.43,18.79,.045,.05,.22,steel);
+    box(x,.37,18.69,.045,.09,.05,steel);
+  }
+
+  // Open timber jambs and a stainless water dispenser beside the accessible WC.
+  const wood=0x684534;
+  for(const [x,width,title,ink] of [[37.12,1.18,'女廁','#9d3945'],[38.65,1.24,'♿ 無障礙廁所','#205679']] as const){
+    for(const side of [-1,1])box(x+side*width/2,0,21.8,.07,2.35,.24,wood);
+    box(x,2.35,21.8,width,1.25,.2,plaster);
+    box(x,2.3,21.8,width,.075,.25,wood);
+    label(x,2.55,21.68,.88,.22,title,'#f1eada',ink);
+  }
+  for(const dz of [-.59,.59])box(36,0,20.7+dz,.24,2.35,.07,wood);
+  box(36,2.35,20.7,.2,1.25,1.18,plaster);
+  box(36,2.3,20.7,.25,.075,1.18,wood);
+  const men=texture(256,96,c=>{
+    c.fillStyle='#f1eada';c.fillRect(0,0,256,96);c.fillStyle='#205679';
+    c.font='bold 68px sans-serif';c.textAlign='center';c.fillText('男廁',128,74);
+  });
+  const menSign=new Mesh(new PlaneGeometry(.62,.23),new MeshStandardMaterial({map:men}));
+  menSign.position.set(36.12,base+2.55,20.7);menSign.rotation.y=Math.PI/2;root.add(menSign);
+  const cooler=39.57;
+  box(cooler,.08,21.38,.52,1.45,.54,0x97978f);
+  box(cooler,.1,21.10,.45,1.36,.03,0x444643);
+  box(cooler,.14,21.073,.43,.64,.03,0x8c8c83);
+  box(cooler,.78,21.05,.46,.045,.22,0xc4c5be);
+  box(cooler,1.19,21.064,.46,.25,.09,0x30302e);
+  label(cooler,1.35,21.01,.32,.1,'飲水機','#30302e','#fffbe8');
+  for(const [i,color] of [0x4995c6,0xe5bb49,0xd83d25].entries()){
+    const x=cooler+(i-1)*.135;
+    box(x,1.22,21.01,.067,.058,.03,color);
+    box(x,1.12,21.04,.035,.08,.035,steel);
+  }
+  for(const [x,z] of [[38.95,20.2],[35,22],[37,23.5],[39,23.5]])
+    box(x,3.32,z,.8,.05,.48,0xfff7df);
+  for(const x of [38.43,39.47]){
+    box(x,.73,24.48,.042,.042,.76,0xbcbcb2);
+    box(x,.035,24.73,.042,.71,.042,0xbcbcb2);
+  }
+
   const {left,right,z,back,centers,width,clear,piers,windows}=hallGlazing;
   const h=lakesideEntrances.height;
   box((left+right)/2,2.78,z,right-left,.82,.18,plaster);
