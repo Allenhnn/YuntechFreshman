@@ -54,6 +54,8 @@ export interface DoorPanel {
   /** swing: id of the room it opens into (MA214). */
   roomId?: string;
   glazed?: boolean;
+  /** swing: two leaves meeting in the middle, thin single glass (管一 2F 資管系辦前的雙開玻璃門). */
+  pair?: boolean;
 }
 
 export interface PlateSpot {
@@ -214,6 +216,17 @@ function jamb(g: GeoBuilder, s: Segment, along: number, dir: 1 | -1, y0: number,
   quad(g, pts, n, [[0, y0 / 2], [WALL_T / 2, y0 / 2], [WALL_T / 2, y1 / 2], [0, y1 / 2]]);
 }
 
+/** A solid box (all six faces) in plan coordinates: x0..x1, z0..z1, y0..y1. */
+function solidBox(g: GeoBuilder, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number): void {
+  const uv: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  quad(g, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -1], uv);
+  quad(g, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], uv);
+  quad(g, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], uv);
+  quad(g, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], [1, 0, 0], uv);
+  horizontal(g, [x0, z0, x1, z1], y1, true, 2);
+  horizontal(g, [x0, z0, x1, z1], y0, false, 2);
+}
+
 function capTop(g: GeoBuilder, s: Segment, from: number, to: number, y: number): void {
   const t = WALL_T / 2;
   const r: Rect = s.axis === 'h' ? [from, s.at - t, to, s.at + t] : [s.at - t, from, s.at + t, to];
@@ -267,6 +280,9 @@ function buildModelledFloor(
   const blank = (p: Segment, a: number, b: number): boolean => onStretch(plan.blankWalls, p, a, b);
   const glassWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.glassWalls, p, a, b);
   const twoRowWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.twoRowWindows, p, a, b);
+  /** A glass screen marked with `top` is glazed only up to that height, plain wall above (管一 2F 資管系辦前的玻璃門). */
+  const glassTop = (p: Segment, a: number, b: number): number | undefined =>
+    (plan.glassWalls ?? []).find((w) => onStretch([w], p, a, b))?.top;
   const plainWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.plainWalls, p, a, b);
   const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
   const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
@@ -274,7 +290,7 @@ function buildModelledFloor(
   // What lies on the same line just past each piece end (wall or opening), for capping wall ends beside wide openings.
   const kindOf = (q: Segment & { opening?: OpeningKind }): OpeningKind | 'wall' => {
     const qa = space(q.a), qb = space(q.b);
-    return q.opening ?? (qa?.group && qa.group === qb?.group ? 'open' : 'wall');
+    return q.opening ?? (qa?.group && qa.group === qb?.group && !glassWall(q, q.from, q.to) ? 'open' : 'wall');
   };
   const endKind = new Map<string, OpeningKind | 'wall'>();
   for (const q of pieces) {
@@ -285,7 +301,8 @@ function buildModelledFloor(
   for (const p of pieces) {
     const A = space(p.a), B = space(p.b);
     // Spaces in one group are a single room split only to vary the ceiling: no wall, just the step above.
-    const sameGroup = !!A?.group && A.group === B?.group;
+    // …unless the plan puts a glass screen there (管一 2F 資管系辦前：交誼區和空橋走廊之間的玻璃門).
+    const sameGroup = !!A?.group && A.group === B?.group && !glassWall(p, p.from, p.to);
     const kind: OpeningKind | undefined = p.opening ?? (sameGroup ? 'open' : undefined);
 
     // A hand-built header (管理二館 lobby wave) replaces the generated one over this space's open edges (使用者 2026-12-07：白色柱子透出來).
@@ -364,7 +381,9 @@ function buildModelledFloor(
     // Door reveals: walls are two faces with no end caps, so a doorway showed the hollow inside the wall and the thin
     // leaf floated in a slot (使用者 2026-12-07 管理二館教室門跟牆不契合). Line both jambs and the head across the full
     // wall thickness so the opening reads as a solid, thick wall with the door set in it.
-    if (kind === 'door' || kind === 'exit') {
+    // A door in a low glass screen is just more glass doors (no white jambs / head): 管一 2F 資管系辦前（使用者：單純一整面玻璃門）.
+    const glassDoor = kind === 'door' && glassWall(p, p.from, p.to) && glassTop(p, p.from, p.to) !== undefined;
+    if ((kind === 'door' || kind === 'exit') && !glassDoor) {
       const t = WALL_T / 2, h1 = base + DOOR_H;
       for (const [at, dir] of [[p.from, 1], [p.to, -1]] as const) jamb(part.paint, p, at, dir, base, h1);
       const head: Rect = p.axis === 'h' ? [p.from, p.at - t, p.to, p.at + t] : [p.at - t, p.from, p.at + t, p.to];
@@ -399,6 +418,29 @@ function buildModelledFloor(
       }
       if (y1 - y0 <= 0.01) continue;
       for (const [at, dir] of caps) if ((dir < 0 && k === 0) || (dir > 0 && k === steps - 1)) jamb(part.paint, p, at, dir, y0, y1);
+      // parapetWalls: open to the air over a mosaic parapet with a steel rail on top, a beam under the ceiling
+      // (管一 2F 玻璃門外的走廊，使用者照片).
+      if (exterior && !kind && y0 <= base + 0.01 && onStretch(plan.parapetWalls, p, a, b)) {
+        const out: -1 | 1 = !A ? -1 : 1, ph = base + 0.95, beam = base + 2.9;
+        wallFace(part.paint, p, a, b, y0, ph, (-out) as -1 | 1, false, floorH, base);
+        wallFace(part.concrete, p, a, b, y0, ph, out, false, floorH, base);
+        capTop(part.paint, p, a, b, ph);
+        if (y1 > beam) {
+          wallFace(part.paint, p, a, b, beam, y1, (-out) as -1 | 1, false, floorH, base);
+          wallFace(part.concrete, p, a, b, beam, y1, out, false, floorH, base);
+          horizontal(part.paint, p.axis === 'h' ? [a, p.at - WALL_T / 2, b, p.at + WALL_T / 2] : [p.at - WALL_T / 2, a, p.at + WALL_T / 2, b], beam, false, 2);
+          capTop(part.roof, p, a, b, y1);
+        }
+        const rail = (s0: number, s1: number, r0: number, r1: number, d: number): void => {
+          if (p.axis === 'h') solidBox(part.curtain, s0, p.at - d / 2, s1, p.at + d / 2, r0, r1);
+          else solidBox(part.curtain, p.at - d / 2, s0, p.at + d / 2, s1, r0, r1);
+        };
+        rail(a, b, base + 1.08, base + 1.12, 0.05);
+        rail((a + b) / 2 - 0.02, (a + b) / 2 + 0.02, ph, base + 1.08, 0.03);
+        part.colliders.push(wallBox(p, a, b, y0, base + 1.3));
+        if (y1 > beam) part.colliders.push(wallBox(p, a, b, beam, y1));
+        continue;
+      }
       // Clerestory: a high glazed strip where a room meets a corridor (the wall stays solid for collision).
       const corridorSide = (s?: Space): boolean => s?.kind === 'corridor' || s?.kind === 'lobby';
       const roomSide = (s?: Space): boolean => s?.kind === 'room' && !s.solidWalls;
@@ -412,16 +454,34 @@ function buildModelledFloor(
         && y0 <= base + 0.01 && y1 >= base + WINDOW[1] + 0.1 && b - a > 0.5;
       // Floor-to-ceiling glazing in black frames: posts every ~1 m and a transom at door height.
       // An exit set in a glass screen keeps the screen above its head too (管理二館 南側入口: the doors sit in a two-storey glass front).
-      if (((!kind && y0 <= base + 0.01) || kind === 'exit') && glassWall(p, a, b)) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
-        for (const side of [-1, 1] as const) wallFace(part.glass, p, a + 0.05, b - 0.05, y0, y1, side, false, floorH, base);
-        for (const [m0, m1] of [[a, a + 0.05], [b - 0.05, b]] as const) {
-          for (const side of [-1, 1] as const) wallFace(part.curtain, p, m0, m1, y0, y1, side, false, floorH, base);
+      const gTop = glassWall(p, a, b) ? glassTop(p, a, b) : undefined;
+      if (((!kind && y0 <= base + 0.01) || kind === 'exit' || kind === 'door') && glassWall(p, a, b)) { // a door in a full-height glass screen keeps the glass above it
+        // (exterior screens, or an inside wall glazed from the photos: 學生餐廳 國際事務處)
+        // With `top`: glass doors only, black frames with a mid rail, plain wall above (管一 2F 資管系辦前，使用者照片).
+        const g1 = gTop !== undefined ? Math.min(y1, base + gTop) : y1;
+        if (gTop !== undefined) { // the doors themselves are built once per screen below (single pane, three double doors)
+          for (const side of [-1, 1] as const) wallFace(part.paint, p, a, b, g1, y1, side, false, floorH, base);
+          horizontal(part.paint, p.axis === 'h' ? [a, p.at - WALL_T / 2, b, p.at + WALL_T / 2] : [p.at - WALL_T / 2, a, p.at + WALL_T / 2, b], g1, false, 2);
+          capTop(part.roof, p, a, b, y1);
+          if (y1 > g1 + 0.01) part.colliders.push(wallBox(p, a, b, g1, y1));
+          continue;
         }
-        for (const [t0, t1] of [[y0, y0 + 0.08], [base + 2.38, base + 2.48], [y1 - 0.08, y1]] as const) {
+        for (const side of [-1, 1] as const) wallFace(part.glass, p, a + 0.05, b - 0.05, y0, g1, side, false, floorH, base);
+        for (const [m0, m1] of [[a, a + 0.05], [b - 0.05, b]] as const) {
+          for (const side of [-1, 1] as const) wallFace(part.curtain, p, m0, m1, y0, g1, side, false, floorH, base);
+        }
+        const rails: [number, number][] = gTop !== undefined
+          ? [[y0, y0 + 0.08], [base + 0.92, base + 1.0], [g1 - 0.08, g1]]
+          : [[y0, y0 + 0.08], [base + 2.38, base + 2.48], [y1 - 0.08, y1]];
+        for (const [t0, t1] of rails) {
           for (const side of [-1, 1] as const) wallFace(part.curtain, p, a, b, t0, t1, side, false, floorH, base);
         }
-        capTop(part.curtain, p, a, b, y1);
-        part.colliders.push(wallBox(p, a, b, y0, y1));
+        if (g1 < y1 - 0.01) {
+          for (const side of [-1, 1] as const) wallFace(part.paint, p, a, b, g1, y1, side, false, floorH, base);
+          horizontal(part.paint, p.axis === 'h' ? [a, p.at - WALL_T / 2, b, p.at + WALL_T / 2] : [p.at - WALL_T / 2, a, p.at + WALL_T / 2, b], g1, false, 2);
+          capTop(part.roof, p, a, b, y1);
+        } else capTop(part.curtain, p, a, b, y1);
+        part.colliders.push(wallBox(p, a, b, glassDoor ? g1 : y0, y1));
         continue;
       }
       // Solid grey concrete with a row of small high windows between chunky posts (管理一館 1F, site photo).
@@ -506,7 +566,7 @@ function buildModelledFloor(
     }
 
     // Door plates: on each side, name the space you would enter.
-    if (kind === 'door' || kind === 'exit' || kind === 'closed' || kind === 'elevator') {
+    if ((kind === 'door' && !glassDoor) || kind === 'exit' || kind === 'closed' || kind === 'elevator') {
       for (const side of [-1, 1] as const) {
         const here = side < 0 ? A : B;
         const there = side < 0 ? B : A;
@@ -519,6 +579,38 @@ function buildModelledFloor(
         const n: [number, number] = p.axis === 'h' ? [0, side] : [side, 0];
         plates.push({ p: pos, n, ...(there?.code && !p.label ? { code: there.code } : {}), text: !there && kind === 'exit' ? '出口 EXIT' : text });
       }
+    }
+  }
+
+  // Low glass screens (glassWalls with top): one pane on the wall's centre line in slim black frames — a fixed light at
+  // each end and three pairs of double doors between, handles where the leaves meet (管一 2F 資管系辦前，使用者照片：
+  // 三個雙開門、單層玻璃). The doors don't block; the fixed lights do.
+  for (const w of plan.glassWalls ?? []) {
+    if (w.top === undefined) continue;
+    const h = Math.abs(w.a[1] - w.b[1]) < 1e-3;
+    const at = h ? w.a[1] : w.a[0];
+    const lo = h ? Math.min(w.a[0], w.b[0]) : Math.min(w.a[1], w.b[1]), hi = h ? Math.max(w.a[0], w.b[0]) : Math.max(w.a[1], w.b[1]);
+    const y0 = base, y1 = base + w.top;
+    const seg = { axis: h ? 'h' : 'v', at, from: lo, to: hi } as Segment;
+    const frame = (s0: number, s1: number, f0: number, f1: number, d = 0.06): void => {
+      if (h) solidBox(int.curtain, s0, at - d / 2, s1, at + d / 2, f0, f1);
+      else solidBox(int.curtain, at - d / 2, s0, at + d / 2, s1, f0, f1);
+    };
+    const span = hi - lo, fixA = Math.min(1.0, span * 0.16), fixB = Math.min(1.15, span * 0.18);
+    const d0 = lo + fixA, d1 = hi - fixB, pairW = (d1 - d0) / 3;
+    // Fixed lights at the ends: one pane on the centre line, framed, with the mid rail; they block.
+    for (const [s0, s1] of [[lo, d0], [d1, hi]] as const) {
+      for (const side of [-1, 1] as const) midPane(int.glass, seg, s0, s1, y0, y1, side);
+      frame(s0, s1, y0, y0 + 0.09);
+      frame(s0, s1, base + 0.86, base + 0.92);
+      int.colliders.push(wallBox(seg, s0, s1, y0, y1, 0.1));
+    }
+    for (const x of [lo, d0, d0 + pairW, d0 + 2 * pairW, d1, hi]) frame(Math.max(lo, x - 0.035), Math.min(hi, x + 0.035), y0, y1);
+    frame(lo, hi, y1 - 0.07, y1); // head
+    // Three pairs of glass double doors (E opens a pair; they swing into the far side, "推" from the hall).
+    for (let i = 0; i < 3; i++) {
+      const f = d0 + i * pairW + 0.035, t = d0 + (i + 1) * pairW - 0.035;
+      doors.push({ kind: 'swing', glazed: true, pair: true, axis: seg.axis, at, from: f, to: t, base, room: 1, roomId: `glass-${at}-${i}` });
     }
   }
 

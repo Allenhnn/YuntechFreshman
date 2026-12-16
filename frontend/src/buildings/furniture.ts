@@ -417,6 +417,51 @@ function hallBench(ctx: Ctx, r: Rect): void {
   box(ca, sc - (SEAT.d / 2 - 0.045), len, 0.05, SEAT.h - SEAT.fascia, SEAT.fascia, false);
 }
 
+/**
+ * 管一 2F 玻璃門外（使用者兩張照片）：both side walls clad in light grey panels (a grid with thin dark seams) over a
+ * white skirting, three notice frames on each (wooden bars top and bottom, an acrylic sheet, a poster), and a plain
+ * wooden bench out by the open parapet on the x1 side.
+ */
+function panelHall(ctx: Ctx, r: Rect, plan: FloorPlan): void {
+  const [x0, y0, x1, y1] = r;
+  const put = (kind: FurnitureKind, cx: number, cy: number, sx: number, sy: number, y: number, h: number, collide = false): void => {
+    ctx.items.push({ kind, x: cx, y: ctx.base + y, z: cy, ry: 0, sx, sy: h, sz: sy, tint: 0 });
+    if (collide) ctx.colliders.push({ c: [cx, ctx.base + y + h / 2, cy], h: [sx / 2, h / 2, sy / 2] });
+  };
+  // How far a wall runs on each side: up to where the room behind it ends (past that the side is open).
+  const roomEnd = (x: number): number => {
+    let e = y0;
+    for (const s of plan.spaces) for (const q of s.rects) if (s.kind === 'room' && (Math.abs(q[2] - x) < 0.05 || Math.abs(q[0] - x) < 0.05) && q[1] <= y0 + 0.05) e = Math.max(e, Math.min(q[3], y1));
+    return e;
+  };
+  for (const [wx, dir] of [[x0, 1], [x1, -1]] as const) {
+    const end = roomEnd(wx), face = wx + dir * (WALL_T / 2);
+    if (end - y0 < 1) continue;
+    const at = (off: number): number => face + dir * off;
+    put('whitebar', at(0.015), (y0 + end) / 2, 0.03, end - y0 - 0.1, 0, 0.3);
+    const rows = [0.3, 1.1, 1.9, 2.7, 3.28], n = Math.max(1, Math.round((end - y0 - 0.1) / 1.0)), w = (end - y0 - 0.1) / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < rows.length - 1; j++) {
+      const cy = y0 + 0.05 + (i + 0.5) * w;
+      put('partition', at(0.012), cy, 0.024, w - 0.012, rows[j]! + 0.006, rows[j + 1]! - rows[j]! - 0.012);
+    }
+    // Three notice frames in the middle of the wall.
+    const mid = (y0 + end) / 2;
+    for (let k = -1; k <= 1; k++) {
+      const cy = mid + k * 1.0;
+      put('teakbox', at(0.05), cy, 0.04, 0.68, 2.05, 0.1);
+      put('teakbox', at(0.05), cy, 0.04, 0.68, 0.95, 0.1);
+      put('doorglass', at(0.045), cy, 0.012, 0.6, 1.05, 1.0);
+      const red = dir < 0 && k === 1, blank = dir > 0 && k < 1; // photos: red one furthest along on the left; only the far frame filled on the right
+      if (!blank) put(red ? 'mat' : 'whitebar', at(0.035), cy, 0.008, 0.44, 1.18, 0.75);
+    }
+  }
+  // Wooden bench by the parapet on the x1 side, just past the panelled wall.
+  const by = roomEnd(x1) + 1.8, bx = x1 - WALL_T / 2 - 0.35;
+  put('teakbox', bx, by, 0.42, 1.3, 0.4, 0.05, true);
+  for (const s of [-1, 1]) put('teakbox', bx, by + s * 0.55, 0.38, 0.06, 0, 0.4);
+  put('teakbox', bx, by, 0.06, 1.1, 0.12, 0.06);
+}
+
 function singleDesk(ctx: Ctx, r: Rect, door: Opening | undefined): void {
   const [x0, y0, x1, y1] = r;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -720,6 +765,7 @@ export function layoutFurniture(plan: FloorPlan, grid: FloorGrid, base: number, 
         case 'conference': conference(ctx, r, door); break;
         case 'lounge': lounge(ctx, r, plan.openings); break;
         case 'hallBench': hallBench(ctx, r); break;
+        case 'panelHall': panelHall(ctx, r, plan); break;
         case 'exhibit': plinths(ctx, r); break;
         case 'dorm': dormRoom(ctx, r, door, false); break;
         case 'dormLoft': dormRoom(ctx, r, door, true); break;
@@ -868,7 +914,7 @@ function corridorProps(plan: FloorPlan, grid: FloorGrid, base: number, keepOut: 
   // --- Fire-hose cabinets on corridor walls.
   const cands: { axis: 'h' | 'v'; at: number; t: number; n: 1 | -1; h: number }[] = [];
   for (const s of plan.spaces) {
-    if (!isCirc(s) || s.furnish === 'hallBench') continue; // benches line that wall (管一 2F 走廊)
+    if (!isCirc(s) || s.furnish === 'hallBench' || s.furnish === 'lounge' || s.furnish === 'panelHall') continue; // benches line that wall (管一 2F 走廊); 小木屋裡沒有消防栓（使用者）
     for (const [x0, y0, x1, y1] of s.rects) {
       const alongX = x1 - x0 >= y1 - y0;
       const len = alongX ? x1 - x0 : y1 - y0;

@@ -322,3 +322,10 @@
 | 管一 2F 小木屋延伸到外牆（使用者） | 盡頭管道間拿掉、休息區接到南面外牆，盡頭是原本的深色窗帶，外觀不變；桌凳跟著長度多排一組 | `ma.json`、`furniture.ts` |
 | 管一 2F 小木屋→樓梯走廊重建（使用者照片） | 北牆靠小木屋 4 m 落地玻璃、其餘腰窗＋小高窗（外面灰色），窗下 5 張有靠背木長凳，這段不放消防栓 | `ma.json`、`buildingMesh.ts`、`buildingTypes.ts`、`furniture.ts` |
 | 管一 2F 走廊長凳改管二大廳同款（使用者） | 靠背、同高木塊扶手、加高座面＋封板，柚木色，一整條 4 座 | `furniture.ts`、`furnitureMeshes.ts`、`buildingTypes.ts` |
+| 管一 2F 小木屋拿掉消防栓（使用者） | 消防栓不放在 furnish lounge 的空間 | `furniture.ts` |
+| 管一 2F 資管系辦前玻璃門（使用者） | 交誼區與空橋走廊交界改黑框玻璃隔間，中間 2.6 m 門洞可走過、上方有玻璃 | `ma.json`、`buildingMesh.ts` |
+| 管一 2F 資管系辦前玻璃門上方改白牆（使用者） | glassWalls 加 top：玻璃只到 2.4 m、上面白牆，加 1 m 高橫框 | `ma.json`、`buildingMesh.ts`、`buildingTypes.ts` |
+| 管一 2F 資管系辦前一整面玻璃門（使用者） | 門洞不畫白色門框、門上白牆，整面黑框玻璃到 2.4 m；中間門段沒有碰撞可走過 | `buildingMesh.ts` |
+| 管一 2F 資管系辦前玻璃門重建（使用者） | 單層玻璃、細黑框，兩端固定窗＋三組雙開門（含把手），門可走過 | `buildingMesh.ts` |
+| 管一 2F 資管系辦前玻璃門可開關（使用者） | 三組雙開玻璃門關著會擋、按 E 開，往空橋那側推開；拿掉門牌 | `buildingMesh.ts`、`buildingWorld.ts` |
+| 管一 2F 玻璃門外走廊重建（使用者照片） | 兩側淺灰面板牆＋各三個公告框、矮牆旁木條凳；空橋兩側外牆改成開放矮牆＋鐵欄杆（外觀有變）、空橋不放消防栓 | `ma.json`、`furniture.ts`、`buildingMesh.ts`、`buildingTypes.ts` |

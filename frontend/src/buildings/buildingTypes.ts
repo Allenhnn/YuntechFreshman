@@ -27,7 +27,8 @@ export type FurnishKind =
   | 'conference'
   /** 休息區 (from the photo): wood-panelled walls and entrance frame, wooden floor, benches and low tables. */
   | 'lounge'
-  | 'hallBench';
+  | 'hallBench'
+  | 'panelHall';
 
 export interface Space {
   id: string;
@@ -121,10 +122,13 @@ export interface FloorPlan {
   /** Exterior wall stretches [a, b] built as plain grey concrete: no glass and no windows painted on the facade (管理二館東側入口凹口). */
   plainWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */
-  glassWalls?: { a: Vec2; b: Vec2 }[];
+  /** `top`: glazed only up to this height (m above the floor), plain wall above. */
+  glassWalls?: { a: Vec2; b: Vec2; top?: number }[];
   /** Exterior walls with two window rows: a waist-high ribbon (0.9–2.1 m) and small high windows (2.65–3.15 m), grey
    * concrete outside (管理一館 2F 小木屋往樓梯的走廊, site photo). */
   twoRowWindows?: { a: Vec2; b: Vec2 }[];
+  /** Exterior walls left open above a mosaic parapet with a steel rail, a beam under the ceiling (管一 2F 空橋走廊, site photo). */
+  parapetWalls?: { a: Vec2; b: Vec2 }[];
   /** Exterior wall stretches [a, b] built as solid grey concrete with one row of small high windows
    *  (管理一館 1F south face, site photo) instead of the style's full window band. */
   highWindows?: { a: Vec2; b: Vec2 }[];
