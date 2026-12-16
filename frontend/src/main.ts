@@ -69,7 +69,8 @@ import { DOOR_HEIGHT, DOOR_WIDTH, buildingEntrance, hasInterior } from './campus
 import { SHELL_WALL } from './interiors/generateInterior';
 import { createMgmtFeatures } from './buildings/mgmtFeatures';
 import { createMgmtPathSteps } from './buildings/mgmtPathSteps';
-import { createMgmtEntrance, entranceTreeFree } from './buildings/mgmtEntrance';
+import { MA_SHED_DEPTH, MA_SHED_SITES, createMgmtEntrance, entranceTreeFree, mgmtBikeSlots } from './buildings/mgmtEntrance';
+import { createBikeSheds, shedBikes } from './buildings/bikeSheds';
 import { addActivityCorner } from './buildings/activityCorner';
 import { addActivityAtrium } from './buildings/activityAtrium';
 import { addActivityEntrance } from './buildings/activityEntrance';
@@ -96,7 +97,7 @@ import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dor
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
-import { turnMgmtCollege } from './buildings/mgmtSite';
+import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, turnMgmtCollege } from './buildings/mgmtSite';
 import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLongtan, includeLongtanRoad, remapSplitTraced, sealBuildings, splitDormC, streetscapeFixes, widenCampusRoads, widenLawnRoads, widenCentralAxis } from './campus/campusFixes';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
@@ -266,6 +267,7 @@ async function boot(): Promise<void> {
   streetscapeFixes(campus);
   widenLawnRoads(campus); // 管院南邊大草地兩側的北環路、龍潭路往草地側加寬
   turnMgmtCollege(campus); // 管院轉正 2°（使用者 2026-12-10），道路不動
+  addMgmtKerbWalk(campus); // 北環路北路緣旁新人行道（使用者 2026-12-10）
   campus.parking = SCOOTER_LOTS.map((l) => ({ name: l.name, ring: l.ring }));
   actions.setMapData(campus);
   const librarySrc = await loadBuildingSource(LIBRARY_URL);
@@ -299,7 +301,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -374,6 +376,13 @@ async function boot(): Promise<void> {
   // The path under the sky bridge (使用者 2026-12-05 街景): flat grey pavers with trench grates and kerbs, lawns, hedges, trees, a globe lamp.
   const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources, env.materials);
   const mgmtEntrance = createMgmtEntrance(scene, physics, sceneResources, ma);
+  // 管一、管二前的有屋頂腳踏車棚（使用者 2026-12-10）。
+  const maSheds = ma ? createBikeSheds(scene, physics, sceneResources, ma, MA_SHED_SITES, MA_SHED_DEPTH, 'ma-bike-sheds') : null;
+  const mbSheds = createBikeSheds(scene, physics, sceneResources, MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 'mb-bike-sheds');
+  // 北環路兩側人行道抬高 10 cm（使用者 2026-12-10）。
+  const raisedWalks = createMgmtRaisedWalks(scene, physics, campus, sceneResources, env.materials.walkway);
+  // 車棚前草帶種一排樹（使用者 2026-12-10）。
+  const shedTrees = createMgmtShedTrees(scene, sceneResources, env.materials);
   // 管理一館 工具室 (every floor): a broom and a mop to pick up, a bucket.
   const toolProps = (() => {
     const spots: ToolSpot[] = [];
@@ -535,7 +544,9 @@ async function boot(): Promise<void> {
   let navRoads = false;
   const navRoute = (ax: number, az: number, bx: number, bz: number): number[] => (navRoads ? roadGraph : navGraph).route(ax, az, bx, bz);
   const navLine = createNavLine(scene, sceneResources);
-  const bikes = createBikeSystem(scene, bikeStations, sceneResources, dormRideables());
+  // 管一前腳踏車停車場：停著的車可以騎，騎到空格旁按 E 停好（使用者 2026-12-10）。
+  const maBikes = mgmtBikeSlots(ma);
+  const bikes = createBikeSystem(scene, bikeStations, sceneResources, [...dormRideables(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
   const traffic = createTraffic(scene, campus, sceneResources, inPit);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
@@ -773,8 +784,13 @@ async function boot(): Promise<void> {
     focus.landingSpeed = CharacterMotor.landingSpeed[eid]!;
     return focus;
   };
+  /** Destination of a load in progress: the world streams around it instead of the player. */
+  let streamAt: { x: number; y: number; z: number } | null = null;
   const teleport = (x: number, y: number, z: number, facing?: number): void => {
-    for (const b of handBuilt) b.update(x, y, z); // load a hand-built interior at the destination first (e.g. the dorm room)
+    // Load a hand-built interior at the destination first (e.g. the dorm room). While a save loads, the
+    // load target counts as well: being held in a seat teleports you every step, and without this that
+    // would unload the interior the loader is waiting for, over and over.
+    for (const b of handBuilt) b.update(x, y, z, streamAt);
     bodies[eid]?.setTranslation({ x, y: y + CAPSULE_CENTER_OFFSET, z }, true);
     Transform.x[eid] = Transform.prevX[eid] = x;
     Transform.y[eid] = Transform.prevY[eid] = y;
@@ -1074,9 +1090,6 @@ async function boot(): Promise<void> {
     actions.showArea(area.title, area.subtitle);
   };
 
-  /** Destination of a load in progress: the world streams around it instead of the player. */
-  let streamAt: { x: number; y: number; z: number } | null = null;
-
   /** Waits for the floor under a saved spot (an upper storey streams in); null if it never comes. */
   const awaitFloor = async (x: number, y: number, z: number): Promise<number | null> => {
     const ray = new RAPIER.Ray({ x, y: y + 1, z }, { x: 0, y: -1, z: 0 });
@@ -1256,6 +1269,15 @@ async function boot(): Promise<void> {
         return;
       case 'interact': {
         if (bikes.ridden >= 0) {
+          const slot = bikes.parkSlot();
+          if (slot >= 0) {
+            const at = bikes.park(slot);
+            teleport(at.x, at.y, at.z, at.yaw);
+            renderSyncSystem(world, 1);
+            audio.play('click');
+            actions.toast('🚲 腳踏車停好了');
+            return;
+          }
           bikes.dismount();
           return;
         }
@@ -1977,9 +1999,14 @@ async function boot(): Promise<void> {
     env.followShadow(f.x, f.z);
     const near = streamAt ?? f;
     env.update(near.x, near.z);
-    library.update(f.x, f.y, f.z);
-    for (const b of handBuilt) b.update(f.x, f.y, f.z);
-    interiors.update(near.x, near.y, near.z);
+    // Hand-built interiors stream around `near` too: a save on an upper storey (MA214, 圖書館 2F …) only
+    // gets a floor once its building's interior is loaded, and during a load the player is still standing
+    // at the start point. Streaming around the player there left the floor missing, so the load timed out
+    // (10 s of black) and dropped you back at the respawn point.
+    const keepLoaded = streamAt ? f : null; // don't unload the floor the player is standing on meanwhile
+    library.update(near.x, near.y, near.z, keepLoaded);
+    for (const b of handBuilt) b.update(near.x, near.y, near.z, keepLoaded);
+    interiors.update(near.x, near.y, near.z, keepLoaded);
     const earned = playing ? (playground?.update(dt, time, f.x, f.z) ?? 0) + sports.update(dt, time, f.x, f.y, f.z, rig.yaw, rig.pitch) : 0;
     if (earned > 0) {
       actions.addCoins(earned);
@@ -1988,7 +2015,7 @@ async function boot(): Promise<void> {
     actions.setInteractPrompt(
       !playing || playground?.racing ? null
         : knock ? null
-        : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : '按 E 下車')
+        : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : bikes.parkSlot() >= 0 ? '按 E 停車' : '按 E 下車')
           : seat ? (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
           : nearestInteractable()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
@@ -2054,6 +2081,10 @@ async function boot(): Promise<void> {
     mgmtFeatures.dispose();
     mgmtSteps.dispose();
     mgmtEntrance.dispose();
+    maSheds?.dispose();
+    mbSheds.dispose();
+    raisedWalks.dispose();
+    shedTrees.dispose();
     yuntayExterior.dispose();
     dormFeatures.dispose();
     dormCFacade.dispose();

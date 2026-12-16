@@ -212,7 +212,12 @@ export interface HandBuiltBuilding {
   readonly groundHoles: Ring[];
   /** Character facing (rotY) in world space for a plan direction. */
   planFacing(dir: Vec2): number;
-  update(px: number, py: number, pz: number): void;
+  /**
+   * Streams the interior in / out around (px, py, pz). `alt` is a second spot that also keeps the
+   * interior loaded (the player's own position while the world streams around a load target), so a
+   * load never pulls the floor out from under whoever is standing on it.
+   */
+  update(px: number, py: number, pz: number, alt?: { x: number; y: number; z: number } | null): void;
   interiorLoaded(): boolean;
   dispose(): void;
 }
@@ -420,7 +425,7 @@ export function createHandBuiltBuilding(
           const ux = d.axis === 'h' ? 1 : 0, uy = 1 - ux;
           const nx = d.axis === 'h' ? 0 : d.room ?? 1, ny = d.axis === 'h' ? d.room ?? 1 : 0;
           const hinge = (t: number): [number, number] => (d.axis === 'h' ? [t, d.at] : [d.at, t]);
-          const parts: [number, number, number][] = [[d.from, 1, len]]; // classroom doors are single leaves
+          const parts: [number, number, number][] = d.pair ? [[d.from, 1, len / 2], [d.to, -1, len / 2]] : [[d.from, 1, len]]; // classroom doors are single leaves
           const cx = d.axis === 'h' ? (d.from + d.to) / 2 : d.at, cy = d.axis === 'h' ? d.at : (d.from + d.to) / 2;
           const [wx, wz] = xf.toWorld(cx, cy);
           // Closed, the leaf blocks the doorway.
@@ -439,13 +444,14 @@ export function createHandBuiltBuilding(
             pivot.rotation.y = closed;
             // Nearly the wall's thickness, so the closed leaf sits flush in its lined reveal (使用者 2026-12-07).
             const leafH = DOOR_H - 0.02;
-            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, leafH, WALL_T - 0.04).translate(w / 2, leafH / 2, 0)), d.glazed ? imats.glass : imats.door);
-            leaf.castShadow = true;
-            const handle = new Mesh(tracker.geometry(new BoxGeometry(0.03, 0.18, WALL_T + 0.1).translate(w - 0.12, 1.0, 0)), frameMat);
+            const depth = d.pair ? 0.02 : WALL_T - 0.04; // a pair is one thin sheet of glass in a slim frame
+            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, leafH, depth).translate(w / 2, leafH / 2, 0)), d.glazed ? imats.glass : imats.door);
+            leaf.castShadow = !d.pair;
+            const handle = new Mesh(tracker.geometry(new BoxGeometry(0.08, 0.12, d.pair ? 0.18 : WALL_T + 0.1).translate(w - 0.12, 1.0, 0)), frameMat);
             if (d.glazed) {
               for (const [x, y, width, height] of [[0.04, leafH / 2, 0.07, leafH], [w - 0.04, leafH / 2, 0.07, leafH],
                 [w / 2, 0.045, w, 0.09], [w / 2, leafH - 0.045, w, 0.09], [w / 2, 0.89, w, 0.065]]) {
-                const rail = new Mesh(tracker.geometry(new BoxGeometry(width!, height!, WALL_T - 0.02)), frameMat);
+                const rail = new Mesh(tracker.geometry(new BoxGeometry(width!, height!, d.pair ? 0.05 : WALL_T - 0.02)), frameMat);
                 rail.position.set(x!, y!, 0);
                 pivot.add(rail);
               }
@@ -656,7 +662,7 @@ export function createHandBuiltBuilding(
     toggleDoor(i, gate) {
       if (i < 0 || i >= doorOpen.length) return null;
       if (swingDoors[i]!.locked) return '實驗室上鎖了，非相關人員不可進入';
-      const refused = !doorOpen[i] && gate ? gate(swingDoors[i]!.roomId) : null;
+      const refused = !doorOpen[i] && gate && !swingDoors[i]!.pair ? gate(swingDoors[i]!.roomId) : null; // corridor glass doors aren't a room
       if (refused) return refused;
       doorOpen[i] = !doorOpen[i];
       doorInteractables[i]!.prompt = doorOpen[i] ? '按 E 關門' : '按 E 開門';
@@ -678,8 +684,8 @@ export function createHandBuiltBuilding(
       const [x0, z0] = xf.toWorld(0, 0);
       return Math.atan2(x1 - x0, z1 - z0);
     },
-    update(px, py, pz) {
-      const d = Math.hypot(px - cx, pz - cz);
+    update(px, py, pz, alt) {
+      const d = Math.min(Math.hypot(px - cx, pz - cz), alt ? Math.hypot(alt.x - cx, alt.z - cz) : Infinity);
       if (!interior && d < INTERIOR_LOAD) loadInterior();
       else if (interior && d > INTERIOR_UNLOAD) unloadInterior();
       updateVisibility(px, py, pz);

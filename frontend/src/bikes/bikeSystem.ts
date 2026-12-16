@@ -34,7 +34,20 @@ export interface LooseVehicle {
   z: number;
   yaw: number;
   kind: 'bike' | 'scooter';
+  /** Ground height (a raised pad); default 0. */
+  y?: number;
 }
+
+/** A rack slot a ridden bike can be parked in (bike centre and heading, like a parked bike's pose). */
+export interface ParkingSlot {
+  x: number;
+  z: number;
+  yaw: number;
+  y: number;
+}
+
+/** How close the ridden bike must be to a free slot to park in it (m). */
+const PARK_REACH = 1.6;
 
 /** Scooters cruise this much faster than bikes. */
 export const SCOOTER_SPEED_FACTOR = 1.6;
@@ -54,6 +67,10 @@ export interface BikeSystem {
   spawnAt(x: number, z: number, yaw: number): number;
   /** Leaves the bike where it is. */
   dismount(): void;
+  /** Nearest free parking slot within reach of the ridden bike, or -1 (always -1 on a scooter or on foot). */
+  parkSlot(): number;
+  /** Puts the ridden bike into `slot`, gets off, and returns where the rider should stand (behind the bike). */
+  park(slot: number): { x: number; y: number; z: number; yaw: number };
   /** Moves the ridden bike under the rider and turns its wheels and pedals. */
   update(dt: number, x: number, y: number, z: number, yaw: number, speed: number): void;
   /** Pedal angle (radians) for the rider's pose. */
@@ -113,7 +130,7 @@ function signTexture(tracker: ResourceTracker): CanvasTexture {
   return tracker.texture(t);
 }
 
-export function createBikeSystem(scene: Scene, stations: readonly BikeStation[], tracker: ResourceTracker, loose: readonly LooseVehicle[] = []): BikeSystem {
+export function createBikeSystem(scene: Scene, stations: readonly BikeStation[], tracker: ResourceTracker, loose: readonly LooseVehicle[] = [], slots: readonly ParkingSlot[] = []): BikeSystem {
   const looseBikes = loose.filter((v) => v.kind === 'bike');
   const looseScooters = loose.filter((v) => v.kind === 'scooter');
   // --- Shared geometry (forward = +Z, ground at y = 0) ----------------------------------------
@@ -226,7 +243,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
 
   looseBikes.forEach((v, k) => {
     const i = bikes.length;
-    bikes.push({ x: v.x, y: 0, z: v.z, yaw: v.yaw, wheel: 0, crank: k * 0.9 });
+    bikes.push({ x: v.x, y: v.y ?? 0, z: v.z, yaw: v.yaw, wheel: 0, crank: k * 0.9 });
     frames.setColorAt(i, FRAME_COLORS[(k + 1) % FRAME_COLORS.length]!);
     write(i);
   });
@@ -316,6 +333,28 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       return i;
     },
     dismount() { ridden = -1; },
+    parkSlot() {
+      if (ridden < 0 || ridden >= bikes.length) return -1;
+      const r = bikes[ridden]!;
+      let best = -1, bestD = PARK_REACH;
+      slots.forEach((s, k) => {
+        const d = Math.hypot(s.x - r.x, s.z - r.z);
+        if (d >= bestD || Math.abs(s.y - r.y) > 1.5) return;
+        // Taken when another bike stands in it.
+        if (bikes.some((b, i) => i !== ridden && Math.hypot(b.x - s.x, b.z - s.z) < 0.35)) return;
+        best = k; bestD = d;
+      });
+      return best;
+    },
+    park(k) {
+      const s = slots[k]!;
+      const b = bikes[ridden]!;
+      b.x = s.x; b.y = s.y; b.z = s.z; b.yaw = s.yaw; b.wheel = 0;
+      write(ridden);
+      for (const mesh of bikeMeshes) mesh.instanceMatrix.needsUpdate = true;
+      ridden = -1;
+      return { x: s.x - Math.sin(s.yaw) * 1.15, y: s.y, z: s.z - Math.cos(s.yaw) * 1.15, yaw: s.yaw }; // facing the bike just parked
+    },
     update(dt, x, y, z, yaw, speed) {
       if (ridden < 0) return;
       if (ridden >= bikes.length) {

@@ -26,6 +26,7 @@ import type { HandBuiltBuilding, Interactable } from './buildingWorld';
 import type { BuildingSource } from './buildingTypes';
 import type { Ring } from '../campus/campusTypes';
 import { createPlanTransform } from './planTransform';
+import type { LooseVehicle, ParkingSlot } from '../bikes/bikeSystem';
 
 /**
  * 管理學院 entrance (site photo, 管理學院1館): the east court of 管理一館's H, open to the road on the
@@ -75,6 +76,45 @@ function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: Ca
   t.colorSpace = SRGBColorSpace;
   return t;
 }
+
+/** 管一前腳踏車停車場兩排車架：圈的 plan y、車身方向（1 = 車身在圈的南邊）。 */
+const BIKE_ROWS = [[-0.9, 1], [-4.85, -1]] as const;
+const BIKE_SLOTS_PER_ROW = 17;
+const bikeSlotX = (i: number): number => 7.7 + i * 0.8;
+/** 停車場鋪面頂。 */
+const BIKE_PAD_TOP = 0.04;
+
+/**
+ * 管一前腳踏車停車場的停車格（使用者 2026-12-10：腳踏車要能騎、靠近停車點出現停車選項）：
+ * 每一格的世界座標（車身中心、車頭方向），以及一開始哪些格子有車（約三格停兩格，跟原本靜態車一樣）。
+ */
+export function mgmtBikeSlots(ma: HandBuiltBuilding | undefined): { slots: ParkingSlot[]; parked: LooseVehicle[] } {
+  const slots: ParkingSlot[] = [], parked: LooseVehicle[] = [];
+  if (!ma) return { slots, parked };
+  BIKE_ROWS.forEach(([y, dir], row) => {
+    for (let i = 0; i < BIKE_SLOTS_PER_ROW; i++) {
+      const x = bikeSlotX(i);
+      // Front wheel in the hoops: the bike centre sits one axle back, on the body side.
+      const cy = y - dir * AXLE_TO_CENTRE;
+      const [wx, wz] = ma.planToWorld(x, cy), [fx, fz] = ma.planToWorld(x, y);
+      const slot = { x: wx, z: wz, yaw: Math.atan2(fx - wx, fz - wz), y: BIKE_PAD_TOP };
+      slots.push(slot);
+      if ((i * 7 + row * 3) % 10 < 6) parked.push({ ...slot, kind: 'bike' });
+    }
+  });
+  return { slots, parked };
+}
+/**
+ * 有屋頂停車棚（使用者 2026-12-10 截圖紅框＋照片；`bikeSheds.ts` 蓋）：管一南牆前，深 5.35 m。
+ * 第一組在兩個穿堂步道之間（plan x 24–51）；第二組（使用者第二張截圖紅框）在穿堂西門步道以西（x 54.3–70）。
+ */
+export const MA_SHED_SITES = [{ x0: 24, x1: 51 }, { x0: 54.3, x1: 70 }] as const;
+export const MA_SHED_DEPTH = 5.35;
+/** 小木屋（使用者截圖藍框＋照片）：貼管一南牆，plan x 71.5–74.5、y −0.15 到 −2.4；直條木板、單斜屋頂、門朝路，旁邊一張藍色塑膠椅。 */
+const CABIN = { x0: 71.5, x1: 74.5, yn: -0.15, ys: -2.4, hn: 2.45, hs: 2.2 } as const;
+
+/** bikeSystem 的車：前輪軸在車身中心前 0.46 m。 */
+const AXLE_TO_CENTRE = 0.46;
 
 export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, ma: HandBuiltBuilding | undefined): { toggle(id: string): boolean; dispose(): void } {
   if (!ma) return { toggle: () => false, dispose() { /* nothing built */ } };
@@ -563,6 +603,49 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     }
     raf = moving ? requestAnimationFrame(animate) : 0;
   };
+
+  // --- 室外腳踏車停車場（使用者 2026-12-10 截圖紅框）：穿堂步道以東、南牆到人行道之間（plan x 7.2–21，y −0.1 到 −5.35）。
+  // 兩排車架，每一格是兩個直立的半圓鐵圈把前輪夾住；北排車頭朝館，南排車頭朝路、車架貼停車場南緣（使用者 2026-12-10 截圖紅框）。
+  // 車本身是 bikeSystem 的可騎腳踏車（mgmtBikeSlots），這裡只蓋鋪面和車架。
+  {
+    box(mat({ color: 0xb9b8b1, roughness: 0.9 }), 7.2, 21, 0, BIKE_PAD_TOP, -5.35, -0.1);
+    const steel = mat({ color: 0x9aa0a6, metalness: 0.7, roughness: 0.35 });
+    BIKE_ROWS.forEach(([z]) => { // z = the hoops, where the front wheel sits
+      for (let i = 0; i < BIKE_SLOTS_PER_ROW; i++) {
+        const x = bikeSlotX(i);
+        for (const side of [-0.07, 0.07]) put(steel, new TorusGeometry(0.3, 0.022, 6, 20, Math.PI).rotateY(Math.PI / 2).translate(x + side, BIKE_PAD_TOP, z));
+      }
+      for (const dz of [-0.3, 0.3]) box(steel, 7.55, 20.65, 0.04, 0.07, z + dz - 0.02, z + dz + 0.02); // ground rails
+    });
+  }
+
+  // --- 小木屋（使用者截圖藍框＋照片）：淺木色直條木板，單斜屋頂靠牆高、往路低，門在朝路那面；有碰撞，進不去。
+  {
+    const { x0, x1, yn, ys, hn, hs } = CABIN;
+    const slat = mat({ color: 0xa88a66, roughness: 0.85 });
+    const dark = mat({ color: 0x4b3a2a, roughness: 0.9 });
+    const h = (y: number): number => hs + ((y - ys) / (yn - ys)) * (hn - hs);
+    box(dark, x0 + 0.04, x1 - 0.04, 0, hs - 0.02, ys + 0.04, yn); // backing behind the slats
+    const S = 0.1, GAP = 0.025;
+    for (let x = x0; x + S <= x1 + 1e-6; x += S + GAP) box(slat, x, x + S, 0, hs, ys - 0.03, ys + 0.01); // front (south) face
+    for (const [xa, xb] of [[x0 - 0.03, x0], [x1, x1 + 0.03]]) for (let y = ys - 0.03; y + S <= yn + 1e-6; y += S + GAP) box(slat, xa!, xb!, 0, h(y + S / 2), y, y + S); // side faces
+    // Door: a framed slatted leaf, a little darker, with a handle.
+    const dx0 = x0 + 0.9, dx1 = dx0 + 0.85;
+    box(dark, dx0 - 0.05, dx1 + 0.05, 0, 2.0, ys - 0.06, ys - 0.03);
+    box(mat({ color: 0x8f7354, roughness: 0.85 }), dx0, dx1, 0.02, 1.95, ys - 0.08, ys - 0.06);
+    box(mat({ color: 0x9aa0a6, metalness: 0.7, roughness: 0.35 }), dx1 - 0.14, dx1 - 0.06, 0.95, 1.05, ys - 0.12, ys - 0.08);
+    // Mono-pitch roof sheet with a small overhang.
+    const run = yn - ys + 0.3, rise = hn - hs, len = Math.hypot(run, rise);
+    put(mat({ color: 0x6e6a63, metalness: 0.3, roughness: 0.6 }), new BoxGeometry(x1 - x0 + 0.3, 0.05, len).rotateX(-Math.atan2(rise, run)).translate((x0 + x1) / 2, (hn + hs) / 2 + 0.03, (yn + ys) / 2 - 0.15));
+    solid((x0 + x1) / 2, hn / 2, (yn + ys) / 2, (x1 - x0) / 2, hn / 2, (yn - ys) / 2);
+    // 藍色塑膠椅：小木屋西邊、面向路。
+    const blue = mat({ color: 0x3f8fc4, roughness: 0.5 });
+    const cx = x1 + 0.6, cy = ys + 0.5;
+    box(blue, cx - 0.22, cx + 0.22, 0.42, 0.46, cy - 0.21, cy + 0.21);
+    box(blue, cx - 0.22, cx + 0.22, 0.46, 0.85, cy + 0.17, cy + 0.21);
+    for (const lx of [-0.19, 0.19]) for (const ly of [-0.18, 0.18]) box(blue, cx + lx - 0.02, cx + lx + 0.02, 0, 0.42, cy + ly - 0.02, cy + ly + 0.02);
+    solid(cx, 0.4, cy, 0.22, 0.4, 0.21);
+  }
 
   for (const [m, geos] of parts) {
     const mesh = new Mesh(tracker.geometry(mergeGeometries(geos, false)!), m);
