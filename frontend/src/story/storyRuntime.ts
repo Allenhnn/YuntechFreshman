@@ -150,6 +150,8 @@ export interface StoryRuntime {
   readonly forceCrouch: boolean;
   /** Movement speed multiplier (race stamina). */
   readonly speedFactor: number;
+  /** The roads [x, z, …] a route to this goal keeps to (the current step's, when it is the step's place), or null. */
+  courseTo(x: number, z: number): readonly number[] | null;
   /** Navigate to the current objective. */
   guide(): void;
   /** The 社團博覽會 booths (click to play). */
@@ -1990,6 +1992,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       return null;
     },
     refuseLeave,
+    courseTo(x, z) {
+      const step = on() ? currentStep() : null, t = step?.course ? stepTarget(step) : null;
+      return t && Math.hypot(t.x - x, t.z - z) < 40 ? step!.course! : null;
+    },
     get confined() { return on() && currentStep()?.cond.t === 'tutorial'; },
     get forceCrouch() { return sneak !== null; },
     get racing() { return on() && currentStep()?.cond.t === 'run'; },

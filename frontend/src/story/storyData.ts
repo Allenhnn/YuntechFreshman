@@ -79,6 +79,8 @@ export interface Step {
   say?: string;
   /** The exact room (space code) the step happens in, e.g. 管理一館 2F MA214. */
   room?: string;
+  /** Roads [x, z, …] the navigation to this step keeps to, though there are shorter ways. */
+  course?: readonly number[];
   /** The step begins with you lying in your dorm bed. */
   wake?: boolean;
   /** A phone message when the step begins, with what you can answer (each gets its own reply). */
@@ -206,14 +208,20 @@ export const CLUB_NEED = 3;
 /** 期中小考: the pass mark (out of 100); below it you sit the quiz again. */
 export const EXAM_PASS = 60;
 
+/**
+ * Day 1 宿舍 → 管理一館（使用者 2026-12-16 指定的橘色路線）：宿舍區道路往北接校內主幹道，到圖書館西側路口左轉，
+ * 沿管理一館南側的路往西。
+ */
+const MAIN_ROAD_TO_MA: readonly number[] = [36, 335, 27, 281, 23, 258, 13, 210, -4, 139, -27, 41, -45, -60, -49, -84, -59, -143, -69, -141, -144, -126];
+
 export const DAYS: Day[] = [
   {
     title: '遲到危機與學餐猜拳',
     steps: [
       { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '老師正準備點名！你人咧？？快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
       { id: '1-T', text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
-      { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', cond: { t: 'class' } },
-      { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', cond: { t: 'scene', scene: 'stayAwake' } },
+      { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' } },
+      { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'scene', scene: 'stayAwake' } },
       { id: '1-4', text: '下課了，到學生餐廳和室友同一桌吃飯：猜拳輸的人請客！', place: CAFETERIA, cond: { t: 'talk', prompt: '按 E 和室友一起吃飯（猜拳）', scene: 'lunch' }, at: hm(12, 0), msg: { from: ROOMMATE, text: '我跟小胖在學餐佔好位子了，快來！今天老規矩，猜拳輸的請客 ✊✌️🖐', replies: [{ text: '馬上到！', answer: '快喔，飯要冷了 🍛' }, { text: '今天換我贏 ✊', answer: '哈哈你上次連輸三把耶，等著請客吧 😏' }, { text: '可以不要猜拳嗎…', answer: '不行！老規矩就是老規矩 🤣 不過輸了可以上訴一次' }] } },
       { id: '1-5', text: '吃飽了，回宿舍 C214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],

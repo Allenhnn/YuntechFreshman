@@ -29,9 +29,12 @@ export interface Navigator {
   prepare(): void;
   /** Takes in campus ground that has loaded since; false when it stands in the way of this leg. */
   holds(leg: readonly number[]): boolean;
-  route(from: Spot, to: { x: number; y?: number; z: number }): NavRoute | null;
-  /** Starts working out a route bit by bit, in place of the one being worked out before. */
-  begin(from: Spot, to: { x: number; y?: number; z: number }): void;
+  route(from: Spot, to: { x: number; y?: number; z: number }, course?: readonly number[] | null): NavRoute | null;
+  /**
+   * Starts working out a route bit by bit, in place of the one being worked out before. `course` [x, z, …]: roads
+   * the walk across the campus keeps to as far as it can, though there are shorter ways.
+   */
+  begin(from: Spot, to: { x: number; y?: number; z: number }, course?: readonly number[] | null): void;
   /** Works on it for about `ms`; undefined: not there yet. */
   advance(ms: number): NavRoute | null | undefined;
   /** Whether this spot is inside a building whose floor plan is known. */
@@ -376,6 +379,10 @@ export function createNavigator(d: Deps): Navigator {
   /** How an end of the campus walk is reached: on foot at that very cell, put there by a link, or anywhere near. */
   type Way = 'foot' | 'link' | null;
   const wayOf = (e: Exit | null): Way => (!e ? null : e.link ? 'link' : 'foot');
+  /** The course the route being worked out keeps to, as cells off it (kept: reroutes follow the same one). */
+  let course: { line: readonly number[]; off: Uint8Array } | null = null;
+  let off: Uint8Array | null = null;
+  const COURSE_REACH = 4;
   // --- Across the campus ------------------------------------------------------------------------------
   /** `aDoor` / `bDoor`: that end is a way out of a building, so it has to be met exactly; elsewhere the nearest spot will do. */
   const across = function* (a: Spot, b: Spot, aDoor: Way, bDoor: Way): Steps<{ pts: number[]; cost: number } | null> {
@@ -399,9 +406,9 @@ export function createNavigator(d: Deps): Navigator {
     // A building that stays shut: the nearest ground outside its walls.
     if (!ends && !bDoor) { goals = pick(b, bDoor, 70); ends = joined(); }
     if (!ends) return null;
-    const f = yield* g.search(ends[0], ends[1]);
+    const f = yield* g.search(ends[0], ends[1], undefined, off);
     yield;
-    return { pts: g.path(f, ends[1]), cost: f.g[ends[1]]! };
+    return { pts: g.path(f, ends[1], off), cost: f.g[ends[1]]! };
   };
 
   const build = (pieces: Piece[], partial: boolean): NavRoute => {
@@ -460,8 +467,10 @@ export function createNavigator(d: Deps): Navigator {
     yield;
     return best ? best.pieces() : null;
   };
-  const routeSteps = function* (from: Spot, to: { x: number; y?: number; z: number }): Steps<NavRoute | null> {
+  const routeSteps = function* (from: Spot, to: { x: number; y?: number; z: number }, line?: readonly number[] | null): Steps<NavRoute | null> {
     yield* refresh();
+    if (line && course?.line !== line) course = { line, off: outdoor().offCourse(line, COURSE_REACH) };
+    off = line ? course!.off : null;
     const links = d.links();
     let goal: Spot = { x: to.x, y: to.y ?? 0, z: to.z };
     const zs = zoneOf(from), zg = zoneOf(goal);
@@ -502,11 +511,11 @@ export function createNavigator(d: Deps): Navigator {
       if (outGrid) finishSteps(takeGround(outGrid));
       return !outGrid || (had === taken.size && count === colliderCount) || outGrid.holds(leg);
     },
-    route(from, to) {
+    route(from, to, line) {
       job = null; // the two would share their search arrays
-      return finishSteps(routeSteps(from, to));
+      return finishSteps(routeSteps(from, to, line));
     },
-    begin(from, to) { job = routeSteps(from, to); },
+    begin(from, to, line) { job = routeSteps(from, to, line); },
     advance(ms) {
       if (!job) return null;
       const end = performance.now() + ms;

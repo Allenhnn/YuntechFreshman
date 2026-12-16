@@ -158,6 +158,8 @@ export function finishSteps<T>(work: Steps<T>): T {
 
 /** Biggest step between neighbouring cells (the character's autostep is 0.35 m). */
 const STEP = 0.38;
+/** How much more a step costs away from the course a walk should follow. */
+const OFF_COURSE = 2.5;
 /** Clear height needed above the floor. */
 const HEADROOM = 1.25;
 
@@ -258,6 +260,21 @@ export class NavGrid {
     }
   }
 
+  /** 1 on every cell more than `reach` metres from the line [x, z, …]: where a walk that should follow it costs more. */
+  offCourse(line: readonly number[], reach: number): Uint8Array {
+    const { w, h, cell } = this, out = new Uint8Array(w * h).fill(1);
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const seg = [line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!] as const;
+      const c0 = Math.max(0, Math.floor((Math.min(seg[0], seg[2]) - reach - this.x0) / cell)), c1 = Math.min(w - 1, Math.floor((Math.max(seg[0], seg[2]) + reach - this.x0) / cell));
+      const r0 = Math.max(0, Math.floor((Math.min(seg[1], seg[3]) - reach - this.z0) / cell)), r1 = Math.min(h - 1, Math.floor((Math.max(seg[1], seg[3]) + reach - this.z0) / cell));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const q = r * w + c;
+        if (out[q] && nearestIn(seg, this.x(q), this.z(q))[2] <= reach) out[q] = 0;
+      }
+    }
+    return out;
+  }
+
   /** Whether `stack` changed any height since `finish`. */
   get changed(): boolean { return this.touched[2] >= 0; }
 
@@ -347,8 +364,9 @@ export class NavGrid {
    * Shortest walk from cell `from`: to cell `to` (A*), or over everything reachable when `to` is −1.
    * Cells where `stop` says so are reached but not walked on from. The field of a search with a goal is only
    * good until the next one on this grid (they share their arrays: the campus has millions of cells).
+   * `off` (from `offCourse`): cells that cost more to walk.
    */
-  *search(from: number, to: number, stop?: (i: number) => boolean): Steps<NavField> {
+  *search(from: number, to: number, stop?: (i: number) => boolean, off?: Uint8Array | null): Steps<NavField> {
     const { w, h, y, near, cell } = this;
     let m = to < 0 ? null : this.scratch;
     if (!m) {
@@ -389,7 +407,7 @@ export class NavGrid {
         if (closed[j] || !(Math.abs(y[j]! - yi) <= STEP)) continue;
         // No cutting a corner diagonally.
         if (dr && dc && (!(Math.abs(y[r * w + cc]! - yi) <= STEP) || !(Math.abs(y[rr * w + c]! - yi) <= STEP))) continue;
-        const ng = g[i]! + (dr && dc ? 1.4142 : 1) * cell * (near[j] ? 2 : 1);
+        const ng = g[i]! + (dr && dc ? 1.4142 : 1) * cell * (near[j] ? 2 : 1) * (off?.[j] ? OFF_COURSE : 1);
         if (ng < g[j]!) { if (g[j] === Infinity) used.push(j); g[j] = ng; prev[j] = i; heap.push(ng + est(j), j); }
       }
     }
@@ -397,14 +415,18 @@ export class NavGrid {
   }
 
   /** The walk found by `search` to cell `to`, corners pulled tight: [x, y, z, …]. */
-  path(f: NavField, to: number): number[] {
+  path(f: NavField, to: number, off?: Uint8Array | null): number[] {
     const cells: number[] = [];
     for (let i = to; i >= 0; i = f.prev[i]!) cells.push(i);
     cells.reverse();
     // Cells beside a wall passed so far: a straight cut may not hug walls more than the walk it replaces.
     const beside = [0];
     for (const c of cells) beside.push(beside[beside.length - 1]! + this.near[c]!);
-    const cut = (a: number, b: number): boolean => this.sight(cells[a]!, cells[b]!) <= beside[b + 1]! - beside[a]!;
+    // Likewise no straight cut off the course the walk keeps to.
+    const strays = [0];
+    if (off) for (const c of cells) strays.push(strays[strays.length - 1]! + off[c]!);
+    const cut = (a: number, b: number): boolean => this.sight(cells[a]!, cells[b]!) <= beside[b + 1]! - beside[a]!
+      && (!off || strays[b + 1]! - strays[a]! > 0 || this.keeps(cells[a]!, cells[b]!, off));
     const pts = [cells[0]!];
     for (let i = 0; i < cells.length - 1;) {
       // Doubling, then backing off: the longest straight cut from i that stays clear.
@@ -447,6 +469,13 @@ export class NavGrid {
         if (k >= 0 && Math.abs(this.y[k]! - (p[i + 1]! + (p[i + 4]! - p[i + 1]!) * t)) > 0.6) return false;
       }
     }
+    return true;
+  }
+
+  /** Whether the straight line from cell a to cell b stays on course. */
+  private keeps(a: number, b: number, off: Uint8Array): boolean {
+    const ax = this.x(a), az = this.z(a), dx = this.x(b) - ax, dz = this.z(b) - az, n = Math.ceil(Math.hypot(dx, dz) / this.cell);
+    for (let s = 1; s < n; s++) if (off[this.at(ax + (dx * s) / n, az + (dz * s) / n)]) return false;
     return true;
   }
 

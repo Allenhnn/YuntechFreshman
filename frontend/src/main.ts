@@ -1135,7 +1135,7 @@ async function boot(): Promise<void> {
     const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
     if (navRoads) { routing = null; showRoute(goal, planRoute(x, z, goal), x, z); return; }
     routing = { goal, x, y, z };
-    navigator.begin({ x, y, z }, goal.y === undefined ? { x: goal.x, z: goal.z } : { x: goal.x, y: goal.y, z: goal.z });
+    navigator.begin({ x, y, z }, goal.y === undefined ? { x: goal.x, z: goal.z } : { x: goal.x, y: goal.y, z: goal.z }, story.courseTo(goal.x, goal.z));
   };
   const workOnRoute = (): void => {
     if (!routing) return;
