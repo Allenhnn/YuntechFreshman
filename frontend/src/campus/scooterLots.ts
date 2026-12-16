@@ -31,6 +31,8 @@ export interface ScooterLot {
   ring: Ring;
   /** Default scooter. */
   kind?: 'scooter' | 'car';
+  /** Scooter lots: false leaves out the canopy roofs over the rows. */
+  canopy?: boolean;
 }
 
 export const SCOOTER_LOTS: readonly ScooterLot[] = [
@@ -40,7 +42,13 @@ export const SCOOTER_LOTS: readonly ScooterLot[] = [
   // Along the north side of 龍潭路 (behind its sidewalk), and beside the service road west of 警衛室 / 技職大樓.
   { name: '機車停車格（龍潭路）', ring: [-151.69, -55.99, -281.69, -23.59, -283.14, -29.41, -153.14, -61.81] },
   { name: '機車停車格（警衛室旁）', ring: [-113.3, -46, -111.67, 20, -105.47, 19.85, -107.1, -46.15] },
-  { name: '機車停車場（司令台）', ring: [266, -133, 346, -148, 351, -119, 271, -103] },
+  // 使用者 2026-12-14：原本司令台北邊那座（266,−133／346,−148／351,−119／271,−103）拿掉，改成龍潭路旁服務道路南側一長條。
+  // 使用者 2026-12-14：體育場這兩座不要棚子。
+  { name: '機車停車場（龍潭路・運動區東段）', ring: [244.6, -138.1, 349.3, -165.9, 352.6, -153.3, 247.9, -125.5], canopy: false },
+  // 6.2 m deep: one back-to-back pair of rows needs ≥ 5.6 m (the first ring, 5 m, came out bare asphalt).
+  // 使用者 2026-12-14：球場與司令台之間那段停車道（司令台以北）改成機車停車場（照片 6839 / 6834）.
+  { name: '機車停車場（球場與司令台之間）', ring: [245.41, -61.57, 234.73, -120.57, 249.48, -123.25, 260.16, -64.25], canopy: false },
+  { name: '機車停車場（龍潭路・運動區西段）', ring: [199.06, -126.48, 238.96, -138.08, 240.69, -132.13, 200.79, -120.53], canopy: false },
 ];
 
 /** Bay width, vehicle length (bay depth), aisle, collider height per kind. */
@@ -168,7 +176,7 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
         colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r + 0.02).setTranslation(x, h / 2, z))));
       };
       // Canopy over each back-to-back pair of rows: a shallow pitched sheet roof on two lines of posts.
-      for (let d0 = 1.2; d0 + SCOOTER_L * 2 <= D - 0.8; d0 += SCOOTER_L * 2 + AISLE) {
+      for (let d0 = 1.2; lot.canopy !== false && d0 + SCOOTER_L * 2 <= D - 0.8; d0 += SCOOTER_L * 2 + AISLE) {
         const r0 = d0 - 0.3, r1 = d0 + SCOOTER_L * 2 + 0.3;
         for (let a0 = 1; a0 < L - 1.5; a0 += 12) {
           const a1 = Math.min(L - 1, a0 + 12);

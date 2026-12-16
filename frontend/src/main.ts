@@ -58,8 +58,10 @@ import { createNavPointer } from './game/navPointer';
 import { sportFinished } from './minigames/sportsGames';
 import { trackFinished } from './playground/playground';
 import { createPlayground } from './playground/playground';
+import { trackLayout } from './playground/trackLayout';
 import { createCourts } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
+import { combineGames, createFieldGames } from './minigames/fieldGames';
 import { addCafeteriaSign } from './buildings/cafeteriaSign';
 import { createSkyBridge } from './buildings/skyBridge';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
@@ -89,6 +91,7 @@ import { PONDS, activityLakeBank, waterLevel, createPonds, pondAt } from './camp
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
+import { createSportsArea, fieldEventSites, markSportsArea, sportsAreaClearings } from './campus/sportsArea';
 import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dormG';
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
@@ -256,6 +259,7 @@ async function boot(): Promise<void> {
   reshapeDormEF(campus); // 學生宿舍E.F：照平面圖的外環
   reshapeDormG(campus); // 學生宿舍G：照一樓平面圖的 T 字外環（入口、小車道由 dormG.ts 做）
   markReviewStand(campus); // 司令台：看台＋大屋頂＋面球場的平台，由 reviewStand.ts 手工做
+  markSportsArea(campus); // 體育館（原本是 stadium 草地）、游泳館：外觀由 sportsArea.ts 手工做
   reshapeGuanyun(campus); // 觀雲閣：20 × 20 m 正方形底座，外觀由 guanyunTower.ts 手工做
   widenCampusRoads(campus);
   widenCentralAxis(campus);
@@ -295,7 +299,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -490,11 +494,13 @@ async function boot(): Promise<void> {
   const playground = createPlayground(scene, physics, campus, sceneResources);
   actions.setRaceStart(playground?.startSpot ?? null);
   const courts = createCourts(scene, physics, campus, sceneResources);
-  const sports = createSportsGames(scene, sceneResources, courts, playground?.pitch ?? null);
+  // Ball games on the courts and pitch, plus 跳遠 / 鉛球 / 棒球打擊 at the field events (fieldGames.ts).
+  const sports = combineGames(createSportsGames(scene, sceneResources, courts, playground?.pitch ?? null), createFieldGames(scene, sceneResources, fieldEventSites(campus)));
   addCafeteriaSign(scene, campus, sceneResources);
   const mainGate = createMainGate(scene, physics, campus, sceneResources);
   const guanyun = createGuanyunTower(scene, physics, campus, sceneResources);
   const reviewStand = createReviewStand(scene, physics, campus, sceneResources);
+  const sportsArea = createSportsArea(scene, physics, campus, sceneResources, env.materials); // 體育館、游泳館、東看台、球場周邊
   const dormG = createDormG(scene, physics, campus, sceneResources);
   const onBlockWall = createBlockWallZone(campus);
   const staffGap = staffGateZone(campus);
@@ -997,21 +1003,12 @@ async function boot(): Promise<void> {
     }
     return inside;
   };
-  const sportsField = playground
-    ? campus.fields.filter((f) => f.kind === 'soccer').sort((a, b) =>
-      Math.hypot(a.outer[0]! - playground.startSpot.x, a.outer[1]! - playground.startSpot.z) - Math.hypot(b.outer[0]! - playground.startSpot.x, b.outer[1]! - playground.startSpot.z))[0]
-    : undefined;
+  // 操場 area: the whole stadium oval out to the terraces (trackLayout.ts).
+  const stadium = playground ? trackLayout(campus) : null;
   const nearField = (x: number, z: number): boolean => {
-    if (!sportsField) return false;
-    if (inRing(x, z, sportsField.outer)) return true;
-    const r = sportsField.outer;
-    for (let i = 0, n = r.length / 2; i < n; i++) {
-      const j = (i + 1) % n;
-      const ax = r[i * 2]!, az = r[i * 2 + 1]!, dx = r[j * 2]! - ax, dz = r[j * 2 + 1]! - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 14) return true; // the track around the pitch
-    }
-    return false;
+    if (!stadium) return false;
+    const [a, b] = stadium.toLocal(x, z);
+    return Math.hypot(a - Math.max(-stadium.S / 2, Math.min(stadium.S / 2, a)), b) < stadium.outerR + 9;
   };
   const areaAt = (x: number, y: number, z: number): { key: string; title: string; subtitle: string } | null => {
     for (const a of areaBuildings) {
@@ -2090,6 +2087,7 @@ async function boot(): Promise<void> {
     mainGate?.dispose();
     guanyun?.dispose();
     reviewStand?.dispose();
+    sportsArea.dispose();
     dormG.dispose();
     navLine.dispose();
     scooterLots.dispose();
