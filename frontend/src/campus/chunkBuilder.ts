@@ -675,6 +675,10 @@ export class ChunkBuilder {
       if (road.kind === 'walkway') addRibbon(walks, pts, road.width, Y_WALK, 2);
       else if (road.paved) addRibbon(walks, trimEnds(pts, from === 0 ? PAVED_TRIM : 0, to === road.points.length / 2 - 1 ? PAVED_TRIM : 0), road.width, Y_ROAD, 2);
       else {
+        if (road.runsOn && to === road.points.length / 2 - 1) {
+          const n = pts.length, dx = pts[n - 2]! - pts[n - 4]!, dz = pts[n - 1]! - pts[n - 3]!, l = Math.hypot(dx, dz) || 1;
+          pts.push(pts[n - 2]! + (dx / l) * 0.7, pts[n - 1]! + (dz / l) * 0.7);
+        }
         addRibbon(roads, pts, road.width, Y_ROAD, 6);
         this.marker.emit(marks, road, from, to);
       }

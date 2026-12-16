@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, ExtrudeGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, Vector2, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, Vector2, type Scene } from 'three';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import { brickTexture } from './dormPaving';
+import { GUTTER_W, drainMaterials } from './roadDrains';
 
 /**
  * C 東側路口（往 G、往橋那個路口，使用者 2026-12-03 衛星圖＋街景）：橋那條路（78／79）下來後左右對稱地用弧形喇叭口張開，
@@ -85,6 +86,11 @@ export function dormCJunctionClearings(): number[][] {
   return [deck, sidewalk(-1, m), sidewalk(1, m)].map((r) => r.flatMap(([o, s]) => F(o, s)));
 }
 
+/** The ground laid here (asphalt, both sidewalks up to the bridge), world rings. */
+export function dormCJunctionGround(): number[][] {
+  return [[[-HW, BRIDGE_S], [-HW, 0], [HW, 0], [HW, BRIDGE_S]] as [number, number][], asphalt(), sidewalk(-1, 0.3), sidewalk(1, 0.3)].map((r) => r.flatMap(([o, s]) => F(o, s)));
+}
+
 /** A raised slab over an (o, s) outline: top 0 → `h` above `y0`, UVs in world metres / `uvScale`. */
 function slabGeo(pts: readonly [number, number][], y0: number, h: number, uvScale: number): BufferGeometry {
   const shape = new Shape(pts.map(([o, s]) => {
@@ -133,19 +139,8 @@ function kerbLine(sg: number, off: number): [number, number][] {
  * 東側從橋頭到轉彎前一條黃線；路面上三個人孔蓋，磚面收邊一條淺色緣石。
  */
 function createDrains(scene: Scene, tracker: ResourceTracker): { dispose(): void } {
-  const Y = 0.078, GUTTER = 0.5;
-  const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    if (g) draw(g);
-    const t = tracker.texture(new CanvasTexture(c));
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  };
-  const decal = (layer: number, extra: ConstructorParameters<typeof MeshStandardMaterial>[0]): MeshStandardMaterial =>
-    tracker.material(new MeshStandardMaterial({ roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -8 - layer * 2, polygonOffsetUnits: -16 - layer * 4, ...extra }));
+  const Y = 0.078, GUTTER = GUTTER_W;
+  const { gutter, yellow, kerb: edge, iron, galvanised, cover } = drainMaterials(tracker, 8);
   const meshes: Mesh[] = [];
   const show = (geo: BufferGeometry, mat: MeshStandardMaterial, name: string): void => {
     const m = new Mesh(tracker.geometry(geo), mat);
@@ -172,32 +167,6 @@ function createDrains(scene: Scene, tracker: ResourceTracker): { dispose(): void
     g.setIndex(idx);
     return g;
   };
-  const gutterTex = paint(64, 256, (g) => {
-    g.fillStyle = '#a7a297'; g.fillRect(0, 0, 64, 256);
-    for (let i = 0; i < 700; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.12)' : 'rgba(50,46,40,0.14)'; g.fillRect((i * 37) % 64, (i * 91) % 256, 2, 3); }
-    g.fillStyle = 'rgba(60,56,50,0.45)'; g.fillRect(0, 0, 6, 256); // dirt against the kerb
-    g.fillStyle = 'rgba(50,46,42,0.7)'; g.fillRect(0, 0, 64, 3); // joint every 2 m
-  });
-  gutterTex.wrapT = RepeatWrapping;
-  gutterTex.repeat.set(1, 0.5);
-  const gutter = decal(0, { map: gutterTex, side: DoubleSide }), yellow = decal(1, { color: 0xe8c22e, side: DoubleSide }), edge = decal(0, { color: 0xc9c4b9, side: DoubleSide });
-  const iron = decal(1, { roughness: 0.6, metalness: 0.35, map: paint(128, 64, (g) => {
-    g.fillStyle = '#4b3f39'; g.fillRect(0, 0, 128, 64);
-    g.fillStyle = '#15120f'; for (let x = 10; x < 118; x += 12) g.fillRect(x, 8, 6, 48);
-    g.strokeStyle = '#6d5f57'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 60);
-  }) });
-  const galvanised = decal(1, { roughness: 0.5, metalness: 0.4, map: paint(256, 96, (g) => {
-    g.fillStyle = '#23272a'; g.fillRect(0, 0, 256, 96);
-    g.fillStyle = '#aeb6ba'; for (let x = 6; x < 250; x += 8) g.fillRect(x, 4, 4, 88);
-    g.fillStyle = '#c6cdd0'; for (const y of [2, 24, 46, 68, 88]) g.fillRect(0, y, 256, 5);
-    g.strokeStyle = '#8d969a'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 90);
-  }) });
-  const cover = decal(1, { roughness: 0.6, metalness: 0.3, map: paint(128, 128, (g) => {
-    g.fillStyle = '#8f8f8b'; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#a9a9a4'; for (let y = 8; y < 124; y += 12) for (let x = 8 + ((y / 12) % 2 | 0) * 6; x < 124; x += 12) g.fillRect(x, y, 7, 5);
-    g.strokeStyle = '#5c5c59'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.stroke();
-    g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 44, 0, 7); g.stroke();
-  }) });
   /** A cover lying on the line at `at` metres from the bridge, `w` long and `d` deep, centred `off` from the kerb. */
   const lay = (sg: number, at: number, off: number, w: number, d: number, mat: MeshStandardMaterial, name: string): void => {
     const line = kerbLine(sg, off);

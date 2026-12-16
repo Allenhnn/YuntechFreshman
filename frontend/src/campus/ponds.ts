@@ -86,6 +86,8 @@ export const BRIDGES: readonly Bridge[] = [
   // 使用者 2026-12-09（街景）：混凝土橋頭、金屬欄杆、磚紅人行道，同上一座橋的做法。
   { x: 220.73, z: 188.5, ux: 0.1670, uz: 0.9860, length: 10, width: 14 },
 ];
+/** The ground each bridge covers, world rings. */
+export const bridgeGround = (): Ring[] => BRIDGES.map((b) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, c]) => [b.x + (b.ux * a! * b.length - b.uz * c! * b.width) / 2, b.z + (b.uz * a! * b.length + b.ux * c! * b.width) / 2]));
 function onBridge(x: number, z: number, pad = 0): Bridge | null {
   for (const b of BRIDGES) {
     const dx = x - b.x, dz = z - b.z;

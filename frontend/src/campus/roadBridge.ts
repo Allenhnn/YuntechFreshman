@@ -41,7 +41,7 @@ export function createRoadBridge(scene: Scene, physics: RAPIER.World, tracker: R
     strip: std(0xd9d5cc, 0.85, 0, { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }),
     joint: std(0x54585a, 0.5, 0.5, { polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -20 }),
     walk: tracker.material(new MeshStandardMaterial({ map: slabTexture(tracker), roughness: 0.92 })),
-    lamp: std(0x9a9d9f, 0.5, 0.4), white: std(0xf3f3ef, 0.6), head: std(0xffffff, 0.6, 0, { emissive: 0xfff2d6, emissiveIntensity: 0.8 }),
+    lamp: std(0x9a9d9f, 0.5, 0.4), chrome: std(0xb9bec2, 0.25, 0.8), white: std(0xf3f3ef, 0.6), head: std(0xffffff, 0.6, 0, { emissive: 0xfff2d6, emissiveIntensity: 0.8 }),
   };
   // Local frame: +x along the road, +z across it.
   const rot = Math.atan2(-b.uz, b.ux), vx = -b.uz, vz = b.ux;
@@ -106,6 +106,13 @@ export function createRoadBridge(scene: Scene, physics: RAPIER.World, tracker: R
     put(M.lamp, new BoxGeometry(0.28, 0.12, 0.75), a, 8.52, z - 3.1);
     put(M.head, new BoxGeometry(0.2, 0.03, 0.55), a, 8.45, z - 3.1);
     solid(0.12, 1.5, 0.12, a, 1.5, z);
+    // North end: three steel hoops across the road (cars stay out; people walk between them, bikes keep to the edges).
+    for (const z0 of [-2.2, 0, 2.2]) {
+      const hoop = new CatmullRomCurve3([[-0.5, 0], [-0.5, 0.42], [-0.44, 0.58], [-0.3, 0.64], [0.3, 0.64], [0.44, 0.58], [0.5, 0.42], [0.5, 0]].map(([s, y]) => new Vector3(0, y!, s!)), false, 'catmullrom', 0.2);
+      put(M.chrome, new TubeGeometry(hoop, 36, 0.035, 8), -(L / 2 + 1.1), 0.04, z0);
+      for (const s of [-0.5, 0.5]) put(M.chrome, new CylinderGeometry(0.08, 0.08, 0.02, 10), -(L / 2 + 1.1), 0.06, z0 + s);
+      solid(0.06, 0.36, 0.53, -(L / 2 + 1.1), 0.36, z0);
+    }
     // East side: a white notice board on a thin post, just past the wing wall.
     const bz = -(W / 2 + 0.35), ba = L / 2 + 2.2;
     put(M.lamp, new CylinderGeometry(0.03, 0.03, 2.3, 6), ba, 1.15, bz);

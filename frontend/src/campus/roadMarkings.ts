@@ -1,9 +1,11 @@
 import type { CampusData, CampusRoad, Ring } from './campusTypes';
 import type { GeoBuilder } from './chunkBuilder';
+import { LONGTAN } from './longtanConst';
 
 /**
  * Taiwan-standard road markings, generated per road from its width:
- *  - 分向限制線: double solid yellow down the centre of two-way roads (≥ 7 m);
+ *  - 分向限制線: double solid yellow down the centre of two-way roads (≥ 7 m), but not on campus, 龍潭路 aside
+ *    (使用者 2026-12-16：校園內的馬路取消雙黃線);
  *    narrower two-way roads get a single dashed yellow centre line;
  *  - 車道線: white dashes (4 m line, 6 m gap) between lanes going the same way;
  *  - 路面邊線: solid white edge lines;
@@ -58,25 +60,39 @@ function pointInRing(x: number, z: number, r: Ring): boolean {
 }
 
 function linesFor(road: CampusRoad, campus: boolean): Line[] {
-  const w = road.width, edge = w / 2 - 0.4;
+  // 校園裡的路和龍潭路兩側有側溝（roadDrains.ts，0.5 m）：邊線畫在溝的內側。
+  const w = road.width, edge = w / 2 - (campus || road.name === LONGTAN ? 0.62 : 0.4);
   const out: Line[] = [{ off: -edge, wid: 0.12, color: WHITE }, { off: edge, wid: 0.12, color: WHITE }];
   // Divided road: edge lines along the median kerb too; no centre line (the median is the divider).
   if (road.median) return [...out, { off: -(road.median / 2 + 0.3), wid: 0.12, color: WHITE }, { off: road.median / 2 + 0.3, wid: 0.12, color: WHITE }];
   // 龍潭路 west (Street View): white edge on the town side, solid yellow along the campus kerb, no centre line.
   // North is +off for these westward polylines.
-  if (road.longtanWest) return [{ off: -edge, wid: 0.12, color: WHITE }, { off: w / 2 - 0.25, wid: 0.12, color: YELLOW }];
+  if (road.longtanWest) return [{ off: -edge, wid: 0.12, color: WHITE }, { off: edge, wid: 0.12, color: YELLOW }];
   if (road.name && ONE_WAY.has(road.name)) out.push({ off: 0, wid: 0.12, color: WHITE, dash: DASH });
   else if (w >= 7) {
-    out.push({ off: -0.13, wid: 0.1, color: YELLOW }, { off: 0.13, wid: 0.1, color: YELLOW });
+    if (!campus) out.push({ off: -0.13, wid: 0.1, color: YELLOW }, { off: 0.13, wid: 0.1, color: YELLOW });
     if (w >= 12) out.push({ off: -w / 4, wid: 0.12, color: WHITE, dash: DASH }, { off: w / 4, wid: 0.12, color: WHITE, dash: DASH });
   } else out.push({ off: 0, wid: 0.1, color: YELLOW, dash: DASH });
   if (road.plain) return [];
   if (road.kerb === 'none') return out.slice(2);
   if (campus) {
     const kerb = road.kerb === 'yellow' ? YELLOW : RED;
-    return [...out.slice(2), { off: -(w / 2 - 0.1), wid: 0.12, color: kerb }, { off: w / 2 - 0.1, wid: 0.12, color: kerb }];
+    return [...out.slice(2), { off: -edge, wid: 0.12, color: kerb }, { off: edge, wid: 0.12, color: kerb }];
   }
   return out;
+}
+
+/** Two roads that are really one, split at (x, z): the second goes straight on from the end of the first. No junction there. */
+function runsOn(a: CampusRoad, b: CampusRoad, x: number, z: number): boolean {
+  const away = (r: CampusRoad): [number, number] | null => {
+    const p = r.points, n = p.length;
+    const [i, j] = Math.hypot(p[0]! - x, p[1]! - z) < 1 ? [0, 2] : Math.hypot(p[n - 2]! - x, p[n - 1]! - z) < 1 ? [n - 2, n - 4] : [-1, -1];
+    if (i < 0) return null;
+    const dx = p[j]! - p[i]!, dz = p[j + 1]! - p[i + 1]!, l = Math.hypot(dx, dz) || 1;
+    return [dx / l, dz / l];
+  };
+  const u = away(a), v = away(b);
+  return !!u && !!v && u[0] * v[0] + u[1] * v[1] < -0.9;
 }
 
 export class RoadMarker {
@@ -113,6 +129,7 @@ export class RoadMarker {
       for (let i = 0; i < n; i++) {
         const others = at.get(key(p[i * 2]!, p[i * 2 + 1]!))!;
         if (others.size < 2) continue;
+        if (others.size === 2 && runsOn(r, [...others].find((o) => o !== r)!, p[i * 2]!, p[i * 2 + 1]!)) continue;
         let widest = 0;
         for (const o of others) if (o !== r) widest = Math.max(widest, o.width);
         const clear = JUNCTION_CLEAR + widest / 2;
@@ -273,7 +290,7 @@ export class RoadMarker {
       }
       for (const z of road.plain ? [] : m.zebras) { // plain：連斑馬線都沒有
         if (z < s0 || z >= s1) continue;
-        for (let o = -road.width / 2 + 0.6; o <= road.width / 2 - 0.6 + 1e-6; o += 0.8) quad(z - ZEBRA_LEN / 2, z + ZEBRA_LEN / 2, o, 0.4, WHITE);
+        for (let o = -road.width / 2 + 0.8; o <= road.width / 2 - 0.8 + 1e-6; o += 0.8) quad(z - ZEBRA_LEN / 2, z + ZEBRA_LEN / 2, o, 0.4, WHITE);
       }
     }
   }

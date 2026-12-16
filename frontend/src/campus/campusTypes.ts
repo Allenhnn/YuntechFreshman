@@ -51,6 +51,8 @@ export interface CampusRoad {
   brick?: 'red';
   /** A footpath generated along a road's kerb (not from OSM). */
   sidewalk?: boolean;
+  /** Its end runs on into the next road: the asphalt is drawn 0.7 m further, over the wedge their bend would leave open. */
+  runsOn?: boolean;
   /** Surface not drawn by the chunks: a hand-laid paving (dormPaving.ts) covers it. Still a road for the map and routing. */
   hidden?: boolean;
 }

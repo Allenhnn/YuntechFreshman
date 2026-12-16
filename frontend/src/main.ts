@@ -87,12 +87,13 @@ import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
 import { createDormCPlants, dormCPlantsClearings } from './campus/dormCPlants';
+import { createRoadDrains } from './campus/roadDrains';
 import { createDormLawnPath, dormLawnPathClearings, reshapeDormLawnPath } from './campus/dormLawnPath';
 import { createGrassParking, grassParkingClearings } from './campus/grassParking';
-import { createDormCJunction, dormCJunctionClearings } from './campus/dormCJunction';
+import { createDormCJunction, dormCJunctionClearings, dormCJunctionGround } from './campus/dormCJunction';
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
-import { PONDS, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
+import { PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
@@ -457,6 +458,7 @@ async function boot(): Promise<void> {
   const dormYard = createDormYard(scene, physics, campus, sceneResources);
   const dormPaving = createDormPaving(scene, campus, sceneResources); // 宿舍區步道換成宿服中心前的鋪面
   const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
+  const roadDrains = createRoadDrains(scene, campus, sceneResources, [...dormCJunctionGround(), ...bridgeGround()]); // 全校園馬路的側溝、格柵、緣石
   const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
   const dormLawnPath = createDormLawnPath(scene, physics, campus, sceneResources, env.materials, campusTreeGeometry(), [...dormGTreeFree(), ...dormCJunctionClearings(), gPit.ring]); // C、G 之間的小徑、長草與棕櫚
   const grassParking = createGrassParking(scene, physics, campus, sceneResources); // 管院外面小路兩側的植草磚停車格
@@ -2222,6 +2224,7 @@ async function boot(): Promise<void> {
     dormCourtyard.dispose();
     dormYard.dispose();
     dormPaving.dispose();
+    roadDrains.dispose();
     dormCPlants.dispose();
     dormLawnPath.dispose();
     grassParking.dispose();
