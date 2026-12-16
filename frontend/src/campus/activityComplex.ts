@@ -215,7 +215,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       // platform, climb toward the plaza and turn left onto the balcony.
       const landingZ=-27.05, balconyY=3.86, returnSteps=17;
       const returnTread=(bottomZ-landingZ)/returnSteps, rise=(balconyY-platformY)/returnSteps;
-      box(3.52,3.75,-28.2,-24.39,0,7.65,tile);
+      box(3.52,3.75,-28.2,bottomZ,0,7.65,tile);
       for(let i=0;i<returnSteps;i++) {
         const z=bottomZ-i*returnTread, top=platformY+(i+1)*rise;
         box(1.25,3.52,z-returnTread,z,top-rise-.14,rise+.14,tile);

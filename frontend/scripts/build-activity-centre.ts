@@ -51,7 +51,7 @@ for(const [index,[id,base]] of levels.entries()) {
   // Carry the street corner back to the existing wing on every level.
   // Room rectangles below still take precedence over the shared circulation.
   space('西翼街側轉角','corridor',[[42.08,25,55.28,30.05]],{group:'hall'});
-  if(id==='B1') space('地下一樓中央通廊','lobby',[[0,2,36,23]],{group:'hall'});
+  if(id==='B1') space('地下一樓中央通廊','lobby',[[0,2,36,hallGlazing.z]],{group:'hall'});
   if(id==='2F'||id==='3F') {
     space('中庭前後連橋','corridor',[[0,2.5,36,5],[0,17,36,20]],{group:'hall',noCeiling:true});
   }
@@ -275,10 +275,10 @@ for(const [index,[id,base]] of levels.entries()) {
     space('合作社入口前廊','corridor',[[left,coop.apronFront,right,coop.z]],{group:'hall',noCeiling:true});
     space('員生消費合作社','corridor',[[left,coop.z,right,7]]);
     const {z,back,centers,width,clear,piers}=hallGlazing;
-    space('大廳玻璃門內側','corridor',[[0,z,34,back]],{group:'hall'});
+    space('大廳玻璃門內側','corridor',[[hallGlazing.left,z,hallGlazing.right,back]],{group:'hall'});
     const barrier=(x:number,depth:number,w:number,d:number)=>
       extras.colliders.push({c:[x,height/2,depth],h:[w/2,height/2,d/2]});
-    let start=0;
+    let start:number=hallGlazing.left;
     for(const x of centers){
       const left=x-clear/2;
       barrier((start+left)/2,z,left-start,.16);
@@ -288,12 +288,12 @@ for(const [index,[id,base]] of levels.entries()) {
       barrier(x,back-.18,width,.14);
       for(const side of [-1,1])barrier(x+side*width/2,(back+z)/2,.14,back-z);
     }
-    barrier((start+34)/2,z,34-start,.16);
+    barrier((start+hallGlazing.right)/2,z,hallGlazing.right-start,.16);
     for(const x of piers)barrier(x,z-.14,.62,.5);
     barrier(-24.76,18.81,1.42,.35);
     // Keep a floor-plan boundary at the A5 sensor, continuous with the main hall.
     space('A5出口前廊','corridor',[[-33,-5,-29,7]],{group:'hall'});
-    space('地下連續通廊','corridor',[[-36,7,40,19]],{group:'hall'});
+    space('地下連續通廊','corridor',[[-36,7,40,z]],{group:'hall'});
     space('書城下方中庭','lobby',[bookshopWell],{group:'hall',noCeiling:true});
   }
   const westRear=oppositeX(rear);

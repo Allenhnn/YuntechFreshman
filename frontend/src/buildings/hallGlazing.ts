@@ -56,10 +56,10 @@ export function addHallGlazing(root:Group,
     box(x,.55,18.64,.105,.18,.015,0xead9b9);
   }
 
-  const {z,back,centers,width,clear,piers,windows}=hallGlazing;
+  const {left,right,z,back,centers,width,clear,piers,windows}=hallGlazing;
   const h=lakesideEntrances.height;
-  box(17,2.78,z,34,.82,.18,plaster);
-  for(const x of [.15,33.85])box(x,0,z,.30,2.8,.22,plaster);
+  box((left+right)/2,2.78,z,right-left,.82,.18,plaster);
+  box(right-.15,0,z,.30,2.8,.22,plaster);
   for(const x of centers){
     // The moving leaves are supplied by the same sensors as A3 and A5.
     box(x,0,back-.18,width,3.6,.14,0x080909);
@@ -76,7 +76,7 @@ export function addHallGlazing(root:Group,
     face(x,2.55,z-.08,width,.36,glass);
     box(x,h,z-.17,width,.13,.12,steel);
     label(x,2.55,z-.20,.62,.18,'↙ 出口','#008752','#ffffff',true);
-    label(x,2.366,z-.239,.59,.13,x>17?'A1出口':'A2出口','#202327','#ffffff');
+    label(x,2.366,z-.239,.59,.13,x>piers[1]?'A1出口':'A2出口','#202327','#ffffff');
   }
   for(const x of piers){
     for(const [y,height,color] of [[0,1.42,tile],[1.42,.085,0x726d65],[1.505,2.095,plaster]]){
