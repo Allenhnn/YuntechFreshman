@@ -64,7 +64,7 @@ export function QuestTracker(): ReactNode {
               <div className="mq-goal">{step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
-                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>{live.distance}m</em></span>}
+                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
                 {live.timer && <span className="mq-timer">{live.timer}</span>}
                 {live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
