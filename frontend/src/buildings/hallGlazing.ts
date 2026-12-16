@@ -1,3 +1,4 @@
+import { addA1Classrooms } from './a1Classrooms';
 import { CylinderGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture, type Group } from 'three';
 import { stairLevels } from './bookshopStair';
 import { hallGlazing, lakesideEntrances } from './lakesideEntrances';
@@ -66,13 +67,44 @@ export function addHallGlazing(root:Group,
     }
   });
   const stone=new MeshStandardMaterial({map:mosaic,roughness:.82});
+  addA1Classrooms(box,face,texture,stone);
   face(36.075,.78,18.879,4.15,1.4,stone);
   box(36.075,1.48,18.88,4.15,.1,.05,0x767468);
   box(36.075,.07,18.88,4.15,.1,.05,0x59594e);
   box(38.95,2.64,19,1.6,.96,.2,plaster);
   box(37.97,.14,18.82,.043,3.46,.043,0x922722);
-  label(37.52,1.84,18.85,.66,.22,'♿ 廁所','#193e68','#ffffff');
-  label(38.95,2.81,18.88,1.06,.28,'♿  男廁・女廁','#22476a','#ffffff');
+  // The projecting blade reads from either end of the hall. Draw the icons
+  // directly so the wheelchair stays white even on systems with emoji fonts.
+  const accessible=new MeshStandardMaterial({map:texture(192,192,c=>{
+    c.fillStyle='#183a76';c.fillRect(0,0,192,192);
+    c.fillStyle=c.strokeStyle='#fff';c.lineWidth=12;c.lineCap='round';
+    c.beginPath();c.arc(75,33,16,0,Math.PI*2);c.fill();
+    c.beginPath();c.arc(77,116,46,.48,4.27);c.stroke();
+    c.beginPath();c.moveTo(75,52);c.lineTo(82,100);c.lineTo(127,100);
+    c.lineTo(149,145);c.lineTo(166,138);c.moveTo(80,75);c.lineTo(116,75);c.stroke();
+  })});
+  const pair=new MeshStandardMaterial({map:texture(192,192,c=>{
+    c.fillStyle='#f9f5e8';c.fillRect(0,0,192,192);
+    for(const x of [48,144]){
+      c.fillStyle=x===48?'#21252a':'#b63347';
+      c.beginPath();c.arc(x,32,16,0,Math.PI*2);c.fill();
+      c.fillRect(x-19,55,38,58);
+      for(const side of [-1,1]){
+        c.fillRect(x+side*11-7,110,14,62);
+        c.fillRect(x+side*26-5,58,10,49);
+      }
+      if(x===144){c.beginPath();c.moveTo(x,46);c.lineTo(x-35,126);c.lineTo(x+35,126);c.fill();}
+    }
+  })});
+  face(37.84,1.86,18.85,.24,.24,accessible);
+  box(37.84,2.28,18.66,.045,.8,.43,steel);
+  for(const side of [-1,1]){
+    for(const [y,mat] of [[2.88,accessible],[2.48,pair]] as const){
+      const icon=new Mesh(new PlaneGeometry(.39,.39),mat);
+      icon.position.set(37.84+side*.024,base+y,18.66);
+      icon.rotation.y=side*Math.PI/2;root.add(icon);
+    }
+  }
   label(36.24,2.51,18.86,.76,.18,'← 出口','#168351','#ffffff',true);
   const notice=texture(512,316,c=>{
     c.fillStyle='#fffbed';c.fillRect(0,0,512,316);

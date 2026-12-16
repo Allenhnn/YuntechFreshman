@@ -76,8 +76,8 @@ for(const [index,[id,base]] of levels.entries()) {
     room('B05',[racingOffice.left,-5,racingOffice.right,basementHallFront],{name:'雲科大方程式賽車隊辦公室',glazedDoor:true});
     room('B106',[racingOffice.right,-5,62.85,basementHallFront],{name:'GA B106 會議室'});
     room('B07',[62.85,-5,72,basementHallFront]);
-    room('B08',[75,4,87,25]);row(['B01','B02','B03'],40,72,19,27);
-    // A1 washrooms fill the former service gap all the way to B01.
+    room('B08',[75,4,87,25]);row(['B101','B102','B03'],40,72,19,27);
+    // A1 washrooms fill the former service gap all the way to B101.
     space('A1 廁所前廊','corridor',[[36,19,40,21.8]],{group:'A1 washrooms'});
     space('A1 男廁','toilet',[[34,19,36,25]],{code:'B10'});
     space('A1 女廁','toilet',[[36,21.8,37.9,25]],{code:'B09'});
@@ -464,6 +464,8 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const [x,z,w,d,h] of [[.46,3.8,.66,1.06,1.9],[3.85,2.29,3.68,.38,1.88],
       [1.26,5.48,.46,.48,.84],[1.27,4.68,.42,1.08,2.02]])
       extras.colliders.push({c:[x+postLeft,h/2,z+postDepthOffset],h:[w/2,h/2,d/2]});
+    // The frosted B101/B102 fronts are fixed. Keep the full wall as their collider.
+    f.openings=f.openings.filter(o=>o.label!=='B101 室' && o.label!=='B102 室');
     open('h',19,38.95,1.6,'open','A1 廁所前廊');
     open('v',36,20.7,1.18,'open','男廁');
     open('h',21.8,37.12,1.18,'open','女廁');
