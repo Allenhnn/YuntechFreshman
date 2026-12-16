@@ -1,7 +1,8 @@
 import { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from '../campus/campusTypes';
 import type { HandBuiltBuilding } from '../buildings/buildingWorld';
-import { NavGrid, finishSteps, meshSolids, solidsFromPhysics, type NavField, type NavSolid, type Steps } from './navGrid';
+import { finishSteps, type Steps } from '../core/steps';
+import { NavGrid, meshSolids, solidsFromPhysics, type NavField, type NavSolid } from './navGrid';
 
 /**
  * Navigation for the player, outdoors and inside buildings: one grid for the campus and one per storey

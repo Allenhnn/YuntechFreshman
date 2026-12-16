@@ -1,3 +1,4 @@
+import { type Steps } from '../core/steps';
 import { RAPIER } from '../physics/physics';
 
 /**
@@ -144,16 +145,6 @@ export function solidsFromPhysics(world: RAPIER.World, win?: { x0: number; z0: n
     if (hit(s)) out.push(s);
   });
   return out;
-}
-
-/**
- * Long work done a bit at a time: it yields every fraction of a millisecond or so, so a route can be worked
- * out over several frames instead of stopping the game for one long one.
- */
-export type Steps<T> = Generator<void, T, void>;
-/** Does all of it now. */
-export function finishSteps<T>(work: Steps<T>): T {
-  for (;;) { const r = work.next(); if (r.done) return r.value; }
 }
 
 /** Biggest step between neighbouring cells (the character's autostep is 0.35 m). */

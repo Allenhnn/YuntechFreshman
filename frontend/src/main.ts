@@ -44,6 +44,7 @@ import {
   type Seat,
 } from './buildings/buildingWorld';
 import { createInteriorManager } from './interiors/interiorManager';
+import { frameWork } from './core/frameWork';
 import type { TracedIndex } from './buildings/buildingTypes';
 import { campusCoinSpots } from './campus/coinSpots';
 import type { CampusData } from './campus/campusTypes';
@@ -1827,6 +1828,7 @@ async function boot(): Promise<void> {
       for (const b of handBuilt) b.update(far, 0, far);
       library.update(far, 0, far);
       interiors.update(far, 0, far);
+      frameWork.finish(); // no frames of the campus run meanwhile
     },
     exit: () => {
       const f = readFocus();
@@ -1864,6 +1866,8 @@ async function boot(): Promise<void> {
     },
     returnBody: () => { lentBody?.(); lentBody = null; },
   };
+  /** Time a frame may spend on building interiors and taking them down (one takes some 10–40 ms altogether). */
+  const FRAME_WORK_MS = 2;
   let last = performance.now();
   let time = 0;
 
@@ -2158,6 +2162,7 @@ async function boot(): Promise<void> {
     library.update(near.x, near.y, near.z, keepLoaded);
     for (const b of handBuilt) b.update(near.x, near.y, near.z, keepLoaded);
     interiors.update(near.x, near.y, near.z, keepLoaded);
+    frameWork.run(FRAME_WORK_MS);
     const earned = playing ? (playground?.update(dt, time, f.x, f.z) ?? 0) + sports.update(dt, time, f.x, f.y, f.z, rig.yaw, rig.pitch) : 0;
     if (earned > 0) {
       actions.addCoins(earned);
@@ -2256,6 +2261,7 @@ async function boot(): Promise<void> {
     mgmtCourtyard?.dispose();
     mbLobby?.dispose();
     interiors.dispose();
+    frameWork.finish();
     bikes.dispose();
     traffic.dispose();
     story.dispose();

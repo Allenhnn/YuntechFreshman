@@ -1,5 +1,6 @@
 import { BufferGeometry, Material, Mesh, Object3D, Texture } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { finishSteps, type Steps } from './steps';
 
 /**
  * Collects every GPU resource and physics collider created for a scope (scene, chunk, entity)
@@ -57,10 +58,15 @@ export class ResourceTracker {
   }
 
   dispose(): void {
+    finishSteps(this.disposeSteps());
+  }
+
+  /** The same, a little at a time. */
+  *disposeSteps(): Steps<void> {
     for (const r of this.roots) r.removeFromParent();
-    for (const g of this.geometries) g.dispose();
-    for (const m of this.materials) m.dispose();
-    for (const t of this.textures) t.dispose();
+    for (const g of this.geometries) { g.dispose(); yield; }
+    for (const m of this.materials) { m.dispose(); yield; }
+    for (const t of this.textures) { t.dispose(); yield; }
     // Removing a body also removes its attached colliders; free stand-alone colliders first.
     for (const c of this.colliders) {
       if (c.parent() === null && this.physics.getCollider(c.handle)) this.physics.removeCollider(c, false);

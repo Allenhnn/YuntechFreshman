@@ -29,6 +29,9 @@ import { buildBuildingMeshes, DOOR_H, type BuildingMeshes, type BuildingPart, ty
 import { OUTSIDE, rasterize, regionRects } from './floorGrid';
 import { WALL_T } from './wallConst';
 import { boxSolid, markNavPassable, type NavSolid } from '../game/navGrid';
+import { finishSteps, type Steps } from '../core/steps';
+import { frameWork, type FrameJob } from '../core/frameWork';
+import { warmUp } from '../core/gpuWarmup';
 import { createActivityBasementMaterials, createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
 import { buildPlates, paintDirectory, paintEntranceSign } from './signs';
 import { createFurnitureKit, instanceFurniture, type FurnitureKit } from './furnitureMeshes';
@@ -163,6 +166,8 @@ function pointInRing(x: number, z: number, r: Ring): boolean {
 /** Interior (partitions, floors, ceilings, plates, colliders) streams in near the building. */
 const INTERIOR_LOAD = 90;
 const INTERIOR_UNLOAD = 120;
+/** This close to the outline (a teleport, a save inside) the interior is built at once: its floor has to be there. */
+const INTERIOR_NOW = 4;
 const ELEVATOR_REACH = 2.6;
 
 export interface Interactable {
@@ -307,8 +312,9 @@ export function createHandBuiltBuilding(
 
   const tiltQ = new Quaternion();
   const axisX = new Vector3(1, 0, 0), axisZ = new Vector3(0, 0, 1);
-  const addColliders = (boxes: readonly ColliderBox[], into: RAPIER.Collider[]): void => {
-    for (const b of boxes) {
+  const colliderSteps = function* (boxes: readonly ColliderBox[], into: RAPIER.Collider[]): Steps<void> {
+    for (const [i, b] of boxes.entries()) {
+      if (i % 16 === 15) yield;
       const [wx, wz] = xf.toWorld(b.c[0], b.c[2]);
       let r = rapierRot;
       if (b.tilt) {
@@ -325,7 +331,9 @@ export function createHandBuiltBuilding(
     }
   };
 
-  const addPart = (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean, glass: Material = imats.glass, finish: Pick<InteriorMaterials, 'paint' | 'floor'> = imats): void => {
+  const addColliders = (boxes: readonly ColliderBox[], into: RAPIER.Collider[]): void => finishSteps(colliderSteps(boxes, into));
+
+  const partSteps = function* (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean, glass: Material = imats.glass, finish: Pick<InteriorMaterials, 'paint' | 'floor'> = imats): Steps<void> {
     const entries: [MeshBuffers | null, Material][] = [
       [part.facade, campus.facade],
       [part.paint, finish.paint],
@@ -346,6 +354,7 @@ export function createHandBuiltBuilding(
       mesh.castShadow = castShadow && mat !== glass;
       mesh.receiveShadow = true;
       group.add(mesh);
+      yield;
     }
   };
 
@@ -357,7 +366,7 @@ export function createHandBuiltBuilding(
     ? sceneTracker.material(new MeshStandardMaterial({ color: 0x3d4f5c, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.55, side: DoubleSide, depthWrite: false }))
     : imats.glass;
   if (!interiorOnly) {
-    addPart(meshes.exterior, exteriorGroup, sceneTracker, true, outerGlass);
+    finishSteps(partSteps(meshes.exterior, exteriorGroup, sceneTracker, true, outerGlass));
     addColliders(meshes.exterior.colliders, exteriorColliders);
   }
   // Closed: a dark glass panel in every doorway to the outside.
@@ -400,6 +409,8 @@ export function createHandBuiltBuilding(
     instanced: InstancedMesh[];
     swings: SwingDoor[];
     mirrors: { mesh: Reflector; x: number; y: number; base: number }[];
+    /** Colliders the camera passes through: furniture, stair ramps, guards and landings (tight shafts). */
+    seeThrough: Set<RAPIER.Collider>;
   }
   /** A hinged classroom door: one or two leaves turning about their hinge posts. */
   interface SwingDoor {
@@ -413,38 +424,41 @@ export function createHandBuiltBuilding(
     open: number;
   }
   let interior: LoadedInterior | null = null;
-  /** Colliders the camera passes through: furniture, stair ramps, guards and landings (tight shafts). */
-  const cameraTransparent: number[] = [];
-  const seeThrough = (handle: number): void => { cameraTransparent.push(handle); cameraTransparentHandles.add(handle); };
+  /** The interior being built over the coming frames; `interior` once it is all there. */
+  let loading: { it: LoadedInterior; job: FrameJob } | null = null;
 
   const loadInterior = (): void => {
-    const tracker = new ResourceTracker(physics);
     const root = placeGroup(`${src.id}:interior`);
-    const colliders: RAPIER.Collider[] = [];
-    const instanced: InstancedMesh[] = [];
-    const swings: SwingDoor[] = [];
-    const mirrors: LoadedInterior['mirrors'] = [];
+    root.removeFromParent(); // shown when it is finished
+    const it: LoadedInterior = { root, levels: [], tracker: new ResourceTracker(physics), colliders: [], instanced: [], swings: [], mirrors: [], seeThrough: new Set() };
+    loading = { it, job: frameWork.add(buildInterior(it)) };
+  };
+
+  const buildInterior = function* (it: LoadedInterior): Steps<void> {
+    const { root, tracker, colliders, instanced, swings, mirrors } = it;
+    const seeThrough = (c: RAPIER.Collider): void => { it.seeThrough.add(c); cameraTransparentHandles.add(c.handle); };
     const frameMat = tracker.material(new MeshStandardMaterial({ color: 0x2b2f2c, roughness: 0.5, metalness: 0.3 }));
 
     const stairsGroup = new Group();
     stairsGroup.name = 'stairs';
-    addPart(meshes.stairs, stairsGroup, tracker, false);
+    yield* partSteps(meshes.stairs, stairsGroup, tracker, false);
     const stairsFrom = colliders.length;
-    addColliders(meshes.stairs.colliders, colliders);
-    for (let i = stairsFrom; i < colliders.length; i++) seeThrough(colliders[i]!.handle);
+    yield* colliderSteps(meshes.stairs.colliders, colliders);
+    for (let i = stairsFrom; i < colliders.length; i++) seeThrough(colliders[i]!);
     root.add(stairsGroup);
 
-    const levels = meshes.levels.map((lvl) => {
+    for (const lvl of meshes.levels) {
       const group = new Group();
       group.name = `level ${lvl.id}`;
-      addPart(lvl.part, group, tracker, false, imats.glass, lvl.id === 'B1' ? basementFinish : imats);
-      addColliders(lvl.part.colliders, colliders);
+      yield* partSteps(lvl.part, group, tracker, false, imats.glass, lvl.id === 'B1' ? basementFinish : imats);
+      yield* colliderSteps(lvl.part.colliders, colliders);
       const before = colliders.length;
-      addColliders(lvl.furnitureColliders, colliders);
-      for (let i = before; i < colliders.length; i++) seeThrough(colliders[i]!.handle);
+      yield* colliderSteps(lvl.furnitureColliders, colliders);
+      for (let i = before; i < colliders.length; i++) seeThrough(colliders[i]!);
 
       // Door leaves: closed doors (stairs not yet open) and elevator doors.
       for (const d of lvl.doors) {
+        yield;
         const len = d.to - d.from;
         if (d.kind === 'swing') {
           // Leaves along the wall from each hinge; they turn toward the room side.
@@ -459,7 +473,7 @@ export function createHandBuiltBuilding(
             .setTranslation(wx, d.base + 1.15, wz).setRotation(rapierRot));
           colliders.push(collider);
           if (!d.locked) markNavPassable(collider);
-          seeThrough(collider.handle);
+          seeThrough(collider);
           const index = swingIndex.get(d)!;
           const door: SwingDoor = { index, collider, x: cx, y: cy, base: d.base, leaves: [], open: 0 };
           for (const [t, dir, w] of parts) {
@@ -498,11 +512,13 @@ export function createHandBuiltBuilding(
         leaf.position.set(d.axis === 'h' ? mid : d.at, d.base + DOOR_H / 2, d.axis === 'h' ? d.at : mid);
         group.add(leaf);
       }
+      yield;
       const plates = buildPlates(lvl.plates, tracker);
       if (plates) group.add(plates);
       for (const im of instanceFurniture(lvl.furniture, kit)) {
         group.add(im);
         instanced.push(im);
+        yield;
       }
 
       // Full-length wall mirrors: a live reflection (rendered only while the player is close).
@@ -523,18 +539,20 @@ export function createHandBuiltBuilding(
 
       // Cafeteria stalls: back panel, counter, name board.
       for (const st of src.floors[lvl.id]?.stalls ?? []) {
+        yield;
         const stall = buildStall(st, tracker, frameMat);
         stall.position.set(st.at[0], lvl.base, st.at[1]);
         stall.rotation.y = Math.atan2(st.facing[0], st.facing[1]);
         group.add(stall);
         addColliders([{ c: [st.at[0], lvl.base + 0.6, st.at[1] - st.facing[1] * 0.45], h: [st.width / 2, 0.6, 1.05] }], colliders);
-        seeThrough(colliders[colliders.length - 1]!.handle);
+        seeThrough(colliders[colliders.length - 1]!);
       }
 
       // Free-standing directory boards.
       const floor = src.floors[lvl.id];
       const dirs = floor?.signs.filter((sg) => sg.kind === 'directory') ?? [];
       if (dirs.length) {
+        yield;
         const tex = paintDirectory(src, lvl.id, tracker);
         const faceMat = tracker.material(new MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.2, roughness: 0.6 }));
         for (const sign of dirs) {
@@ -554,21 +572,43 @@ export function createHandBuiltBuilding(
         }
       }
       root.add(group);
-      return { id: lvl.id, base: lvl.base, group };
-    });
-    interior = { root, levels, tracker, colliders, instanced, swings, mirrors };
+      it.levels.push({ id: lvl.id, base: lvl.base, group });
+    }
+    yield* warmUp(renderer, root, (o) => o instanceof Reflector);
+    scene.add(root);
+    interior = it;
+    loading = null;
   };
 
+  /** Gone from view at once; what it holds is let go over the coming frames. */
   const unloadInterior = (): void => {
-    if (!interior) return;
-    for (const c of interior.colliders) physics.removeCollider(c, false);
-    for (const h of cameraTransparent) cameraTransparentHandles.delete(h);
-    cameraTransparent.length = 0;
-    for (const im of interior.instanced) im.dispose();
-    for (const m of interior.mirrors) m.mesh.dispose();
-    interior.root.removeFromParent();
-    interior.tracker.dispose();
-    interior = null;
+    const it = interior ?? loading?.it;
+    if (!it) return;
+    loading?.job.cancel();
+    it.root.removeFromParent();
+    interior = loading = null;
+    frameWork.add(releaseInterior(it));
+  };
+  const releaseInterior = function* (it: LoadedInterior): Steps<void> {
+    for (const [i, c] of it.colliders.entries()) {
+      if (it.seeThrough.has(c)) cameraTransparentHandles.delete(c.handle);
+      physics.removeCollider(c, false);
+      if (i % 8 === 7) yield;
+    }
+    for (const im of it.instanced) { im.dispose(); yield; } // each goes through every geometry three.js knows
+    for (const m of it.mirrors) m.mesh.dispose();
+    yield* it.tracker.disposeSteps();
+  };
+
+  /** Plan-space box round every storey's rooms. */
+  const planBox: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const f of Object.values(src.floors)) for (const s of f.spaces) for (const [a, b, c, d] of s.rects) {
+    planBox[0] = Math.min(planBox[0], a); planBox[1] = Math.min(planBox[1], b);
+    planBox[2] = Math.max(planBox[2], c); planBox[3] = Math.max(planBox[3], d);
+  }
+  const atDoorstep = (p: { x: number; z: number }): boolean => {
+    const [x, y] = xf.toPlan(p.x, p.z);
+    return x > planBox[0] - INTERIOR_NOW && x < planBox[2] + INTERIOR_NOW && y > planBox[1] - INTERIOR_NOW && y < planBox[3] + INTERIOR_NOW;
   };
 
   /**
@@ -733,8 +773,9 @@ export function createHandBuiltBuilding(
     update(px, py, pz, alt) {
       const d = Math.min(Math.hypot(px - cx, pz - cz), alt ? Math.hypot(alt.x - cx, alt.z - cz) : Infinity);
       if (closed) return;
-      if (!interior && d < INTERIOR_LOAD) loadInterior();
-      else if (interior && d > INTERIOR_UNLOAD) unloadInterior();
+      if (!interior && !loading && d < INTERIOR_LOAD) loadInterior();
+      else if ((interior || loading) && d > INTERIOR_UNLOAD) unloadInterior();
+      if (loading && (atDoorstep({ x: px, z: pz }) || (alt && atDoorstep(alt)))) loading.job.finish();
       updateVisibility(px, py, pz);
       animateDoors(px, py, pz);
     },
