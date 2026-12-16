@@ -1,3 +1,4 @@
+import { paintBasementWall } from './basementFinishes';
 import { addHealthLiftFront } from './healthLiftFront';
 import { CylinderGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture, type Group } from 'three';
 import { basementLift, clubCorner, racingOffice, sortingBins } from './basementClubLayout';
@@ -17,14 +18,7 @@ export function addBasementClubCorner(root:Group,
     const px=Math.round(width*180), py=Math.round(height*180);
     const map=texture(px,py,c=>{
       c.scale(px/width,py/height);
-      c.fillStyle='#e3ded0';c.fillRect(0,0,width,height);
-      c.fillStyle='#86847d';c.fillRect(0,1.32,width,height-1.32);
-      for(let row=0;row<32;row++)for(let col=0;col<Math.ceil(width/.075);col++){
-        const gray=142+((col*29+row*17+col*row)%31);
-        c.fillStyle='rgb('+gray+','+(gray-2)+','+(gray-9)+')';
-        c.fillRect(col*.075,1.32+row*.075,.069,.069);
-      }
-      c.fillStyle='#565854';c.fillRect(0,1.30,width,.065);c.fillRect(0,height-.09,width,.09);
+      paintBasementWall(c,width,height);
       draw(c);
     });
     const panel=new Mesh(new PlaneGeometry(width,height),new MeshStandardMaterial({map,roughness:.72}));
@@ -292,18 +286,6 @@ export function addBasementClubCorner(root:Group,
   for(const y of [winY,winY+winH-.045])
     fitting(false,winU,y,winW,.045,.085,.002,0x323939);
   fitting(false,winU,winY-.035,winW+.06,.035,.14,.002,0x8c8981);
-  const tileMap=texture(384,384,c=>{
-    const colors=['#c6b49b','#cbbba3','#bda995','#d1bfa9'];
-    for(let j=0;j<6;j++)for(let i=0;i<6;i++){
-      c.fillStyle='#968a7b';c.fillRect(i*64,j*64,64,64);
-      c.fillStyle=j===1?'#626c65':(i===3||i===4)&&(j===3||j===4)?'#ab7965':colors[(i+3*j)%4]!;
-      c.fillRect(i*64+1,j*64+1,62,62);
-    }
-  });
-  const paving=new Mesh(new PlaneGeometry(frontX-basementLift.wallX,endZ-frontZ),
-    new MeshStandardMaterial({map:tileMap,roughness:.78}));
-  paving.rotation.x=-Math.PI/2;paving.position.set((frontX+basementLift.wallX)/2,base+.026,(frontZ+endZ)/2);
-  root.add(paving);
   for(const bin of sortingBins){
     const x=frontX-.05-bin.d/2;
     if(bin.round){

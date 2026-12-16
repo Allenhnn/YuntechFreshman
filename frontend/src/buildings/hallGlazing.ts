@@ -6,7 +6,7 @@ import { hallGlazing, lakesideEntrances } from './lakesideEntrances';
 export function addHallGlazing(root:Group,
   block:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void,
   texture:(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void)=>CanvasTexture){
-  const base=stairLevels[0], steel=0x242829, tile=0xaaa598, plaster=0xd0cabd;
+  const base=stairLevels[0], steel=0x242829, tile=0xaaa598, plaster=0xe3ded0;
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>
     block(x,base+y,z,w,h,d,color);
   const glass=new MeshStandardMaterial({color:0x91b4b6,transparent:true,opacity:.32,depthWrite:false,roughness:.19});
@@ -57,20 +57,7 @@ export function addHallGlazing(root:Group,
     box(x,.55,18.64,.105,.18,.015,0xead9b9);
   }
 
-  // A1: the tiled return finishes just before the washroom entrance.
-  const mosaic=texture(768,256,c=>{
-    c.fillStyle='#827f73';c.fillRect(0,0,768,256);
-    for(let j=0;j<32;j++)for(let i=0;i<96;i++){
-      const v=166+Math.round(13*Math.sin(i*41+j*17+i*j*3));
-      c.fillStyle='rgb('+v+','+(v-4)+','+(v-14)+')';
-      c.fillRect(i*8,j*8,7.5,7.5);
-    }
-  });
-  const stone=new MeshStandardMaterial({map:mosaic,roughness:.82});
-  addA1Classrooms(box,face,texture,stone);
-  face(36.075,.78,18.879,4.15,1.4,stone);
-  box(36.075,1.48,18.88,4.15,.1,.05,0x767468);
-  box(36.075,.07,18.88,4.15,.1,.05,0x59594e);
+  addA1Classrooms(box,face,texture);
   box(38.95,2.64,19,1.6,.96,.2,plaster);
   box(37.97,.14,18.82,.043,3.46,.043,0x922722);
   // The projecting blade reads from either end of the hall. Draw the icons

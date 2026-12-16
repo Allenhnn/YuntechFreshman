@@ -25,7 +25,7 @@ import type { BuildingSource, Stall, Vec2 } from './buildingTypes';
 import { buildBuildingMeshes, type BuildingMeshes, type BuildingPart, type ColliderBox, type StairPortal } from './buildingMesh';
 import { OUTSIDE, rasterize, regionRects } from './floorGrid';
 import { WALL_T } from './wallConst';
-import { createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
+import { createActivityBasementMaterials, createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
 import { buildPlates, paintDirectory, paintEntranceSign } from './signs';
 import { createFurnitureKit, instanceFurniture, type FurnitureKit } from './furnitureMeshes';
 
@@ -195,6 +195,7 @@ export function createHandBuiltBuilding(
   const xf = createPlanTransform(src);
   const meshes: BuildingMeshes = options.meshes ?? buildBuildingMeshes(src);
   const imats: InteriorMaterials = options.shared?.imats ?? createInteriorMaterials(renderer, sceneTracker, src.style?.interior);
+  const basementFinish = src.id==='activity-centre' ? createActivityBasementMaterials(renderer,sceneTracker) : undefined;
   const [ox, oz] = xf.toWorld(0, 0);
   const rot = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), xf.rotY);
   const rapierRot = { x: rot.x, y: rot.y, z: rot.z, w: rot.w };
@@ -228,12 +229,12 @@ export function createHandBuiltBuilding(
     }
   };
 
-  const addPart = (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean): void => {
+  const addPart = (part: BuildingPart, group: Group, tracker: ResourceTracker, castShadow: boolean, finish: Pick<InteriorMaterials, "paint" | "floor"> = imats): void => {
     const entries: [MeshBuffers | null, Material][] = [
       [part.facade, campus.facade],
-      [part.paint, imats.paint],
+      [part.paint, finish.paint],
       [part.roof, campus.roof],
-      [part.floor, imats.floor],
+      [part.floor, finish.floor],
       [part.ceiling, imats.ceiling],
       [part.glass, imats.glass],
       [part.curtain, imats.curtain],
@@ -320,7 +321,7 @@ export function createHandBuiltBuilding(
     const levels = meshes.levels.map((lvl) => {
       const group = new Group();
       group.name = `level ${lvl.id}`;
-      addPart(lvl.part, group, tracker, false);
+      addPart(lvl.part, group, tracker, false, lvl.id === 'B1' ? basementFinish : imats);
       addColliders(lvl.part.colliders, colliders);
       const before = colliders.length;
       addColliders(lvl.furnitureColliders, colliders);

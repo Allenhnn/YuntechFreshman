@@ -1,6 +1,8 @@
+import { paintBasementWall } from './basementFinishes';
 import { flight as forecourt, forecourtStairs } from './forecourtStairs';
 import { addHallGlazing } from './hallGlazing';
 import { addA5Hall } from './a5Hall';
+import { studioBays, potteryShift } from './potteryLayout';
 import { addPotteryClub } from './potteryClub';
 import { addBasementClubCorner } from './basementClubCorner';
 import { addMusicClub } from './musicClub';
@@ -12,7 +14,7 @@ import { addGA107Frontage } from './ga107Frontage';
 import { addA12Gallery } from './activityA12Gallery';
 import { lakeStair, lakeStairEdge, lakeWing } from '../campus/activityComplex';
 import { cooperativeEntrance as coop, cooperativeStorefront as shop } from './cooperativeEntrance';
-import { lakesideEntrances as lakeDoors } from './lakesideEntrances';
+import { hallGlazing, lakesideEntrances as lakeDoors } from './lakesideEntrances';
 import { bookshopExit } from './bookshopExit';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
@@ -174,32 +176,6 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     block(x,1.13,z,.05,1.52,.05,0x757d77);
   for(const h of [1.26,1.77,2.28]) for(let i=0;i<6;i++)
     block(-14.96+i*.31,h,18.4,.17,.25,.23,[0xa77652,0x748b86,0xd5bc79][i%3]!);
-  // The bottom of the well is the finished B1 lobby floor.
-  const basementTile=texture(512,512,c=>{
-    c.fillStyle='#a18a77';c.fillRect(0,0,512,512);
-    for(let row=0;row<16;row++) for(let col=0;col<16;col++){
-      const border=row===0 || col===0;
-      const ring=Math.max(Math.abs(col%8-4),Math.abs(row%8-4))===2;
-      c.fillStyle=border?'#526b69':ring?'#b77562':['#d7b397','#d1aa91','#caa18a'][(row+2*col)%3]!;
-      c.fillRect(col*32+1,row*32+1,31,31);
-    }
-  });
-  basementTile.wrapS=basementTile.wrapT=RepeatWrapping;
-  basementTile.repeat.set(76/5.2,12/5.2);
-  const wellFloor=new Mesh(new PlaneGeometry(76,12),new MeshStandardMaterial({
-    map:basementTile,roughness:.9
-  }));
-  wellFloor.rotation.x=-Math.PI/2;wellFloor.position.set(2,-2.388,13);
-  root.add(wellFloor);
-  // Carry the same tile grid through the doorway up to the transverse hall.
-  const aisleLength=7-coop.z, aisleTile=basementTile.clone();
-  aisleTile.repeat.set(coop.width/5.2,aisleLength/5.2);
-  aisleTile.offset.set((coop.x-coop.width/2+36)/5.2,12/5.2);
-  const aisle=new Mesh(new PlaneGeometry(coop.width,aisleLength),
-    new MeshStandardMaterial({map:aisleTile,roughness:.9}));
-  aisle.rotation.x=-Math.PI/2;aisle.position.set(coop.x,wellFloor.position.y,7-aisleLength/2);
-  root.add(aisle);
-
   const eaves=10.8, rise=1.85, halfSpan=2.8, ridgeZ=12.8;
   const roofGlass=new MeshStandardMaterial({
     color:0xd2e0de,emissive:0x343e40,transparent:true,opacity:.82,roughness:.65,side:DoubleSide
@@ -317,12 +293,6 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const base=stairLevels[0], sideWidth=(span-clearWidth)/2;
     const a5=code==='A5';
     for(const side of [-1,1]){
-      const wall=x+side*(span/2-.10);
-      const length=a5?6:5;
-      if(!a5 || side<0){
-        block(wall,base,z+length/2,.06,1.46,length,0xaba598);
-        block(wall,base+1.46,z+length/2,.075,.085,length,0x716d62);
-      }
       if(a5 && side<0)continue;
       const board=x+side*(a5?3.86:3.42), width=a5?3.26:2.44;
       block(board,base+.79,7.15,width,1.36,.12,0x694832);
@@ -624,6 +594,23 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   }
   addA5Hall(root,block,texture);
   addHallGlazing(root,block,texture);
+  // Window sills in full-height plan openings have no generated wall behind them.
+  const sillMap=texture(720,720,c=>{
+    c.scale(200,200);paintBasementWall(c,3.6,3.6);
+  });
+  sillMap.wrapS=RepeatWrapping;
+  const sillFinish=new MeshStandardMaterial({map:sillMap,roughness:.72});
+  for(const [x,z,w,h,angle] of [
+    [10.64,7.095,2.36,.87,0],[-30.53,26.81,2.92,.86,Math.PI],
+    ...hallGlazing.windows.map(([a,b])=>[(a+b)/2,hallGlazing.z-.099,b-a,.86,Math.PI]),
+    ...studioBays.slice(1,2).map(([a,b])=>[(a+b)/2+potteryShift,7.105,b-a,.83,0]),
+  ]){
+    const surface=new PlaneGeometry(w,h);
+    const uv=surface.getAttribute('uv');
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/3.6,uv.getY(i)*h/3.6);
+    const sill=new Mesh(surface,sillFinish);
+    sill.position.set(x,stairLevels[0]+h/2,z);sill.rotation.y=angle;root.add(sill);
+  }
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{

@@ -5,14 +5,25 @@ export function addA1Classrooms(
   box:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void,
   face:(x:number,y:number,z:number,w:number,h:number,material:MeshStandardMaterial)=>void,
   texture:(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void)=>CanvasTexture,
-  stone:MeshStandardMaterial,
 ){
   const frame=0x202326, metal=0xb6b2a0;
-  for(const [a,b] of [[40,40.38],[43.68,44.36],[49.56,50.24],[55.44,55.85]]){
-    face((a+b)/2,.78,18.879,b-a,1.4,stone);
-    box((a+b)/2,1.48,18.88,b-a,.1,.05,0x767468);
-    box((a+b)/2,.07,18.88,b-a,.1,.05,0x59594e);
+  // Recessed distribution cabinet on the solid wall beyond the seahorse.
+  const cabinet=59.15;
+  box(cabinet,.11,18.886,1.76,2.24,.048,0x656860);
+  for(const side of [-1,1]){
+    const x=cabinet+side*.429;
+    box(x,.15,18.853,.845,2.16,.026,0xc1c0b1);
+    box(cabinet+side*.075,1.03,18.826,.038,.185,.042,0x4b4c46);
+    for(let i=0;i<7;i++)box(x,.29+i*.036,18.835,.53,.014,.014,0x686b63);
+    for(const y of [.38,1.96])box(cabinet+side*.853,y,18.833,.026,.102,.025,metal);
   }
+  face(cabinet-.43,1.64,18.832,.37,.43,new MeshStandardMaterial({map:texture(224,256,c=>{
+    c.fillStyle='#eeeadd';c.fillRect(0,0,224,256);
+    c.fillStyle='#e7b72f';c.strokeStyle='#332f27';c.lineWidth=7;
+    c.beginPath();c.moveTo(112,17);c.lineTo(193,158);c.lineTo(31,158);c.closePath();c.fill();c.stroke();
+    c.fillStyle='#332f27';c.fill(new Path2D('M119 50 L84 106 H110 L99 146 L141 88 H116 Z'));
+    c.fillStyle='#a43221';c.font='bold 43px sans-serif';c.textAlign='center';c.fillText('當心觸電',112,222);
+  })}));
   for(const [i,x] of [44.02,49.90].entries()){
     box(x,1.66,18.85,.52,.22,.048,0x816d4a);
     face(x,1.77,18.822,.49,.19,new MeshStandardMaterial({map:texture(256,96,c=>{
@@ -26,7 +37,6 @@ export function addA1Classrooms(
 
   for(const [i,x] of [42.03,46.96,52.84].entries()){
     const windowOnly=i===0, w=windowOnly?3.3:5.2, sill=windowOnly?.84:.04;
-    if(windowOnly)face(x,.46,18.879,w,.76,stone);
     const map=texture(Math.round(w*300),840,c=>{
       c.scale(3,3);
       const width=w*100;

@@ -33,11 +33,6 @@ export function addA5Hall(root:Group,
   }
   box(-32.64,.085,centre,.52,.014,2.7,0x405051);
 
-  // Split the lower wall finish at the walkable recess.
-  for(const [a,b] of [[-5,-2.15],[-.45,7]]){
-    box(-29.11,.08,(a+b)/2,.05,1.39,b-a,0xb3ad9f);
-    box(-29.12,1.47,(a+b)/2,.055,.085,b-a,0x726e66);
-  }
   for(const [z,color] of [[5.89,0x93968a],[.94,0x536568]]){
     box(-29.16,.055,z,.095,2.37,1.18,oak);
     box(-29.212,.10,z,.035,2.22,1.035,color);

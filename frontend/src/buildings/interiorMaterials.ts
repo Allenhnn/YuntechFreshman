@@ -1,3 +1,4 @@
+import { paintBasementFloor, paintBasementWall, floorPeriod } from './basementFinishes';
 import { CanvasTexture, ClampToEdgeWrapping, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, type WebGLRenderer } from 'three';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
@@ -147,6 +148,22 @@ const framedDoor: Painter = (g, s, rand) => {
   g.fillStyle = 'rgba(40,30,20,0.35)';
   g.fillRect(s * 0.12, s * 0.42, s * 0.76, s * 0.012); // groove
 };
+
+export function createActivityBasementMaterials(renderer:WebGLRenderer,tracker:ResourceTracker){
+  const tiles=canvasTexture(896,19,paintBasementFloor,renderer,tracker);
+  // Floor UVs are in 60 cm units, wall UVs in 2 m units.
+  tiles.repeat.setScalar(.6/floorPeriod);
+  const wall=canvasTexture(720,20,(c,size)=>{
+    c.scale(size/3.6,size/3.6);
+    paintBasementWall(c,3.6,3.6);
+  },renderer,tracker);
+  wall.repeat.setScalar(2/3.6);
+  wall.wrapT=ClampToEdgeWrapping;
+  return {
+    floor:tracker.material(new MeshStandardMaterial({map:tiles,roughness:.36})),
+    paint:tracker.material(new MeshStandardMaterial({map:wall,roughness:.72})),
+  };
+}
 
 export function createInteriorMaterials(renderer: WebGLRenderer, tracker: ResourceTracker, variant: 'default' | 'mosaic' = 'default'): InteriorMaterials {
   const tex = (size: number, seed: number, p: Painter): Texture => canvasTexture(size, seed, p, renderer, tracker);
