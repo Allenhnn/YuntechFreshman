@@ -655,7 +655,10 @@ function buildModelledFloor(
   });
   // Roof over this storey, except over double-height spaces (they rise into the storey above).
   const tall = (v: number): boolean => v !== OUTSIDE && plan.spaces[v]!.ceiling > plan.bandTop + 0.05;
-  if (!underground) for (const r of regionRects(grid, (v) => v !== OUTSIDE && !tall(v))) horizontal(ext.roof, r, base + plan.bandTop, true, 4);
+  // An open stairwell (Space.openShaft) has no roof where another storey sits on top: the plane covered the walked
+  // flights like a slab (使用者：樓梯那裡灰色一片、三樓往二樓看也是).
+  const shaft = (v: number): boolean => !!plan.spaces[v]!.openShaft; // set only below the top storey
+  if (!underground) for (const r of regionRects(grid, (v) => v !== OUTSIDE && !tall(v) && !shaft(v))) horizontal(ext.roof, r, base + plan.bandTop, true, 4);
   // Exterior soffit where this storey overhangs open ground (管理二館東側入口內縮): the storey's own underside is
   // interior and hidden from outside, which left the sky showing through. Just under it, so they never z-fight.
   if (below && base > 0) {
@@ -725,6 +728,13 @@ function drawFlight(part: PartBuilder, st: Stair): void {
     const yb = st.low + i * rise, yt = st.low + (i + 1) * rise;
     quad(part.floor, [P(a0, yb, lat0), P(a0, yb, lat1), P(a0, yt, lat1), P(a0, yt, lat0)], back, [[0, 0], [w, 0], [w, rise], [0, rise]]);
     quad(part.floor, [P(a0, yt, lat0), P(a1, yt, lat0), P(a1, yt, lat1), P(a0, yt, lat1)], [0, 1, 0], [[0, 0], [run, 0], [run, w], [0, w]]);
+    // Walked flights: a dark anti-slip strip along every nosing, so the steps read from above instead of one grey
+    // plane (使用者：樓梯那裡灰灰一片，像樓板沒打掉).
+    if (st.walk) {
+      const n0 = a0, n1 = a0 + dir * 0.06, y = yt + 0.004;
+      quad(part.curtain, [P(n0, y, lat0), P(n1, y, lat0), P(n1, y, lat1), P(n0, y, lat1)], [0, 1, 0], [[0, 0], [0.06, 0], [0.06, w], [0, w]]);
+      quad(part.curtain, [P(a0 - dir * 0.004, yt - 0.04, lat0), P(a0 - dir * 0.004, yt - 0.04, lat1), P(a0 - dir * 0.004, yt + 0.004, lat1), P(a0 - dir * 0.004, yt + 0.004, lat0)], back, [[0, 0], [w, 0], [w, 0.04], [0, 0.04]]);
+    }
   }
   // The slab under the flight and its two side faces (a sawtooth edge is not worth it from afar).
   const end = start + dir * (to - from), T = 0.18;
@@ -750,7 +760,9 @@ function handrail(part: PartBuilder, alongX: boolean, at: number, lat0: number, 
   }
 }
 function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: PartBuilder): StairPortal[] {
-  const stairs = src.stairs ?? [];
+  const all = src.stairs ?? [];
+  for (const st of all) if (st.walk) drawFlight(part, st);
+  const stairs = all.filter((st) => !st.walk); // walked flights get no curtain, no doorway
   const same = (p: number, q: number): boolean => Math.abs(p - q) < 0.01;
   const floorAt = (e: number): LevelMeshes | undefined => levels.find((l) => same(l.base, e));
   const elevations = src.levels.map((l) => l.elevation).sort((p, q) => p - q);
@@ -890,6 +902,28 @@ export function buildBuildingMeshes(src: BuildingSource): BuildingMeshes {
     belowAll = belowAll.concat(shell);
   }
   const portals = buildStairCurtains(src, levels, stairsPart);
+  // Walked flights (Stair.walk): a slab under every tread so the character steps up them (risers ~0.16 m, well under
+  // its auto-step height), and their half landings become solid too.
+  for (const st of src.stairs ?? []) {
+    if (!st.walk) continue;
+    const alongX = st.axis === 'x';
+    const [x0, y0, x1, y1] = st.rect;
+    const from = alongX ? x0 : y0, to = alongX ? x1 : y1, lat0 = alongX ? y0 : x0, lat1 = alongX ? y1 : x1;
+    const n = Math.max(2, Math.round((st.high - st.low) / 0.16));
+    const rise = (st.high - st.low) / n, run = (to - from) / n, dir = st.up === '+' ? 1 : -1, start = dir > 0 ? from : to;
+    for (let i = 0; i < n; i++) {
+      const a0 = start + dir * i * run, a1 = start + dir * (i + 1) * run, yt = st.low + (i + 1) * rise;
+      const lo = Math.min(a0, a1), hi = Math.max(a0, a1), T = 0.3;
+      stairsPart.colliders.push(alongX
+        ? { c: [(lo + hi) / 2, yt - T / 2, (lat0 + lat1) / 2], h: [(hi - lo) / 2, T / 2, (lat1 - lat0) / 2] }
+        : { c: [(lat0 + lat1) / 2, yt - T / 2, (lo + hi) / 2], h: [(lat1 - lat0) / 2, T / 2, (hi - lo) / 2] });
+    }
+  }
+  for (const l of src.landings ?? []) {
+    if (src.levels.some((lv) => Math.abs(lv.elevation - l.elevation) < 0.01)) continue;
+    if (!(src.stairs ?? []).some((st) => st.walk && (Math.abs(st.low - l.elevation) < 0.01 || Math.abs(st.high - l.elevation) < 0.01))) continue;
+    stairsPart.colliders.push(slabBox(l.rect, l.elevation, 0.25));
+  }
   for (const d of src.stairDoors ?? []) {
     portals.push({ ...d });
     // A hanging sign over the doorway, facing the way the player stands to use it.

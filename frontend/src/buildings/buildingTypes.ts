@@ -28,7 +28,8 @@ export type FurnishKind =
   /** 休息區 (from the photo): wood-panelled walls and entrance frame, wooden floor, benches and low tables. */
   | 'lounge'
   | 'hallBench'
-  | 'panelHall';
+  | 'panelHall'
+  | 'commons';
 
 export interface Space {
   id: string;
@@ -41,6 +42,9 @@ export interface Space {
   legendArea?: number;
   /** Plain walls all round: no clerestory glass toward corridors (store and tool rooms). */
   solidWalls?: boolean;
+  /** A stairwell walked through (Stair.walk), below the top storey: no roof plane at the top of this storey, so the flights below show
+   *  from the floor above (管一樓梯 B). */
+  openShaft?: boolean;
   /** Open to the floor above (stair halls under a void): no ceiling quad or ceiling collider. */
   noCeiling?: boolean;
   /** Use the base building floor finish instead of a level-specific one. */
@@ -168,6 +172,8 @@ export interface Stair {
   up: '+' | '-';
   low: number;
   high: number;
+  /** Walked on (step colliders, no E doorway at its ends): 管一樓梯 B（使用者：自己走，不要按 E 上下樓）. */
+  walk?: boolean;
 }
 
 export interface BuildingSource {

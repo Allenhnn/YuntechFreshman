@@ -508,6 +508,12 @@ async function boot(): Promise<void> {
       doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, ...(baseY ? { baseY } : {}) }); // hinged leaves that swing open, not sliders
     }
   }
+  // 管一 2F 走廊東端的黑框雙開門（使用者 2026-12-16 街景照紅框）：plan x 62、y 45.9–47.6，外面是冷氣架平台（mgmtFeatures.ts）。
+  if (ma) {
+    const [ax, az] = ma.planToWorld(62, 45.9), [bx, bz] = ma.planToWorld(62, 47.6);
+    const len = Math.hypot(bx - ax, bz - az);
+    doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, baseY: 3.6 });
+  }
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
   // Asked for many times a frame: a new list only when an interior has streamed in or out.
   let allBuildings: readonly HandBuiltBuilding[] = [], allRevision = -1;
@@ -682,7 +688,8 @@ async function boot(): Promise<void> {
       if (name === '聯誼廣場') return { ...MIXER_PLAZA };
       if (name === '社團博覽會') return { ...FAIR_CENTRE, y: B1_FLOOR };
       if (name === MY_BED) { const b = dormBeds.find((s) => s.room === MY_ROOM.label), at = b && dormBedLadder.get(b); return at ? { ...at } : null; }
-      if (name === '管院貓咪') { const c = centreOf('管理一館'); return c ? snapToRoad(c.x, c.z) : null; }
+      // On the lawn strip in front of 管理一館's bike sheds (使用者截圖圈的草地): snapped to the walk under the shed it stood on its roof.
+      if (name === '管院貓咪') return { x: -108.94, z: -138.84 }; // 北環路 t 119.3, 5.56 m north of its centreline (mid lawn)
       if (name === '操場黑狗' && playground) { const [x, z] = playground.pitch.toWorld(-24, 12); return { x, z }; }
       if (name === '宿舍大笨鳥') return { x: -9.5, z: 335 };
       if (name === '操場') return playground ? { ...playground.startSpot } : null;
