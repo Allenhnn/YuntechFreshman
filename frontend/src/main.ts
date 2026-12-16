@@ -496,6 +496,12 @@ async function boot(): Promise<void> {
       doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, ...(baseY ? { baseY } : {}) }); // hinged leaves that swing open, not sliders
     }
   }
+  // 管一 2F 走廊東端的黑框雙開門（使用者 2026-12-16 街景照紅框）：plan x 62、y 45.9–47.6，外面是冷氣架平台（mgmtFeatures.ts）。
+  if (ma) {
+    const [ax, az] = ma.planToWorld(62, 45.9), [bx, bz] = ma.planToWorld(62, 47.6);
+    const len = Math.hypot(bx - ax, bz - az);
+    doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, baseY: 3.6 });
+  }
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
   const buildings = (): readonly HandBuiltBuilding[] => [library, ...handBuilt, ...interiors.active];
   const buildingById = (id: string): HandBuiltBuilding | undefined => buildings().find((b) => b.source.id === id);

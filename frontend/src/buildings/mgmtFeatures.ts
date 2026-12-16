@@ -48,30 +48,57 @@ function canvas(w: number, h: number, paint: (g: CanvasRenderingContext2D) => vo
   return t;
 }
 
-/** One storey of washed stone with a dark ribbon window (1.15–2.45 m) and mullions every 1.2 m. */
-function ribbonStorey(g: CanvasRenderingContext2D): void {
-  const W = 128, H = 256;
-  g.fillStyle = '#a9a7a0';
+/** Washed-stone ground with panel joints (the curved end's granite, 使用者 2026-12-16 街景照). */
+function stoneGround(g: CanvasRenderingContext2D, W: number, H: number, seed: number): void {
+  g.fillStyle = '#9c9a94';
   g.fillRect(0, 0, W, H);
-  let s = 5;
+  let s = seed;
   const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 1400; i++) {
-    g.fillStyle = ['#7f7d77', '#c9c6be', '#6b6964', '#d8d5cd'][i % 4]!;
+  for (let i = 0; i < 1600; i++) {
+    g.fillStyle = ['#7c7a75', '#b9b6af', '#6a6863', '#c8c5bd'][i % 4]!;
     g.globalAlpha = 0.25 + r() * 0.35;
     g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2);
   }
   g.globalAlpha = 1;
-  const y = (m: number): number => H - (m / FH) * H; // canvas y of a height above the storey floor
-  g.fillStyle = '#26303a';
-  g.fillRect(0, y(2.45), W, y(1.15) - y(2.45));
-  g.fillStyle = 'rgba(160,190,210,0.35)';
-  g.fillRect(0, y(2.45), W, (y(1.15) - y(2.45)) * 0.35);
-  g.fillStyle = '#1a1c1e';
-  g.fillRect(0, y(2.47), W, 3); // head
-  g.fillRect(0, y(1.15), W, 4); // sill
-  g.fillRect(W / 2 - 2, y(2.45), 4, y(1.15) - y(2.45)); // mullion
+}
+
+/** 1F of the curved end: stone with a band of beige louvre panels (0.9–2.9 m), panel joints every storey third. */
+function louvreStorey(g: CanvasRenderingContext2D): void {
+  const W = 128, H = 256;
+  stoneGround(g, W, H, 11);
+  const y = (m: number): number => H - (m / FH) * H;
+  g.fillStyle = '#7d7b76';
+  for (const m of [0.55, 3.25]) g.fillRect(0, y(m), W, 2); // grooves
+  const t = y(2.9), b = y(0.9);
+  g.fillStyle = '#b9b199';
+  g.fillRect(4, t, W - 8, b - t);
+  for (let yy = t + 3; yy < b; yy += 7) { g.fillStyle = '#8f8873'; g.fillRect(4, yy, W - 8, 2); g.fillStyle = '#d3ccb4'; g.fillRect(4, yy + 2, W - 8, 1); }
+  g.fillStyle = '#6f6a5c';
+  g.fillRect(0, t, 4, b - t);
+  g.fillRect(W - 4, t, 4, b - t);
   g.fillStyle = '#8f8d86';
   g.fillRect(0, H - 6, W, 6); // slab line
+}
+
+/** 2F of the curved end: stone with tall windows (0.95–3.25 m), dark mullions, beige blinds drawn behind the glass. */
+function tallWindowStorey(g: CanvasRenderingContext2D): void {
+  const W = 128, H = 256;
+  stoneGround(g, W, H, 23);
+  const y = (m: number): number => H - (m / FH) * H;
+  const t = y(3.25), b = y(0.95);
+  g.fillStyle = '#c4a774';
+  g.fillRect(0, t, W, b - t);
+  for (let x = 0; x < W; x += 6) { g.fillStyle = 'rgba(120,90,50,0.25)'; g.fillRect(x, t, 2, b - t); }
+  g.fillStyle = 'rgba(200,225,240,0.28)';
+  g.fillRect(0, t, W, (b - t) * 0.5);
+  g.fillStyle = '#2a2b2d';
+  g.fillRect(0, t, W, 4); // head
+  g.fillRect(0, b - 4, W, 5); // sill
+  g.fillRect(0, t, 6, b - t); // mullion
+  g.fillStyle = '#7d7b76';
+  g.fillRect(0, y(0.45), W, 2);
+  g.fillStyle = '#8f8d86';
+  g.fillRect(0, H - 6, W, 6);
 }
 
 export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, ma: HandBuiltBuilding | undefined): { dispose(): void } {
@@ -92,20 +119,27 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     const g = planGroup(scene, ma, 'MA curved end');
     groups.push(g);
     const C = { x: 55, z: 56 }, R = 8, H = 2 * FH; // matches CURVE_C / CURVE_R in scripts/floorplan/handbuilt/ma.py
-    const tex = canvas(128, 256, ribbonStorey, tracker);
-    const arc = Math.PI;
-    tex.repeat.set(Math.round((arc * R) / 1.2), 2); // a mullion bay every ~1.2 m, one texture row per storey
-    const wall = tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.8, side: DoubleSide }));
-    // Three's cylinder puts θ = 0 on +Z; θ ∈ [0, π] is the +X half (the plan's east end).
-    const shell = new Mesh(tracker.geometry(new CylinderGeometry(R, R, H, 64, 1, true, 0, arc)), wall);
-    shell.position.set(C.x, H / 2, C.z);
-    shell.castShadow = shell.receiveShadow = true;
-    g.add(shell);
-    const parapet = new Mesh(tracker.geometry(new CylinderGeometry(R + 0.05, R + 0.05, 0.9, 64, 1, true, 0, arc)), concrete);
+    // Runs the whole half circle, from the top end (plan y 48) round to y 64: no stair inside it (使用者 2026-12-16 街景照：
+    // 1F 這裡沒有樓梯；截短時露出的牆角也拿掉).
+    const arc = Math.acos((48 - C.z) / R);
+    // The parapet and roof only where nothing stands on the curve: 3F MA308-4 (plan y 46–57, x 55–63) sits over its top part
+    // (使用者 2026-12-16：3F 凸出去太多，308-4 右上角要對齊下面).
+    const open = Math.acos((57 - C.z) / R);
+    // 1F louvre band, 2F tall windows with blinds (使用者 2026-12-16 街景照：弧形那面 1F 百葉、2F 高窗).
+    for (const [paint, base] of [[louvreStorey, 0], [tallWindowStorey, FH]] as const) {
+      const t = canvas(128, 256, paint, tracker);
+      t.repeat.set(Math.round((arc * R) / 1.6), 1); // a bay every ~1.6 m
+      const m = tracker.material(new MeshStandardMaterial({ map: t, roughness: 0.85, side: DoubleSide }));
+      const shell = new Mesh(tracker.geometry(new CylinderGeometry(R, R, FH, 64, 1, true, 0, arc)), m);
+      shell.position.set(C.x, base + FH / 2, C.z);
+      shell.castShadow = shell.receiveShadow = true;
+      g.add(shell);
+    }
+    const parapet = new Mesh(tracker.geometry(new CylinderGeometry(R + 0.05, R + 0.05, 0.9, 64, 1, true, 0, open)), concrete);
     parapet.material = tracker.material(new MeshStandardMaterial({ color: 0xa9a7a0, roughness: 0.9, side: DoubleSide }));
     parapet.position.set(C.x, H + 0.45, C.z);
     g.add(parapet);
-    const roof = new Mesh(tracker.geometry(new CircleGeometry(R, 64, Math.PI / 2, -arc).rotateX(-Math.PI / 2)), tracker.material(new MeshStandardMaterial({ color: 0xbdbab3, roughness: 0.95, side: DoubleSide })));
+    const roof = new Mesh(tracker.geometry(new CircleGeometry(R, 64, -Math.PI / 2, open).rotateX(-Math.PI / 2)), tracker.material(new MeshStandardMaterial({ color: 0xbdbab3, roughness: 0.95, side: DoubleSide })));
     roof.position.set(C.x, H + 0.02, C.z);
     roof.receiveShadow = true;
     g.add(roof);
@@ -119,6 +153,36 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
       const th = ((i + 0.5) / SEG) * arc;
       const x = C.x + R * Math.sin(th), z = C.z + R * Math.cos(th);
       solidAt(ma, x, H / 2, z, ((arc * R) / SEG) / 2 + 0.05, H / 2, 0.15, th);
+    }
+  }
+
+  // 管理一館 3F above the curved end: plain stone walls with single punched windows (使用者 2026-12-16 街景照), the walls
+  // themselves are plainWalls in ma.json. Window: dark aluminium frame, 1.0 × 1.4 m, sill 1.0 m, every ~2.4 m.
+  if (ma) {
+    const g = planGroup(scene, ma, 'MA 3F punched windows');
+    groups.push(g);
+    const frame = tracker.material(new MeshStandardMaterial({ color: 0x3c3f42, roughness: 0.5, metalness: 0.4 }));
+    const glass = tracker.material(new MeshStandardMaterial({ color: 0x2c3a45, roughness: 0.15, metalness: 0.5 }));
+    const B = 2 * FH, SILL = 1.0, WH = 1.4, WW = 1.0, D = 0.1 + 0.02; // wall half-thickness + a hair
+    const box = (mat: MeshStandardMaterial, x: number, y: number, z: number, sx: number, sy: number, sz: number): void => {
+      const m = new Mesh(tracker.geometry(new BoxGeometry(sx, sy, sz)), mat);
+      m.position.set(x, y, z);
+      g.add(m);
+    };
+    // [axis, at, from, to, outward]
+    const walls: ['x' | 'y', number, number, number, 1 | -1][] = [['x', 63, 46, 57, 1], ['y', 57, 55, 63, 1], ['x', 55, 57, 66, 1]];
+    for (const [ax, at, from, to, out] of walls) {
+      const n = Math.max(1, Math.floor((to - from) / 2.4));
+      for (let i = 0; i < n; i++) {
+        const c = from + ((i + 0.5) * (to - from)) / n, yc = B + SILL + WH / 2;
+        const put = (mat: MeshStandardMaterial, along: number, depth: number, off: number, w: number, h: number, dy = 0): void =>
+          ax === 'x' ? box(mat, at + out * off, yc + dy, c + along, depth, h, w) : box(mat, c + along, yc + dy, at + out * off, w, h, depth);
+        put(glass, 0, 0.02, D, WW, WH);
+        for (const s of [-1, 1]) put(frame, (s * (WW + 0.06)) / 2, 0.06, D + 0.02, 0.06, WH + 0.12);
+        for (const s of [-1, 1]) put(frame, 0, 0.06, D + 0.02, WW + 0.12, 0.06, (s * (WH + 0.06)) / 2);
+        put(frame, 0, 0.05, D + 0.02, WW, 0.04, WH * 0.15); // transom of the top-hung light
+        put(frame, 0, 0.16, D + 0.06, WW + 0.2, 0.05, -WH / 2 - 0.08); // sill
+      }
     }
   }
 
@@ -252,6 +316,54 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
       g.add(m);
     }
     solidAt(ma, (X0 + X1) / 2, H / 2, (Y0 + Y1) / 2, (X1 - X0) / 2, H / 2, (Y1 - Y0) / 2);
+  }
+
+  // --- 管一 2F 走廊東端的門＋冷氣架（使用者 2026-12-16 街景照：紅框門；綠框：從弧形曲面伸出一根梁到門口，上面擺冷氣機）。
+  // The door itself is an opening in ma.json 2F (x 62, y 45.9–47.6) with black hinged leaves from main.ts; outside it a
+  // concrete landing (x 61.9–63.3), and from the landing's north end a deep beam runs north into the curved wall
+  // (centre (55, 56), R 8), its top at the 2F floor, carrying the outdoor AC units.
+  if (ma) {
+    const g = planGroup(scene, ma, 'MA 2F AC beam');
+    groups.push(g);
+    const slab = (x0: number, x1: number, z0: number, z1: number, T: number): void => {
+      const y1 = FH, y0 = FH - T;
+      const m = new Mesh(tracker.geometry(new BoxGeometry(x1 - x0, T, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), concrete);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+      solidAt(ma, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, T / 2, (z1 - z0) / 2);
+    };
+    slab(61.6, 63.3, 44.6, 48.4, 0.45); // landing outside the door: as deep as the beam and flush with it, one piece
+    // Fascia over the open 1F corridor (1F 走廊整段打開): its ceiling is at 3.3 m and 2F's floor at 3.6 m, so the open sides
+    // showed the sky through that slot (使用者：二樓走道的地方有縫隙). A concrete band closes it on all three open sides.
+    const fascia = (x0: number, x1: number, z0: number, z1: number): void => {
+      const y0 = 3.3 - 0.05, y1 = FH;
+      const m = new Mesh(tracker.geometry(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), concrete);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+    };
+    fascia(40.9, 62.1, 45.38, 45.62); // courtyard side
+    fascia(61.88, 62.12, 45.4, 48.1); // east end
+    fascia(54.9, 62.1, 47.88, 48.12); // the side toward the curve
+    // The beam, in narrow strips so its end follows the curve (each strip stops just inside the wall face).
+    const BX0 = 61.6, BX1 = 62.8, STRIP = 0.2;
+    for (let x = BX0; x < BX1 - 1e-6; x += STRIP) {
+      const xm = Math.min(x + STRIP, BX1), xc = (x + xm) / 2; // strip centre meets the wall face
+      const end = 56 - Math.sqrt(64 - (xc - 55) ** 2) + 0.05;
+      slab(x, xm, 48.4, end, 0.45);
+    }
+    // Outdoor AC units on the beam: white casing, dark fan grille facing out (east).
+    const casing = tracker.material(new MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.6 }));
+    const grille = tracker.material(new MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.7 }));
+    for (const z of [49.0, 50.15, 51.3]) {
+      const W = 0.85, Hh = 0.62, D = 0.3, x0 = 62.1, x1 = x0 + D;
+      const box = new Mesh(tracker.geometry(new BoxGeometry(D, Hh, W).translate((x0 + x1) / 2, FH + Hh / 2, z)), casing);
+      const fan = new Mesh(tracker.geometry(new CylinderGeometry(0.21, 0.21, 0.02, 24).rotateZ(Math.PI / 2).translate(x1 + 0.005, FH + Hh / 2, z - 0.12)), grille);
+      for (const m of [box, fan]) {
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+      }
+      solidAt(ma, (x0 + x1) / 2, FH + Hh / 2, z, D / 2, Hh / 2, W / 2);
+    }
   }
 
   return {
