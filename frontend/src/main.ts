@@ -89,7 +89,7 @@ import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
 import { createDormCPlants, dormCPlantsClearings } from './campus/dormCPlants';
 import { createGrassParking, grassParkingClearings } from './campus/grassParking';
 import { createDormCJunction, dormCJunctionClearings } from './campus/dormCJunction';
-import { constructionSite, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
+import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMbLobby } from './buildings/mbLobby';
@@ -115,7 +115,7 @@ import { createItemModel, type ItemModel } from './items/itemModels';
 import { inspectView } from './items/inspectView';
 import { RACE_ROUTE } from './story/storyData';
 import { BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
-import { safeTeleportTarget } from './game/teleport';
+import { outsideRing, safeTeleportTarget } from './game/teleport';
 import { buildNavGraph, progressOn } from './game/navGraph';
 import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
 import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
@@ -309,17 +309,21 @@ async function boot(): Promise<void> {
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
-    groundHoles: [...buildingGroundHoles(librarySrc), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring)],
+    groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring)],
     facades,
     entrances: traced?.entrances,
   });
   const library = createHandBuiltBuilding(librarySrc, scene, physics, renderer, env.materials, sceneResources, {
     facadeStyle: facadeStyleOf(facades, campus, librarySrc.osmReplaces[0] ?? librarySrc.name),
+    closed: true, // 使用者 2026-12-16：圖書館內部移除，只留外觀（外圍施工圍籬）
   });
+  const constructionAreas = constructionSites(campus); // behind a 施工圍籬: nobody may end up in there
   // Respawn point: one chosen on the map (saved per browser), else the game's start (the dorm room, below).
   const spawnPoint = (): { x: number; y: number; z: number; facing: number } => {
     const custom = gameStore.getState().customSpawn;
-    return custom ? { ...custom, y: 0 } : startPoint();
+    if (!custom) return startPoint();
+    const site = constructionAreas.find((r) => inRing(custom.x, custom.z, r));
+    return { ...custom, ...(site ? outsideRing(site, custom.x, custom.z) : {}), y: 0 };
   };
   // Every other campus building: generated interiors streamed in near the player.
   const interiors = createInteriorManager(scene, physics, renderer, env.materials, campus, facades, sceneResources, traced);
@@ -453,8 +457,7 @@ async function boot(): Promise<void> {
   const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
   const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
   const grassParking = createGrassParking(scene, physics, campus, sceneResources); // 管院外面小路兩側的植草磚停車格
-  const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
-  const constructionArea = constructionSite(campus);
+  const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F、圖書館、雲泰表演廳 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
   const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
@@ -465,7 +468,7 @@ async function boot(): Promise<void> {
   // Sensor sliding doors: plan exits of the hand-built buildings, and the shell entrance of every
   // building with a generated interior (the same entrance the campus chunks leave open).
   const doorSpecs: DoorSpec[] = [];
-  for (const b of [library, ...handBuilt]) {
+  for (const b of handBuilt) {
     for (const level of b.source.levels) for (const o of b.source.floors[level.id]?.openings ?? []) {
       if (!o.automatic && (o.kind !== 'exit' || level.elevation !== 0)) continue;
       const [ax, az] = b.planToWorld(o.a[0], o.a[1]), [bx, bz] = b.planToWorld(o.b[0], o.b[1]);
@@ -498,7 +501,7 @@ async function boot(): Promise<void> {
     }
   }
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
-  const buildings = (): readonly HandBuiltBuilding[] => [library, ...handBuilt, ...interiors.active];
+  const buildings = (): readonly HandBuiltBuilding[] => [...handBuilt, ...interiors.active];
   const buildingById = (id: string): HandBuiltBuilding | undefined => buildings().find((b) => b.source.id === id);
   // A new game starts in 學生宿舍C 寢室 4 (使用者：最右邊那間寢室設為遊戲出生點), just inside its door facing the window;
   // the dorm C courtyard if the flat isn't there. A custom point only applies to respawning.
@@ -568,7 +571,7 @@ async function boot(): Promise<void> {
     }),
     ...PONDS.map((p) => ({ ring: p.ring, door: null })),
     ...dormYard.blockers.map((ring) => ({ ring, door: null })), // dorm courtyard walls: through the gates
-    ...(constructionArea ? [{ ring: constructionArea, door: null }] : []), // 學生宿舍E.F 施工圍籬：整區繞開
+    ...constructionAreas.map((ring) => ({ ring, door: null })), // 施工圍籬：整區繞開
     { ring: gPit.ring, door: null }, // 學生宿舍G 小車道（下沉）
   ];
   const navGraph = buildNavGraph(campus, navObstacles);
@@ -609,8 +612,8 @@ async function boot(): Promise<void> {
     physics, campus, buildings,
     groundMeshes: () => env.groundMeshes(),
     blocks: navObstacles.slice(0, campus.buildings.length).filter((_, i) => !campus.buildings[i]!.replacedBy),
-    planned: [library, ...handBuilt].filter((b) => !underground.has(b)),
-    closed: [...PONDS.slice(1).map((p) => p.ring), ...(constructionArea ? [constructionArea] : [])],
+    planned: handBuilt.filter((b) => !underground.has(b)),
+    closed: [...PONDS.slice(1).map((p) => p.ring), ...constructionAreas],
     isPit: (x, z) => inPit(x, z),
     links: () => [...buildings().flatMap(linksOf), ...dormLinks],
   });
@@ -1230,13 +1233,15 @@ async function boot(): Promise<void> {
         void env.loadAround(save.x, save.z).then(() => awaitFloor(save.x, save.y, save.z)).then((floor) => {
           // An indoor spot saved under an older interior layout may now be inside a wall: use the respawn point.
           const stale = save.layout !== INTERIOR_LAYOUT && insideBuilding(save.x, save.z);
-          const p = floor === null || stale ? spawnPoint() : { x: save.x, y: floor, z: save.z, facing: save.facing };
+          const shut = constructionAreas.some((a) => inRing(save.x, save.z, a));
+          const p = floor === null || stale || shut ? spawnPoint() : { x: save.x, y: floor, z: save.z, facing: save.facing };
           teleport(p.x, p.y, p.z, p.facing);
           renderSyncSystem(world, 1);
           rig.snap(readFocus(), p.facing + Math.PI);
           streamAt = null;
           actions.setFading(false);
-          if (floor === null) actions.toast('存檔位置載入失敗，已回到重生點');
+          if (shut) actions.toast('存檔的地點正在施工，已回到重生點（金錢與物品保留）');
+          else if (floor === null) actions.toast('存檔位置載入失敗，已回到重生點');
           else if (stale) actions.toast('室內格局已更新，已回到重生點（金錢與物品保留）');
         });
         return;
@@ -1329,7 +1334,7 @@ async function boot(): Promise<void> {
         // Fade out, stream the destination in, land on a safe spot, fade back in.
         // Off-campus targets land just inside the boundary instead.
         const inside = env.clampInsideCampus(cmd.x, cmd.z);
-        const target = safeTeleportTarget(campus, inside.x, inside.z);
+        const target = safeTeleportTarget(campus, inside.x, inside.z, constructionAreas);
         bikes.dismount();
         playground?.cancel();
         sports.cancel();

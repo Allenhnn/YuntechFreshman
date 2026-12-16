@@ -261,6 +261,8 @@ export interface HandBuiltOptions {
    * campus extrusion with its entrance gap is the shell).
    */
   interiorOnly?: boolean;
+  /** Closed to visitors: only the outside is built, its windows opaque and its doors shut. */
+  closed?: boolean;
   /** Meshes built elsewhere (the interior worker) instead of on this thread. */
   meshes?: BuildingMeshes;
   /** Materials and furniture kit shared by all generated interiors. */
@@ -278,9 +280,10 @@ export function createHandBuiltBuilding(
   sceneTracker: ResourceTracker,
   options: HandBuiltOptions = {},
 ): HandBuiltBuilding {
-  const { facadeStyle = DEFAULT_CAMPUS_STYLE, interiorOnly = false } = options;
+  const { facadeStyle = DEFAULT_CAMPUS_STYLE, interiorOnly = false, closed = false } = options;
   const xf = createPlanTransform(src);
-  const meshes: BuildingMeshes = options.meshes ?? buildBuildingMeshes(src);
+  const built: BuildingMeshes = options.meshes ?? buildBuildingMeshes(src);
+  const meshes: BuildingMeshes = closed ? { ...built, levels: [], portals: [] } : built;
   const imats: InteriorMaterials = options.shared?.imats ?? createInteriorMaterials(renderer, sceneTracker, src.style?.interior);
   /** Plain light-grey exterior concrete (plans' highWindows walls, 管理一館 1F). */
   const exteriorConcrete = sceneTracker.material(new MeshStandardMaterial({ color: 0xb9b8b2, roughness: 0.92 }));
@@ -348,12 +351,23 @@ export function createHandBuiltBuilding(
   const exteriorGroup = placeGroup(`${src.id}:exterior`);
   const exteriorColliders: RAPIER.Collider[] = [];
   // 管理學院: the outside windows read as tinted glass, not a clear view into the rooms behind.
-  const outerGlass = TINTED_WINDOWS.has(src.id)
+  const outerGlass = closed ? exteriorDarkGlass : TINTED_WINDOWS.has(src.id)
     ? sceneTracker.material(new MeshStandardMaterial({ color: 0x3d4f5c, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.55, side: DoubleSide, depthWrite: false }))
     : imats.glass;
   if (!interiorOnly) {
     addPart(meshes.exterior, exteriorGroup, sceneTracker, true, outerGlass);
     addColliders(meshes.exterior.colliders, exteriorColliders);
+  }
+  // Closed: a dark glass panel in every doorway to the outside.
+  if (closed) for (const level of src.levels) for (const o of src.floors[level.id]?.openings ?? []) {
+    if (o.kind !== 'exit' && !o.automatic) continue;
+    const dx = Math.abs(o.b[0] - o.a[0]), dz = Math.abs(o.b[1] - o.a[1]);
+    const c: [number, number, number] = [(o.a[0] + o.b[0]) / 2, level.elevation + DOOR_H / 2, (o.a[1] + o.b[1]) / 2];
+    const h: [number, number, number] = [Math.max(dx, WALL_T) / 2, DOOR_H / 2, Math.max(dz, WALL_T) / 2];
+    const panel = new Mesh(sceneTracker.geometry(new BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2)), exteriorDarkGlass);
+    panel.position.set(...c);
+    exteriorGroup.add(panel);
+    addColliders([{ c, h }], exteriorColliders);
   }
   for (const floor of interiorOnly ? [] : Object.values(src.floors)) {
     for (const sign of floor.signs) {
@@ -660,7 +674,7 @@ export function createHandBuiltBuilding(
     ...xf.toWorld(a, b), ...xf.toWorld(c, b), ...xf.toWorld(c, d), ...xf.toWorld(a, d),
   ]);
   const [cx, cz] = xf.toWorld(src.transform.planCentroid[0], src.transform.planCentroid[1]);
-  const basementPlan = src.undergroundLevel ? src.floors[src.undergroundLevel] : undefined;
+  const basementPlan = src.undergroundLevel && !closed ? src.floors[src.undergroundLevel] : undefined;
   const basementGrid = basementPlan ? rasterize(basementPlan.spaces) : null;
 
   return {
@@ -715,6 +729,7 @@ export function createHandBuiltBuilding(
     },
     update(px, py, pz, alt) {
       const d = Math.min(Math.hypot(px - cx, pz - cz), alt ? Math.hypot(alt.x - cx, alt.z - cz) : Infinity);
+      if (closed) return;
       if (!interior && d < INTERIOR_LOAD) loadInterior();
       else if (interior && d > INTERIOR_UNLOAD) unloadInterior();
       updateVisibility(px, py, pz);

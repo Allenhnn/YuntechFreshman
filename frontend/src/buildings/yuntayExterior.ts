@@ -182,6 +182,16 @@ export function yuntayTreeFree(): number[][] {
   ].map((ring) => ring.flatMap(([x, y]) => PLAN.toWorld(x, y)));
 }
 
+/** World points round everything built outside the walls (front walk with its lamps, A門 portal, pylon): the 施工圍籬 goes round them. */
+export function yuntayApron(): Pt[] {
+  const [x0, y0, x1, y1] = PORTAL_RECT, out = y1 + PORTAL.out, k = PYLON.w / 2 + 0.2;
+  return [
+    ...arcPts(ARC_T0, ARC_T1, WALK_END + LAMP.outset + 0.3, 14),
+    [x0, y0] as Pt, [x1, y0] as Pt, [x1, out] as Pt, [x0, out] as Pt,
+    [PYLON_X - k, PYLON_Y - k] as Pt, [PYLON_X + k, PYLON_Y - k] as Pt, [PYLON_X + k, PYLON_Y + k] as Pt, [PYLON_X - k, PYLON_Y + k] as Pt,
+  ].map(([x, y]) => PLAN.toWorld(x, y) as Pt);
+}
+
 // ---------------------------------------------------------------- context
 /** An axis-aligned box resting on `y0` (default ground), turned by `yaw` about its centre. */
 interface SolidBox {

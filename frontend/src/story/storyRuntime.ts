@@ -1536,7 +1536,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       // Tour stops: walking in, or up to a closed (sealed) building's walls, counts as a visit.
       const tour = side('tour');
       if (f.playing && on() && tour?.state === 'active' && !st().scene) {
-        const stop = TOUR_STOPS.find((n) => !tour.done.includes(n) && (inPlace(f, n) || (sealed.has(n) && nearWalls(f, n, 10))));
+        const stop = TOUR_STOPS.find((n) => !tour.done.includes(n) && (inPlace(f, n) || (sealed.has(n) && nearWalls(f, n, 14))));
         if (stop) {
           const lines = TOUR_FACTS[stop];
           sideProgress('tour', stop);
@@ -1559,7 +1559,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       lastCritters = critterSpecs();
       critters.set(lastCritters);
       const ph = side('photo');
-      storyActions.setLive({ photoSpot: f.area && PHOTO_SPOTS.includes(f.area) && !(ph?.done.includes(f.area)) && ph?.state !== 'done' ? f.area : null });
+      // A closed building counts from outside, at its walls (or the 施工圍籬 round them).
+      const spot = f.area && PHOTO_SPOTS.includes(f.area) ? f.area : PHOTO_SPOTS.find((n) => sealed.has(n) && nearWalls(f, n, 14));
+      storyActions.setLive({ photoSpot: spot && !(ph?.done.includes(spot)) && ph?.state !== 'done' ? spot : null });
     }
     if (!f.playing) return;
     // Area changes: explorer, tour, lost card delivery.

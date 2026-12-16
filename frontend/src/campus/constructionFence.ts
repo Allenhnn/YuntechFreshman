@@ -16,14 +16,26 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData, Ring } from './campusTypes';
+import { createPlanTransform } from '../buildings/planTransform';
+import { yuntayApron } from '../buildings/yuntayExterior';
 
 /**
- * 學生宿舍E.F 施工中（使用者 2026-11-26：把 E、F 棟外圍圍起來、寫施工中）：一圈 2.4 m 高的鐵皮施工圍籬，沿兩棟合起來的
- * 凸包往外 3 m（兩翼之間那兩道圍牆和門都圍在裡面）。白色浪板、底下一條藍色帶、上緣黃黑警示帶，每 2.5 m 一根灰色立柱；
+ * 施工中的棟：學生宿舍E.F（使用者 2026-11-26：把 E、F 棟外圍圍起來、寫施工中）、圖書館（含藝術中心）與雲泰表演廳
+ * （使用者 2026-12-16：內部移除，外圍比照 E、F）。每處一圈 2.4 m 高的鐵皮施工圍籬：E.F 沿兩棟合起來的
+ * 凸包往外 3 m（兩翼之間那兩道圍牆和門都圍在裡面）；圖書館沿外牆（連屋簷，角落往內折讓出步道）；雲泰連門口的台階、門框、立牌一起圍。
+ * 白色浪板、底下一條藍色帶、上緣黃黑警示帶，每 2.5 m 一根灰色立柱；
  * 外側每隔約 16 m 掛一塊黃底「施工中」告示牌。整圈都擋住（碰撞），導航也繞開。
  */
-const SITE_IDS = [292500724, 296668591] as const; // 學生宿舍E, 學生宿舍F
-const OFFSET = 3;
+const DORM_IDS = [292500724, 296668591] as const; // 學生宿舍E, 學生宿舍F
+const YUNTAY_ID = 234786942;
+/**
+ * 圖書館 with 藝術中心, eaves and porches included, in the building's own plan (library.json's frame, whose model reaches
+ * past the map outline): steps in at the corner the walkway to 國際會議廳 cuts through. CCW like building rings.
+ */
+const LIBRARY_PLAN = createPlanTransform({ transform: { angleDeg: 168, planCentroid: [43.73, 25.114], worldCentroid: [-0.111, -144.457] } });
+const LIBRARY_LINE: readonly Pt[] = ([
+  [-2.4, 6.8], [17, 6.8], [17, 0], [82.2, 0], [82.2, 49.2], [67.5, 49.2], [67.5, 55.5], [43, 55.5], [43, 49.2], [17, 49.2], [17, 34.7], [-2.4, 34.7],
+] as const).map(([x, y]) => LIBRARY_PLAN.toWorld(x, y));
 const H = 2.4;
 const T = 0.08;
 const POST = 2.5;
@@ -48,15 +60,9 @@ function hull(pts: Pt[]): Pt[] {
   return [...lo.slice(0, -1), ...up.slice(0, -1)]; // CCW in x/z (positive signed area), like building rings
 }
 
-/** The fence line: E and F's convex hull pushed out OFFSET metres (mitred corners). Empty if the buildings are missing. */
-export function constructionRing(campus: CampusData): Pt[] {
-  const pts: Pt[] = [];
-  for (const id of SITE_IDS) {
-    const r = campus.buildings.find((b) => b.id === id)?.outer;
-    if (!r) return [];
-    for (let i = 0; i < r.length; i += 2) pts.push([r[i]!, r[i + 1]!]);
-  }
-  const h = hull(pts), n = h.length;
+/** A CCW outline pushed out by `offset` metres (mitred corners). */
+function pushOut(h: readonly Pt[], offset: number): Pt[] {
+  const n = h.length;
   // Outward normal of edge i (CCW): (dz, −dx).
   const normal = (i: number): Pt => {
     const a = h[i]!, b = h[(i + 1) % n]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -65,21 +71,35 @@ export function constructionRing(campus: CampusData): Pt[] {
   return h.map((p, i) => {
     const n0 = normal((i - 1 + n) % n), n1 = normal(i);
     const mx = n0[0] + n1[0], mz = n0[1] + n1[1], dot = 1 + n0[0] * n1[0] + n0[1] * n1[1];
-    const k = OFFSET / Math.max(dot, 0.3); // mitre: OFFSET / cos(half angle), as a multiple of (n0 + n1)
+    const k = offset / Math.max(dot, 0.3); // mitre: offset / cos(half angle), as a multiple of (n0 + n1)
     return [Math.round((p[0] + mx * k) * 100) / 100, Math.round((p[1] + mz * k) * 100) / 100];
   });
 }
 
-/** The fenced area (flat ring) — a navigation obstacle with no door. */
-export function constructionSite(campus: CampusData): Ring | null {
-  const r = constructionRing(campus);
-  return r.length ? r.flatMap((p) => p) : null;
+/** The fence line of each site (those whose buildings exist). */
+function constructionRings(campus: CampusData): Pt[][] {
+  const corners = (id: number): Pt[] => {
+    const r = campus.buildings.find((b) => b.id === id)?.outer ?? [];
+    return Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2]!, r[i * 2 + 1]!]);
+  };
+  const out: Pt[][] = [];
+  const dorms = DORM_IDS.map(corners);
+  if (dorms.every((c) => c.length)) out.push(pushOut(hull(dorms.flat()), 3));
+  if (campus.buildings.some((b) => b.name === '圖書館')) out.push(pushOut(LIBRARY_LINE, 2.5));
+  const yuntay = corners(YUNTAY_ID);
+  if (yuntay.length) out.push(pushOut(hull([...yuntay, ...yuntayApron()]), 2.5));
+  return out;
+}
+
+/** The fenced areas (flat rings): nobody gets in, so navigation goes round and teleports land outside. */
+export function constructionSites(campus: CampusData): Ring[] {
+  return constructionRings(campus).map((r) => r.flat());
 }
 
 /** Keep the street-tree scatter off the fence line (a band either side of each run). */
 export function constructionTreeFree(campus: CampusData): Ring[] {
-  const r = constructionRing(campus), out: Ring[] = [];
-  for (let i = 0; i < r.length; i++) {
+  const out: Ring[] = [];
+  for (const r of constructionRings(campus)) for (let i = 0; i < r.length; i++) {
     const [ax, az] = r[i]!, [bx, bz] = r[(i + 1) % r.length]!;
     const l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * 1.6, nz = (bx - ax) / l * 1.6;
     out.push([ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz]);
@@ -104,12 +124,12 @@ export interface ConstructionFence {
 }
 
 export function createConstructionFence(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): ConstructionFence {
-  const ring = constructionRing(campus);
+  const rings = constructionRings(campus);
   const root = new Group();
-  root.name = '學生宿舍E.F 施工圍籬';
+  root.name = '施工圍籬';
   scene.add(root);
   const colliders: RAPIER.Collider[] = [];
-  if (ring.length < 3) return { dispose() { root.removeFromParent(); } };
+  if (!rings.length) return { dispose() { root.removeFromParent(); } };
 
   const font = "'Cubic 11', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif";
   // One 2.5 m bay of corrugated sheet: white with a blue foot band and a yellow/black hazard strip along the top.
@@ -138,7 +158,8 @@ export function createConstructionFence(scene: Scene, physics: RAPIER.World, cam
   const posts: BufferGeometry[] = [];
   const q = new Quaternion(), up = new Vector3(0, 1, 0);
 
-  for (let i = 0; i < ring.length; i++) {
+  let sinceSign = 0;
+  for (const ring of rings) for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.5) continue;
@@ -161,7 +182,10 @@ export function createConstructionFence(scene: Scene, physics: RAPIER.World, cam
       posts.push(new BoxGeometry(0.08, H + 0.1, 0.08).translate(px, (H + 0.1) / 2, pz));
     }
     // 施工中 signs on the outside face.
-    const nSigns = len >= 8 ? Math.max(1, Math.round(len / SIGN_EVERY)) : 0;
+    // Round a curve the runs are short: one every SIGN_EVERY metres there too.
+    sinceSign += len;
+    const nSigns = len >= 8 ? Math.max(1, Math.round(len / SIGN_EVERY)) : len > SIGN_W + 0.4 && sinceSign >= SIGN_EVERY ? 1 : 0;
+    if (nSigns) sinceSign = 0;
     for (let s = 0; s < nSigns; s++) {
       const t = ((s + 0.5) / nSigns) * len;
       const m = new Mesh(tracker.geometry(new PlaneGeometry(SIGN_W, SIGN_H)), signMat);
