@@ -146,6 +146,16 @@ export function solidsFromPhysics(world: RAPIER.World, win?: { x0: number; z0: n
   return out;
 }
 
+/**
+ * Long work done a bit at a time: it yields every fraction of a millisecond or so, so a route can be worked
+ * out over several frames instead of stopping the game for one long one.
+ */
+export type Steps<T> = Generator<void, T, void>;
+/** Does all of it now. */
+export function finishSteps<T>(work: Steps<T>): T {
+  for (;;) { const r = work.next(); if (r.done) return r.value; }
+}
+
 /** Biggest step between neighbouring cells (the character's autostep is 0.35 m). */
 const STEP = 0.38;
 /** Clear height needed above the floor. */
@@ -158,6 +168,8 @@ export class NavGrid {
   readonly y: Float32Array;
   /** 1 beside a wall or a drop (walkable, but routes keep off it where they can). */
   private near: Uint8Array;
+  /** Arrays of the last search with a goal, and the cells it wrote to. */
+  private scratch: { g: Float32Array; prev: Int32Array; closed: Uint8Array; used: number[] } | null = null;
   /** Columns and rows changed by `stack` since `finish`: [c0, r0, c1, r1]. */
   private touched: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
 
@@ -211,13 +223,15 @@ export class NavGrid {
   }
 
   /** Stacks the solids onto the floor, lowest first; `pad` (about the body's radius) keeps routes off walls. */
-  stack(solids: readonly NavSolid[], pad: number, shut?: Uint8Array): void {
-    const { cell, w, h, y } = this;
+  *stack(solids: readonly NavSolid[], pad: number, shut?: Uint8Array): Steps<void> {
+    const { cell, w, h, y, touched: t } = this;
+    let work = 0;
     for (const s of [...solids].filter((q) => !q.door).sort((a, b) => a.y0 - b.y0)) {
       const c0 = Math.max(0, Math.ceil((s.x0 - pad - this.x0) / cell - 0.5)), c1 = Math.min(w - 1, Math.floor((s.x1 + pad - this.x0) / cell - 0.5));
       const r0 = Math.max(0, Math.ceil((s.z0 - pad - this.z0) / cell - 0.5)), r1 = Math.min(h - 1, Math.floor((s.z1 + pad - this.z0) / cell - 0.5));
-      const t = this.touched;
-      t[0] = Math.min(t[0], c0); t[1] = Math.min(t[1], r0); t[2] = Math.max(t[2], c1); t[3] = Math.max(t[3], r1);
+      if (c1 < c0 || r1 < r0) continue;
+      work += 20 + (r1 - r0 + 1) * (c1 - c0 + 1);
+      if (work > 3000) { work = 0; yield; }
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         if (shut?.[r * w + c]) continue;
         let x = this.x0 + (c + 0.5) * cell, z = this.z0 + (r + 0.5) * cell;
@@ -234,11 +248,18 @@ export class NavGrid {
           if (span) [lo, hi] = span;
         }
         const i = r * w + c, cur = y[i]!;
-        if (Number.isNaN(cur)) y[i] = hi;
-        else if (lo <= cur + HEADROOM && hi > cur) y[i] = hi;
+        if (!Number.isNaN(cur) && !(lo <= cur + HEADROOM && hi > cur)) continue;
+        y[i] = hi;
+        if (c < t[0]) t[0] = c;
+        if (r < t[1]) t[1] = r;
+        if (c > t[2]) t[2] = c;
+        if (r > t[3]) t[3] = r;
       }
     }
   }
+
+  /** Whether `stack` changed any height since `finish`. */
+  get changed(): boolean { return this.touched[2] >= 0; }
 
   /** Opens a way through each door that opens by itself or with E (a coarse grid may have closed its gap). */
   carve(doors: readonly NavSolid[], depth: number): void {
@@ -259,7 +280,7 @@ export class NavGrid {
   }
 
   /** Call once the heights are final (again after more `stack`s: only the part they touched is redone). */
-  finish(): void {
+  *finish(): Steps<void> {
     const { w, h, y } = this;
     const first = !this.near.length;
     if (first) this.near = new Uint8Array(w * h);
@@ -267,7 +288,9 @@ export class NavGrid {
     this.touched = [Infinity, Infinity, -Infinity, -Infinity];
     const rs = first ? 0 : Math.max(0, z0 - 1), re = first ? h - 1 : Math.min(h - 1, z1 + 1);
     const cs = first ? 0 : Math.max(0, x0 - 1), ce = first ? w - 1 : Math.min(w - 1, x1 + 1);
+    let work = 0;
     for (let r = rs; r <= re; r++) for (let c = cs; c <= ce; c++) {
+      if (++work % 8192 === 0) yield;
       const i = r * w + c;
       this.near[i] = 0;
       if (Number.isNaN(y[i]!)) continue;
@@ -279,16 +302,18 @@ export class NavGrid {
     }
   }
 
-  /** Numbers the joined-up pieces of floor (0: no floor), walking straight steps only. */
-  parts(): Uint16Array<ArrayBuffer> {
+  /** Numbers the joined-up pieces of floor (0: no floor), walking straight steps only, and says which is the biggest. */
+  *parts(): Steps<{ of: Uint16Array<ArrayBuffer>; main: number }> {
     const { w, h, y } = this, out = new Uint16Array(w * h), queue = new Int32Array(w * h);
-    let n = 0;
+    let n = 0, main = 0, most = 0, work = 0;
     for (let s = 0; s < out.length; s++) {
+      if (s % 65536 === 0) yield;
       if (out[s] || Number.isNaN(y[s]!)) continue;
       n = Math.min(n + 1, 65535);
       let head = 0, tail = 0;
       queue[tail++] = s; out[s] = n;
       while (head < tail) {
+        if (++work % 8192 === 0) yield;
         const i = queue[head++]!, c = i % w;
         const yi = y[i]!;
         for (let k = 0; k < 4; k++) {
@@ -297,8 +322,9 @@ export class NavGrid {
           out[j] = n; queue[tail++] = j;
         }
       }
+      if (tail > most) { most = tail; main = n; }
     }
-    return out;
+    return { of: out, main };
   }
 
   open(i: number, j: number): boolean { return Math.abs(this.y[i]! - this.y[j]!) <= STEP; }
@@ -319,13 +345,22 @@ export class NavGrid {
 
   /**
    * Shortest walk from cell `from`: to cell `to` (A*), or over everything reachable when `to` is −1.
-   * Cells where `stop` says so are reached but not walked on from.
+   * Cells where `stop` says so are reached but not walked on from. The field of a search with a goal is only
+   * good until the next one on this grid (they share their arrays: the campus has millions of cells).
    */
-  search(from: number, to: number, stop?: (i: number) => boolean): NavField {
+  *search(from: number, to: number, stop?: (i: number) => boolean): Steps<NavField> {
     const { w, h, y, near, cell } = this;
-    const g = new Float32Array(w * h).fill(Infinity);
-    const prev = new Int32Array(w * h).fill(-1);
-    const closed = new Uint8Array(w * h);
+    let m = to < 0 ? null : this.scratch;
+    if (!m) {
+      m = { g: new Float32Array(w * h).fill(Infinity), prev: new Int32Array(w * h).fill(-1), closed: new Uint8Array(w * h), used: [] };
+      if (to >= 0) this.scratch = m;
+      yield;
+    }
+    const { g, prev, closed } = m;
+    // Clear up after the last search, only where it went.
+    const used = m.used;
+    for (const i of used) { g[i] = Infinity; prev[i] = -1; closed[i] = 0; }
+    used.length = 0;
     const heap = new Heap();
     const tc = to % w, tr = Math.floor(to / w);
     const est = (i: number): number => {
@@ -334,13 +369,14 @@ export class NavGrid {
       return (Math.max(dx, dz) + 0.4142 * Math.min(dx, dz)) * cell * 1.1; // a little eager: much faster, hardly longer
     };
     g[from] = 0;
+    used.push(from);
     heap.push(est(from), from);
     let count = 0, best = from, bestD = Infinity;
     while (heap.size) {
       const i = heap.pop();
       if (closed[i]) continue;
       closed[i] = 1;
-      count++;
+      if (++count % 1024 === 0) yield;
       if (to >= 0) { const d = est(i); if (d < bestD) { bestD = d; best = i; } }
       if (i === to) break;
       if (stop?.(i)) continue;
@@ -354,7 +390,7 @@ export class NavGrid {
         // No cutting a corner diagonally.
         if (dr && dc && (!(Math.abs(y[r * w + cc]! - yi) <= STEP) || !(Math.abs(y[rr * w + c]! - yi) <= STEP))) continue;
         const ng = g[i]! + (dr && dc ? 1.4142 : 1) * cell * (near[j] ? 2 : 1);
-        if (ng < g[j]!) { g[j] = ng; prev[j] = i; heap.push(ng + est(j), j); }
+        if (ng < g[j]!) { if (g[j] === Infinity) used.push(j); g[j] = ng; prev[j] = i; heap.push(ng + est(j), j); }
       }
     }
     return { g, prev, best, count };

@@ -1117,22 +1117,44 @@ async function boot(): Promise<void> {
   let lastReroute = -Infinity;
   const NAV_ARRIVE = 6, NAV_OFF_ROUTE = 15;
   /** The route to a goal from where the player stands; the road race follows the roads instead. */
-  const planRoute = (x: number, y: number, z: number, to: { x: number; y?: number | undefined; z: number }): NavRoute => {
-    const r = navRoads ? null : navigator.route({ x, y, z }, to.y === undefined ? { x: to.x, z: to.z } : { x: to.x, y: to.y, z: to.z });
-    if (r) return r;
+  type NavGoal = { name: string; x: number; y?: number; z: number };
+  const planRoute = (x: number, z: number, to: NavGoal): NavRoute => {
     const path = navRoute(x, z, to.x, to.z), leg: number[] = [];
     for (let i = 0; i < path.length; i += 2) leg.push(path[i]!, 0, path[i + 1]!);
     return { leg, via: null, path, partial: false };
   };
-  const showRoute = (nav: { name: string; x: number; y?: number; z: number }, r: NavRoute, x: number, z: number): void => {
+  const showRoute = (nav: NavGoal, r: NavRoute, x: number, z: number): void => {
     actions.setNav({ name: nav.name, x: nav.x, z: nav.z, ...(nav.y === undefined ? {} : { y: nav.y }), path: r.path, leg: r.leg, via: r.via, partial: r.partial, remaining: progressOn(r.path, x, z).remaining });
     navLine.set(r.leg);
     lastReroute = time;
+  };
+  /** A route being worked out, a few milliseconds per frame so the game does not stop for it; and where it starts. */
+  let routing: { goal: NavGoal; x: number; y: number; z: number } | null = null;
+  const ROUTE_MS = 4;
+  const startRoute = (goal: NavGoal): void => {
+    const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+    if (navRoads) { routing = null; showRoute(goal, planRoute(x, z, goal), x, z); return; }
+    routing = { goal, x, y, z };
+    navigator.begin({ x, y, z }, goal.y === undefined ? { x: goal.x, z: goal.z } : { x: goal.x, y: goal.y, z: goal.z });
+  };
+  const workOnRoute = (): void => {
+    if (!routing) return;
+    const { goal } = routing, nav = gameStore.getState().nav;
+    // Ended, or already there.
+    if (!nav || nav.x !== goal.x || nav.z !== goal.z || nav.y !== goal.y) { routing = null; return; }
+    const r = navigator.advance(ROUTE_MS);
+    if (r === undefined) return;
+    const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+    // Taken elsewhere meanwhile (stairs, a lift, a teleport): again from here.
+    if (Math.abs(y - routing.y) > 1.6 || Math.hypot(x - routing.x, z - routing.z) > 15) { startRoute(goal); return; }
+    routing = null;
+    showRoute(goal, r ?? planRoute(x, z, goal), x, z);
   };
   const updateNav = (now: number, x: number, z: number): void => {
     const nav = gameStore.getState().nav;
     if (!nav || now - lastNavCheck < 0.3) return;
     lastNavCheck = now;
+    if (!nav.leg.length) return; // its first route is still being worked out
     const y = Transform.y[eid]!;
     const indoors = navigator.indoors(nav);
     const left = nav.via || navRoads ? Infinity : legLength(legAhead(nav.leg, x, y, z)) + nearestOnLeg(nav.leg, x, y, z).off;
@@ -1150,10 +1172,8 @@ async function boot(): Promise<void> {
     const floorChanged = here.dy > 1.6 && !navRoads;
     const stray = here.off > (navRoads ? NAV_OFF_ROUTE : navigator.indoors({ x, y, z }) ? 2.5 : 6);
     const blocked = !navRoads && !navigator.holds(nav.leg); // steps or a terrace that loaded just now
-    if (blocked || (floorChanged && now - lastReroute > 0.5) || ((stray || (nav.partial && indoors)) && now - lastReroute > 2)) {
-      showRoute(nav, planRoute(x, y, z, nav), x, z);
-      return;
-    }
+    // The old line stays until the new one is ready.
+    if (!routing && (blocked || (floorChanged && now - lastReroute > 0.5) || ((stray || (nav.partial && indoors)) && now - lastReroute > 2))) startRoute(nav);
     const prog = progressOn(nav.path, x, z);
     actions.setNavRemaining(prog.remaining + prog.off);
     navLine.set(legAhead(nav.leg, x, y, z));
@@ -1224,7 +1244,10 @@ async function boot(): Promise<void> {
       case 'navigate': {
         const px = Transform.x[eid]!, pz = Transform.z[eid]!;
         navRoads = !!cmd.roads;
-        showRoute(cmd, planRoute(px, Transform.y[eid]!, pz, cmd), px, pz);
+        // The goal at once; the way there as soon as it is worked out.
+        actions.setNav({ name: cmd.name, x: cmd.x, z: cmd.z, ...(cmd.y === undefined ? {} : { y: cmd.y }), path: [px, pz, px, pz], leg: [], via: null, partial: false, remaining: Math.hypot(cmd.x - px, cmd.z - pz) });
+        navLine.set(null);
+        startRoute(cmd);
         if (!cmd.quiet) actions.toast(`開始導航：${cmd.name}`);
         return;
       }
@@ -1895,6 +1918,7 @@ async function boot(): Promise<void> {
 
     if (playing && !streamAt && !ui.fading) updateArea(time, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
     if (playing && !streamAt && !ui.fading) updateNav(time, Transform.x[eid]!, Transform.z[eid]!);
+    workOnRoute();
     navLine.update(dt, time);
     if (autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!) && playing) audio.play('click', 0.4);
     if (dormYard.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!, story.confined, story.refuseLeave) && playing) audio.play('click', 0.4);

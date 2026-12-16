@@ -1,7 +1,7 @@
 import { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from '../campus/campusTypes';
 import type { HandBuiltBuilding } from '../buildings/buildingWorld';
-import { NavGrid, meshSolids, solidsFromPhysics, type NavField, type NavSolid } from './navGrid';
+import { NavGrid, finishSteps, meshSolids, solidsFromPhysics, type NavField, type NavSolid, type Steps } from './navGrid';
 
 /**
  * Navigation for the player, outdoors and inside buildings: one grid for the campus and one per storey
@@ -30,6 +30,10 @@ export interface Navigator {
   /** Takes in campus ground that has loaded since; false when it stands in the way of this leg. */
   holds(leg: readonly number[]): boolean;
   route(from: Spot, to: { x: number; y?: number; z: number }): NavRoute | null;
+  /** Starts working out a route bit by bit, in place of the one being worked out before. */
+  begin(from: Spot, to: { x: number; y?: number; z: number }): void;
+  /** Works on it for about `ms`; undefined: not there yet. */
+  advance(ms: number): NavRoute | null | undefined;
   /** Whether this spot is inside a building whose floor plan is known. */
   indoors(p: { x: number; y?: number; z: number }): boolean;
 }
@@ -78,12 +82,11 @@ export function createNavigator(d: Deps): Navigator {
   let pit = new Uint8Array(0);
   let doors: NavSolid[] = [];
   let stale = false;
-  const settle = (g: NavGrid): void => {
-    g.finish();
-    parts = g.parts();
-    const size = new Map<number, number>();
-    for (const p of parts) if (p) size.set(p, (size.get(p) ?? 0) + 1);
-    mainPart = [...size].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  const settle = function* (g: NavGrid): Steps<void> {
+    yield* g.finish();
+    const p = yield* g.parts();
+    parts = p.of;
+    mainPart = p.main;
     stale = false;
   };
   /** The goal's end of the last trip: rerouting on the way there only works out the rest. */
@@ -121,15 +124,18 @@ export function createNavigator(d: Deps): Navigator {
     for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]!); x1 = Math.max(x1, r[i]!); z0 = Math.min(z0, r[i + 1]!); z1 = Math.max(z1, r[i + 1]!); }
     return { x0, z0, x1, z1, y0: -6, y1: 6 };
   };
-  const takeGround = (g: NavGrid): void => {
+  const takeGround = function* (g: NavGrid): Steps<void> {
     const added = outGrid ? fresh() : [];
     if (added.length) {
-      g.stack(added, PAD, shut);
-      doors.push(...added.filter((s) => s.door && s.y0 > -4 && s.y0 < 1.5));
-      stale = true;
+      yield;
+      yield* g.stack(added, PAD, shut);
+      const more = added.filter((s) => s.door && s.y0 > -4 && s.y0 < 1.5);
+      doors.push(...more);
+      if (more.length) stale = true;
     }
     for (const m of d.groundMeshes()) {
       if (taken.has(m.key)) continue;
+      yield;
       taken.add(m.key);
       const by = new Set<HandBuiltBuilding>(), got: NavSolid[] = [];
       const low = meshSolids(m.vertices, m.indices, (s) => {
@@ -139,20 +145,32 @@ export function createNavigator(d: Deps): Navigator {
         }
         return s.y0 < 3;
       });
-      g.stack(low, PAD, shut);
+      yield;
+      yield* g.stack(low, PAD, shut);
       beside.push(...got);
       for (const b of by) storeys.delete(b);
       if (by.size) lastGoal = null;
-      stale = true;
     }
+    // Most of what loads changes nothing for a walker: then the pieces of ground need no counting again.
+    if (g.changed) stale = true;
     if (stale) g.carve(doors, 1);
   };
+  /**
+   * Taking in new ground, when a route that was dropped halfway left it unfinished: the next one goes on with
+   * it, since ground is only ever taken in once.
+   */
+  let upkeep: Steps<void> | null = null;
+  /** Brings the campus grid up to date. Once per route: it must not change under one being worked out. */
+  const refresh = function* (): Steps<void> {
+    if (!outGrid) { outdoor(); return; }
+    const g = outGrid;
+    const go = function* (): Steps<void> { while (upkeep && !upkeep.next().done) yield; upkeep = null; };
+    yield* go();
+    upkeep = (function* () { yield* takeGround(g); if (stale) yield* settle(g); })();
+    yield* go();
+  };
   const outdoor = (): NavGrid => {
-    if (outGrid) {
-      takeGround(outGrid);
-      if (stale) settle(outGrid);
-      return outGrid;
-    }
+    if (outGrid) return outGrid;
     const { x0, z0, x1, z1 } = campusWindow();
     const g = new NavGrid(x0 - 2, z0 - 2, x1 + 2, z1 + 2, OUT_CELL, 0);
     // No ground over pits and basements: there the solids below make the floor.
@@ -162,7 +180,7 @@ export function createNavigator(d: Deps): Navigator {
     const solids = fresh();
     // Steps and walls of the planned buildings too: the physics world only has them while you are near.
     const own = d.planned.flatMap((b) => b.navLevels.filter((l) => l.base > -6 && l.base < 2).flatMap((l) => b.navSolids(l.id)));
-    g.stack([...solids, ...own.filter((q) => q.y1 > -6 && q.y0 < 6)], PAD);
+    finishSteps(g.stack([...solids, ...own.filter((q) => q.y1 > -6 && q.y0 < 6)], PAD));
     const SHUT = 1e6;
     for (const b of d.blocks) {
       g.fillRing(b.ring, SHUT);
@@ -179,8 +197,8 @@ export function createNavigator(d: Deps): Navigator {
     for (let i = 0; i < shut.length; i++) if (g.y[i] === SHUT) { shut[i] = 1; g.y[i] = NaN; }
     doors = solids.filter((s) => s.door && s.y0 > -4 && s.y0 < 1.5);
     g.carve(doors, 1);
-    takeGround(g);
-    settle(g);
+    finishSteps(takeGround(g));
+    finishSteps(settle(g));
     return (outGrid = g);
   };
 
@@ -222,11 +240,14 @@ export function createNavigator(d: Deps): Navigator {
 
   interface Storey { grid: NavGrid; in: Uint8Array }
   const storeys = new WeakMap<HandBuiltBuilding, Map<string, Storey>>();
-  const storey = (z: Zone): Storey => {
+  /** A storey worked out before (`survey` it first). */
+  const storey = (z: Zone): Storey => storeys.get(z.b)!.get(z.level)!;
+  const survey = function* (z: Zone): Steps<Storey> {
     let m = storeys.get(z.b);
     if (!m) storeys.set(z.b, (m = new Map()));
     const have = m.get(z.level);
     if (have) return have;
+    yield;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [a, b, c, e] of spacesAt(z)) for (const [px, py] of [[a, b], [c, b], [c, e], [a, e]] as const) {
       const [wx, wz] = z.b.planToWorld(px, py);
@@ -238,8 +259,13 @@ export function createNavigator(d: Deps): Navigator {
     if (onGround) for (let i = 0; i < g.y.length; i++) if (pit[og.at(g.x(i), g.z(i))]) g.y[i] = NaN;
     const win = { x0: x0 - 2, z0: z0 - 2, x1: x1 + 2, z1: z1 + 2, y0: z.base - 0.7, y1: z.base + 2.2 };
     const near = (s: NavSolid): boolean => s.y0 < win.y1 && s.y1 > win.y0;
-    g.stack([...solidsFromPhysics(d.physics, win), ...beside.filter((s) => s.x1 > win.x0 && s.x0 < win.x1 && s.z1 > win.z0 && s.z0 < win.z1), ...z.b.navSolids(z.level)].filter(near), PAD);
-    g.finish();
+    const solids = solidsFromPhysics(d.physics, win);
+    yield;
+    for (const s of beside) if (s.x1 > win.x0 && s.x0 < win.x1 && s.z1 > win.z0 && s.z0 < win.z1) solids.push(s);
+    solids.push(...z.b.navSolids(z.level));
+    yield;
+    yield* g.stack(solids.filter(near), PAD);
+    yield* g.finish();
     const within = new Uint8Array(g.y.length);
     for (const ring of outlines(z)) g.fillRing(ring, 1, within);
     const s = { grid: g, in: within };
@@ -266,16 +292,16 @@ export function createNavigator(d: Deps): Navigator {
     return s.grid.around(p.x, p.y, p.z, r, 0.9).find((i) => f.g[i]! < Infinity) ?? -1;
   };
   /** `back`: the spot is the goal, so links are followed from where they arrive to where they start. */
-  const explore = (p: Spot, zone: Zone, links: readonly NavLink[], back: boolean): End => {
+  const explore = function* (p: Spot, zone: Zone, links: readonly NavLink[], back: boolean): Steps<End> {
     const done: Node[] = [], exits: Exit[] = [];
-    const field = (z: Zone, at: Spot): { cell: number; field: NavField } | null => {
-      const s = storey(z);
+    const field = function* (z: Zone, at: Spot): Steps<{ cell: number; field: NavField } | null> {
+      const s = yield* survey(z);
       let best: { cell: number; field: NavField } | null = null;
       const tried = new Set<number>();
       let n = 0;
       for (const c of s.grid.around(at.x, at.y, at.z, 3, 0.9)) {
         if (!s.in[c] || tried.has(c)) continue;
-        const f = s.grid.search(c, -1, (i) => !s.in[i]);
+        const f = yield* s.grid.search(c, -1, (i) => !s.in[i]);
         if (!best || f.count > best.field.count) best = { cell: c, field: f };
         // A spot boxed in by furniture: try the next bit of floor beside it.
         if (f.count > 400 || ++n >= 5) break;
@@ -295,7 +321,7 @@ export function createNavigator(d: Deps): Navigator {
       if (exits.length && o.cost > Math.min(...exits.map((e) => e.cost)) + 150) break;
       // This part of the storey is known already (another stairwell may lead to a part shut off from it).
       if (done.some((q) => same(q.zone, o.zone) && reach(storey(q.zone), q.field, o.at, 1.6) >= 0)) continue;
-      const f = field(o.zone, o.at);
+      const f = yield* field(o.zone, o.at);
       if (!f) continue;
       const node: Node = { zone: o.zone, cost: o.cost, parent: o.parent, link: o.link, parentCell: o.parentCell, ...f };
       done.push(node);
@@ -307,6 +333,7 @@ export function createNavigator(d: Deps): Navigator {
       const mine: Exit[] = [];
       let looked = 0;
       for (const i of outs) {
+        if (looked % 16 === 0) yield;
         const x = s.grid.x(i), z = s.grid.z(i);
         if (mine.length >= 8) break;
         if (mine.some((e) => Math.hypot(e.x - x, e.z - z) < 3) || ++looked > 400) continue;
@@ -322,6 +349,7 @@ export function createNavigator(d: Deps): Navigator {
         const [zf, zt] = zonesOf(l);
         if (!same(back ? zt : zf, o.zone)) continue;
         const i = reach(s, f.field, here, 1.6);
+        yield;
         if (i < 0) continue;
         const cost = node.cost + f.field.g[i]! + l.cost, next = back ? zf : zt;
         if (next) push(next, there, cost, node, l, i);
@@ -350,7 +378,7 @@ export function createNavigator(d: Deps): Navigator {
   const wayOf = (e: Exit | null): Way => (!e ? null : e.link ? 'link' : 'foot');
   // --- Across the campus ------------------------------------------------------------------------------
   /** `aDoor` / `bDoor`: that end is a way out of a building, so it has to be met exactly; elsewhere the nearest spot will do. */
-  const across = (a: Spot, b: Spot, aDoor: Way, bDoor: Way): { pts: number[]; cost: number } | null => {
+  const across = function* (a: Spot, b: Spot, aDoor: Way, bDoor: Way): Steps<{ pts: number[]; cost: number } | null> {
     const g = outdoor();
     const near = (p: Spot, exact: Way, reach: number): number[] => {
       const c = g.around(p.x, p.y, p.z, exact === 'foot' ? 0.1 : 1.8, 0.6);
@@ -371,7 +399,8 @@ export function createNavigator(d: Deps): Navigator {
     // A building that stays shut: the nearest ground outside its walls.
     if (!ends && !bDoor) { goals = pick(b, bDoor, 70); ends = joined(); }
     if (!ends) return null;
-    const f = g.search(ends[0], ends[1]);
+    const f = yield* g.search(ends[0], ends[1]);
+    yield;
     return { pts: g.path(f, ends[1]), cost: f.g[ends[1]]! };
   };
 
@@ -395,9 +424,9 @@ export function createNavigator(d: Deps): Navigator {
 
   /** Stand-ins for goals in rooms one cannot get into. */
   const instead = new Map<string, Spot>();
-  const solve = (from: Spot, goal: Spot, zg: Zone | null, A: End | null, links: readonly NavLink[]): Piece[] | null => {
+  const solve = function* (from: Spot, goal: Spot, zg: Zone | null, A: End | null, links: readonly NavLink[]): Steps<Piece[] | null> {
     const key = `${goal.x},${goal.y},${goal.z},${links.length}`;
-    const B = !zg ? null : lastGoal?.key === key ? lastGoal.end : explore(goal, zg, links, true);
+    const B = !zg ? null : lastGoal?.key === key ? lastGoal.end : yield* explore(goal, zg, links, true);
     if (B) lastGoal = { key, end: B };
     let best: { cost: number; pieces: () => Piece[] } | null = null;
     // Without leaving the building.
@@ -414,7 +443,7 @@ export function createNavigator(d: Deps): Navigator {
     let walked = 0;
     for (const { a, b, bound } of pairs.slice(0, 40)) {
       if (best && bound >= best.cost) break;
-      const mid = across(a.p, b.p, wayOf(a.exit), wayOf(b.exit));
+      const mid = yield* across(a.p, b.p, wayOf(a.exit), wayOf(b.exit));
       if (!mid) continue;
       if (++walked > 4) break;
       const cost = a.cost + b.cost + mid.cost;
@@ -428,46 +457,64 @@ export function createNavigator(d: Deps): Navigator {
         ],
       };
     }
+    yield;
     return best ? best.pieces() : null;
   };
+  const routeSteps = function* (from: Spot, to: { x: number; y?: number; z: number }): Steps<NavRoute | null> {
+    yield* refresh();
+    const links = d.links();
+    let goal: Spot = { x: to.x, y: to.y ?? 0, z: to.z };
+    const zs = zoneOf(from), zg = zoneOf(goal);
+    let partial = false;
+    if (zg && to.y === undefined) goal.y = zg.base; // a ground floor up a few steps
+    if (!zg && goal.y < 2) {
+      const block = d.blocks.find((b) => inRing(goal.x, goal.z, b.ring));
+      if (block) { partial = true; if (block.door) goal = { x: block.door.x, y: 0, z: block.door.z }; }
+    }
+    const A = zs ? yield* explore(from, zs, links, false) : null;
+    const id = `${goal.x},${goal.y},${goal.z}`;
+    const pieces = yield* solve(from, instead.get(id) ?? goal, zg, A, links);
+    if (pieces || !zg) return pieces && build(pieces, partial);
+    // A room that is locked or shut off: the nearest floor you can get to.
+    const s = yield* survey(zg), seen = new Set<number>();
+    let tries = 0;
+    for (const c of s.grid.around(goal.x, goal.y, goal.z, 30, 0.9)) {
+      if (!s.in[c] || seen.has(c)) continue;
+      const f = yield* s.grid.search(c, -1, (k) => !s.in[k]);
+      for (let k = 0; k < f.g.length; k++) if (f.g[k]! < Infinity) seen.add(k);
+      if (f.count < 60) continue;
+      const spot = { x: s.grid.x(c), y: s.grid.y[c]!, z: s.grid.z(c) };
+      const p = yield* solve(from, spot, zg, A, links);
+      if (p) { instead.set(id, spot); return build(p, partial); }
+      if (++tries >= 8) break;
+    }
+    // No way onto that storey at all: as far as the building.
+    const p = yield* solve(from, { x: goal.x, y: 0, z: goal.z }, null, A, links);
+    return p && build(p, partial);
+  };
+  let job: Steps<NavRoute | null> | null = null;
   return {
     indoors: (p) => zoneOf(p) !== null,
     prepare: () => void outdoor(),
     holds(leg) {
+      if (upkeep || job) return true; // a new route is on its way
       const had = taken.size, count = colliderCount;
-      if (outGrid) takeGround(outGrid);
+      if (outGrid) finishSteps(takeGround(outGrid));
       return !outGrid || (had === taken.size && count === colliderCount) || outGrid.holds(leg);
     },
     route(from, to) {
-      const links = d.links();
-      let goal: Spot = { x: to.x, y: to.y ?? 0, z: to.z };
-      const zs = zoneOf(from), zg = zoneOf(goal);
-      let partial = false;
-      if (zg && to.y === undefined) goal.y = zg.base; // a ground floor up a few steps
-      if (!zg && goal.y < 2) {
-        const block = d.blocks.find((b) => inRing(goal.x, goal.z, b.ring));
-        if (block) { partial = true; if (block.door) goal = { x: block.door.x, y: 0, z: block.door.z }; }
-      }
-      const A = zs ? explore(from, zs, links, false) : null;
-      const id = `${goal.x},${goal.y},${goal.z}`;
-      const pieces = solve(from, instead.get(id) ?? goal, zg, A, links);
-      if (pieces || !zg) return pieces && build(pieces, partial);
-      // A room that is locked or shut off: the nearest floor you can get to.
-      const s = storey(zg), seen = new Set<number>();
-      let tries = 0;
-      for (const c of s.grid.around(goal.x, goal.y, goal.z, 30, 0.9)) {
-        if (!s.in[c] || seen.has(c)) continue;
-        const f = s.grid.search(c, -1, (k) => !s.in[k]);
-        for (let k = 0; k < f.g.length; k++) if (f.g[k]! < Infinity) seen.add(k);
-        if (f.count < 60) continue;
-        const spot = { x: s.grid.x(c), y: s.grid.y[c]!, z: s.grid.z(c) };
-        const p = solve(from, spot, zg, A, links);
-        if (p) { instead.set(id, spot); return build(p, partial); }
-        if (++tries >= 8) break;
-      }
-      // No way onto that storey at all: as far as the building.
-      const p = solve(from, { x: goal.x, y: 0, z: goal.z }, null, A, links);
-      return p && build(p, partial);
+      job = null; // the two would share their search arrays
+      return finishSteps(routeSteps(from, to));
+    },
+    begin(from, to) { job = routeSteps(from, to); },
+    advance(ms) {
+      if (!job) return null;
+      const end = performance.now() + ms;
+      do {
+        const r = job.next();
+        if (r.done) { job = null; return r.value; }
+      } while (performance.now() < end);
+      return undefined;
     },
   };
 }
