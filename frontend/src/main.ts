@@ -1321,12 +1321,14 @@ async function boot(): Promise<void> {
         const m = st.gameMinutes;
         const label = `第 ${Math.floor(m / 1440) + 1} 天 ${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
         audio.play('click');
+        // Where it was taken: saving it takes a moment, and you may walk on meanwhile.
+        const place = storyStore.getState().live.photoSpot ?? areaAt(obj.position.x, obj.position.y, obj.position.z)?.title ?? null;
         void phoneCam.capture(obj.position, model.root, st.cameraSelfie).then(async (blob) => {
           if (!blob) return;
           await addPhoto(blob, label);
           actions.bumpAlbum();
           actions.toast('已存到相簿');
-          storyEvents.photo(areaAt(obj.position.x, obj.position.y, obj.position.z)?.title ?? null, st.cameraSelfie);
+          storyEvents.photo(place, st.cameraSelfie);
         });
         return;
       }
