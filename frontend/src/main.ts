@@ -1,6 +1,7 @@
+import { flight as forecourt, forecourtStairs } from './buildings/forecourtStairs';
 import { basementLift } from './buildings/basementClubLayout';
 import { stairLevels } from './buildings/bookshopStair';
-import { lakesideEntrances } from './buildings/lakesideEntrances';
+import { hallGlazing, lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
@@ -264,6 +265,15 @@ async function boot(): Promise<void> {
   addActivityEntrance(scene, sceneResources);
   const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   if(activity){
+    for(const {foot,dir,bottom,doorX,exit} of forecourtStairs){
+      const px=foot+dir*.38, pz=(forecourt.near+forecourt.far)/2;
+      const index=activity.stairPortals.length;
+      activity.stairPortals.push({at:[px,bottom,pz],to:[doorX,stairLevels[0]+.1,hallGlazing.z-1],
+        facing:[0,-1],up:false,level:'B1'});
+      const [x,z]=activity.planToWorld(px,pz);
+      activity.interactables.push({id:'activity-centre:stairs:'+index,x,z,y:bottom,
+        radius:.97,prompt:'按 E 前往 B1 '+exit+' 自動門'});
+    }
     const landings = [
       {level:'B1',x:basementLift.wallX+.85,y:stairLevels[0],z:basementLift.z},
       {level:'1F',x:60.95,y:healthCenter.floor,z:19.90},

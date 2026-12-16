@@ -1,3 +1,4 @@
+import { flight as forecourt, forecourtStairs } from '../buildings/forecourtStairs';
 import { cooperativeEntrance } from '../buildings/cooperativeEntrance';
 import type { GeoBuilder } from './chunkBuilder';
 import type { CampusBuilding } from './campusTypes';
@@ -176,7 +177,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
         quad(solid,[bottom[i]!,bottom[j]!,top[j]!,top[i]!],c);
       }
     };
-    const platformY = 1.125, bottomZ = -22.5, leftTop = -25.4;
+    const platformY = forecourt.top, bottomZ = -22.5, leftTop = -25.4;
     // The main approach spans 12.5..23.5. Reflect each entrance about its
     // centre, ordering face endpoints so the normals and collisions face out.
     for (const right of [false,true]) {
@@ -276,8 +277,36 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     }
     // Central stair, level side bypasses and the paired stepped planting beds.
     for (let i=0;i<7;i++) box(12.5,23.5,-30.9+i*.43,-30.47+i*.43,.075,(i+1)*.15,edge);
-    // Both exterior stairs terminate on one continuous first-floor platform.
-    box(3.75,32.25,-27.89,.55,0,platformY,concrete);
+    // Cut the deck itself so the collider follows each descending flight.
+    const {near,far,steps:count,tread:run,rise:drop}=forecourt;
+    box(3.75,32.25,-27.89,-far,0,platformY);
+    box(3.75,32.25,-near,.55,0,platformY);
+    let cursor=3.75;
+    for(const {min,max,start,end,foot,dir,bottom} of forecourtStairs){
+      box(cursor,min,-far,-near,0,platformY);
+      cursor=max;
+      const span=(a:number,b:number,y:number,h:number,color:Tint)=>
+        box(Math.min(a,b),Math.max(a,b),-far,-near,y,h,color);
+      for(let i=0;i<count;i++){
+        const x=start+dir*i*run, y=platformY-(i+1)*drop;
+        span(x,x+dir*run,0,y,concrete);
+        span(x+dir*.03,x+dir*.08,y,.005,steel);
+      }
+      span(foot,end,0,bottom,edge);
+      span(end,end+dir*.16,platformY,1.38,concrete);
+      span(end-dir*.025,end+dir*.185,platformY+1.38,.06,edge);
+      const green:Tint=[.15,.32,.22];
+      for(const z of [-near,-far]){
+        box(min,max,z-.055,z+.055,platformY,.115,edge);
+        for(let i=0;i<=3;i++){
+          const x=min+(max-min)*i/3;
+          box(x-.035,x+.035,z-.035,z+.035,platformY,1.08,green);
+        }
+        for(const h of [.29,.54,.79,1.04])
+          box(min,max,z-.028,z+.028,platformY+h,.056,green);
+      }
+    }
+    box(cursor,32.25,-far,-near,0,platformY);
     for(const start of [1.6,24.1]) {
       const x=start<2?3.78:start, end=start<2?start+10.1:32.22;
       box(x,end,-29.4,-26.1,.08,.65);

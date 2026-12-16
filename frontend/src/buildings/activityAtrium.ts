@@ -1,3 +1,4 @@
+import { flight as forecourt, forecourtStairs } from './forecourtStairs';
 import { addHallGlazing } from './hallGlazing';
 import { addA5Hall } from './a5Hall';
 import { addPotteryClub } from './potteryClub';
@@ -44,6 +45,12 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   platform.moveTo(-1.3,0).lineTo(0,0).lineTo(0,.55).lineTo(37.3,.55).lineTo(37.3,-25.4)
     .lineTo(34.75,-25.4).lineTo(34.75,-22.5).lineTo(32.25,-22.5).lineTo(32.25,-27.89).lineTo(3.75,-27.89).lineTo(3.75,-22.5)
     .lineTo(1.25,-22.5).lineTo(1.25,-25.4).lineTo(-1.3,-25.4).closePath();
+  for(const {min,max} of forecourtStairs){
+    const hole=new Shape();
+    hole.moveTo(min,-forecourt.near).lineTo(min,-forecourt.far)
+      .lineTo(max,-forecourt.far).lineTo(max,-forecourt.near).closePath();
+    platform.holes.push(hole);
+  }
   const surface=new ShapeGeometry(platform);
   const uv=surface.getAttribute('uv');
   for(let i=0;i<uv.count;i++) uv.setXY(i,(uv.getX(i)-1.8)/30.7,(uv.getY(i)+27.89)/28.44);
@@ -78,6 +85,15 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   const member=(a:number[],b:number[],w:number,h:number,color:number)=>{
     members.push({p:new Vector3().fromArray(a),q:new Vector3().fromArray(b),w,h,color});
   };
+  for(const {start,foot,end,bottom} of forecourtStairs){
+    for(const z of [forecourt.near+.11,forecourt.far-.11]){
+      const grip=0x739c83;
+      member([start,forecourt.top+.9,z],[foot,bottom+.9,z],.06,.06,grip);
+      member([foot,bottom+.9,z],[end,bottom+.9,z],.06,.06,grip);
+      for(const [x,y] of [[start,forecourt.top],[foot,bottom]])
+        member([x,y,z],[x,y+.9,z],.055,.055,grip);
+    }
+  }
   const beam=0x67625b;
   // Deep portal trusses repeat along the ridge. From the north stair the
   // triangular profiles overlap in perspective above the hall-side gallery.
@@ -625,6 +641,22 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     c.fillStyle=bg;c.fillRect(0,0,384,128);c.fillStyle=ink;c.textAlign='center';
     c.font='bold 86px sans-serif';c.fillText(title,192,94,354);
   });
+  const storeDirection=texture(768,192,c=>{
+    c.fillStyle='#f6df59';c.fillRect(0,0,768,192);
+    c.fillStyle=c.strokeStyle='#242821';c.lineWidth=7;
+    c.strokeRect(6,6,756,180);
+    c.font='bold 76px sans-serif';c.fillText('員生消費合作社',135,88,610);
+    c.font='52px serif';c.fillText('Convenience Store',140,156);
+    c.font='bold 64px sans-serif';c.fillText('↓',48,157);
+    c.beginPath();c.moveTo(25,32);c.lineTo(41,32);c.lineTo(53,79);
+    c.lineTo(106,79);c.lineTo(115,44);c.lineTo(45,44);c.stroke();
+    for(const x of [57,101]){c.beginPath();c.arc(x,91,6,0,Math.PI*2);c.fill();}
+  });
+  for(const {start,foot,end,dir,exit} of forecourtStairs){
+    panel(1.68,.42,(start+foot)/2,forecourt.top+.78,forecourt.near-.04,Math.PI,storeDirection);
+    panel(1.32,.44,end-dir*.012,1.61,(forecourt.near+forecourt.far)/2,
+      -dir*Math.PI/2,placard('B1  ↓  '+exit,'#215442','#fffbea'));
+  }
   panel(.66,.99,-6.28,booksY+1.625,7.196,0,texture(400,600,c=>{
     c.fillStyle='#57332f';c.fillRect(0,0,400,600);
     c.strokeStyle=c.fillStyle='#f5e6c9';c.lineWidth=6;c.strokeRect(44,36,312,312);
