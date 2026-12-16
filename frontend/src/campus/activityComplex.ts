@@ -281,10 +281,9 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     const {near,far,steps:count,tread:run,rise:drop}=forecourt;
     box(3.75,32.25,-27.89,-far,0,platformY);
     box(3.75,32.25,-near,.55,0,platformY);
-    let cursor=3.75;
+    const [leftFlight,rightFlight]=forecourtStairs;
+    box(leftFlight.start,rightFlight.start,-far,-near,0,platformY);
     for(const {min,max,start,end,foot,dir,bottom} of forecourtStairs){
-      box(cursor,min,-far,-near,0,platformY);
-      cursor=max;
       const span=(a:number,b:number,y:number,h:number,color:Tint)=>
         box(Math.min(a,b),Math.max(a,b),-far,-near,y,h,color);
       for(let i=0;i<count;i++){
@@ -293,20 +292,19 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
         span(x+dir*.03,x+dir*.08,y,.005,steel);
       }
       span(foot,end,0,bottom,edge);
-      span(end,end+dir*.16,platformY,1.38,concrete);
-      span(end-dir*.025,end+dir*.185,platformY+1.38,.06,edge);
-      const green:Tint=[.15,.32,.22];
-      for(const z of [-near,-far]){
-        box(min,max,z-.055,z+.055,platformY,.115,edge);
-        for(let i=0;i<=3;i++){
-          const x=min+(max-min)*i/3;
-          box(x-.035,x+.035,z-.035,z+.035,platformY,1.08,green);
-        }
-        for(const h of [.29,.54,.79,1.04])
-          box(min,max,z-.028,z+.028,platformY+h,.056,green);
+      // The existing return-stair wall closes the landing. Leave the planter
+      // side clear and turn the courtyard guard across half of the mouth.
+      const green:Tint=[.15,.32,.22], lip=forecourt.guardEnd;
+      box(min,max,-near-.055,-near+.055,platformY,.115,edge);
+      box(start-.055,start+.055,-lip,-near-.055,platformY,.115,edge);
+      const post=(x:number,z:number)=>box(x-.035,x+.035,-z-.035,-z+.035,platformY,1.08,green);
+      for(let i=0;i<6;i++) post(start+(end-start)*i/6,near);
+      post(start,lip);
+      for(const h of [.29,.54,.79,1.04]){
+        box(min,max,-near-.028,-near+.028,platformY+h,.056,green);
+        box(start-.028,start+.028,-lip,-near-.028,platformY+h,.056,green);
       }
     }
-    box(cursor,32.25,-far,-near,0,platformY);
     for(const start of [1.6,24.1]) {
       const x=start<2?3.78:start, end=start<2?start+10.1:32.22;
       box(x,end,-29.4,-26.1,.08,.65);

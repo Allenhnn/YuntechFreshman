@@ -42,15 +42,15 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   // Match the platform outline around the storage recess. ShapeGeometry
   // uses metres for UVs, so normalize against the original tile repeat.
   const platform=new Shape();
+  // Both cutouts now meet the edge of the slab at the tower walls.
+  const [left,right]=forecourtStairs;
+  const {near,far,guardEnd}=forecourt;
   platform.moveTo(-1.3,0).lineTo(0,0).lineTo(0,.55).lineTo(37.3,.55).lineTo(37.3,-25.4)
-    .lineTo(34.75,-25.4).lineTo(34.75,-22.5).lineTo(32.25,-22.5).lineTo(32.25,-27.89).lineTo(3.75,-27.89).lineTo(3.75,-22.5)
+    .lineTo(34.75,-25.4).lineTo(34.75,-22.5).lineTo(right.end,-22.5)
+    .lineTo(right.end,-near).lineTo(right.start,-near).lineTo(right.start,-far).lineTo(right.end,-far)
+    .lineTo(right.end,-27.89).lineTo(left.end,-27.89).lineTo(left.end,-far).lineTo(left.start,-far)
+    .lineTo(left.start,-near).lineTo(left.end,-near).lineTo(left.end,-22.5)
     .lineTo(1.25,-22.5).lineTo(1.25,-25.4).lineTo(-1.3,-25.4).closePath();
-  for(const {min,max} of forecourtStairs){
-    const hole=new Shape();
-    hole.moveTo(min,-forecourt.near).lineTo(min,-forecourt.far)
-      .lineTo(max,-forecourt.far).lineTo(max,-forecourt.near).closePath();
-    platform.holes.push(hole);
-  }
   const surface=new ShapeGeometry(platform);
   const uv=surface.getAttribute('uv');
   for(let i=0;i<uv.count;i++) uv.setXY(i,(uv.getX(i)-1.8)/30.7,(uv.getY(i)+27.89)/28.44);
@@ -86,13 +86,11 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     members.push({p:new Vector3().fromArray(a),q:new Vector3().fromArray(b),w,h,color});
   };
   for(const {start,foot,end,bottom} of forecourtStairs){
-    for(const z of [forecourt.near+.11,forecourt.far-.11]){
-      const grip=0x739c83;
-      member([start,forecourt.top+.9,z],[foot,bottom+.9,z],.06,.06,grip);
-      member([foot,bottom+.9,z],[end,bottom+.9,z],.06,.06,grip);
-      for(const [x,y] of [[start,forecourt.top],[foot,bottom]])
-        member([x,y,z],[x,y+.9,z],.055,.055,grip);
-    }
+    const z=near+.11, grip=0x739c83;
+    member([start,forecourt.top+.9,z],[foot,bottom+.9,z],.06,.06,grip);
+    member([foot,bottom+.9,z],[end,bottom+.9,z],.06,.06,grip);
+    for(const [x,y] of [[start,forecourt.top],[foot,bottom]])
+      member([x,y,z],[x,y+.9,z],.055,.055,grip);
   }
   const beam=0x67625b;
   // Deep portal trusses repeat along the ridge. From the north stair the
@@ -652,8 +650,8 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     c.lineTo(106,79);c.lineTo(115,44);c.lineTo(45,44);c.stroke();
     for(const x of [57,101]){c.beginPath();c.arc(x,91,6,0,Math.PI*2);c.fill();}
   });
-  for(const {start,foot,end,dir,exit} of forecourtStairs){
-    panel(1.68,.42,(start+foot)/2,forecourt.top+.78,forecourt.near-.04,Math.PI,storeDirection);
+  panel(guardEnd-near-.12,.44,left.start+.046,forecourt.top+.74,(near+guardEnd)/2,Math.PI/2,storeDirection);
+  for(const {end,dir,exit} of forecourtStairs){
     panel(1.32,.44,end-dir*.012,1.61,(forecourt.near+forecourt.far)/2,
       -dir*Math.PI/2,placard('B1  ↓  '+exit,'#215442','#fffbea'));
   }

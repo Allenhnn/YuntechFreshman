@@ -265,14 +265,22 @@ async function boot(): Promise<void> {
   addActivityEntrance(scene, sceneResources);
   const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   if(activity){
-    for(const {foot,dir,bottom,doorX,exit} of forecourtStairs){
-      const px=foot+dir*.38, pz=(forecourt.near+forecourt.far)/2;
+    for(const {start,end,dir,bottom,doorX,exit} of forecourtStairs){
+      const px=end-dir*.9, pz=(forecourt.near+forecourt.far)/2;
       const index=activity.stairPortals.length;
       activity.stairPortals.push({at:[px,bottom,pz],to:[doorX,stairLevels[0]+.1,hallGlazing.z-1],
         facing:[0,-1],up:false,level:'B1'});
       const [x,z]=activity.planToWorld(px,pz);
       activity.interactables.push({id:'activity-centre:stairs:'+index,x,z,y:bottom,
-        radius:.97,prompt:'按 E 前往 B1 '+exit+' 自動門'});
+        radius:1.72,prompt:'按 E 前往 B1 '+exit+' 自動門'});
+
+      const doorZ=hallGlazing.z-.25;
+      const [bx,bz]=activity.planToWorld(doorX,doorZ);
+      activity.stairPortals.push({at:[doorX,stairLevels[0],doorZ],
+        to:[start-dir*.8,forecourt.top+.05,(forecourt.guardEnd+forecourt.far)/2],
+        facing:[0,-1],up:true,level:'1F'});
+      activity.interactables.push({id:'activity-centre:stairs:'+(index+1),x:bx,z:bz,y:stairLevels[0],
+        radius:1.45,prompt:'按 E 返回 1F 花台旁樓梯口'});
     }
     const landings = [
       {level:'B1',x:basementLift.wallX+.85,y:stairLevels[0],z:basementLift.z},

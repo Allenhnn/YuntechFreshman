@@ -1,14 +1,16 @@
 import { hallGlazing } from './lakesideEntrances';
 
 // Plan coordinates shared by the plaza cutouts, stair solids and E prompts.
-export const flight = { near:24, far:26.04, top:1.125, steps:5, tread:.36, rise:.165, landing:1.2 };
-const {steps,tread,rise,landing,top}=flight;
-export const forecourtStairs = ([
-  {start:10.1,dir:-1,exit:'A2',doorX:hallGlazing.centers[0]},
-  {start:25.9,dir:1,exit:'A1',doorX:hallGlazing.centers[1]},
-] as const).map(stair=>{
-  const foot=stair.start+stair.dir*steps*tread;
-  const end=foot+stair.dir*landing;
-  return {...stair,foot,end,min:Math.min(stair.start,end),max:Math.max(stair.start,end),
+export const flight = { near:22.55, guardEnd:24.23, far:26.1, top:1.125, steps:5, tread:.46, rise:.165 };
+const {steps,tread,rise,top}=flight;
+
+function makeFlight(start:number,end:number,dir:1|-1,exit:'A1'|'A2',doorX:number){
+  const foot=start+dir*steps*tread;
+  return {start,end,dir,exit,doorX,foot,min:Math.min(start,end),max:Math.max(start,end),
     bottom:top-steps*rise};
-});
+}
+
+export const forecourtStairs = [
+  makeFlight(10.1,3.75,-1,'A2',hallGlazing.centers[0]),
+  makeFlight(25.9,32.25,1,'A1',hallGlazing.centers[1]),
+] as const;
