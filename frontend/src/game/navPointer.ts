@@ -8,7 +8,7 @@ import { iconHtml } from '../ui/icons';
  * frame (no React re-render).
  */
 export interface NavPointer {
-  update(camera: Camera, target: { x: number; z: number; name: string; color: string; icon: string } | null, px: number, pz: number, visible: boolean): void;
+  update(camera: Camera, target: { x: number; y?: number; z: number; name: string; color: string; icon: string } | null, px: number, pz: number, visible: boolean): void;
   dispose(): void;
 }
 
@@ -25,14 +25,14 @@ export function createNavPointer(): NavPointer {
   let lastName = '', lastColor = '';
   return {
     update(camera, target, px, pz, visible) {
-      if (!target || !visible || Math.hypot(target.x - px, target.z - pz) < 6) { el.style.display = 'none'; return; }
+      if (!target || !visible || Math.hypot(target.x - px, target.z - pz) < 2.5) { el.style.display = 'none'; return; }
       el.style.display = '';
       if (target.name !== lastName) { name.textContent = target.name; icon.innerHTML = iconHtml(target.icon); lastName = target.name; }
       if (target.color !== lastColor) { el.style.setProperty('--np', target.color); lastColor = target.color; }
       const d = Math.hypot(target.x - px, target.z - pz);
       dist.textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       const W = window.innerWidth, H = window.innerHeight;
-      v.set(target.x, 3.2, target.z).project(camera);
+      v.set(target.x, (target.y ?? 0) + (target.y ? 2.2 : 3.2), target.z).project(camera);
       const behind = v.z > 1;
       let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
       if (behind) { sx = W - sx; sy = H - sy; }

@@ -76,7 +76,9 @@ export interface CampusWorld {
   /** Streams chunks around the player; call every frame. */
   update(x: number, z: number): void;
   /** Resolves once every chunk within the load radius of (x, z) is built. */
-  loadAround(x: number, z: number, onProgress?: (fraction: number) => void): Promise<void>;
+/** Collision meshes of the chunks loaded now (shells, steps, terraces), for navigation. */
+  groundMeshes(): { key: string; vertices: Float32Array; indices: Uint32Array }[];
+    loadAround(x: number, z: number, onProgress?: (fraction: number) => void): Promise<void>;
   followShadow(x: number, z: number): void;
   setShadowQuality(quality: ShadowQuality): void;
   /** Day/night: sky, sun or moon, ambient light, fog, lit windows. Returns night 0 (day) … 1 (night). */
@@ -486,6 +488,7 @@ export function createCampusWorld(
       return { x: b.px + b.nx * margin, z: b.pz + b.nz * margin };
     },
     update,
+    groundMeshes: () => [...chunks].flatMap(([key, rec]) => (rec.state === 'ready' && rec.colliderData ? [{ key, vertices: rec.colliderData.vertices, indices: rec.colliderData.indices }] : [])),
     loadAround(x, z, onProgress) {
       update(x, z);
       const total = Math.max(1, [...chunks.values()].length);

@@ -7,11 +7,11 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ABSENT_FINE, ACTIVITY, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { createBeacons, type Beacon } from './beacons';
-import { BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
+import { B1_FLOOR, BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
 import { createNpcs, type NpcSpec } from './npcs';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
 import { FX, successFx } from '../ui/fx';
@@ -28,7 +28,7 @@ export interface StoryDeps {
   tracker: ResourceTracker;
   campus: CampusData;
   /** Where a named place is (building centre, court, start line), or null. */
-  placeOf(name: string): { x: number; z: number } | null;
+  placeOf(name: string): { x: number; y?: number; z: number } | null;
   /** Walking route between two points (flat x, z list). */
   route(ax: number, az: number, bx: number, bz: number): number[];
   /** Like `route`, but on the roads only and following them (the road race). */
@@ -38,7 +38,7 @@ export interface StoryDeps {
   /** Fade to black, run `mid`, fade back. */
   fade(mid: () => void): void;
   /** Starts navigation without the usual 開始導航 toast when `quiet`. */
-  navigate(x: number, z: number, name: string, quiet?: boolean, roads?: boolean): void;
+  navigate(x: number, z: number, name: string, quiet?: boolean, roads?: boolean, y?: number): void;
   openStoryModal(): void;
   closeStoryModal(): void;
   sound(name: 'coin' | 'open' | 'close' | 'click' | 'bell' | 'buzz'): void;
@@ -961,16 +961,18 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     return npcsFor(scene).some((n) => Math.hypot(n.x - f.x, n.z - f.z) < TALK_R);
   };
   /** Where the step happens: the character to talk to if there is one, else the place. */
-  const stepTarget = (step: Step): { x: number; z: number } | null => {
+  const stepTarget = (step: Step): { x: number; y?: number; z: number } | null => {
+    if (step.cond.t === 'sleep' || step.cond.t === 'outfit') { const b = d.placeOf(MY_BED); if (b) return b; } // up in your own room
     if (step.cond.t === 'talk') {
       const n = npcsFor(step.cond.scene)[0];
-      if (n) return { x: n.x, z: n.z };
+      if (n) return { x: n.x, z: n.z, ...(n.y === undefined ? {} : { y: n.y }) };
     }
     if (step.cond.t === 'buy' && step.cond.shop === 'hilife' && d.hilife) return d.hilife.counter;
-    if (step.cond.t === 'clubs') return FAIR_CENTRE;
+    if (step.cond.t === 'clubs') return { ...FAIR_CENTRE, y: B1_FLOOR };
     if (step.room) { const r = d.placeOf(step.room); if (r) return r; }
     return d.placeOf(step.place);
   };
+  const navName = (step: Step): string => (step.cond.t === 'sleep' || step.cond.t === 'outfit' ? `${MY_ROOM.number} 寢室` : step.room ? `${step.place} ${step.room}` : step.place);
   const ICON: Record<string, string> = { clubs: '🎪', pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
   const beaconList = (f: StoryFrame): Beacon[] => {
     const out: Beacon[] = [];
@@ -1545,7 +1547,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (cur && f.playing && !st().scene && cur.id !== autoNavFor && cur.cond.t !== 'run' && cur.cond.t !== 'getUp' && cur.cond.t !== 'tutorial' && cur.cond.t !== 'phoneRollcall' && !f.lying) {
         const tgt = stepTarget(cur);
         autoNavFor = cur.id;
-        if (tgt && Math.hypot(tgt.x - f.x, tgt.z - f.z) > 15 && !inPlace(f, cur.place)) d.navigate(tgt.x, tgt.z, cur.place, true);
+        const far = tgt && (Math.hypot(tgt.x - f.x, tgt.z - f.z) > 15 || Math.abs((tgt.y ?? 0) - f.y) > 2);
+        if (tgt && far && (cur.room || tgt.y !== undefined || !inPlace(f, cur.place))) d.navigate(tgt.x, tgt.z, navName(cur), true, false, tgt.y);
       }
       const list = beaconList(f);
       beacons.set(list);
@@ -2010,7 +2013,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (!step) { toast('目前沒有主線任務'); return; }
       if (step.cond.t === 'tutorial') { toast('📍 就在這裡：照著畫面下方的提示做'); return; }
       const t = run && step.cond.t === 'run' ? run.points[run.next] : stepTarget(step);
-      if (t) d.navigate(t.x, t.z, step.place, false, !!run && step.cond.t === 'run');
+      if (t) d.navigate(t.x, t.z, navName(step), false, !!run && step.cond.t === 'run', (t as { y?: number }).y);
     },
     restart() {
       storyActions.reset();

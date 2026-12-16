@@ -21,6 +21,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
+import { markNavPassable } from '../game/navGrid';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
 import type { CampusData, Ring } from './campusTypes';
@@ -827,6 +828,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     const block = physics.createCollider(RAPIER.ColliderDesc.cuboid(g.portal ? GW / 4 : GW / 2, 1.0, 0.12).setTranslation(gx, 1.0, gz)
       .setRotation((() => { const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw); return { x: q.x, y: q.y, z: q.z, w: q.w }; })()));
     colliders.push(block);
+    if (!g.shut && !g.locked) markNavPassable(block);
     // Swing leaves travel about a quarter circle at their tips.
     let card: SensorGate['card'];
     if (g.card) {

@@ -28,6 +28,7 @@ import type { BuildingSource, Stall, Vec2 } from './buildingTypes';
 import { buildBuildingMeshes, DOOR_H, type BuildingMeshes, type BuildingPart, type ColliderBox, type StairPortal } from './buildingMesh';
 import { OUTSIDE, rasterize, regionRects } from './floorGrid';
 import { WALL_T } from './wallConst';
+import { boxSolid, markNavPassable, type NavSolid } from '../game/navGrid';
 import { createActivityBasementMaterials, createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
 import { buildPlates, paintDirectory, paintEntranceSign } from './signs';
 import { createFurnitureKit, instanceFurniture, type FurnitureKit } from './furnitureMeshes';
@@ -202,6 +203,11 @@ export interface HandBuiltBuilding {
   /** Opens / shuts a door; `gate` may refuse opening one into a room (returns why). */
   toggleDoor(index: number, gate?: (room: string | undefined) => string | null): string | null;
   planToWorld(x: number, y: number): [number, number];
+  worldToPlan(x: number, z: number): [number, number];
+  /** Storeys, for navigation. */
+  readonly navLevels: readonly { id: string; base: number }[];
+  /** Everything solid on a storey (doors that open left out), loaded or not. */
+  navSolids(level: string): NavSolid[];
   /** The interior paint / floor / … materials (hand-built extras match the generated walls). */
   readonly interiorMaterials: InteriorMaterials;
   /** Furniture and stair-flight colliders block the player but not the camera's spring arm. */
@@ -435,6 +441,7 @@ export function createHandBuiltBuilding(
           const collider = physics.createCollider(RAPIER.ColliderDesc.cuboid(d.axis === 'h' ? len / 2 : 0.06, 1.15, d.axis === 'h' ? 0.06 : len / 2)
             .setTranslation(wx, d.base + 1.15, wz).setRotation(rapierRot));
           colliders.push(collider);
+          if (!d.locked) markNavPassable(collider);
           cameraTransparent.add(collider.handle);
           const index = swingIndex.get(d)!;
           const door: SwingDoor = { index, collider, x: cx, y: cy, base: d.base, leaves: [], open: 0 };
@@ -672,6 +679,25 @@ export function createHandBuiltBuilding(
       return null;
     },
     planToWorld: xf.toWorld,
+    worldToPlan: xf.toPlan,
+    navLevels: meshes.levels.map((l) => ({ id: l.id, base: l.base })),
+    navSolids(level) {
+      const lvl = meshes.levels.find((l) => l.id === level);
+      if (!lvl) return [];
+      const locked: ColliderBox[] = lvl.doors.filter((q) => q.kind !== 'swing' || q.locked).map((q) => {
+        const mid = (q.from + q.to) / 2, half = (q.to - q.from) / 2;
+        return q.axis === 'h' ? { c: [mid, q.base + 1.15, q.at], h: [half, 1.15, 0.06] } : { c: [q.at, q.base + 1.15, mid], h: [0.06, 1.15, half] };
+      });
+      const stalls: ColliderBox[] = (src.floors[level]?.stalls ?? []).map((st) => ({ c: [st.at[0], lvl.base + 0.6, st.at[1] - st.facing[1] * 0.45], h: [st.width / 2, 0.6, 1.05] }));
+      return [...meshes.exterior.colliders, ...meshes.stairs.colliders, ...lvl.part.colliders, ...lvl.furnitureColliders, ...locked, ...stalls].map((b) => {
+        const t = b.tilt, co = t ? Math.cos(t.angle) : 1, si = t ? Math.sin(t.angle) : 0;
+        return boxSolid(b.h, (x, y, z) => {
+          const [lx, ly, lz] = !t ? [x, y, z] : t.axis === 'x' ? [x, y * co - z * si, y * si + z * co] : [x * co - y * si, x * si + y * co, z];
+          const [wx, wz] = xf.toWorld(b.c[0] + lx, b.c[2] + lz);
+          return [wx, b.c[1] + ly, wz];
+        }, !t);
+      });
+    },
     interiorMaterials: imats,
     groundHoles: buildingGroundHoles(src),
     isCameraTransparent: (handle) => cameraTransparent.has(handle),

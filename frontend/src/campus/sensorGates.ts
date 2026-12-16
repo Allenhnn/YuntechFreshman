@@ -1,3 +1,4 @@
+import { markNavPassable } from '../game/navGrid';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -185,9 +186,9 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
     scene.add(root);
 
     const q = { x: 0, y: Math.sin(root.rotation.y / 2), z: 0, w: Math.cos(root.rotation.y / 2) };
-    const collider = tracker.collider(physics.createCollider(
+    const collider = markNavPassable(tracker.collider(physics.createCollider(
       RAPIER.ColliderDesc.cuboid(half + 0.2, 0.8, 0.15).setTranslation(s.x, 0.8, s.z).setRotation(q),
-    ));
+    )));
     const housings = ([-1, 1] as const).map((side) => tracker.collider(physics.createCollider(
       RAPIER.ColliderDesc.cuboid(0.3, 0.65, 0.27).setTranslation(s.x + nx * side * H, 0.65, s.z + nz * side * H).setRotation(q),
     )));

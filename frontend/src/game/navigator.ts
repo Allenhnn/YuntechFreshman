@@ -1,0 +1,473 @@
+import { RAPIER } from '../physics/physics';
+import type { CampusData, Ring } from '../campus/campusTypes';
+import type { HandBuiltBuilding } from '../buildings/buildingWorld';
+import { NavGrid, meshSolids, solidsFromPhysics, type NavField, type NavSolid } from './navGrid';
+
+/**
+ * Navigation for the player, outdoors and inside buildings: one grid for the campus and one per storey
+ * of each building, all taken from the collision geometry (navGrid.ts), so no route crosses a wall. Storeys
+ * are joined by what you use to change floor — stair curtains, lifts, the dorm's doors (`NavLink`) — and the
+ * ground floor meets the campus wherever you can walk out of it.
+ */
+export interface Spot { x: number; y: number; z: number }
+
+/** Something that moves you when used: from one spot to another, told as `via` (「上樓到 2F」). */
+export interface NavLink { from: Spot; to: Spot; via: string; cost: number }
+
+export interface NavRoute {
+  /** The stretch to walk now [x, y, z, …]: to the goal, or to the stairs / lift / door named by `via`. */
+  leg: number[];
+  via: string | null;
+  /** The whole way on the map [x, z, …]. */
+  path: number[];
+  /** Goal in a building whose inside is not loaded yet: the route ends at its door for now. */
+  partial: boolean;
+}
+
+export interface Navigator {
+  /** Builds the campus grid ahead of the first route (about a tenth of a second). */
+  prepare(): void;
+  /** Takes in campus ground that has loaded since; false when it stands in the way of this leg. */
+  holds(leg: readonly number[]): boolean;
+  route(from: Spot, to: { x: number; y?: number; z: number }): NavRoute | null;
+  /** Whether this spot is inside a building whose floor plan is known. */
+  indoors(p: { x: number; y?: number; z: number }): boolean;
+}
+
+interface Deps {
+  physics: RAPIER.World;
+  campus: CampusData;
+  buildings(): readonly HandBuiltBuilding[];
+  /** Building outlines (closed to the campus grid), each with the spot outside its entrance. */
+  blocks: readonly { ring: Ring; door: { x: number; z: number } | null }[];
+  /** Buildings that are always there with their whole floor plan (instead of an outline in `blocks`). */
+  planned: readonly HandBuiltBuilding[];
+  /** Where the flat ground is cut open (sunken courts, the lake bank). */
+  isPit(x: number, z: number): boolean;
+  /** Water and other ground never to walk on. */
+  closed: readonly Ring[];
+  links(): readonly NavLink[];
+  /** Collision meshes of the campus chunks loaded so far: shells, steps, terraces. They stream in as you walk. */
+  groundMeshes(): readonly { key: string; vertices: Float32Array; indices: Uint32Array }[];
+}
+
+/** A storey of a building; null stands for the campus outdoors. */
+interface Zone { b: HandBuiltBuilding; level: string; base: number }
+
+const OUT_CELL = 0.5, IN_CELL = 0.2, PAD = 0.3;
+/** Rooms reach this far past their outline: the walls between them, and so the doorways, belong to the storey. */
+const EDGE = 0.5;
+
+const inRing = (x: number, z: number, r: readonly number[]): boolean => {
+  let hit = false;
+  for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) {
+    const xi = r[i * 2]!, zi = r[i * 2 + 1]!, xj = r[j * 2]!, zj = r[j * 2 + 1]!;
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+  }
+  return hit;
+};
+
+export function createNavigator(d: Deps): Navigator {
+  // --- Campus grid (built on first use) -----------------------------------------------------------
+  let outGrid: NavGrid | null = null;
+  /** Which joined-up piece of ground each cell is part of, and the biggest piece: the open campus. */
+  let parts = new Uint16Array(0), mainPart = 0;
+  /** Cells closed for good: in buildings, water, the building site. */
+  let shut = new Uint8Array(0);
+  /** Cells where the flat ground is cut open. */
+  let pit = new Uint8Array(0);
+  let doors: NavSolid[] = [];
+  let stale = false;
+  const settle = (g: NavGrid): void => {
+    g.finish();
+    parts = g.parts();
+    const size = new Map<number, number>();
+    for (const p of parts) if (p) size.set(p, (size.get(p) ?? 0) + 1);
+    mainPart = [...size].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+    stale = false;
+  };
+  /** The goal's end of the last trip: rerouting on the way there only works out the rest. */
+  let lastGoal: { key: string; end: End } | null = null;
+  const taken = new Set<string>();
+  /** Chunk geometry beside the planned buildings, for their storeys. */
+  const beside: NavSolid[] = [];
+  const bounds = new WeakMap<HandBuiltBuilding, [number, number, number, number]>();
+  const boundsOf = (b: HandBuiltBuilding): [number, number, number, number] => {
+    let r = bounds.get(b);
+    if (!r) {
+      r = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const ring of b.footprintRings) for (let i = 0; i < ring.length; i += 2) r = [Math.min(r[0], ring[i]!), Math.min(r[1], ring[i + 1]!), Math.max(r[2], ring[i]!), Math.max(r[3], ring[i + 1]!)];
+      bounds.set(b, r);
+    }
+    return r;
+  };
+  /** Colliders the campus grid has; more are built as you come near (lakeside decks, shop fittings). */
+  const seen = new WeakSet<RAPIER.Collider>();
+  let colliderCount = -1;
+  const fresh = (): NavSolid[] => {
+    const n = d.physics.colliders.len();
+    if (n === colliderCount) return [];
+    colliderCount = n;
+    return solidsFromPhysics(d.physics, campusWindow(), (c) => {
+      // Chunk meshes come through groundMeshes.
+      if (seen.has(c) || (outGrid && c.shapeType() === RAPIER.ShapeType.TriMesh)) return false;
+      seen.add(c);
+      return true;
+    });
+  };
+  const campusWindow = (): { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number } => {
+    const r = d.campus.boundary;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]!); x1 = Math.max(x1, r[i]!); z0 = Math.min(z0, r[i + 1]!); z1 = Math.max(z1, r[i + 1]!); }
+    return { x0, z0, x1, z1, y0: -6, y1: 6 };
+  };
+  const takeGround = (g: NavGrid): void => {
+    const added = outGrid ? fresh() : [];
+    if (added.length) {
+      g.stack(added, PAD, shut);
+      doors.push(...added.filter((s) => s.door && s.y0 > -4 && s.y0 < 1.5));
+      stale = true;
+    }
+    for (const m of d.groundMeshes()) {
+      if (taken.has(m.key)) continue;
+      taken.add(m.key);
+      const by = new Set<HandBuiltBuilding>(), got: NavSolid[] = [];
+      const low = meshSolids(m.vertices, m.indices, (s) => {
+        for (const b of d.planned) {
+          const r = boundsOf(b);
+          if (s.x1 > r[0] - 2 && s.x0 < r[2] + 2 && s.z1 > r[1] - 2 && s.z0 < r[3] + 2) { by.add(b); got.push(s); break; }
+        }
+        return s.y0 < 3;
+      });
+      g.stack(low, PAD, shut);
+      beside.push(...got);
+      for (const b of by) storeys.delete(b);
+      if (by.size) lastGoal = null;
+      stale = true;
+    }
+    if (stale) g.carve(doors, 1);
+  };
+  const outdoor = (): NavGrid => {
+    if (outGrid) {
+      takeGround(outGrid);
+      if (stale) settle(outGrid);
+      return outGrid;
+    }
+    const { x0, z0, x1, z1 } = campusWindow();
+    const g = new NavGrid(x0 - 2, z0 - 2, x1 + 2, z1 + 2, OUT_CELL, 0);
+    // No ground over pits and basements: there the solids below make the floor.
+    pit = new Uint8Array(g.y.length);
+    for (let i = 0; i < g.y.length; i++) if (d.isPit(g.x(i), g.z(i))) pit[i] = 1;
+    for (let i = 0; i < g.y.length; i++) if (pit[i] || d.planned.some((b) => b.isOverBasement(g.x(i), g.z(i)))) g.y[i] = NaN;
+    const solids = fresh();
+    // Steps and walls of the planned buildings too: the physics world only has them while you are near.
+    const own = d.planned.flatMap((b) => b.navLevels.filter((l) => l.base > -6 && l.base < 2).flatMap((l) => b.navSolids(l.id)));
+    g.stack([...solids, ...own.filter((q) => q.y1 > -6 && q.y0 < 6)], PAD);
+    const SHUT = 1e6;
+    for (const b of d.blocks) {
+      g.fillRing(b.ring, SHUT);
+      g.fillEdge(b.ring, PAD + 0.15, SHUT); // room for the body beside the wall
+    }
+    // Buildings with a floor plan: only their rooms are closed (those have grids of their own), so porches
+    // and covered walks inside the outline stay open.
+    for (const b of d.planned) for (const l of b.navLevels) {
+      if (l.base < -0.5 || l.base > 2) continue;
+      for (const ring of outlines({ b, level: l.id, base: l.base })) g.fillRing(ring, SHUT);
+    }
+    for (const c of d.closed) g.fillRing(c, SHUT);
+    shut = new Uint8Array(g.y.length);
+    for (let i = 0; i < shut.length; i++) if (g.y[i] === SHUT) { shut[i] = 1; g.y[i] = NaN; }
+    doors = solids.filter((s) => s.door && s.y0 > -4 && s.y0 < 1.5);
+    g.carve(doors, 1);
+    takeGround(g);
+    settle(g);
+    return (outGrid = g);
+  };
+
+  // --- Storeys --------------------------------------------------------------------------------------
+  const spacesAt = (z: Zone): readonly (readonly [number, number, number, number])[] => {
+    let s = spaceCache.get(z.b);
+    if (!s) spaceCache.set(z.b, (s = new Map()));
+    let r = s.get(z.level);
+    if (!r) s.set(z.level, (r = (z.b.source.floors[z.level]?.spaces ?? []).flatMap((q) => q.rects)));
+    return r;
+  };
+  /** The storey's rooms as world rings, with the walls around them. */
+  const outlines = (z: Zone): number[][] => spacesAt(z).map(([a, p, c, q]) => [[a - EDGE, p - EDGE], [c + EDGE, p - EDGE], [c + EDGE, q + EDGE], [a - EDGE, q + EDGE]].flatMap(([x, y]) => z.b.planToWorld(x!, y!)));
+  const spaceCache = new WeakMap<HandBuiltBuilding, Map<string, readonly (readonly [number, number, number, number])[]>>();
+  const inside = (z: Zone, x: number, w: number): boolean => {
+    const [px, py] = z.b.worldToPlan(x, w);
+    return spacesAt(z).some(([a, b, c, e]) => px >= a - EDGE && px <= c + EDGE && py >= b - EDGE && py <= e + EDGE);
+  };
+  /** The storey (x, y, z) is on, or null outdoors. */
+  const zoneOf = (p: { x: number; y?: number; z: number }): Zone | null => {
+    const y = p.y ?? 0;
+    let best: Zone | null = null, bestD = 1.9;
+    for (const b of d.buildings()) for (const l of b.navLevels) {
+      const dy = Math.abs(y - l.base);
+      if (dy >= bestD) continue;
+      const z = { b, level: l.id, base: l.base };
+      if (inside(z, p.x, p.z)) { best = z; bestD = dy; }
+    }
+    return best;
+  };
+  /** Storeys at a link's two ends (worked out once; null: outdoors). */
+  const linkZones = new WeakMap<NavLink, [Zone | null, Zone | null]>();
+  const zonesOf = (l: NavLink): [Zone | null, Zone | null] => {
+    let z = linkZones.get(l);
+    if (!z) linkZones.set(l, (z = [zoneOf(l.from), zoneOf(l.to)]));
+    return z;
+  };
+  const same = (a: Zone | null, b: Zone | null): boolean => a === b || (!!a && !!b && a.b === b.b && a.level === b.level);
+
+  interface Storey { grid: NavGrid; in: Uint8Array }
+  const storeys = new WeakMap<HandBuiltBuilding, Map<string, Storey>>();
+  const storey = (z: Zone): Storey => {
+    let m = storeys.get(z.b);
+    if (!m) storeys.set(z.b, (m = new Map()));
+    const have = m.get(z.level);
+    if (have) return have;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [a, b, c, e] of spacesAt(z)) for (const [px, py] of [[a, b], [c, b], [c, e], [a, e]] as const) {
+      const [wx, wz] = z.b.planToWorld(px, py);
+      x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz);
+    }
+    const onGround = Math.abs(z.base) < 0.05;
+    const g = new NavGrid(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5, IN_CELL, onGround ? 0 : NaN);
+    const og = outdoor();
+    if (onGround) for (let i = 0; i < g.y.length; i++) if (pit[og.at(g.x(i), g.z(i))]) g.y[i] = NaN;
+    const win = { x0: x0 - 2, z0: z0 - 2, x1: x1 + 2, z1: z1 + 2, y0: z.base - 0.7, y1: z.base + 2.2 };
+    const near = (s: NavSolid): boolean => s.y0 < win.y1 && s.y1 > win.y0;
+    g.stack([...solidsFromPhysics(d.physics, win), ...beside.filter((s) => s.x1 > win.x0 && s.x0 < win.x1 && s.z1 > win.z0 && s.z0 < win.z1), ...z.b.navSolids(z.level)].filter(near), PAD);
+    g.finish();
+    const within = new Uint8Array(g.y.length);
+    for (const ring of outlines(z)) g.fillRing(ring, 1, within);
+    const s = { grid: g, in: within };
+    m.set(z.level, s);
+    return s;
+  };
+
+  // --- One end of the trip: from a spot inside a building out to the campus -------------------------
+  interface Node {
+    zone: Zone;
+    cell: number;
+    cost: number;
+    field: NavField;
+    parent: Node | null;
+    /** The link between this storey and the parent's, and the parent's cell it is used at. */
+    link: NavLink | null;
+    parentCell: number;
+  }
+  interface Exit { x: number; y: number; z: number; cost: number; node: Node; cell: number; link: NavLink | null }
+  interface End { nodes: Node[]; exits: Exit[] }
+
+  /** The cell nearest a spot that the field reached. */
+  const reach = (s: Storey, f: NavField, p: Spot, r: number): number => {
+    return s.grid.around(p.x, p.y, p.z, r, 0.9).find((i) => f.g[i]! < Infinity) ?? -1;
+  };
+  /** `back`: the spot is the goal, so links are followed from where they arrive to where they start. */
+  const explore = (p: Spot, zone: Zone, links: readonly NavLink[], back: boolean): End => {
+    const done: Node[] = [], exits: Exit[] = [];
+    const field = (z: Zone, at: Spot): { cell: number; field: NavField } | null => {
+      const s = storey(z);
+      let best: { cell: number; field: NavField } | null = null;
+      const tried = new Set<number>();
+      let n = 0;
+      for (const c of s.grid.around(at.x, at.y, at.z, 3, 0.9)) {
+        if (!s.in[c] || tried.has(c)) continue;
+        const f = s.grid.search(c, -1, (i) => !s.in[i]);
+        if (!best || f.count > best.field.count) best = { cell: c, field: f };
+        // A spot boxed in by furniture: try the next bit of floor beside it.
+        if (f.count > 400 || ++n >= 5) break;
+        for (let i = 0; i < f.g.length; i++) if (f.g[i]! < Infinity) tried.add(i);
+      }
+      return best;
+    };
+    const open: Omit<Node, 'field' | 'cell'>[] & { at?: Spot }[] = [];
+    const push = (zone2: Zone, at: Spot, cost: number, parent: Node | null, link: NavLink | null, parentCell: number): void => {
+      open.push({ zone: zone2, cost, parent, link, parentCell, at } as (typeof open)[number]);
+    };
+    push(zone, p, 0, null, null, -1);
+    while (open.length && done.length < 30) {
+      open.sort((a, b) => a.cost - b.cost);
+      const o = open.shift()! as Omit<Node, 'field' | 'cell'> & { at: Spot };
+      // Far past the nearest way out: no better one to come.
+      if (exits.length && o.cost > Math.min(...exits.map((e) => e.cost)) + 150) break;
+      // This part of the storey is known already (another stairwell may lead to a part shut off from it).
+      if (done.some((q) => same(q.zone, o.zone) && reach(storey(q.zone), q.field, o.at, 1.6) >= 0)) continue;
+      const f = field(o.zone, o.at);
+      if (!f) continue;
+      const node: Node = { zone: o.zone, cost: o.cost, parent: o.parent, link: o.link, parentCell: o.parentCell, ...f };
+      done.push(node);
+      const s = storey(o.zone), og = outdoor();
+      // Ways out on foot: the first cells past the walls, one per doorway.
+      const outs: number[] = [];
+      for (let i = 0; i < s.in.length; i++) if (!s.in[i] && f.field.g[i]! < Infinity) outs.push(i);
+      outs.sort((a, b) => f.field.g[a]! - f.field.g[b]!);
+      const mine: Exit[] = [];
+      let looked = 0;
+      for (const i of outs) {
+        const x = s.grid.x(i), z = s.grid.z(i);
+        if (mine.length >= 8) break;
+        if (mine.some((e) => Math.hypot(e.x - x, e.z - z) < 3) || ++looked > 400) continue;
+        // Where the campus grid takes over: in a straight walk from here, with no railing in between.
+        const meet = og.around(x, s.grid.y[i]!, z, 1.6, 0.5).filter((k) => s.grid.clear(i, og.x(k), og.z(k)));
+        const k = meet.find((q) => parts[q] === mainPart) ?? meet[0];
+        if (k === undefined) continue;
+        mine.push({ x: og.x(k), y: og.y[k]!, z: og.z(k), cost: node.cost + f.field.g[i]!, node, cell: i, link: null });
+      }
+      exits.push(...mine);
+      for (const l of links) {
+        const here = back ? l.to : l.from, there = back ? l.from : l.to;
+        const [zf, zt] = zonesOf(l);
+        if (!same(back ? zt : zf, o.zone)) continue;
+        const i = reach(s, f.field, here, 1.6);
+        if (i < 0) continue;
+        const cost = node.cost + f.field.g[i]! + l.cost, next = back ? zf : zt;
+        if (next) push(next, there, cost, node, l, i);
+        else exits.push({ ...there, cost, node, cell: i, link: l });
+      }
+    }
+    return { nodes: done, exits };
+  };
+
+  interface Piece { pts: number[]; via: string | null }
+  const flip = (p: number[]): number[] => {
+    const out: number[] = [];
+    for (let i = p.length - 3; i >= 0; i -= 3) out.push(p[i]!, p[i + 1]!, p[i + 2]!);
+    return out;
+  };
+  const walk = (n: Node, cell: number): number[] => storey(n.zone).grid.path(n.field, cell);
+  /** Start end: from the start to `cell` on node `n`'s storey. */
+  const leaving = (n: Node, cell: number, via: string | null): Piece[] =>
+    [...(n.parent ? leaving(n.parent, n.parentCell, n.link!.via) : []), { pts: walk(n, cell), via }];
+  /** Goal end: from `cell` on node `n`'s storey to the goal. */
+  const arriving = (n: Node, cell: number): Piece[] =>
+    [{ pts: flip(walk(n, cell)), via: n.link?.via ?? null }, ...(n.parent ? arriving(n.parent, n.parentCell) : [])];
+
+  /** How an end of the campus walk is reached: on foot at that very cell, put there by a link, or anywhere near. */
+  type Way = 'foot' | 'link' | null;
+  const wayOf = (e: Exit | null): Way => (!e ? null : e.link ? 'link' : 'foot');
+  // --- Across the campus ------------------------------------------------------------------------------
+  /** `aDoor` / `bDoor`: that end is a way out of a building, so it has to be met exactly; elsewhere the nearest spot will do. */
+  const across = (a: Spot, b: Spot, aDoor: Way, bDoor: Way): { pts: number[]; cost: number } | null => {
+    const g = outdoor();
+    const near = (p: Spot, exact: Way, reach: number): number[] => {
+      const c = g.around(p.x, p.y, p.z, exact === 'foot' ? 0.1 : 1.8, 0.6);
+      return c.length || exact ? c : g.around(p.x, p.y, p.z, reach, 4.5);
+    };
+    // Both ends on ground that is joined up (the open campus rather than some closed-off corner).
+    const pick = (p: Spot, exact: Way, reach: number): number[] => {
+      const c = near(p, exact, reach), open = c.find((i) => parts[i] === mainPart);
+      return open !== undefined ? [open] : c;
+    };
+    const froms = pick(a, aDoor, 15);
+    let goals = pick(b, bDoor, 15);
+    const joined = (): [number, number] | null => {
+      for (const f of froms) for (const t of goals) if (parts[f] === parts[t]) return [f, t];
+      return null;
+    };
+    let ends = joined();
+    // A building that stays shut: the nearest ground outside its walls.
+    if (!ends && !bDoor) { goals = pick(b, bDoor, 70); ends = joined(); }
+    if (!ends) return null;
+    const f = g.search(ends[0], ends[1]);
+    return { pts: g.path(f, ends[1]), cost: f.g[ends[1]]! };
+  };
+
+  const build = (pieces: Piece[], partial: boolean): NavRoute => {
+    // Stretches walked without using anything are one.
+    const legs: Piece[] = [];
+    for (const p of pieces) {
+      const last = legs[legs.length - 1];
+      if (last && last.via === null) { last.pts.push(...p.pts); last.via = p.via; } else legs.push({ pts: [...p.pts], via: p.via });
+    }
+    // Standing right at the stairs / door already: still a line, so its marker shows.
+    for (const l of legs) if (l.pts.length === 3) l.pts.push(...l.pts);
+    const path: number[] = [];
+    for (const l of legs) for (let i = 0; i < l.pts.length; i += 3) {
+      const x = l.pts[i]!, z = l.pts[i + 2]!;
+      if (path.length < 2 || Math.hypot(path[path.length - 2]! - x, path[path.length - 1]! - z) > 0.05) path.push(x, z);
+    }
+    if (path.length === 2) path.push(path[0]!, path[1]!);
+    return { leg: legs[0]!.pts, via: legs[0]!.via, path, partial };
+  };
+
+  /** Stand-ins for goals in rooms one cannot get into. */
+  const instead = new Map<string, Spot>();
+  const solve = (from: Spot, goal: Spot, zg: Zone | null, A: End | null, links: readonly NavLink[]): Piece[] | null => {
+    const key = `${goal.x},${goal.y},${goal.z},${links.length}`;
+    const B = !zg ? null : lastGoal?.key === key ? lastGoal.end : explore(goal, zg, links, true);
+    if (B) lastGoal = { key, end: B };
+    let best: { cost: number; pieces: () => Piece[] } | null = null;
+    // Without leaving the building.
+    if (A && zg) for (const n of A.nodes) {
+      if (!same(n.zone, zg)) continue;
+      const i = reach(storey(zg), n.field, goal, 1.5);
+      if (i >= 0) { const cost = n.cost + n.field.g[i]!; if (!best || cost < best.cost) best = { cost, pieces: () => leaving(n, i, null) }; }
+    }
+    // Over the campus: the best pair of doors, tried in order of how short they could be.
+    type Door = { p: Spot; cost: number; exit: Exit | null };
+    const doors = (e: End | null, p: Spot): Door[] => (e ? e.exits.map((x) => ({ p: x, cost: x.cost, exit: x })) : [{ p, cost: 0, exit: null }]);
+    const pairs = doors(A, from).flatMap((a) => doors(B, goal).map((b) => ({ a, b, bound: a.cost + b.cost + Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) })));
+    pairs.sort((p, q) => p.bound - q.bound);
+    let walked = 0;
+    for (const { a, b, bound } of pairs.slice(0, 40)) {
+      if (best && bound >= best.cost) break;
+      const mid = across(a.p, b.p, wayOf(a.exit), wayOf(b.exit));
+      if (!mid) continue;
+      if (++walked > 4) break;
+      const cost = a.cost + b.cost + mid.cost;
+      if (best && cost >= best.cost) continue;
+      best = {
+        cost,
+        pieces: () => [
+          ...(a.exit ? leaving(a.exit.node, a.exit.cell, a.exit.link?.via ?? null) : []),
+          { pts: mid.pts, via: b.exit?.link?.via ?? null },
+          ...(b.exit ? arriving(b.exit.node, b.exit.cell) : []),
+        ],
+      };
+    }
+    return best ? best.pieces() : null;
+  };
+  return {
+    indoors: (p) => zoneOf(p) !== null,
+    prepare: () => void outdoor(),
+    holds(leg) {
+      const had = taken.size, count = colliderCount;
+      if (outGrid) takeGround(outGrid);
+      return !outGrid || (had === taken.size && count === colliderCount) || outGrid.holds(leg);
+    },
+    route(from, to) {
+      const links = d.links();
+      let goal: Spot = { x: to.x, y: to.y ?? 0, z: to.z };
+      const zs = zoneOf(from), zg = zoneOf(goal);
+      let partial = false;
+      if (zg && to.y === undefined) goal.y = zg.base; // a ground floor up a few steps
+      if (!zg && goal.y < 2) {
+        const block = d.blocks.find((b) => inRing(goal.x, goal.z, b.ring));
+        if (block) { partial = true; if (block.door) goal = { x: block.door.x, y: 0, z: block.door.z }; }
+      }
+      const A = zs ? explore(from, zs, links, false) : null;
+      const id = `${goal.x},${goal.y},${goal.z}`;
+      const pieces = solve(from, instead.get(id) ?? goal, zg, A, links);
+      if (pieces || !zg) return pieces && build(pieces, partial);
+      // A room that is locked or shut off: the nearest floor you can get to.
+      const s = storey(zg), seen = new Set<number>();
+      let tries = 0;
+      for (const c of s.grid.around(goal.x, goal.y, goal.z, 30, 0.9)) {
+        if (!s.in[c] || seen.has(c)) continue;
+        const f = s.grid.search(c, -1, (k) => !s.in[k]);
+        for (let k = 0; k < f.g.length; k++) if (f.g[k]! < Infinity) seen.add(k);
+        if (f.count < 60) continue;
+        const spot = { x: s.grid.x(c), y: s.grid.y[c]!, z: s.grid.z(c) };
+        const p = solve(from, spot, zg, A, links);
+        if (p) { instead.set(id, spot); return build(p, partial); }
+        if (++tries >= 8) break;
+      }
+      // No way onto that storey at all: as far as the building.
+      const p = solve(from, { x: goal.x, y: 0, z: goal.z }, null, A, links);
+      return p && build(p, partial);
+    },
+  };
+}

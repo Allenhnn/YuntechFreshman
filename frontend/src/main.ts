@@ -1,6 +1,6 @@
 import { ACESFilmicToneMapping, Euler, Group, type Mesh, type Object3D, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
-import { MY_ROOM } from './story/storyData';
+import { MY_BED, MY_ROOM } from './story/storyData';
 import { wardrobeView } from './character/wardrobeView';
 import { playerName, studentId } from './state/playerName';
 import { flight as forecourt, forecourtStairs } from './buildings/forecourtStairs';
@@ -55,7 +55,7 @@ import { CAPSULE_CENTER_OFFSET, createCharacterControllerSystem, type MoveModifi
 import { SCOOTER_SPEED_FACTOR, createBikeSystem } from './bikes/bikeSystem';
 import { createTraffic } from './ambient/traffic';
 import { createStoryRuntime, storyEvents, type StoryFrame } from './story/storyRuntime';
-import { FAIR_CENTRE, boothOf } from './story/clubBooths';
+import { B1_FLOOR, FAIR_CENTRE, boothOf } from './story/clubBooths';
 import { storyActions, storyStore } from './state/story';
 import { createNavPointer } from './game/navPointer';
 import { sportFinished } from './minigames/sportsGames';
@@ -116,8 +116,9 @@ import { inspectView } from './items/inspectView';
 import { RACE_ROUTE } from './story/storyData';
 import { BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
 import { safeTeleportTarget } from './game/teleport';
-import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
-import { createNavLine } from './game/navLine';
+import { buildNavGraph, progressOn } from './game/navGraph';
+import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
+import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
 import { INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
 import { animationSystem } from './ecs/systems/animation';
 import { renderSyncSystem } from './ecs/systems/renderSync';
@@ -576,6 +577,43 @@ async function boot(): Promise<void> {
   let navRoads = false;
   const navRoute = (ax: number, az: number, bx: number, bz: number): number[] => (navRoads ? roadGraph : navGraph).route(ax, az, bx, bz);
   const navLine = createNavLine(scene, sceneResources);
+  /** Everything that takes you to another floor: stair curtains, lifts, and the dorm's teleporting doors. */
+  const buildingLinks = new WeakMap<HandBuiltBuilding, NavLink[]>();
+  const linksOf = (b: HandBuiltBuilding): NavLink[] => {
+    let out = buildingLinks.get(b);
+    if (out) return out;
+    const spot = (p: readonly [number, number, number]): { x: number; y: number; z: number } => { const [x, z] = b.planToWorld(p[0], p[2]); return { x, y: p[1], z }; };
+    out = b.stairPortals.map((p) => ({ from: spot(p.at), to: spot(p.to), via: `${p.up ? '上樓' : '下樓'}到 ${p.level}`, cost: 6 }));
+    const stops = b.source.levels.flatMap((l) => { const e = l.built && l.elevator !== false ? b.source.floors[l.id]?.elevator : undefined; return e ? [{ id: l.id, at: spot([e.landing[0], l.elevation, e.landing[1]]) }] : []; });
+    for (const a of stops) for (const c of stops) if (a !== c) out.push({ from: a.at, to: c.at, via: `搭電梯到 ${c.id}`, cost: 14 });
+    buildingLinks.set(b, out);
+    return out;
+  };
+  const dormLinks: NavLink[] = [];
+  if (unit && unitBuilding && lobbyDoor) {
+    const at = (p: readonly [number, number], y: number): { x: number; y: number; z: number } => { const [x, z] = unitBuilding.planToWorld(p[0], p[1]); return { x, y, z }; };
+    const out = (m: number): { x: number; y: number; z: number } => ({ x: lobbyDoor.x + lobbyDoor.outX * m, y: lobbyDoor.floor, z: lobbyDoor.z + lobbyDoor.outZ * m });
+    dormLinks.push(
+      { from: out(0.4), to: at(unit.arrive.at, DORM_C_UNIT_FLOOR), via: '進宿舍', cost: 3 },
+      { from: at(unit.leave, DORM_C_UNIT_FLOOR), to: out(2.2), via: '離開宿舍', cost: 3 },
+      ...unit.roomDoors.flatMap((r): NavLink[] => {
+        // Used right at the door, landing a little further in.
+        const hall = (m: number): ReturnType<typeof at> => at([r.at[0] + r.out[0] * m, r.at[1] + r.out[1] * m], DORM_C_UNIT_FLOOR);
+        const room = (m: number): ReturnType<typeof at> => at([r.inside[0], r.inside[1] - m], DORM_C_ROOMS_FLOOR);
+        return [{ from: hall(0.5), to: room(1.2), via: `進${r.name}`, cost: 2 }, { from: room(0.5), to: hall(1.2), via: `離開${r.name}`, cost: 2 }];
+      }),
+    );
+  }
+  const underground = new Set([unitBuilding, roomsBuilding]);
+  const navigator = createNavigator({
+    physics, campus, buildings,
+    groundMeshes: () => env.groundMeshes(),
+    blocks: navObstacles.slice(0, campus.buildings.length).filter((_, i) => !campus.buildings[i]!.replacedBy),
+    planned: [library, ...handBuilt].filter((b) => !underground.has(b)),
+    closed: [...PONDS.slice(1).map((p) => p.ring), ...(constructionArea ? [constructionArea] : [])],
+    isPit: (x, z) => inPit(x, z),
+    links: () => [...buildings().flatMap(linksOf), ...dormLinks],
+  });
   // 管一前腳踏車停車場：停著的車可以騎，騎到空格旁按 E 停好（使用者 2026-12-10）。
   const maBikes = mgmtBikeSlots(ma);
   const bikes = createBikeSystem(scene, bikeStations, sceneResources, [...dormRideables(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
@@ -617,13 +655,14 @@ async function boot(): Promise<void> {
       if (name === '排球場') { const v = courts.volley[0]; return v ? { x: v.x, z: v.z } : null; }
       if (name === '足球場' && playground) { const [x, z] = playground.pitch.toWorld(playground.pitch.halfLength - 11, 0); return { x, z }; }
       if (name === '路跑起點') return snapToRoad(RACE_ROUTE[0]!.x, RACE_ROUTE[0]!.z, true);
-      if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z }; }
+      if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z, y: 3.6 }; }
       if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(26, 49); return { x, z }; }
       if (name === '熱舞社' && mb) { const [x, z] = mb.planToWorld(44.6, 50.15); return { x, z }; }
       if (name === '學餐餐桌') return { ...CAFETERIA_TABLE };
       if (name === '街宣') return { ...PROMO_STAND };
       if (name === '聯誼廣場') return { ...MIXER_PLAZA };
-      if (name === '社團博覽會') return { ...FAIR_CENTRE };
+      if (name === '社團博覽會') return { ...FAIR_CENTRE, y: B1_FLOOR };
+      if (name === MY_BED) { const b = dormBeds.find((s) => s.room === MY_ROOM.label), at = b && dormBedLadder.get(b); return at ? { ...at } : null; }
       if (name === '管院貓咪') { const c = centreOf('管理一館'); return c ? snapToRoad(c.x, c.z) : null; }
       if (name === '操場黑狗' && playground) { const [x, z] = playground.pitch.toWorld(-24, 12); return { x, z }; }
       if (name === '宿舍大笨鳥') return { x: -9.5, z: 335 };
@@ -641,7 +680,7 @@ async function boot(): Promise<void> {
       actions.setFading(true);
       window.setTimeout(() => { mid(); actions.setFading(false); }, 600);
     },
-    navigate: (x, z, name, quiet, roads) => dispatch({ type: 'navigate', x, z, name, quiet, roads }),
+    navigate: (x, z, name, quiet, roads, y) => dispatch({ type: 'navigate', x, z, name, quiet, roads, ...(y === undefined ? {} : { y }) }),
     openStoryModal: () => api.openModal('story'),
     closeStoryModal: () => api.closeModal(),
     sound: (n) => audio.play(n),
@@ -1077,27 +1116,47 @@ async function boot(): Promise<void> {
   let lastNavCheck = 0;
   let lastReroute = -Infinity;
   const NAV_ARRIVE = 6, NAV_OFF_ROUTE = 15;
+  /** The route to a goal from where the player stands; the road race follows the roads instead. */
+  const planRoute = (x: number, y: number, z: number, to: { x: number; y?: number | undefined; z: number }): NavRoute => {
+    const r = navRoads ? null : navigator.route({ x, y, z }, to.y === undefined ? { x: to.x, z: to.z } : { x: to.x, y: to.y, z: to.z });
+    if (r) return r;
+    const path = navRoute(x, z, to.x, to.z), leg: number[] = [];
+    for (let i = 0; i < path.length; i += 2) leg.push(path[i]!, 0, path[i + 1]!);
+    return { leg, via: null, path, partial: false };
+  };
+  const showRoute = (nav: { name: string; x: number; y?: number; z: number }, r: NavRoute, x: number, z: number): void => {
+    actions.setNav({ name: nav.name, x: nav.x, z: nav.z, ...(nav.y === undefined ? {} : { y: nav.y }), path: r.path, leg: r.leg, via: r.via, partial: r.partial, remaining: progressOn(r.path, x, z).remaining });
+    navLine.set(r.leg);
+    lastReroute = time;
+  };
   const updateNav = (now: number, x: number, z: number): void => {
     const nav = gameStore.getState().nav;
     if (!nav || now - lastNavCheck < 0.3) return;
     lastNavCheck = now;
-    if (Math.hypot(nav.x - x, nav.z - z) < NAV_ARRIVE) {
+    const y = Transform.y[eid]!;
+    const indoors = navigator.indoors(nav);
+    const left = nav.via || navRoads ? Infinity : legLength(legAhead(nav.leg, x, y, z)) + nearestOnLeg(nav.leg, x, y, z).off;
+    // Arrived: near it, on its floor, and (indoors) past the walls in between.
+    // Or at the end of the line, when the goal itself is shut off (a locked room, a closed building).
+    if (left < 1.5 || (Math.hypot(nav.x - x, nav.z - z) < NAV_ARRIVE && Math.abs((nav.y ?? 0) - y) < 2 && (navRoads || left < (indoors ? 3 : NAV_ARRIVE + 2)))) {
       actions.setNav(null);
       navLine.set(null);
       actions.toast(`🏁 已抵達 ${nav.name}`);
       audio.play('coin');
       return;
     }
-    const prog = progressOn(nav.path, x, z);
-    if (prog.off > NAV_OFF_ROUTE && now - lastReroute > 2) {
-      lastReroute = now;
-      const path = navRoute(x, z, nav.x, nav.z);
-      actions.setNav({ ...nav, path, remaining: progressOn(path, x, z).remaining });
-      navLine.set(path);
+    // Off the line (closer rules indoors), on another floor (stairs, lift, a door), or the goal's building has loaded.
+    const here = nearestOnLeg(nav.leg, x, y, z);
+    const floorChanged = here.dy > 1.6 && !navRoads;
+    const stray = here.off > (navRoads ? NAV_OFF_ROUTE : navigator.indoors({ x, y, z }) ? 2.5 : 6);
+    const blocked = !navRoads && !navigator.holds(nav.leg); // steps or a terrace that loaded just now
+    if (blocked || (floorChanged && now - lastReroute > 0.5) || ((stray || (nav.partial && indoors)) && now - lastReroute > 2)) {
+      showRoute(nav, planRoute(x, y, z, nav), x, z);
       return;
     }
+    const prog = progressOn(nav.path, x, z);
     actions.setNavRemaining(prog.remaining + prog.off);
-    navLine.set(pathAhead(nav.path, x, z));
+    navLine.set(legAhead(nav.leg, x, y, z));
   };
   let areaKey: string | null = null;
   let lastAreaCheck = 0;
@@ -1165,10 +1224,7 @@ async function boot(): Promise<void> {
       case 'navigate': {
         const px = Transform.x[eid]!, pz = Transform.z[eid]!;
         navRoads = !!cmd.roads;
-        const path = navRoute(px, pz, cmd.x, cmd.z);
-        actions.setNav({ name: cmd.name, x: cmd.x, z: cmd.z, path, remaining: progressOn(path, px, pz).remaining });
-        navLine.set(path);
-        lastReroute = time;
+        showRoute(cmd, planRoute(px, Transform.y[eid]!, pz, cmd), px, pz);
         if (!cmd.quiet) actions.toast(`開始導航：${cmd.name}`);
         return;
       }
@@ -1652,6 +1708,7 @@ async function boot(): Promise<void> {
   canvas.addEventListener('mousedown', onCanvasDown);
   canvas.addEventListener('mouseup', onCanvasUp);
 
+  navigator.prepare(); // behind the loading screen, not on the first route
   actions.setLoadProgress(1);
   actions.setPhase('menu');
 
@@ -1674,6 +1731,7 @@ async function boot(): Promise<void> {
         buildings: () => buildings(),
         courts,
         story,
+        navigator,
         /** Point the camera along a world yaw (dev inspection). */
         look(yaw: number) {
           rig.snap(readFocus(), yaw);
@@ -1948,7 +2006,11 @@ async function boot(): Promise<void> {
       // On-screen pointer: the navigation goal, else the main objective.
       const sst = storyStore.getState();
       const mainPin = sst.pins.find((p) => p.key === 'main');
-      const target = ui.nav ? { x: ui.nav.x, z: ui.nav.z, name: ui.nav.name, color: '#2f6fd0', icon: '🏁' }
+      const nav = ui.nav, n = nav?.leg.length ?? 0;
+      // Toward the stairs / lift / door first when the goal is on another floor.
+      const target = nav ? (nav.via && n >= 3
+        ? { x: nav.leg[n - 3]!, y: nav.leg[n - 2]!, z: nav.leg[n - 1]!, name: `${nav.via}（${nav.name}）`, color: '#2f6fd0', icon: '🏁' }
+        : { x: nav.x, y: nav.y ?? 0, z: nav.z, name: nav.name, color: '#2f6fd0', icon: '🏁' })
         : mainPin && sst.enabled ? { x: mainPin.x, z: mainPin.z, name: sst.live.place ?? '主線目標', color: '#f08a24', icon: mainPin.icon } : null;
       navPointer.update(camera, target, px, pz, playing && ui.modal === 'none' && ui.mapMode === 'mini');
     }

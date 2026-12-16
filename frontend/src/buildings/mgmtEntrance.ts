@@ -1,3 +1,4 @@
+import { markNavPassable } from '../game/navGrid';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -575,6 +576,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const n = colliders.length;
     dsolid(MIDU, DH / 2, LEAF, DH / 2, 0.06);
     const leafColliders = colliders.slice(n);
+    for (const c of leafColliders) markNavPassable(c);
     const [px, pz] = toPlan(MIDU, 0);
     const [ix, iz] = ma.planToWorld(px, pz);
     const it: Interactable = { id, prompt: '按 E 開門', x: ix, y: 0, z: iz, radius: 2.2 };
