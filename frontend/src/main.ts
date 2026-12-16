@@ -85,7 +85,7 @@ import { createDormFeatures, dormTreeFree } from './buildings/dormFeatures';
 import { createDormCFacade, dormCFacadeTreeFree, dormCLobbyDoor } from './buildings/dormCFacade';
 import { DORM_C_LOFT_TOP, DORM_C_ROOMS, DORM_C_ROOMS_FLOOR, DORM_C_UNIT_FLOOR, dormCRoomBeds, dormCUnit } from './buildings/dormCUnit';
 import { createDormCUnitDecor } from './buildings/dormCUnitDecor';
-import { courtPit, createMgmtCourtyard, yunxiangMark } from './buildings/mgmtCourtyard';
+import { courtPit, createMgmtCourtyard, mgmt3SouthLine, yunxiangMark } from './buildings/mgmtCourtyard';
 import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
@@ -105,7 +105,7 @@ import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dor
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
-import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, turnMgmtCollege } from './buildings/mgmtSite';
+import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, trimMgmt3South, turnMgmtCollege } from './buildings/mgmtSite';
 import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLongtan, includeLongtanRoad, remapSplitTraced, sealBuildings, splitDormC, streetscapeFixes, widenCampusRoads, widenLawnRoads, widenCentralAxis } from './campus/campusFixes';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
@@ -286,8 +286,9 @@ async function boot(): Promise<void> {
   const lakeBank=activityLakeBank(handBuiltSrcs.find(s=>s.id==='activity-centre')!);
   const mbSrc = handBuiltSrcs.find((s) => s.id === 'mb');
   const court = mbSrc ? courtPit(mbSrc) : null;
-  if (mbSrc) { // 雲鄉（管院中庭西端的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
+  if (mbSrc) { // 雲鄉（管院中庭北側的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
     campus.buildings.push(yunxiangMark(mbSrc));
+    trimMgmt3South(campus, mgmt3SouthLine(mbSrc)); // 管理三館南牆貼齊雲鄉後方下沉廣場的北牆（跟著雲鄉轉正）
     actions.setMapData({ ...campus });
   }
   // 學生宿舍 C / D 之間的下沉中庭: also cut into the ground.
@@ -311,7 +312,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.bridgeFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,

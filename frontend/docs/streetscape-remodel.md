@@ -349,3 +349,4 @@
 | 管一樓梯 B 1F 打開（使用者） | 1F 的 x 33.5、y 51.7、x 31.5（51–51.7）由 rail 改 open，y 51（x 30–31.5）加 open | `ma.json` |
 | 管二 3F 外牆對齊 4F（使用者） | 3F MB302–MB318 西緣 x 50.6 → 48.7（4F shell 西緣） | `mb.json` |
 | 管院貓咪位置（使用者截圖） | placeOf 管院貓咪 改成固定點 (-108.94, -138.84)：北環路中心線 t 119.3、往北 5.56 m，草地中央 | `main.ts` |
+| 合併 yunxiang-and-md（使用者） | mgmtCourtyard.ts 用 yunxiang 版＋mergeStatic；walk east 高架步道（往管一）刪除，雲鄉步道東端加矮牆＋鋼扶手；main.ts keepClear 保留 main 的 dormLawnPathClearings、court 改用 yunxiangFree | `mgmtCourtyard.ts`、`main.ts` |

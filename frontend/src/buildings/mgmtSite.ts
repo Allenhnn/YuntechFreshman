@@ -40,6 +40,33 @@ export function turnMgmtCollege(campus: CampusData): void {
 }
 
 /**
+ * 管理三館's south wall follows the sunken court's north wall north of 雲鄉 (衛星圖＋使用者 2026-12-16): the amphitheatre
+ * and its canopy reach up to it, and the court is turned with 雲鄉 into 管理二館's plan frame. `line` is two world
+ * points on that wall; the two corners of the OSM outline's long south edge (world, after the turn, z ≈ −208) are slid
+ * along their other edges onto it.
+ */
+export function trimMgmt3South(campus: CampusData, line: readonly [number, number, number, number]): void {
+  const b = campus.buildings.find((q) => q.name === '管理三館');
+  if (!b) return;
+  const [ax, az, bx, bz] = line;
+  // Signed distance from the line (positive on the side the corner is on), to intersect each moving edge with it.
+  const side = (x: number, z: number): number => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+  const r = b.outer as number[];
+  const orig = r.slice();
+  for (let i = 0; i < r.length; i += 2) {
+    if (Math.abs(orig[i + 1]! + 208) > 1) continue;
+    const n = r.length / 2, k = i / 2;
+    const prev = ((k - 1 + n) % n) * 2, next = ((k + 1) % n) * 2;
+    const o = Math.abs(orig[prev + 1]! + 208) > 1 ? prev : next; // the corner's other edge
+    const x0 = orig[i]!, z0 = orig[i + 1]!, x1 = orig[o]!, z1 = orig[o + 1]!;
+    const s0 = side(x0, z0), s1 = side(x1, z1);
+    const t = s0 / (s0 - s1); // along the edge (extended either way) to the line
+    r[i] = x0 + (x1 - x0) * t;
+    r[i + 1] = z0 + (z1 - z0) * t;
+  }
+}
+
+/**
  * 管院那側（北環路北邊）的樹全部移除（使用者 2026-12-10）：從北環路北路緣往北 16 m 的帶狀範圍，
  * 西起轉角、東到東邊路口，行道樹和步道兩旁的樹都不種。
  */
