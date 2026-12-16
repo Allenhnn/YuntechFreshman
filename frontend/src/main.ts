@@ -45,6 +45,7 @@ import {
 } from './buildings/buildingWorld';
 import { createInteriorManager } from './interiors/interiorManager';
 import { frameWork } from './core/frameWork';
+import { hideTooSmall } from './core/staticMerge';
 import type { TracedIndex } from './buildings/buildingTypes';
 import { campusCoinSpots } from './campus/coinSpots';
 import type { CampusData } from './campus/campusTypes';
@@ -1870,6 +1871,7 @@ async function boot(): Promise<void> {
   const FRAME_WORK_MS = 2;
   let last = performance.now();
   let time = 0;
+  let frame = 0;
 
   renderer.setAnimationLoop((now: number) => {
     const dt = Math.min((now - last) / 1000, 0.1);
@@ -2203,6 +2205,7 @@ async function boot(): Promise<void> {
       const w = window.innerWidth, h = window.innerHeight;
       camera.setViewOffset(w, h, w * 0.2, 0, w, h);
     } else if (camera.view?.enabled) camera.clearViewOffset();
+    if (frame++ % 6 === 0) hideTooSmall(camera);
     renderer.render(scene, camera);
 
     if (ui.settings.showDebug) updateDebug(dt, {

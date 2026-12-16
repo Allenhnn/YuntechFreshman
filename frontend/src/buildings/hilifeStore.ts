@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -151,6 +152,7 @@ export function createHilifeStore(scene: Scene, physics: RAPIER.World, building:
   const diffuser=mat(0xfff9e5,{emissive:0xfff6dc,emissiveIntensity:.85});
   for(const x of [-2.7,0,2.7]) for(const z of [-3,-.9,1.2])
     add(new BoxGeometry(.66,.035,.62),diffuser,x,2.12,z);
+  mergeStatic(root, tracker, 70); // inside the activity centre
   return {
     counter: toWorld(.85,.3),
     clerk: toWorld(2.65,.2),

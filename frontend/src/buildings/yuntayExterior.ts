@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -204,6 +205,7 @@ interface SolidBox {
 }
 
 interface Ctx {
+  group: Group;
   tracker: ResourceTracker;
   /** A tracked mesh in the exterior's group; it receives shadows and casts them unless `cast` is false. */
   add(geo: BufferGeometry, mat: Material | Material[], cast?: boolean): Mesh;
@@ -255,6 +257,7 @@ function createContext(scene: Scene, physics: RAPIER.World, tracker: ResourceTra
   }, tracker);
 
   return {
+    group,
     tracker,
     add,
     put,
@@ -434,5 +437,6 @@ export function createYuntayExterior(scene: Scene, physics: RAPIER.World, tracke
   addColonnade(ctx);
   addPortal(ctx);
   addPylon(ctx);
+  mergeStatic(ctx.group, tracker);
   return { dispose: ctx.dispose };
 }

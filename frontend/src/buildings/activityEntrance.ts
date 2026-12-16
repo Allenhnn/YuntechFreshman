@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import { CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type Scene } from 'three';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
@@ -122,4 +123,5 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
     if(x===2.42) rightProps.add(bike.clone());
   }
   scene.add(tracker.object(root));
+  mergeStatic(root, tracker);
 }

@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CircleGeometry,
@@ -407,6 +408,7 @@ export function createMainGate(scene: Scene, physics: RAPIER.World, campus: Camp
     box(0.5, 0.3, 0.5, F.a + da, 0, F.n + POOL + 2.2, std(0xa9aaa5, 0.85), true);
   }
 
+  mergeStatic(root, tracker);
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

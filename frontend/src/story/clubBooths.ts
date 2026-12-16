@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, type Object3D, type Scene } from 'three';
 import type { ResourceTracker } from '../core/resources';
 import { CLUB_BOOTHS, type ClubId } from './storyData';
@@ -121,6 +122,7 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
     root.add(g);
   });
   scene.add(root);
+  for (const g of root.children) mergeStatic(g, tracker, 70); // each on its own: a click finds its booth by its group. In the B1 hall
   return { root, dispose: () => { scene.remove(root); } };
 }
 

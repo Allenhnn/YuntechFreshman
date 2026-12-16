@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import { BoxGeometry, CanvasTexture, Color, RepeatWrapping, SRGBColorSpace, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Material, type Scene } from 'three';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
@@ -236,6 +237,7 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
   }
 
   scene.add(g);
+  mergeStatic(g, tracker);
   return {
     dispose() {
       scene.remove(g);

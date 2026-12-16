@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -206,6 +207,7 @@ export function createConstructionFence(scene: Scene, physics: RAPIER.World, cam
       root.add(m);
     }
   }
+  mergeStatic(root, tracker);
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

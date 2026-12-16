@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   AdditiveBlending,
   MeshBasicMaterial,
@@ -700,6 +701,7 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
     g.add(sign);
     g.name = 'streetscape';
     scene.add(g);
+    mergeStatic(g, tracker);
     meshes.push(g);
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.rotation.y);
     // Colliders: back wall and the two side panels (open to the road), the sign pole.
@@ -785,6 +787,7 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
     }
     g.name = 'streetscape';
     scene.add(g);
+    mergeStatic(g, tracker);
     meshes.push(g);
   }
 

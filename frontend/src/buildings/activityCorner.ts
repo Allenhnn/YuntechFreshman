@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, type Scene } from 'three';
 import { mulberry32 } from '../core/math';
 import type { ResourceTracker } from '../core/resources';
@@ -50,4 +51,5 @@ export function addActivityCorner(scene: Scene, tracker: ResourceTracker) {
   const apron=new Mesh(pavingGeo, new MeshStandardMaterial({map:paving,roughness:1}));
   apron.rotation.x=-Math.PI/2; apron.position.set(width/2,.085,3.85); apron.receiveShadow=true;
   wing.add(apron); scene.add(tracker.object(wing));
+  mergeStatic(wing, tracker);
 }

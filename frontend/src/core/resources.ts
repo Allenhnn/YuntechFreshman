@@ -21,6 +21,12 @@ export class ResourceTracker {
     return g;
   }
 
+  /** Lets go of one geometry before the rest. */
+  forget(g: BufferGeometry): void {
+    this.geometries.delete(g);
+    g.dispose();
+  }
+
   material<T extends Material>(m: T): T {
     this.materials.add(m);
     for (const value of Object.values(m as unknown as Record<string, unknown>)) {

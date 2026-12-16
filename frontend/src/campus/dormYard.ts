@@ -1,3 +1,4 @@
+import { keepSeparate, mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -798,7 +799,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         pivot.add(m);
         // Hinge pins on the jamb.
         for (const y of [0.35, 1.7]) add(box(0.06, 0.12, 0.06, hx + Math.sign(hx) * 0.01, y, 0), paleBlue);
-        if (moves) leaves.push({ pivot, sign });
+        if (moves) leaves.push({ pivot: keepSeparate(pivot), sign });
       }
       // The fixed barred half always blocks.
       const [fx, fz] = world(GO / 4, 0);
@@ -970,6 +971,8 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     grp.add(sign);
   }
 
+  for (const g of gates) { keepSeparate(g.leaf); keepSeparate(g.light); }
+  mergeStatic(root, tracker);
   return {
     blockers,
     update(dt, px, py, pz, lock = false, refused) {

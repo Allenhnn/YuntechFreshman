@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -865,6 +866,7 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
         }
       }
     }
+    mergeStatic(root, tracker);
     return {
       dispose() {
         for (const c of colliders) physics.removeCollider(c, false);
@@ -1520,6 +1522,7 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
     }
   }
 
+  mergeStatic(root, tracker);
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);
