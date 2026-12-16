@@ -8,6 +8,7 @@ import { dispatch } from '../state/commands';
 import { StoryAdmin } from './story';
 import { Icon, Rich } from './icons';
 import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerName';
+import './menuCard.css';
 
 export function Brand(): ReactNode {
   return (
@@ -103,9 +104,9 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   if (panel === 'controls') {
     return (
       <div className="screen">
-        <div className="card wide">
+        <div className="card wide menu-card">
           <h2>操作介紹</h2>
-          <ControlsTable />
+          <div className="menu-card-scroll"><ControlsTable /></div>
           <button className="btn back" onClick={() => open('root')}>返回</button>
         </div>
       </div>
@@ -114,9 +115,9 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   if (panel === 'settings') {
     return (
       <div className="screen">
-        <div className="card wide">
+        <div className="card wide menu-card">
           <h2>設定</h2>
-          <SettingsPanel />
+          <div className="menu-card-scroll"><SettingsPanel /></div>
           <button className="btn back" onClick={() => open('root')}>返回</button>
         </div>
       </div>
@@ -361,7 +362,7 @@ function Slider({ label, value, min, max, step, format, onChange, onCommit }: Sl
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }): ReactNode {
   return (
-    <div className="setting">
+    <div className="setting toggle">
       <span>{label}</span>
       <span>
         <button className={`switch${value ? ' on' : ''}`} role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} />

@@ -1,0 +1,14 @@
+/* 設定 / 操作介紹 cards: never taller than the window. The title and 返回 stay put, the middle scrolls
+   (使用者：開啟管理員模式後介面爆版). */
+.card.menu-card { box-sizing: border-box; width: min(620px, calc(100vw - 32px)); display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.menu-card > h2, .menu-card > .btn.back { flex: none; }
+.menu-card > .btn.back { align-self: flex-start; }
+.menu-card-scroll { flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; margin-right: -18px; padding: 2px 18px 2px 2px; scrollbar-width: thin; scrollbar-color: #b9cfc0 transparent; }
+/* A switch row: the label has the whole row, the switch at its right end (long labels stay on one line). */
+.menu-card .setting.toggle { grid-template-columns: minmax(0, 1fr) auto; }
+.menu-card .setting.toggle > span:nth-child(2) { display: flex; }
+.menu-card .setting.toggle > span:last-child { display: none; }
+.menu-card .admin-group { padding: 4px 0 4px 14px; }
+.menu-card .story-admin { display: flex; flex-direction: column; gap: 10px; }
+.menu-card .story-admin .setting { grid-template-columns: auto minmax(0, 1fr); }
+.menu-card .story-admin .setting > span:last-child { display: none; }
