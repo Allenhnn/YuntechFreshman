@@ -101,7 +101,15 @@ export interface NavState {
   name: string;
   x: number;
   z: number;
+  /** Floor height of the goal (default: the ground). */
+  y?: number;
+  /** The whole way on the map [x, z, …]. */
   path: number[];
+  /** The stretch to walk now [x, y, z, …]: to the goal, or to the stairs / lift / door in `via`. */
+  leg: number[];
+  via: string | null;
+  /** The goal's building has not loaded yet: the route ends at its door for now. */
+  partial: boolean;
   remaining: number;
 }
 

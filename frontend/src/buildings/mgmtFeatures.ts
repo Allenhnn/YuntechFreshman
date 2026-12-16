@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -254,6 +255,7 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     solidAt(ma, (X0 + X1) / 2, H / 2, (Y0 + Y1) / 2, (X1 - X0) / 2, H / 2, (Y1 - Y0) / 2);
   }
 
+  for (const g of groups) mergeStatic(g, tracker);
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

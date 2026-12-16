@@ -1,3 +1,4 @@
+import { keepSeparate, mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -21,6 +22,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
+import { markNavPassable } from '../game/navGrid';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
 import type { CampusData, Ring } from './campusTypes';
@@ -797,7 +799,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         pivot.add(m);
         // Hinge pins on the jamb.
         for (const y of [0.35, 1.7]) add(box(0.06, 0.12, 0.06, hx + Math.sign(hx) * 0.01, y, 0), paleBlue);
-        if (moves) leaves.push({ pivot, sign });
+        if (moves) leaves.push({ pivot: keepSeparate(pivot), sign });
       }
       // The fixed barred half always blocks.
       const [fx, fz] = world(GO / 4, 0);
@@ -827,6 +829,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     const block = physics.createCollider(RAPIER.ColliderDesc.cuboid(g.portal ? GW / 4 : GW / 2, 1.0, 0.12).setTranslation(gx, 1.0, gz)
       .setRotation((() => { const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw); return { x: q.x, y: q.y, z: q.z, w: q.w }; })()));
     colliders.push(block);
+    if (!g.shut && !g.locked) markNavPassable(block);
     // Swing leaves travel about a quarter circle at their tips.
     let card: SensorGate['card'];
     if (g.card) {
@@ -968,6 +971,8 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     grp.add(sign);
   }
 
+  for (const g of gates) { keepSeparate(g.leaf); keepSeparate(g.light); }
+  mergeStatic(root, tracker);
   return {
     blockers,
     update(dt, px, py, pz, lock = false, refused) {

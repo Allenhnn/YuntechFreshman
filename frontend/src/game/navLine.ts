@@ -15,7 +15,7 @@ import type { ResourceTracker } from '../core/resources';
 
 /** Ground guide for navigation: a flowing chevron ribbon along the route and a bobbing pin at the goal. */
 export interface NavLine {
-  /** Shows `path` (flat x, z) ending at the goal, or hides everything with null. */
+  /** Shows `path` (flat x, y, z) ending at the goal, or hides everything with null. */
   set(path: readonly number[] | null): void;
   update(dt: number, time: number): void;
   dispose(): void;
@@ -64,19 +64,19 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
 
   return {
     set(path) {
-      if (!path || path.length < 4) {
+      if (!path || path.length < 6) {
         ribbon.visible = pin.visible = false;
         return;
       }
       const pos: number[] = [], uv: number[] = [], idx: number[] = [];
       let along = 0;
-      for (let i = 0; i + 3 < path.length; i += 2) {
-        const ax = path[i]!, az = path[i + 1]!, bx = path[i + 2]!, bz = path[i + 3]!;
+      for (let i = 0; i + 5 < path.length; i += 3) {
+        const ax = path[i]!, ay = path[i + 1]! + Y, az = path[i + 2]!, bx = path[i + 3]!, by = path[i + 4]! + Y, bz = path[i + 5]!;
         const len = Math.hypot(bx - ax, bz - az);
         if (len < 0.05) continue;
         const sx = (-(bz - az) / len) * (WIDTH / 2), sz = ((bx - ax) / len) * (WIDTH / 2);
         const v = pos.length / 3;
-        pos.push(ax + sx, Y, az + sz, bx + sx, Y, bz + sz, bx - sx, Y, bz - sz, ax - sx, Y, az - sz);
+        pos.push(ax + sx, ay, az + sz, bx + sx, by, bz + sz, bx - sx, by, bz - sz, ax - sx, ay, az - sz);
         uv.push(along / TILE, 1, (along + len) / TILE, 1, (along + len) / TILE, 0, along / TILE, 0);
         idx.push(v, v + 2, v + 1, v, v + 3, v + 2, v, v + 1, v + 2, v, v + 2, v + 3); // both faces
         along += len;
@@ -88,7 +88,7 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
       ribbon.geometry.dispose();
       ribbon.geometry = geo;
       ribbon.visible = true;
-      pin.position.set(path[path.length - 2]!, 0, path[path.length - 1]!);
+      pin.position.set(path[path.length - 3]!, path[path.length - 2]!, path[path.length - 1]!);
       pin.visible = true;
     },
     update(dt, time) {
@@ -104,4 +104,30 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
       pin.removeFromParent();
     },
   };
+}
+
+/** The point of a leg [x, y, z, …] nearest the player, on their floor where the leg has one there. */
+export function nearestOnLeg(p: readonly number[], x: number, y: number, z: number): { seg: number; at: [number, number, number]; off: number; dy: number } {
+  let best = { seg: 0, at: [p[0] ?? x, p[1] ?? y, p[2] ?? z] as [number, number, number], off: Infinity, dy: 0 }, bestD = Infinity;
+  for (let i = 0; i + 5 < p.length; i += 3) {
+    const ax = p[i]!, ay = p[i + 1]!, az = p[i + 2]!, dx = p[i + 3]! - ax, dy = p[i + 4]! - ay, dz = p[i + 5]! - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const at: [number, number, number] = [ax + dx * t, ay + dy * t, az + dz * t];
+    const off = Math.hypot(x - at[0], z - at[2]), up = Math.abs(y - at[1]), d = off + up * 3;
+    if (d < bestD) { bestD = d; best = { seg: i, at, off, dy: up }; }
+  }
+  return best;
+}
+
+/** The part of a leg still ahead of the player. */
+export function legAhead(p: readonly number[], x: number, y: number, z: number): number[] {
+  if (p.length < 6) return [...p];
+  const n = nearestOnLeg(p, x, y, z);
+  return [...n.at, ...p.slice(n.seg + 3)];
+}
+
+export function legLength(p: readonly number[]): number {
+  let l = 0;
+  for (let i = 0; i + 5 < p.length; i += 3) l += Math.hypot(p[i + 3]! - p[i]!, p[i + 5]! - p[i + 2]!);
+  return l;
 }

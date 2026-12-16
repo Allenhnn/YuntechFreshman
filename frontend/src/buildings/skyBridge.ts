@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3, type Material, type Scene } from 'three';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
@@ -177,6 +178,7 @@ export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: Re
   mosaic.position.set(-len / 2 + 0.25 + (from.mosaicSetback ?? 0), 0.3 + 1.1, from.mosaicOffset ?? -(half + 1.4));
   root.add(mosaic);
 
+  mergeStatic(root, tracker);
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

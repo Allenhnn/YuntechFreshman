@@ -237,7 +237,9 @@ const YELLOW_KERB: readonly [number, number][] = [
   [22.8, 258.0], // 79
   [222.8, 200.7], // 116
   [144.0, 332.2], // 142
+  [217.7, 170.6], // the road over the east bridge (its deck has yellow lines)
   [13.46, 210.25], // 78
+  [-87.04, -303.02], // 4: the central road north of the dorm bridge (使用者 2026-12-16 街景)
 ];
 // 79 北段（橋那條路接到 C 東側路口）使用者 2026-12-03 街景：是柏油路，跟橋上的路接成一條，不再是鋪面車道。
 const PAVED: readonly [number, number][] = [[144.0, 332.2], [245.51, 315.51]];
@@ -360,7 +362,41 @@ function hideUnderPlaza(campus: CampusData): void {
   }
 }
 
+/** Two roads that run on into each other at a slight bend leave a wedge of grass between their square ends: the asphalt of the one that ends there is drawn a little into the next. */
+function markSplitRoads(campus: CampusData): void {
+  const roads = campus.roads.filter((r) => r.kind === 'service' && r.points.length >= 4);
+  const ends = roads.map((r) => ({ r, x: r.points[r.points.length - 2]!, z: r.points[r.points.length - 1]! }));
+  for (const { r, x, z } of ends) {
+    const p = r.points, n = p.length, dx = x - p[n - 4]!, dz = z - p[n - 3]!, l = Math.hypot(dx, dz) || 1;
+    const on = roads.some((o) => {
+      if (o === r || Math.hypot(o.points[0]! - x, o.points[1]! - z) > 0.5) return false;
+      const ex = o.points[2]! - o.points[0]!, ez = o.points[3]! - o.points[1]!, m = Math.hypot(ex, ez) || 1;
+      return (dx * ex + dz * ez) / (l * m) > 0.9;
+    });
+    if (on) r.runsOn = true;
+  }
+}
+
+/**
+ * 橋北端（使用者 2026-12-16）：兩條步道原本都接到路中間，磚面橫過柏油、兩頭還有車阻。改成沿路兩側接到橋上的人行道，不再橫越。
+ */
+function bridgeHeadPaths(campus: CampusData): void {
+  for (const r of campus.roads) {
+    if (r.kind !== 'walkway') continue;
+    const p = r.points, n = p.length;
+    if (Math.hypot(p[0]! - 13.46, p[1]! - 210.25) < 0.5 && Math.hypot(p[2]! - 4.3, p[3]! - 208.2) < 1) {
+      r.points = [11.1, 226.6, 8.1, 211.3, 4.2, 203.4, ...p.slice(4)];
+      r.noBollards = true;
+    } else if (Math.hypot(p[n - 2]! - 13.46, p[n - 1]! - 210.25) < 0.5 && Math.hypot(p[n - 4]! - 18.1, p[n - 3]! - 205.1) < 1) {
+      r.points = [...p.slice(0, n - 2), 18.9, 211.2];
+      r.noBollards = true;
+    }
+  }
+}
+
 export function streetscapeFixes(campus: CampusData): void {
+  bridgeHeadPaths(campus);
+  markSplitRoads(campus);
   // G 棟往東那條步道原本斜穿進 C 東側路口的柏油中間（還在路面上種了一排車阻）；使用者 2026-12-03 路口重做後
   // 改成接到路口西側弧形人行道（dormCJunction.ts）的尾端。
   for (const r of campus.roads) {
@@ -432,6 +468,7 @@ export const SEALED_BUILDINGS: readonly string[] = [
   '技職大樓', '設計工坊', '未來學院', '學人宿舍', '雲旭樓', '營建材料檢測中心', '貴賓招待所',
   '產學研大樓(北棟)', '產學研大樓(南棟)', '燃燒與動力實驗室',
   '管理三館', // 使用者 2026-12-09：封鎖管理三館
+  '圖書館', '藝術中心', '雲泰表演廳', // 使用者 2026-12-16：內部移除，外圍施工圍籬（constructionFence.ts）
 ];
 
 export function sealBuildings(campus: CampusData): void {

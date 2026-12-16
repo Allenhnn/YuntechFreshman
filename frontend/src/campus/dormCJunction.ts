@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, ExtrudeGeometry, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, Vector2, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, Vector2, type Scene } from 'three';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import { brickTexture } from './dormPaving';
+import { GUTTER_W, drainMaterials } from './roadDrains';
 
 /**
  * C 東側路口（往 G、往橋那個路口，使用者 2026-12-03 衛星圖＋街景）：橋那條路（78／79）下來後左右對稱地用弧形喇叭口張開，
@@ -85,6 +86,11 @@ export function dormCJunctionClearings(): number[][] {
   return [deck, sidewalk(-1, m), sidewalk(1, m)].map((r) => r.flatMap(([o, s]) => F(o, s)));
 }
 
+/** The ground laid here (asphalt, both sidewalks up to the bridge), world rings. */
+export function dormCJunctionGround(): number[][] {
+  return [[[-HW, BRIDGE_S], [-HW, 0], [HW, 0], [HW, BRIDGE_S]] as [number, number][], asphalt(), sidewalk(-1, 0.3), sidewalk(1, 0.3)].map((r) => r.flatMap(([o, s]) => F(o, s)));
+}
+
 /** A raised slab over an (o, s) outline: top 0 → `h` above `y0`, UVs in world metres / `uvScale`. */
 function slabGeo(pts: readonly [number, number][], y0: number, h: number, uvScale: number): BufferGeometry {
   const shape = new Shape(pts.map(([o, s]) => {
@@ -112,6 +118,80 @@ function shapeGeo(pts: readonly [number, number][], y: number, uvScale: number):
   g.setAttribute('uv', new BufferAttribute(uv, 2));
   g.computeVertexNormals();
   return g;
+}
+
+/** Along the kerb of side `sg` from the bridge round to the arm: points (o, s) `off` metres out on the asphalt. */
+function kerbLine(sg: number, off: number): [number, number][] {
+  const cs = HW + R;
+  const line: [number, number][] = [
+    [sg * HW + BRIDGE_O, BRIDGE_S], [sg * HW, BEND],
+    ...(sg > 0 ? arc(cs, cs, R, -Math.PI, -Math.PI / 2) : arc(-cs, cs, R, 0, -Math.PI / 2)),
+    [sg * ARM, HW],
+  ];
+  return line.map((p, i) => {
+    const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [p[0] + (sg * (b[1] - a[1]) * off) / l, p[1] - (sg * (b[0] - a[0]) * off) / l];
+  });
+}
+
+/**
+ * 路邊排水（使用者 2026-12-16 街景）：柏油和紅磚人行道之間一條水泥側溝，隔幾公尺一塊鑄鐵格柵，靠橋那端一塊大的鍍鋅鋼格柵；
+ * 東側從橋頭到轉彎前一條黃線；路面上三個人孔蓋，磚面收邊一條淺色緣石。
+ */
+function createDrains(scene: Scene, tracker: ResourceTracker): { dispose(): void } {
+  const Y = 0.078, GUTTER = GUTTER_W;
+  const { gutter, yellow, kerb: edge, iron, galvanised, cover } = drainMaterials(tracker, 8);
+  const meshes: Mesh[] = [];
+  const show = (geo: BufferGeometry, mat: MeshStandardMaterial, name: string): void => {
+    const m = new Mesh(tracker.geometry(geo), mat);
+    m.receiveShadow = true;
+    m.name = name;
+    scene.add(m);
+    meshes.push(m);
+  };
+  /** Flat band between two (o, s) lines; v runs in metres along it. */
+  const band = (a: readonly [number, number][], b: readonly [number, number][], y: number): BufferGeometry => {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    let run = 0;
+    a.forEach((p, i) => {
+      if (i) run += Math.hypot(p[0] - a[i - 1]![0], p[1] - a[i - 1]![1]);
+      const [ax, az] = F(...p), [bx, bz] = F(...b[i]!);
+      pos.push(ax, y, az, bx, y, bz);
+      uv.push(0, run, 1, run);
+      if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    });
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex(idx);
+    return g;
+  };
+  /** A cover lying on the line at `at` metres from the bridge, `w` long and `d` deep, centred `off` from the kerb. */
+  const lay = (sg: number, at: number, off: number, w: number, d: number, mat: MeshStandardMaterial, name: string): void => {
+    const line = kerbLine(sg, off);
+    let run = 0;
+    for (let i = 1; i < line.length; i++) {
+      const [ao, as] = line[i - 1]!, [bo, bs] = line[i]!, l = Math.hypot(bo - ao, bs - as);
+      if (run + l < at) { run += l; continue; }
+      const [x, z] = F(ao + ((bo - ao) * (at - run)) / l, as + ((bs - as) * (at - run)) / l), [x0, z0] = F(ao, as), [x1, z1] = F(bo, bs);
+      show(new PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(Math.atan2(-(z1 - z0), x1 - x0)).translate(x, Y + 0.006, z), mat, name);
+      return;
+    }
+  };
+  for (const sg of [-1, 1]) {
+    show(band(kerbLine(sg, 0), kerbLine(sg, GUTTER), Y), gutter, '側溝');
+    show(band(kerbLine(sg, 0.01), kerbLine(sg, -0.22), 0.02 + KERB + 0.006), edge, '緣石');
+    for (const at of [5.5, 13.5, 21.5, 30]) lay(sg, at, GUTTER / 2, 0.8, 0.36, iron, '排水格柵');
+    lay(sg, 9.5, GUTTER / 2, 1.5, 0.46, galvanised, '鋼格柵');
+  }
+  const straight = (off: number): [number, number][] => kerbLine(1, off).slice(0, 3);
+  show(band(straight(GUTTER), straight(GUTTER + 0.12), Y + 0.002), yellow, '黃線');
+  for (const [o, s] of [[-1.6, 27], [1.4, 12], [-2.2, 2]] as const) {
+    const [x, z] = F(o, s);
+    show(new CircleGeometry(0.38, 28).rotateX(-Math.PI / 2).translate(x, Y + 0.004, z), cover, '人孔蓋');
+  }
+  return { dispose() { for (const m of meshes) scene.remove(m); } };
 }
 
 export function createDormCJunction(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, road: MeshStandardMaterial): { dispose(): void } {
@@ -150,8 +230,11 @@ export function createDormCJunction(scene: Scene, physics: RAPIER.World, tracker
     return m;
   });
 
+  const drains = createDrains(scene, tracker);
+
   return {
     dispose(): void {
+      drains.dispose();
       scene.remove(deck);
       for (const m of walks) scene.remove(m);
       for (const c of colliders) physics.removeCollider(c, false);

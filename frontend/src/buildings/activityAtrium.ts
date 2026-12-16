@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import { paintBasementWall } from './basementFinishes';
 import { flight as forecourt, forecourtStairs } from './forecourtStairs';
 import { addHallGlazing } from './hallGlazing';
@@ -852,5 +853,6 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     c.fillStyle='#595850';c.fillText('雲起三智・科創六合',370,111);
   }));
   scene.add(tracker.object(root));
+  mergeStatic(root, tracker);
   return measure;
 }

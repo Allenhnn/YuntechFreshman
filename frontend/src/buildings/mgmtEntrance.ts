@@ -1,3 +1,5 @@
+import { keepSeparate, mergeStatic } from '../core/staticMerge';
+import { markNavPassable } from '../game/navGrid';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -561,7 +563,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const pullGeo = tracker.geometry(new BoxGeometry(0.03, 0.9, 0.16).translate(LEAF - 0.14, 1.05, 0));
     const pivots: { p: Group; sign: number; base: number }[] = [];
     for (const side of [-1, 1] as const) {
-      const p = new Group();
+      const p = keepSeparate(new Group());
       p.position.set(side < 0 ? L0 : L1, 0, 0);
       p.rotation.y = side < 0 ? 0 : Math.PI; // local +x runs from the hinge towards the middle
       const leaf = new Mesh(leafGeo, glassM);
@@ -575,6 +577,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const n = colliders.length;
     dsolid(MIDU, DH / 2, LEAF, DH / 2, 0.06);
     const leafColliders = colliders.slice(n);
+    for (const c of leafColliders) markNavPassable(c);
     const [px, pz] = toPlan(MIDU, 0);
     const [ix, iz] = ma.planToWorld(px, pz);
     const it: Interactable = { id, prompt: '按 E 開門', x: ix, y: 0, z: iz, radius: 2.2 };
@@ -654,6 +657,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     g.add(mesh);
   }
   scene.add(g);
+  mergeStatic(g, tracker);
   return {
     toggle(id) {
       const d = doors.find((x) => x.it.id === id);

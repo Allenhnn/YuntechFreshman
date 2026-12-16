@@ -51,6 +51,8 @@ export interface CampusRoad {
   brick?: 'red';
   /** A footpath generated along a road's kerb (not from OSM). */
   sidewalk?: boolean;
+  /** Its end runs on into the next road: the asphalt is drawn 0.7 m further, over the wedge their bend would leave open. */
+  runsOn?: boolean;
   /** Surface not drawn by the chunks: a hand-laid paving (dormPaving.ts) covers it. Still a road for the map and routing. */
   hidden?: boolean;
 }
@@ -115,8 +117,8 @@ export interface ChunkBuild {
   marks: MeshBuffers | null;
   /** Classroom window panes cut into teaching-building walls (transparent; solid for collision). */
   glass: MeshBuffers | null;
-  /** Tree instances: [x, z, scale, rotation, colourShift] per tree. */
-  trees: Float32Array<ArrayBuffer>;
+  /** Tree instances, ready to upload: a 4 × 4 matrix and a canopy colour per tree; null without trees. */
+  trees: { matrices: Float32Array<ArrayBuffer>; colors: Float32Array<ArrayBuffer> } | null;
   /** Static collision for building walls + roofs (B2: trees, cars and kerbs are not collidable). */
   collider: { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } | null;
 }

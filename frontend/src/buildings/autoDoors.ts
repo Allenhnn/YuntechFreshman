@@ -1,3 +1,4 @@
+import { markNavPassable } from '../game/navGrid';
 import {
   BoxGeometry, CanvasTexture, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace,
   Color,
@@ -97,10 +98,10 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
   }
   const doors = specs.map((d, i) => {
     const yaw = Math.atan2(-d.uz, d.ux); // local +x along the wall
-    const collider = tracker.collider(physics.createCollider(
+    const collider = markNavPassable(tracker.collider(physics.createCollider(
       RAPIER.ColliderDesc.cuboid(d.width / 2, d.height / 2, 0.08).setTranslation(d.x, (d.baseY ?? 0) + d.height / 2, d.z)
         .setRotation((() => { const r = new Quaternion().setFromAxisAngle(up, yaw); return { x: r.x, y: r.y, z: r.z, w: r.w }; })()),
-    ));
+    )));
     const prints=d.lettering?[printedLeaf(d.width/2,d.height,0,d.lettering),printedLeaf(d.width/2,d.height,1,d.lettering)]:[];
     return { d, i, yaw, prints, open: 0, wantOpen: false, collider };
   });

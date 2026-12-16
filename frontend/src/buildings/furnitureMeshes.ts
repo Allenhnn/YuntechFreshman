@@ -653,7 +653,8 @@ const SHIRT_TINTS = [0x1f8f4a, 0x2c6fd6, 0xd8553a, 0xf2c230, 0x8a5bd6, 0x26a69a,
 const CHAIR_TINTS = [new Color(0x2f5d50), new Color(0x8c3b2f), new Color(0x35507a), new Color(0x5c5c5c)];
 
 /** One InstancedMesh per furniture kind present in `items`. */
-export function instanceFurniture(items: readonly FurnitureItem[], kit: FurnitureKit): InstancedMesh[] {
+/** One instanced mesh per kind of furniture, each made when it is asked for. */
+export function* instanceFurniture(items: readonly FurnitureItem[], kit: FurnitureKit): Generator<InstancedMesh, void, void> {
   // Signs group by their text (one material each); everything else by kind.
   const byKind = new Map<string, FurnitureItem[]>();
   for (const it of items) {
@@ -662,7 +663,6 @@ export function instanceFurniture(items: readonly FurnitureItem[], kit: Furnitur
     if (list) list.push(it);
     else byKind.set(key, [it]);
   }
-  const out: InstancedMesh[] = [];
   const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0), e = new Euler(0, 0, 0, 'YXZ');
   for (const [key, list] of byKind) {
     const kind = list[0]!.kind;
@@ -678,7 +678,6 @@ export function instanceFurniture(items: readonly FurnitureItem[], kit: Furnitur
     mesh.computeBoundingSphere();
     mesh.castShadow = false;
     mesh.receiveShadow = true;
-    out.push(mesh);
+    yield mesh;
   }
-  return out;
 }

@@ -16,7 +16,7 @@ export type GameCommand =
   /** Abandon the track time trial in progress. */
   | { type: 'leaveRace' }
   /** Start navigating to a map place (x, z in campus metres). */
-  | { type: 'navigate'; x: number; z: number; name: string; quiet?: boolean; /** Roads only (the road race). */ roads?: boolean }
+  | { type: 'navigate'; x: number; z: number; /** Floor height of the goal (default: the ground). */ y?: number; name: string; quiet?: boolean; /** Roads only (the road race). */ roads?: boolean }
   | { type: 'stopNav' }
   | { type: 'useItem'; slot: number }
   | { type: 'interact' }

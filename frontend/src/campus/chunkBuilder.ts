@@ -675,6 +675,10 @@ export class ChunkBuilder {
       if (road.kind === 'walkway') addRibbon(walks, pts, road.width, Y_WALK, 2);
       else if (road.paved) addRibbon(walks, trimEnds(pts, from === 0 ? PAVED_TRIM : 0, to === road.points.length / 2 - 1 ? PAVED_TRIM : 0), road.width, Y_ROAD, 2);
       else {
+        if (road.runsOn && to === road.points.length / 2 - 1) {
+          const n = pts.length, dx = pts[n - 2]! - pts[n - 4]!, dz = pts[n - 1]! - pts[n - 3]!, l = Math.hypot(dx, dz) || 1;
+          pts.push(pts[n - 2]! + (dx / l) * 0.7, pts[n - 1]! + (dz / l) * 0.7);
+        }
         addRibbon(roads, pts, road.width, Y_ROAD, 6);
         this.marker.emit(marks, road, from, to);
       }
@@ -707,7 +711,7 @@ export class ChunkBuilder {
       fields: fields.build(),
       glass: glass.build(),
       marks: marks.build(),
-      trees: this.scatterTrees(cx, cz),
+      trees: treeInstances(this.scatterTrees(cx, cz)),
       collider,
     };
   }
@@ -925,9 +929,26 @@ export class ChunkBuilder {
 /** Spacing of the street-tree rows along campus roads (m). */
 const CAMPUS_TREE_STEP = 8.5;
 
+/** [x, z, scale, rotation, colourShift] per tree → instance matrices and canopy colours (done here, off the main thread). */
+function treeInstances(t: Float32Array): ChunkBuild['trees'] {
+  const n = t.length / 5;
+  if (!n) return null;
+  const matrices = new Float32Array(n * 16), colors = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const o = i * 5, m = i * 16, s = t[o + 2]!, cos = Math.cos(t[o + 3]!) * s, sin = Math.sin(t[o + 3]!) * s, shift = t[o + 4]!;
+    // Column-major: scaled, turned about y, standing at (x, 0, z).
+    matrices[m] = cos; matrices[m + 2] = -sin;
+    matrices[m + 5] = s;
+    matrices[m + 8] = sin; matrices[m + 10] = cos;
+    matrices[m + 12] = t[o]!; matrices[m + 14] = t[o + 1]!; matrices[m + 15] = 1;
+    colors[i * 3] = 0.16 + shift * 0.08; colors[i * 3 + 1] = 0.3 + shift * 0.12; colors[i * 3 + 2] = 0.1 + shift * 0.05;
+  }
+  return { matrices, colors };
+}
+
 /** All transferable buffers of a build, for zero-copy postMessage. */
 export function transferablesOf(b: ChunkBuild): ArrayBuffer[] {
-  const out: ArrayBuffer[] = [b.trees.buffer];
+  const out: ArrayBuffer[] = b.trees ? [b.trees.matrices.buffer, b.trees.colors.buffer] : [];
   for (const m of [b.facade, b.roof, b.details, b.roads, b.walkways, b.fields, b.glass, b.marks, ...b.photoWalls.map((p) => p.mesh)]) {
     if (!m) continue;
     out.push(m.position.buffer, m.normal.buffer, m.uv.buffer, m.index.buffer);
