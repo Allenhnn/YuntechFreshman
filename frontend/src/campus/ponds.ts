@@ -158,7 +158,8 @@ export function activityLakeBank(src: BuildingSource) {
   const landingX=bridgeX+(southZ(bridgeX)-bridgeZ)*Math.tan(yaw);
   const landingEnd=Math.max(southZ(landingX-2.4),southZ(landingX+2.4))+1.3;
   const bridgeLength=(landingEnd-bridgeZ)/Math.cos(yaw);
-  const farY=(x:number,z:number)=>deckY*Math.max(0,Math.min(1,(9-Math.abs(x-landingX))/5))*
+  // 3 cm under the deck's top, which runs on over it: level with it, the grass came through the bridge (穿模).
+  const farY=(x:number,z:number)=>(deckY-.03)*Math.max(0,Math.min(1,(9-Math.abs(x-landingX))/5))*
     Math.max(0,Math.min(1,(Math.max(landingEnd+2,southZ(x)+1)+8-z)/8));
   const farRing:Ring=[],farPos:number[]=[],farIdx:number[]=[];
   const cutsX=[...new Set([landingX-9,landingX-4,landingX+4,landingX+9,
@@ -496,7 +497,13 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const x = x0 + i, z = z0 + k;
       // Tuck the lake-bed mesh below the lawn where the two surfaces meet.
       const overlap = pond === PONDS[0] && bank.contains(x,z);
-      const y = inRing(x, z, r) ? bed(x, z) : shore(x,z) + (overlap ? -.06 : .01);
+      let y = inRing(x, z, r) ? bed(x, z) : shore(x,z) + (overlap ? -.06 : .01);
+      // Under the footbridge (and one grid cell round it) the bank stays below the deck's top: it came through as green spikes.
+      if (pond === PONDS[0]) {
+        const px = x - bank.bridgeX, pz = z - bank.bridgeZ, sn = Math.sin(bank.yaw), cs = Math.cos(bank.yaw);
+        const across = px * cs - pz * sn, alongDeck = px * sn + pz * cs;
+        if (Math.abs(across) < 2.9 && alongDeck > -1.2 && alongDeck < bank.bridgeLength + 1.2) y = Math.min(y, bank.deckY - .06);
+      }
       vid[key] = pos.length / 3;
       pos.push(x, y, z);
       return vid[key]!;

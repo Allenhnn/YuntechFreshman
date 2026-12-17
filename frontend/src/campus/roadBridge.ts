@@ -59,7 +59,7 @@ export function createRoadBridge(scene: Scene, physics: RAPIER.World, tracker: R
   };
 
   const L = b.length, W = b.width, WALK = (W - ROAD) / 2, TOP = KERB + 0.02;
-  put(M.deck, new BoxGeometry(L, 0.3, W), 0, -0.165, 0);
+  put(M.deck, new BoxGeometry(L, 0.3, W - 0.04), 0, -0.165, 0); // its sides stay behind the fascia beams
   for (const e of [-1, 1]) put(M.joint, new BoxGeometry(0.22, 0.01, ROAD), e * (L / 2 - 0.15), 0.08, 0); // expansion joints
   const wing = new Shape();
   wing.moveTo(0, 0); wing.lineTo(3.0, 0); wing.lineTo(3.0, 0.34); wing.lineTo(2.5, 0.48); wing.lineTo(1.9, 0.78); wing.lineTo(1.4, 1.08); wing.lineTo(0.95, 1.26); wing.lineTo(0, 1.3); wing.closePath();
