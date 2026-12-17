@@ -290,7 +290,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
 
   /**
-   * The day's last objective is done: after `delay` ms the screen fades, you are back in C214 and the
+   * The day's last objective is done: after `delay` ms the screen fades, you are back in C3214 and the
    * next day begins with you waking up in your bed (Day 2, 3, 4 end this way: no walk home to sleep).
    */
   const endDayInBed = (say: string, delay: number): void => {
@@ -1604,7 +1604,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       } else if (f.lying) wasLying = true;
       else if (wasLying && wakeFor <= 0) { wasLying = false; advance(); }
     }
-    // Sleep: only lying in your own bed (C214) — a moment after you lie down, the night passes.
+    // Sleep: only lying in your own bed (C3214) — a moment after you lie down, the night passes.
     if (step?.cond.t === 'sleep' && !st().scene) {
       const mine = f.bed && f.bed.room === MY_ROOM.label && f.bed.building.startsWith(DORM);
       if (mine) {
