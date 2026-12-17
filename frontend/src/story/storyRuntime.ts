@@ -785,7 +785,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       let j = path.indexOf(p, pi);
       if (j < 0) j = pi;
       pi = j;
-      const prevP = path[Math.max(0, j - 1)] ?? start;
+      // The last course point short of it (the route's own end lies on the checkpoint itself).
+      let b = j - 1;
+      while (b > 0 && Math.hypot(path[b]!.x - p.x, path[b]!.z - p.z) < 0.5) b--;
+      const prevP = path[Math.max(0, b)] ?? start;
       let ux = p.x - prevP.x, uz = p.z - prevP.z;
       const L = Math.hypot(ux, uz);
       if (L < 0.5) { const nx = points[i + 1] ?? start; ux = nx.x - p.x; uz = nx.z - p.z; }

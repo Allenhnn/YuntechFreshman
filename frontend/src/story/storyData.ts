@@ -113,7 +113,7 @@ export const RACE_ROUTE: readonly { x: number; z: number; name: string }[] = [
   { x: -246.6, z: -281.7, name: '檢查點（西北）' },
   { x: 297.5, z: -353.8, name: '檢查點（東北）' },
   { x: 345.3, z: -178.5, name: '工程學院轉角' },
-  { x: 170.2, z: -151.2, name: '龍潭路轉角' },
+  { x: 170, z: -132, name: '龍潭路轉角' },
   { x: 209.8, z: 101.9, name: '回到起點' },
   { x: 227.4, z: 208.6, name: '檢終・終點' },
 ];
