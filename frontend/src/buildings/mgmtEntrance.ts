@@ -443,16 +443,41 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     [mat({ color: 0xe8e6df }), mat({ map: emblemTex, roughness: 0.5 }), mat({ map: emblemTex, roughness: 0.5 })]);
   emblem.position.set(SXc - 0.08, 2.05, SY);
   g.add(emblem);
-  // Behind (門口背面): a round planter of shrubs just out in the west court, a pale disc set in it.
-  const BP = { x: PX1 + 4.6, y: SY, r: 1.7 }; // out past the steps down into the court
-  const bowl = new Mesh(tracker.geometry(new CylinderGeometry(BP.r, BP.r + 0.05, 0.5, 40)), curb);
-  bowl.position.set(BP.x, COURT_LOW + 0.25, BP.y);
-  const bush = new Mesh(tracker.geometry(new SphereGeometry(BP.r - 0.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1)), hedge);
-  bush.position.set(BP.x, COURT_LOW + 0.5, BP.y);
-  const plate = new Mesh(tracker.geometry(new CylinderGeometry(0.55, 0.55, 0.05, 32).rotateX(-0.5)), stone);
-  plate.position.set(BP.x + 0.2, COURT_LOW + 1.05, BP.y);
-  g.add(bowl, bush, plate);
-  solidCyl(BP.x, COURT_LOW + 0.5, BP.y, 0.5, BP.r);
+  // Behind (門口背面): a big half-round planter of ferns against the passage's west face in front of the screen, the
+  // steps down to the court either side of it, a small round stone ring set in it (照片 212544、212610、212510、使用者 2026-12-18).
+  {
+    const A = 3.2, Bh = 2.7, rimTop = COURT_LOW + 0.85, cx = PX1, cy = SY; // semi-axes: out into the court, along the face
+    const rimM = mat({ color: 0xc4c0b7, roughness: 0.85 });
+    // Rim: an open half-cylinder squashed into a half-ellipse bulging west (+X).
+    const rim = new Mesh(tracker.geometry(new CylinderGeometry(Bh, Bh, rimTop - COURT_LOW, 40, 1, true, 0, Math.PI).scale(A / Bh, 1, 1).translate(cx, (COURT_LOW + rimTop) / 2, cy)), mat({ color: 0xc4c0b7, roughness: 0.85, side: 2 }));
+    const cap = new Mesh(tracker.geometry(new CylinderGeometry(Bh + 0.05, Bh + 0.05, 0.06, 40, 1, false, 0, Math.PI).scale((A + 0.05) / (Bh + 0.05), 1, 1).translate(cx, rimTop, cy)), rimM);
+    const soilTop = new Mesh(tracker.geometry(new CylinderGeometry(Bh - 0.15, Bh - 0.15, 0.04, 40, 1, false, 0, Math.PI).scale((A - 0.15) / (Bh - 0.15), 1, 1).translate(cx, rimTop - 0.04, cy)), mat({ color: 0x3e2f24, roughness: 1 }));
+    for (const m of [rim, cap, soilTop]) { m.receiveShadow = true; g.add(m); }
+    // A wall closing the back between the planter and the steps' top (the passage floor's edge).
+    box(rimM, cx - 0.2, cx, COURT_LOW, 0.06, cy - Bh, cy + Bh);
+    // Colliders: three boxes approximating the half-ellipse.
+    for (const [x0, x1, hy] of [[0, A * 0.45, Bh], [A * 0.45, A * 0.8, Bh * 0.85], [A * 0.8, A, Bh * 0.55]] as const)
+      solid(cx + (x0 + x1) / 2, (COURT_LOW + rimTop) / 2 + 0.15, cy, (x1 - x0) / 2, (rimTop - COURT_LOW) / 2 + 0.15, hy);
+    // Ferns: low spiky tufts packed in, a little over the rim.
+    const ferns: BufferGeometry[] = [], tuft = new ConeGeometry(0.42, 0.75, 7);
+    let sd = 3;
+    const rnd = (): number => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let x = 0.3; x < A - 0.1; x += 0.45) for (let y = -Bh + 0.2; y < Bh - 0.1; y += 0.45) {
+      if ((x / A) ** 2 + (y / Bh) ** 2 > 0.92) continue;
+      if (Math.hypot(x - 1.2, y + 0.9) < 0.6) continue; // the stone ring
+      for (let k = 0; k < 2; k++) {
+        const tilt = (rnd() - 0.5) * 0.9, h = 0.55 + rnd() * 0.45;
+        ferns.push(tuft.clone().scale(1, h / 0.75, 1).rotateZ(tilt).rotateY(rnd() * 6).translate(cx + x + (rnd() - 0.5) * 0.2, rimTop + h * 0.35, cy + y + (rnd() - 0.5) * 0.2));
+      }
+    }
+    const fm = new Mesh(tracker.geometry(mergeGeometries(ferns, false)!), mat({ color: 0x3f7a2e, roughness: 0.9, flatShading: true }));
+    for (const ge of ferns) ge.dispose();
+    tuft.dispose();
+    fm.castShadow = true;
+    g.add(fm);
+    const ring = new Mesh(tracker.geometry(new CylinderGeometry(0.55, 0.55, 0.3, 24, 1, true).translate(cx + 1.2, rimTop + 0.1, cy - 0.9)), mat({ color: 0xd9d6cf, roughness: 0.8, side: 2 }));
+    g.add(ring);
+  }
 
   // Steps from the sunken court up to the 穿廊's floor across its whole west face, yellow nosings (照片 212340–212404).
   {
@@ -460,9 +485,11 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const nose = mat({ color: 0xd8b84a, roughness: 0.8 }), stoneStep = mat({ color: 0xd9d8d3, roughness: 0.75 });
     for (let k = 0; k < N - 1; k++) {
       const x0 = PX1 + k * T, h = 0.06 - (k + 1) * rise;
-      box(stoneStep, x0, x0 + T, COURT_LOW, h, ya, yb);
-      box(nose, x0, x0 + 0.06, h - 0.01, h + 0.004, ya, yb);
-      solid(x0 + T / 2, (COURT_LOW + h) / 2, (ya + yb) / 2, T / 2, (h - COURT_LOW) / 2, (yb - ya) / 2);
+      for (const [y0, y1] of [[ya, MID - 2.7], [MID + 2.7, yb]] as const) { // either side of the fern planter
+        box(stoneStep, x0, x0 + T, COURT_LOW, h, y0, y1);
+        box(nose, x0, x0 + 0.06, h - 0.01, h + 0.004, y0, y1);
+        solid(x0 + T / 2, (COURT_LOW + h) / 2, (y0 + y1) / 2, T / 2, (h - COURT_LOW) / 2, (y1 - y0) / 2);
+      }
     }
   }
   const CL = COURT_LOW; // the west court's objects stand on the sunken floor
