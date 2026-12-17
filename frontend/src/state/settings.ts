@@ -16,7 +16,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   renderScale: 1,
-  shadows: 'high',
+  shadows: 'off',
   masterVolume: 0.8,
   sfxVolume: 0.8,
   mouseSensitivity: 1,
