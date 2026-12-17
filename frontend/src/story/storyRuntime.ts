@@ -1,3 +1,4 @@
+import { createItemModel } from '../items/itemModels';
 import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, SRGBColorSpace, type Object3D, type Scene } from 'three';
 import { playerName, studentId } from '../state/playerName';
 import type { CampusData } from '../campus/campusTypes';
@@ -424,8 +425,13 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     pickupAt = null;
     pickupMesh.removeFromParent();
   };
-  const pickupMesh = new Mesh(new BoxGeometry(0.34, 0.1, 0.12), new MeshStandardMaterial({ color: 0x37474f, emissive: 0x4fc3f7, emissiveIntensity: 0.6 }));
+  // Picked-up thing on the floor: the USB stick (the only pickup step), its own model, tilted towards you.
+  const pickupMesh = new Group();
+  const pickupModel = createItemModel('usbDrive');
   {
+    pickupModel.group.scale.setScalar(0.5);
+    pickupModel.group.rotation.x = -0.5;
+    pickupMesh.add(pickupModel.group);
     const halo = new Mesh(new CylinderGeometry(0.7, 0.7, 0.02, 24), new MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.35 }));
     halo.position.y = -0.25;
     pickupMesh.add(halo);
@@ -975,7 +981,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     return d.placeOf(step.place);
   };
   const navName = (step: Step): string => (step.cond.t === 'sleep' || step.cond.t === 'outfit' ? `${MY_ROOM.number} 寢室` : step.room ? `${step.place} ${step.room}` : step.place);
-  const ICON: Record<string, string> = { clubs: '🎪', pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
+  const ICON: Record<string, string> = { clubs: '🎪', pickup: '🔌', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
   const beaconList = (f: StoryFrame): Beacon[] => {
     const out: Beacon[] = [];
     const add = (key: string, p: { x: number; z: number } | null, icon: string, color: number, main = false): void => {
@@ -2048,6 +2054,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       npcs.dispose();
       critters.dispose();
       pickupMesh.removeFromParent();
+      pickupModel.dispose();
       clearRun();
       d.scene.remove(cardMesh);
       for (const k of Object.keys(storyEvents) as (keyof typeof storyEvents)[]) (storyEvents as Record<string, unknown>)[k] = () => undefined;

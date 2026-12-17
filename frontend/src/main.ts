@@ -188,7 +188,7 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   lostCard: '🪪 別人的學生證，送到行政大樓或警衛室',
   broom: '',
   mop: '',
-  usbDrive: '💾 阿凱的隨身碟：拿到校門口噴泉給他',
+  usbDrive: '🔌 阿凱的隨身碟：拿到校門口噴泉給他',
   catFood: '嘎吱嘎吱……貓飼料的味道……意外地不差？',
   keychain: '🔑 街宣活動送的雲科鑰匙圈',
   diploma: '🎓 新生第一週畢業證書——郭教授親手頒發的！',
