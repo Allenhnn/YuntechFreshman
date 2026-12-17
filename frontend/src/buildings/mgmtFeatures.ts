@@ -555,21 +555,30 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     // Finished like the bridge's parapet (使用者：矮牆材質跟空橋牆壁一樣): the interior wall paint, whose bottom 2 m is the
     // mosaic dado — UVs measured from the floor, 2 m per repeat, as the generated walls do.
     const paintMat = maNorth.interiorMaterials.paint;
-    const lowWall = (x0: number, x1: number, z0: number, z1: number, h: number): void => {
+    const lowWall = (x0: number, x1: number, z0: number, z1: number, h: number, up = 0): void => { // up: floor above 2F's
       const geo = new BoxGeometry(x1 - x0, h, z1 - z0);
       const uv = geo.attributes.uv!, n = geo.attributes.normal!, pos = geo.attributes.position!;
       for (let i = 0; i < uv.count; i++) {
         const along = Math.abs(n.getX(i)) > 0.5 ? pos.getZ(i) + (z0 + z1) / 2 : pos.getX(i) + (x0 + x1) / 2;
         uv.setXY(i, along / 2, (pos.getY(i) + h / 2) / 2);
       }
-      add(geo.translate((x0 + x1) / 2, B + h / 2, (z0 + z1) / 2), paintMat);
-      solidAt(maNorth, (x0 + x1) / 2, B + h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
+      add(geo.translate((x0 + x1) / 2, B + up + h / 2, (z0 + z1) / 2), paintMat);
+      solidAt(maNorth, (x0 + x1) / 2, B + up + h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
     };
     lowWall(33.4, 33.6, 47.2, 51.8, 0.95);
     lowWall(31.5, 33.4, 51.6, 51.8, 0.95);
     box(steel, 33.47, 33.53, 1.08, 1.12, 47.2, 51.75); // steel rail on top, as on the bridge
     box(steel, 31.5, 33.5, 1.08, 1.12, 51.67, 51.73);
     for (const [x, z] of [[33.5, 49.4], [32.5, 51.7]] as const) box(steel, x - 0.015, x + 0.015, 0.95, 1.08, z - 0.015, z + 0.015);
+    // The same low walls round the well on 3F (使用者 2026-12-17：三樓樓梯口的牆不見了 — ma.json's rails there only block): the
+    // east side all the way to the south wall (no flight leaves 3F), the north side, and the short return by the top step.
+    lowWall(33.4, 33.6, 45.6, 51.8, 0.95, FH);
+    lowWall(31.4, 33.4, 51.6, 51.8, 0.95, FH);
+    lowWall(31.4, 31.6, 51.05, 51.6, 0.95, FH);
+    box(steel, 33.47, 33.53, FH + 1.08, FH + 1.12, 45.6, 51.75);
+    box(steel, 31.47, 33.5, FH + 1.08, FH + 1.12, 51.67, 51.73);
+    box(steel, 31.47, 31.53, FH + 1.08, FH + 1.12, 51.05, 51.7);
+    for (const [x, z] of [[33.5, 47.1], [33.5, 49.4], [32.5, 51.7]] as const) box(steel, x - 0.015, x + 0.015, FH + 0.95, FH + 1.08, z - 0.015, z + 0.015);
     // Steel handrails along both sides of every flight of stair B, following the slope, with posts (使用者：樓梯旁加扶手).
     const tube = (p0: [number, number, number], p1: [number, number, number], r = 0.025): void => {
       const v = new Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = v.length();
