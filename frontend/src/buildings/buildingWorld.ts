@@ -617,6 +617,10 @@ export function createHandBuiltBuilding(
    */
   const rings = options.footprints;
   const levelGrids = rings ? [] : meshes.levels.map((l) => ({ id: l.id, base: l.base, grid: rasterize(src.floors[l.id]!.spaces) }));
+  // Stairwells open from storey to storey (Space.openShaft): near one you can see two floors up or down, so those stay drawn
+  // (from 1F the sky showed at the top of 管一樓梯 B).
+  const shafts = Object.values(src.floors).flatMap((f) => f.spaces.filter((s) => s.openShaft).flatMap((s) => s.rects))
+    .map(([a, b, c, d]) => xf.toWorld((a + c) / 2, (b + d) / 2));
   const updateVisibility = (px: number, py: number, pz: number): void => {
     if (!interior) return;
     let current = -1;
@@ -630,8 +634,9 @@ export function createHandBuiltBuilding(
     }
     // Outside the footprint but up in the air (the 2F sky bridge, a raised walkway): the floor at your height.
     if (current < 0 && py > 1.5) meshes.levels.forEach((l, i) => { if (py + 0.8 >= l.base) current = i; });
+    const reach = shafts.some(([x, z]) => Math.hypot(px - x, pz - z) < 14) ? 2 : 1;
     interior.levels.forEach((l, i) => {
-      l.group.visible = current < 0 ? l.base <= 0 : Math.abs(i - current) <= 1;
+      l.group.visible = current < 0 ? l.base <= 0 : Math.abs(i - current) <= reach;
     });
   };
 

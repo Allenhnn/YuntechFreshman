@@ -184,7 +184,7 @@ export function createInteriorMaterials(renderer: WebGLRenderer, tracker: Resour
       }),
     ),
     curtain: tracker.material(new MeshBasicMaterial({ color: 0x040405, side: DoubleSide })),
-    glass: m(new MeshStandardMaterial({ color: 0xbfd8e6, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.1, side: DoubleSide, depthWrite: false })),
+    glass: m(new MeshStandardMaterial({ color: 0xbfd8e6, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.1, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })), // behind the black frames drawn in its own plane
     door: m(new MeshStandardMaterial({ map: mosaic ? tex(256, 19, framedDoor) : tex(256, 15, woodDoor), roughness: 0.7 })),
     elevatorDoor: m(new MeshStandardMaterial({ map: tex(256, 16, steelDoor), roughness: 0.35, metalness: 0.6 })),
   };

@@ -1077,8 +1077,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     const deckTile = std({ map: tileTex, color: 0x77797b, roughness: 0.9 });
     wbox(concrete, x0, SX1, H, TOP - 0.02, SZ1, z1, true);
     wbox(concrete, SX1, x1, H, TOP - 0.02, z0, z1, true);
-    wbox(deckTile, x0, SX1, TOP - 0.02, TOP, SZ1, z1);
-    wbox(deckTile, SX1, x1, TOP - 0.02, TOP, z0, z1);
+    wbox(deckTile, x0 + 0.02, SX1, TOP - 0.02, TOP, SZ1 + 0.02, z1 - 0.02); // held in from the fascia's face
+    wbox(deckTile, SX1, x1, TOP - 0.02, TOP, z0 + 0.02, z1 - 0.02);
     wbox(concrete, SX1, x1, 3.85, H, z0, z0 + 0.3);
     // Parapets (使用者照片 5948–5958): concrete fascia below the deck, grey mosaic face above it, a granite-chip cap,
     // square mosaic piers every 3 m standing a little proud, a single stainless tube on short posts over the cap. The
@@ -1131,7 +1131,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       };
       const CAP = 0.85, TH = TOP - H;
       slope(concrete, x1, xe, -TH, -0.02, z0, z1, false);
-      slope(deckTile, x1, xe, -0.02, 0, z0, z1, false);
+      slope(deckTile, x1, xe, -0.02, 0, z0 + 0.02, z1 - 0.02, false);
       slope(null, x1 - 0.02, xe, -TH, 0, z0, z1, true);
       const nB = Math.max(1, Math.round(L / 3));
       for (const [za, zb] of [[z0, z0 + 0.3], [z1 - 0.3, z1]] as const) {

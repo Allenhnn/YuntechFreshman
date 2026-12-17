@@ -160,6 +160,13 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     const band = new Mesh(tracker.geometry(new CylinderGeometry(R + 0.08, R + 0.08, 0.3, 64, 1, true, 0, arc)), tracker.material(new MeshStandardMaterial({ color: 0x8f8d86, roughness: 0.9, side: DoubleSide })));
     band.position.set(C.x, FH, C.z);
     g.add(band);
+    // Where the arc meets the 1F / 2F north corridor, 10 cm of the block's brick face lay in the plane of the corridor wall's
+    // end and flickered: a slim concrete strip covers the joint.
+    for (const base of [0, FH]) {
+      const strip = new Mesh(tracker.geometry(new BoxGeometry(0.14, 3.3, 0.42).translate(55.06, base + 1.65, 48.09)), concrete);
+      strip.receiveShadow = true;
+      g.add(strip);
+    }
     // Collision: tangent boxes round the arc.
     const SEG = 16;
     for (let i = 0; i < SEG; i++) {

@@ -1,7 +1,22 @@
 import { mergeStatic } from '../core/staticMerge';
-import { CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type Scene } from 'three';
+import { type BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type Scene } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
+
+/**
+ * Flat paving made of the rectangles [x0, z0, x1, z1] (group-local), textured as if it were one w × d sheet centred on
+ * (cx, cz). One big sheet used to run on under the building, where it cut straight through the basement rooms
+ * (使用者 2026-12-17 穿模), and under the aprons, where the two flickered.
+ */
+function pavingSheet(rects: readonly (readonly [number, number, number, number])[], cx: number, cz: number, w: number, d: number): BufferGeometry {
+  return mergeGeometries(rects.map(([x0, z0, x1, z1]) => {
+    const g = new PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2 - cx, 0, (z0 + z1) / 2 - cz);
+    const p = g.getAttribute('position'), uv = g.getAttribute('uv');
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, 0.5 - p.getZ(i) / d);
+    return g;
+  }))!;
+}
 
 /** Sign, brickwork and planting on the north approach. Local +Z faces the plaza. */
 export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
@@ -31,11 +46,10 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   paving.colorSpace = SRGBColorSpace;
   paving.wrapS = paving.wrapT = RepeatWrapping;
   paving.repeat.set(21, 37);
-  const plaza = new Mesh(new PlaneGeometry(35.4, 48), new MeshStandardMaterial({ map: paving, color: 0xbba593, roughness: 1 }));
-  plaza.rotation.x = -Math.PI/2;
+  const plaza = new Mesh(pavingSheet([[.1, 20.5, 34, 25.6], [34, 19, 35.5, 25.6], [3.75, 25.6, 32.25, 38.5], [.1, 38.5, 35.5, 48]], 17.8, 24, 35.4, 48), new MeshStandardMaterial({ map: paving, color: 0xbba593, roughness: 1 }));
   plaza.position.set(17.8, .079, 24);
   plaza.receiveShadow = true;
-  root.add(plaza);
+  root.add(plaza); // the strip at x 34–35.5 also covers B1's A1 男廁, whose ceiling is kept below street level for it
 
   // Square paving distinguishes the recessed side entry from the brick plaza.
   const grid = document.createElement('canvas'); grid.width=grid.height=64;
@@ -44,11 +58,13 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   grout.fillStyle='#aaa194'; grout.fillRect(1,1,62,62);
   const tiles=new CanvasTexture(grid);tiles.colorSpace=SRGBColorSpace;
   tiles.wrapS=tiles.wrapT=RepeatWrapping;tiles.repeat.set(32,33);
-  const apron=new Mesh(new PlaneGeometry(12.4,12.9),new MeshStandardMaterial({map:tiles,roughness:1}));
-  apron.rotation.x=-Math.PI/2;apron.position.set(-2.45,.085,32.05);root.add(apron);
+  const apron=new Mesh(pavingSheet([[-2,25.6,3.75,38.5],[-6,28,-2,38.5],[-8.65,30.1,-6,38.5]],-2.45,32.05,12.4,12.9),new MeshStandardMaterial({map:tiles,roughness:1}));
+  apron.position.set(-2.45,.085,32.05);root.add(apron);
   const rightProps = new Group();
   rightProps.position.x=36; rightProps.scale.x=-1;
-  root.add(rightProps);rightProps.add(apron.clone());
+  root.add(rightProps);
+  // Mirrored on the right; there the poster corner's own strip (activityCorner.ts) carries on from x −6.08.
+  const rightApron=apron.clone();rightApron.geometry=pavingSheet([[-3,25.6,3.75,38.5],[-6.08,28,-3,38.5]],-2.45,32.05,12.4,12.9);rightProps.add(rightApron);
   const drum=new CylinderGeometry(.31,.30,.95,16), lid=new CylinderGeometry(.325,.325,.055,16);
   const blue=new MeshStandardMaterial({color:0x304e86}), rimBlue=new MeshStandardMaterial({color:0x283e66});
   for(const z of [23.55,24.25]) for(const x of [1.68,2.37,3.06]) {

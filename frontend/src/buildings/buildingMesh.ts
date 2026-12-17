@@ -680,11 +680,21 @@ function buildModelledFloor(
     for (const [rx0, rz0, rx1, rz1] of regionRects({ ...grid, ids }, (v) => v !== OUTSIDE)) {
       const x0 = rx0 - g, z0 = rz0 - g, x1 = rx1 + g, z1 = rz1 + g;
       horizontal(ext.paint, [x0, z0, x1, z1], y0, false, 2);
-      const uv: [number, number][] = [[0, 0], [1, 0], [1, 0.2], [0, 0.2]];
-      quad(ext.concrete, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -1], uv);
-      quad(ext.concrete, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], uv);
-      quad(ext.concrete, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], uv);
-      quad(ext.concrete, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], [1, 0, 0], uv);
+    }
+    // Concrete edges only where the slab ends in the open: along the storey below they lay in the very plane of that
+    // storey's wall and the two flickered (使用者 2026-12-17 破圖).
+    const uv: [number, number][] = [[0, 0], [1, 0], [1, 0.2], [0, 0.2]];
+    for (const s of boundarySegments({ ...grid, ids })) {
+      const out: -1 | 1 = s.a === OUTSIDE ? -1 : 1, n = Math.max(1, Math.ceil((s.to - s.from) / 0.5));
+      const open = (k: number): boolean => k >= 0 && k < n && cellAt(grid, ...sidePoint(s, s.from + ((s.to - s.from) * (k + 0.5)) / n, out)) === OUTSIDE;
+      for (let k = 0; k < n; k++) {
+        if (!open(k)) continue;
+        const k0 = k;
+        while (open(k + 1)) k++;
+        const a = s.from + ((s.to - s.from) * k0) / n - g, b = s.from + ((s.to - s.from) * (k + 1)) / n + g, at = s.at + out * g;
+        if (s.axis === 'h') quad(ext.concrete, [[a, y0, at], [b, y0, at], [b, y1, at], [a, y1, at]], [0, 0, out], uv);
+        else quad(ext.concrete, [[at, y0, a], [at, y0, b], [at, y1, b], [at, y1, a]], [out, 0, 0], uv);
+      }
     }
   }
 }

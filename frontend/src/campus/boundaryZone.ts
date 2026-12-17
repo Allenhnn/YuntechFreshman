@@ -95,7 +95,9 @@ export function addBoundaryZone(scene: Scene, campus: CampusData, tracker: Resou
     const ox = uz, oz = -ux; // the ring is CCW in x/z: (dz, −dx) points out of campus
     edges.push({ ax, az, ux, uz, ox, oz, len, start: along });
     const v = pos.length / 3;
-    pos.push(ax, 0.05, az, bx, 0.05, bz, bx + ox * BAND_W, 0.05, bz + oz * BAND_W, ax + ox * BAND_W, 0.05, az + oz * BAND_W);
+    // Neighbouring edges overlap where the line turns inward: every other one a centimetre higher, or they flicker.
+    const y = edges.length % 2 ? 0.05 : 0.06;
+    pos.push(ax, y, az, bx, y, bz, bx + ox * BAND_W, y, bz + oz * BAND_W, ax + ox * BAND_W, y, az + oz * BAND_W);
     uv.push(along / BAND_W, 0, (along + len) / BAND_W, 0, (along + len) / BAND_W, 1, along / BAND_W, 1);
     idx.push(v, v + 2, v + 1, v, v + 3, v + 2);
     along += len;

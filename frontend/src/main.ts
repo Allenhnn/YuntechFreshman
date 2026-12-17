@@ -121,7 +121,7 @@ import { inspectView } from './items/inspectView';
 import { RACE_ROUTE } from './story/storyData';
 import { BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
 import { outsideRing, safeTeleportTarget } from './game/teleport';
-import { buildNavGraph, progressOn } from './game/navGraph';
+import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
 import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
 import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
 import { INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
@@ -188,7 +188,7 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   lostCard: '🪪 別人的學生證，送到行政大樓或警衛室',
   broom: '',
   mop: '',
-  usbDrive: '💾 阿凱的隨身碟：拿到校門口噴泉給他',
+  usbDrive: '🔌 阿凱的隨身碟：拿到校門口噴泉給他',
   catFood: '嘎吱嘎吱……貓飼料的味道……意外地不差？',
   keychain: '🔑 街宣活動送的雲科鑰匙圈',
   diploma: '🎓 新生第一週畢業證書——郭教授親手頒發的！',
@@ -466,7 +466,7 @@ async function boot(): Promise<void> {
   const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
   const roadDrains = createRoadDrains(scene, campus, sceneResources, [...dormCJunctionGround(), ...bridgeGround()]); // 全校園馬路的側溝、格柵、緣石
   const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
-  const dormLawnPath = createDormLawnPath(scene, physics, campus, sceneResources, env.materials, campusTreeGeometry(), [...dormGTreeFree(), ...dormCJunctionClearings(), gPit.ring]); // C、G 之間的小徑、長草與棕櫚
+  const dormLawnPath = createDormLawnPath(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // C、G 之間的小徑與棕櫚
   const grassParking = createGrassParking(scene, physics, campus, sceneResources); // 管院外面小路兩側的植草磚停車格
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F、圖書館、雲泰表演廳 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
@@ -1150,7 +1150,9 @@ async function boot(): Promise<void> {
   /** The route to a goal from where the player stands; the road race follows the roads instead. */
   type NavGoal = { name: string; x: number; y?: number; z: number };
   const planRoute = (x: number, z: number, to: NavGoal): NavRoute => {
-    const path = navRoute(x, z, to.x, to.z), leg: number[] = [];
+    // 路跑: the course itself (what the cones fence off), not another way to the same checkpoint.
+    const course = navRoads ? story.raceLeg(to.x, to.z) : null;
+    const path = course ? pathAhead(course, x, z) : navRoute(x, z, to.x, to.z), leg: number[] = [];
     for (let i = 0; i < path.length; i += 2) leg.push(path[i]!, 0, path[i + 1]!);
     return { leg, via: null, path, partial: false };
   };
@@ -2081,7 +2083,8 @@ async function boot(): Promise<void> {
       const mainPin = sst.pins.find((p) => p.key === 'main');
       const nav = ui.nav, n = nav?.leg.length ?? 0;
       // Toward the stairs / lift / door first when the goal is on another floor.
-      const target = nav ? (nav.via && n >= 3
+      const aim = nav && navRoads && story.raceLeg(nav.x, nav.z) ? story.raceAim(px, pz) : null; // 路跑: along the course
+      const target = nav && aim ? { x: aim.x, z: aim.z, dist: aim.left, name: nav.name, color: '#2f6fd0', icon: '🏁' } : nav ? (nav.via && n >= 3
         ? { x: nav.leg[n - 3]!, y: nav.leg[n - 2]!, z: nav.leg[n - 1]!, name: `${nav.via}（${nav.name}）`, color: '#2f6fd0', icon: '🏁' }
         : { x: nav.x, y: nav.y ?? 0, z: nav.z, name: nav.name, color: '#2f6fd0', icon: '🏁' })
         : mainPin && sst.enabled ? { x: mainPin.x, z: mainPin.z, name: sst.live.place ?? '主線目標', color: '#f08a24', icon: mainPin.icon } : null;
