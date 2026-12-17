@@ -466,7 +466,7 @@ async function boot(): Promise<void> {
   const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
   const roadDrains = createRoadDrains(scene, campus, sceneResources, [...dormCJunctionGround(), ...bridgeGround()]); // 全校園馬路的側溝、格柵、緣石
   const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
-  const dormLawnPath = createDormLawnPath(scene, physics, campus, sceneResources, env.materials, campusTreeGeometry(), [...dormGTreeFree(), ...dormCJunctionClearings(), gPit.ring]); // C、G 之間的小徑、長草與棕櫚
+  const dormLawnPath = createDormLawnPath(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // C、G 之間的小徑與棕櫚
   const grassParking = createGrassParking(scene, physics, campus, sceneResources); // 管院外面小路兩側的植草磚停車格
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F、圖書館、雲泰表演廳 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);

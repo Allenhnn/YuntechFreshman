@@ -6,8 +6,8 @@ import { mulberry32 } from '../core/math';
 import type { CampusData, Ring } from './campusTypes';
 
 /**
- * 學生宿舍C 與 G 之間草地上的小徑（使用者 2026-12-16 街景）：1.5 m 寬的素面水泥小徑平順地彎過去，兩邊的草長得比路面高、
- * 壓在路緣上；草地上一排排高高的扇葉棕櫚，幾棵矮樹、圓灌木，路邊黑色的燈桿。
+ * 學生宿舍C 與 G 之間草地上的小徑（使用者 2026-12-16 街景）：1.5 m 寬的素面水泥小徑平順地彎過去（兩邊的
+ * 長草使用者 2026-12-17 拿掉了）；草地上一排排高高的扇葉棕櫚，幾棵矮樹、圓灌木，路邊黑色的燈桿。
  */
 const WIDTH = 1.5;
 const CONTROL: readonly (readonly [number, number])[] = [
@@ -24,16 +24,6 @@ const TREES: readonly (readonly [number, number, number])[] = [[7.6, 290, 0.6], 
 const SHRUBS: readonly (readonly [number, number, number])[] = [[-14.6, 287.6, 1], [-29.4, 291, 1.15], [-36, 301.6, 0.9], [4.4, 279.6, 0.7]];
 const LAMPS: readonly (readonly [number, number])[] = [[2.2, 286.6], [-15.4, 293], [-33.4, 298], [-47, 303]];
 
-const inRing = (x: number, z: number, r: Ring): boolean => {
-  let hit = false;
-  for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) {
-    const xi = r[i * 2]!, zi = r[i * 2 + 1]!, xj = r[j * 2]!, zj = r[j * 2 + 1]!;
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
-  }
-  return hit;
-};
-const offPath = (x: number, z: number): number => Math.min(...LINE.map(([a, b]) => Math.hypot(a - x, b - z)));
-
 /** The campus road entry of this walkway takes the new line (map, navigation, walkers); this module draws it. */
 export function reshapeDormLawnPath(campus: CampusData): void {
   const r = campus.roads.find((q) => q.kind === 'walkway' && Math.hypot(q.points[0]! - CONTROL[0]![0], q.points[1]! - CONTROL[0]![1]) < 0.2 && q.points[q.points.length - 2]! > 10);
@@ -46,7 +36,7 @@ export function reshapeDormLawnPath(campus: CampusData): void {
 /** No scattered campus trees in this lawn: it has its own. */
 export function dormLawnPathClearings(): Ring[] { return [LAWN]; }
 
-export function createDormLawnPath(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker, trees: { trunk: Material; canopy: Material }, tree: { trunk: BufferGeometry; canopy: BufferGeometry }, keepOff: readonly Ring[]): { dispose(): void } {
+export function createDormLawnPath(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, trees: { trunk: Material; canopy: Material }, tree: { trunk: BufferGeometry; canopy: BufferGeometry }): { dispose(): void } {
   const meshes: Mesh[] = [];
   const colliders: RAPIER.Collider[] = [];
   const std = (color: number, roughness = 0.9, extra = {}): MeshStandardMaterial => tracker.material(new MeshStandardMaterial({ color, roughness, ...extra }));
@@ -74,7 +64,7 @@ export function createDormLawnPath(scene: Scene, physics: RAPIER.World, campus: 
     const a = LINE[Math.max(0, i - 1)]!, b = LINE[Math.min(LINE.length - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
     if (i) s += Math.hypot(x - LINE[i - 1]![0], z - LINE[i - 1]![1]);
-    const h = WIDTH / 2 + Math.sin(i * 1.7) * 0.04; // edges the grass eats into
+    const h = WIDTH / 2 + Math.sin(i * 1.7) * 0.04; // slightly uneven edges
     pos.push(x + nx * h, 0.06, z + nz * h, x - nx * h, 0.06, z - nz * h);
     uv.push(0, s / 3, 1, s / 3);
     if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
@@ -87,35 +77,7 @@ export function createDormLawnPath(scene: Scene, physics: RAPIER.World, campus: 
   const concrete = tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.95, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
   show(new Mesh(tracker.geometry(path), concrete), false);
 
-  // --- Long grass: tufts of seven blades, split into patches so those out of view are not drawn. ---
-  const blades: number[] = [], shade: number[] = [];
-  const low = new Color(0x3d6b27), high = new Color(0x74a043);
-  for (let k = 0; k < 7; k++) {
-    const a = k * 2.4 + 0.4, r = k ? 0.06 + (k % 3) * 0.055 : 0, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 0.02, lean = 0.05 + (k % 2) * 0.05, tx = x + Math.cos(a) * lean, tz = z + Math.sin(a) * lean, h = 1 - (k % 4) * 0.16;
-    const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
-    blades.push(x - px, 0, z - pz, x + px, 0, z + pz, tx, h, tz);
-    shade.push(low.r, low.g, low.b, low.r, low.g, low.b, high.r, high.g, high.b);
-  }
-  const tuft = tracker.geometry(new BufferGeometry());
-  tuft.setAttribute('position', new BufferAttribute(new Float32Array(blades), 3));
-  tuft.setAttribute('color', new BufferAttribute(new Float32Array(shade), 3));
-  tuft.setAttribute('normal', new BufferAttribute(new Float32Array(blades.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); // lit like the ground
-  const grassMat = tracker.material(new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide }));
-  const walls = campus.buildings.filter((b) => b.outer.some((v, i) => i % 2 === 0 && v > -60 && v < 20 && b.outer[i + 1]! > 265 && b.outer[i + 1]! < 315)).map((b) => b.outer);
-  const patches = new Map<string, Matrix4[]>();
   const up = new Vector3(0, 1, 0), q = new Quaternion(), v = new Vector3(), k = new Vector3();
-  const STEP = 0.3;
-  for (let x0 = -56; x0 < 12; x0 += STEP) for (let z0 = 278; z0 < 305; z0 += STEP) {
-    const x = x0 + (rnd() - 0.5) * STEP * 1.6, z = z0 + (rnd() - 0.5) * STEP * 1.6, size = rnd();
-    if (!inRing(x, z, LAWN)) continue;
-    const d = offPath(x, z);
-    if (d < WIDTH / 2 + 0.02 || keepOff.some((r) => inRing(x, z, r)) || walls.some((r) => inRing(x, z, r))) continue;
-    const h = (0.14 + size * 0.12) * (d < WIDTH / 2 + 0.5 ? 0.85 : 1);
-    const key = `${Math.floor(x / 14)},${Math.floor(z / 14)}`;
-    let list = patches.get(key);
-    if (!list) patches.set(key, (list = []));
-    list.push(new Matrix4().compose(v.set(x, 0, z), q.setFromAxisAngle(up, size * 40), k.set(1.2, h, 1.2)));
-  }
   const instance = (geo: BufferGeometry, mat: Material, list: readonly Matrix4[], shadow = true): InstancedMesh => {
     const im = new InstancedMesh(geo, mat, list.length);
     list.forEach((t, i) => im.setMatrixAt(i, t));
@@ -123,7 +85,6 @@ export function createDormLawnPath(scene: Scene, physics: RAPIER.World, campus: 
     show(im, shadow);
     return im;
   };
-  for (const list of patches.values()) instance(tuft, grassMat, list, false);
 
   // --- Fan palms: a thin ringed trunk, a skirt of dead leaves and a round head of fronds. ---
   const trunk = tracker.geometry(new CylinderGeometry(0.13, 0.22, 1, 8).translate(0, 0.5, 0));
