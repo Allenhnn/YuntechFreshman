@@ -456,7 +456,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
 
   // Steps from the sunken court up to the 穿廊's floor across its whole west face, yellow nosings (照片 212340–212404).
   {
-    const N = 9, T = 0.3, rise = (0.06 - COURT_LOW) / N, ya = 24.5, yb = northY(41);
+    const N = 9, T = 0.3, rise = (0.06 - COURT_LOW) / N, ya = 28.05, yb = northY(41); // the ramp takes the south end
     const nose = mat({ color: 0xd8b84a, roughness: 0.8 }), stoneStep = mat({ color: 0xd9d8d3, roughness: 0.75 });
     for (let k = 0; k < N - 1; k++) {
       const x0 = PX1 + k * T, h = 0.06 - (k + 1) * rise;
@@ -466,6 +466,40 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     }
   }
   const CL = COURT_LOW; // the west court's objects stand on the sunken floor
+  // The accessible ramp (照片 212605–212614、使用者 2026-12-18): along the south block's face (Y 24.5) from the court by
+  // the hedge bed's east end up east to the 穿廊's floor, pale tiles, a solid low wall on its court side with a stainless
+  // rail on top. Outside the building.
+  {
+    const XT = PX1 + 2.7, XL = 54.3, R0 = 24.55, R1 = 27.7, W1 = 28.05, TOP = 0.06; // out to the first pier's line (使用者 2026-12-18 紅線)
+    const hAt = (x: number): number => (x <= XT ? TOP : x >= XL ? CL : TOP + ((CL - TOP) * (x - XT)) / (XL - XT));
+    const tileM = mat({ color: 0xd8d2c8, roughness: 0.8 }), wallM = mat({ color: 0xbdb8ae, roughness: 0.85 });
+    const railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
+    /** Box x0..x1, y0..y1 (plan), from `bot` up to topFn(x); a trimesh collider when `collide`. */
+    const sloped = (m: Material, x0: number, x1: number, y0: number, y1: number, bot: number, top: (x: number) => number, collide: boolean): void => {
+      const geo = new BoxGeometry(x1 - x0, 1, y1 - y0, 8, 1, 1).translate((x0 + x1) / 2, 0.5, (y0 + y1) / 2);
+      const pos = geo.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) > 0.5 ? top(pos.getX(i)) : bot);
+      geo.computeVertexNormals();
+      put(m, geo);
+      if (!collide) return;
+      const idx = geo.getIndex()!, v = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { const [wx, wz] = ma.planToWorld(pos.getX(i), pos.getZ(i)); v[i * 3] = wx; v[i * 3 + 1] = pos.getY(i); v[i * 3 + 2] = wz; }
+      colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, new Uint32Array(idx.array)))));
+    };
+    sloped(tileM, PX1, XL + 0.3, R0, R1, CL, (x) => hAt(x), true); // the ramp
+    sloped(wallM, PX1, XL + 0.3, R1, W1, CL, (x) => hAt(x) + 0.85, true); // the low wall, its top following the ramp, on along the landing to the 穿廊
+    // A rail on the wall's top only (使用者 2026-12-18：靠 MA 牆的扶手不要).
+    for (const [y, lift] of [[(R1 + W1) / 2, 1.15]] as const) {
+      const run = XL - XT, drop = hAt(XT) - hAt(XL), len = Math.hypot(run, drop);
+      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len, 8).rotateZ(Math.PI / 2 - Math.atan2(drop, run))), railM);
+      tube.position.set((XT + XL) / 2, (hAt(XT) + hAt(XL)) / 2 + lift, y);
+      g.add(tube);
+      for (let k = 0; k <= 5; k++) {
+        const x = XT + (run * k) / 5, h = hAt(x);
+        box(railM, x - 0.02, x + 0.02, h + lift - (y > R1 ? 0.3 : 0.12), h + lift, y - 0.02, y + 0.02);
+      }
+    }
+  }
   // The north block's door onto the court (ma.json 1F door X 50–51.8 on its south face) now stands above the sunken
   // floor: steps up to it between two raised hedge planters. Outside the building, which is not touched.
   {
