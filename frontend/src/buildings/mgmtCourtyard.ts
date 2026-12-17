@@ -7,6 +7,7 @@ import {
   CylinderGeometry,
   ClampToEdgeWrapping,
   DoubleSide,
+  ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
@@ -21,6 +22,7 @@ import {
   Shape,
   ShapeGeometry,
   SphereGeometry,
+  Vector2,
   Vector3,
   type Material,
   type Scene,
@@ -69,7 +71,9 @@ const BR = { x: 23, half: 2.6, stair: 2.3, h: -0.9, landing: 1.0, approach: 5 };
 // moat's west wall is a plain parapet, the red stair climbs from the landing to the plaza).
 const UP = 0;
 const DECK_Y1 = 11;
-const RED_N = 14, RED_TREAD = 0.3;
+// Six steps (使用者 2026-12-17: 樓梯會吃人): with the deck level with the plaza the stair has to reach the plaza before the
+// moat ends (PIT[3]); past that the ground is not cut open and a longer stair sank below it.
+const RED_N = 6, RED_TREAD = 0.3;
 const RED_TOP = BR.landing + RED_N * RED_TREAD;
 const DOWN_N = 9, DOWN_TREAD = 0.3;
 /** The deck's two flights down its west edge to the plaza [x0, x1]. */
@@ -110,6 +114,21 @@ const AMPH_R = AMPH.r + 0.3; // outer face of the rim wall
 const CANOPY = { rIn: AMPH.r + 0.15, rOut: 15.2, hi: 4.4, lo: 4.0 };
 /** The seating stops at this angle (a sloping granite cheek wall); west of it the floor runs on into the sunken court. */
 const AMPH_W = 2.6;
+/** The amphitheatre's east end (使用者街景 2026-12-17): the seating starts at PH0 (a cheek wall); between 雲鄉's east wall
+ * and a round-window wall a stair well from the colonnade under the deck down to the floor, x0..x1, its head at z top. */
+const PH0 = 0.5;
+const WELL = { x0: YX.x1, x1: -173.0, top: -189.6 };
+/**
+ * The colonnade at 雲鄉's east end lies lower than the passage under the deck and the plaza (使用者照片 2026-12-17 圖二:
+ * 走道上有一段往上的階梯): a pocket `y` deep from 雲鄉's east end (and its south wall) to rx1 north of the deck, with
+ * steps up west into the passage (from sx0) and east under the bridge (to ex1), the ramp rising out of it northwards.
+ */
+const POCK = { y: -1.4, n: 9, tread: 0.32, rx1: -170.0 } as const;
+const POCK_SX0 = YX.x1 - (POCK.n - 1) * POCK.tread, POCK_EX1 = POCK.rx1 + (POCK.n - 1) * POCK.tread;
+function inPocket(x: number, z: number): boolean {
+  if (z < YX.z1) return x > YX.x1 && x < POCK.rx1 && z > AMPH.z;
+  return z < DECK_Z1 && x > POCK_SX0 && x < POCK_EX1;
+}
 /** The sunken court west of the amphitheatre, at its floor level: x0..x1, z0 (管理三館's south wall) .. z1 (the chord). */
 const SUNK = { x0: -216.5, x1: AMPH.x + AMPH_R * Math.cos(AMPH_W), z0: -212.3, z1: YX.z0 };
 /** West side of the sunken court: the undercroft's back wall, and the deck's curved front edge (bulging east mid-way). */
@@ -133,7 +152,9 @@ function amphArc(r: number, to = Math.PI, from = 0): [number, number][] {
 
 /** World outline of the whole opening: the seating half-round as far as AMPH_W, then the sunken court. */
 function pitOutline(): [number, number][] {
-  return [[AMPH.x + AMPH_R, AMPH.z], ...amphArc(AMPH_R, AMPH_W).slice(1), [SUNK.x1, SUNK.z0], [SUNK.x0, SUNK.z0], [SUNK.x0, SUNK.z1]];
+  return [[AMPH.x + AMPH_R, AMPH.z], ...amphArc(AMPH_R, AMPH_W).slice(1), [SUNK.x1, SUNK.z0], [SUNK.x0, SUNK.z0], [SUNK.x0, SUNK.z1],
+    [WELL.x0, AMPH.z], [WELL.x0, YX.z1], [POCK_SX0, YX.z1], [POCK_SX0, DECK_Z1], [POCK_EX1, DECK_Z1], [POCK_EX1, YX.z1],
+    [POCK.rx1, YX.z1], [POCK.rx1, AMPH.z]];
 }
 
 function inPoly(x: number, z: number, poly: readonly (readonly [number, number])[]): boolean {
@@ -196,7 +217,7 @@ export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: numb
   const xf = createPlanTransform(src);
   const f = yxFrame(src);
   const [x0, y0, x1, y1] = COURT;
-  const R = CANOPY.rOut + 1;
+  const R = CANOPY.rOut + 4; // the canopy and the ramp walk round it
   const pit = pitOutline().map(([x, z]) => f.T(x, z));
   return {
     rings: [moatOutline().flatMap(([x, y]) => xf.toWorld(x, y)), pit.flat()],
@@ -210,7 +231,7 @@ export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: numb
     walkwayFree: [EAST_X0 - 1, WALK_END - 1, EAST_X1 + 1, WALK_END - 1, EAST_X1 + 1, WALK_START + 1, EAST_X0 - 1, WALK_START + 1].reduce<number[]>(
       (out, v, i, a) => (i % 2 ? out : [...out, ...xf.toWorld(v, a[i + 1]!)]), []),
     // 雲鄉, its stair block and the amphitheatre with its canopy.
-    yunxiangFree: ([[SUNK.x0 - 1, AMPH.z - R], [STAIR_X1 + 1, AMPH.z - R], [STAIR_X1 + 1, DECK_Z1 + 1], [SUNK.x0 - 1, DECK_Z1 + 1]] as const)
+    yunxiangFree: ([[SUNK.x0 - 1, AMPH.z - R], [STAIR_X1 + 2.5, AMPH.z - R], [STAIR_X1 + 2.5, DECK_Z1 + 1], [SUNK.x0 - 1, DECK_Z1 + 1]] as const)
       .flatMap(([x, z]) => f.T(x, z)),
   };
 }
@@ -450,14 +471,53 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   const xf = createPlanTransform(mb.source);
   const yf = yxFrame(mb.source);
   const amphPlan = pitOutline().map(([x, z]) => xf.toPlan(...yf.T(x, z)));
-  const holeIn = (x0: number, y0: number, x1: number, y1: number): [number, number][][] => {
-    const h = clipToRect(amphPlan, x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02);
-    return h.length ? [h] : [];
+  /**
+   * A rectangular paving slab with the opening cut out. An opening inside the slab is a hole; one that reaches the slab's
+   * edge (the stair well at 雲鄉's east end crosses the seam at plan y 3) is cut into the outline itself, so no sliver of
+   * paving is left across it (使用者 2026-12-17: 樓梯上那條黑線).
+   */
+  const paveRect = (x0: number, y0: number, x1: number, y1: number, m: Material): void => {
+    const rect: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const inner = clipToRect(amphPlan, x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02);
+    const h = clipToRect(amphPlan, x0, y0, x1, y1);
+    const e = 1e-4, W = x1 - x0, Hh = y1 - y0, P = 2 * (W + Hh);
+    const onB = ([x, y]: readonly [number, number]): boolean => Math.abs(x - x0) < e || Math.abs(x - x1) < e || Math.abs(y - y0) < e || Math.abs(y - y1) < e;
+    const n = h.length;
+    const bEdge = (i: number): boolean => {
+      const a = h[i]!, b = h[(i + 1) % n]!;
+      return onB(a) && onB(b) && onB([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    };
+    const touching = n >= 3 && h.some((_, i) => bEdge(i));
+    if (!touching) { slab(rect, 0.03, m, inner.length ? [inner] : []); return; }
+    // Perimeter parameter (counter-clockwise from (x0, y0)).
+    const t = ([x, y]: readonly [number, number]): number =>
+      Math.abs(y - y0) < e ? x - x0 : Math.abs(x - x1) < e ? W + (y - y0) : Math.abs(y - y1) < e ? W + Hh + (x1 - x) : 2 * W + Hh + (y1 - y);
+    // The opening's outline alternates between runs inside the slab (A → … → B) and runs along its edge. Each inside
+    // run cuts off one piece of paving: that run plus the slab's edge from B back round to A, the way the opening's
+    // own edge run does not go.
+    const s0 = h.findIndex((_, i) => bEdge((i + n - 1) % n) && !bEdge(i));
+    if (s0 < 0) return; // the opening covers the whole slab
+    const hr = [...h.slice(s0), ...h.slice(0, s0)];
+    const isB = (i: number): boolean => bEdge((s0 + i) % n);
+    for (let a = 0; a < n;) {
+      let k = a + 1;
+      while (k < n && !(onB(hr[k]!) && isB(k))) k++;
+      if (k >= n) break;
+      const A = hr[a]!, B = hr[k]!, tA = t(A), tB = t(B), tN = t(hr[(k + 1) % n]!);
+      const fwd = ((tN - tB + P) % P) < P / 2; // the opening's edge run goes counter-clockwise from B
+      const span = fwd ? (tB - tA + P) % P : (tA - tB + P) % P;
+      const corners = rect.map((c) => ({ c, d: fwd ? (tB - t(c) + P) % P : (t(c) - tB + P) % P }))
+        .filter(({ d }) => d > e && d < span - e)
+        .sort((p, q) => p.d - q.d).map(({ c }) => c);
+      slab([B, ...corners, A, ...hr.slice(a + 1, k)], 0.03, m);
+      a = k;
+      while (a < n && isB(a)) a++; // skip the edge run to the next inside run
+    }
   };
   // Tiled plaza over the crook of the L (west of the garden).
-  slab([[-10, 3], [40.4, 3], [40.4, 41.8], [-10, 41.8]], 0.03, tile, holeIn(-10, 3, 40.4, 41.8));
+  paveRect(-10, 3, 40.4, 41.8, tile);
   // Brick plaza: east of the garden up to the north-east corner (the amphitheatre only reaches its west part).
-  slab([[-9, -14], [GX0_, -14], [GX0_, 3], [-9, 3]], 0.03, brick, holeIn(-9, -14, GX0_, 3));
+  paveRect(-9, -14, GX0_, 3, brick);
   slab([[40.4, -14], [GX0_, -14], [GX0_, BRICK_Y], [40.4, BRICK_Y]], 0.03, brick);
 
   // --- Sunken garden: a moat along the plaza wall, crossed by the granite approach and red stair ----
@@ -537,6 +597,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     flat(SX0, SX1, ya, ya + RTREAD, h);
   }
   box(terracotta, SX0, SX1, UP - 0.06, UP + 0.03, RED_TOP, RED_TOP + 0.6); // top landing onto the deck
+  box(concrete, SX0, SX1, D, UP - 0.06, RED_TOP, PIT[3]); // solid under it to the moat's edge
+  solid(SX0, SX1, D, UP, RED_TOP, RED_TOP + 0.6);
   // Cheek walls: over the moat they stand a rail's height above the stair; in the deck they are its edge.
   for (const x of [SX0 - 0.3, SX1]) {
     box(concrete, x, x + 0.3, D, 0.95, LY1, 3.3, true);
@@ -1076,23 +1138,42 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   {
     const x0 = YX.x0, x1 = STAIR_X1, z0 = YX.z1, z1 = DECK_Z1;
     const SZ0 = z0 + 0.05, SZ1 = z0 + 2.55, MW = 0.3; // the flight against 雲鄉's south wall; the mosaic wall south of it
-    const N = 16, RISE = TOP / N, TREAD = 0.36, SX0 = x0 + 0.35, SX1 = SX0 + N * TREAD; // foot at SX0, top at SX1
-    for (let k = 0; k < N; k++) {
-      const xa = SX0 + k * TREAD, h = (k + 1) * RISE;
+    // The foot (使用者照片 2026-12-17): the flight starts from a platform two steps up, the lower step wrapping round its
+    // front and its passage side; beside the flight a low mosaic parapet with a stainless rail instead of a full wall,
+    // open to the passage up to the deck.
+    const N = 16, RISE = TOP / N, TREAD = 0.36, PLAT = 1.2, SX0 = x0 + 0.35;
+    const FX0 = SX0 + 0.35 + PLAT, SX1 = FX0 + (N - 2) * TREAD; // flight from FX0 (third riser) to the top at SX1
+    const ZR = SZ1 + MW; // the platform reaches over the parapet's line to here
+    wbox(granite, SX0, FX0, 0, RISE, SZ0, ZR + 0.35, true); // lower step, front and side
+    wbox(granite, SX0 + 0.35, FX0, RISE, 2 * RISE, SZ0, ZR, true); // the platform
+    wbox(graniteEdge, SX0, SX0 + 0.06, RISE - 0.04, RISE + 0.003, SZ0, ZR + 0.35);
+    wbox(graniteEdge, SX0, FX0, RISE - 0.04, RISE + 0.003, ZR + 0.29, ZR + 0.35);
+    wbox(graniteEdge, SX0 + 0.35, SX0 + 0.41, 2 * RISE - 0.04, 2 * RISE + 0.003, SZ0, ZR);
+    wbox(graniteEdge, SX0 + 0.35, FX0, 2 * RISE - 0.04, 2 * RISE + 0.003, ZR - 0.06, ZR);
+    for (let k = 2; k < N; k++) {
+      const xa = FX0 + (k - 2) * TREAD, h = (k + 1) * RISE;
       wbox(granite, xa, xa + TREAD, 0, h, SZ0, SZ1, true);
       wbox(graniteEdge, xa, xa + 0.06, h - 0.04, h + 0.003, SZ0, SZ1);
+      wbox(mosaic, xa, xa + TREAD, 0, h + 0.85, SZ1, ZR, true); // the parapet, stepping up with the flight
+    }
+    wbeam(steel, FX0, SZ1 + MW / 2, 3 * RISE + 1.05, SX1, SZ1 + MW / 2, TOP + 1.05, 0.05);
+    for (let k = 2; k < N; k += 3) {
+      const x = FX0 + (k - 2) * TREAD + TREAD / 2, h = (k + 1) * RISE + 0.85;
+      wbox(steel, x - 0.02, x + 0.02, h, h + 0.22, SZ1 + MW / 2 - 0.02, SZ1 + MW / 2 + 0.02);
     }
     wbox(granite, x0, SX0, 0, 0.06, SZ0, SZ1); // threshold
     // Mosaic walls: 雲鄉's south wall face beside the flight, and the wall between the flight and the passage.
     wbox(mosaic, x0 + 0.3, SX1, 0, 3.85, z0, z0 + 0.04);
-    wbox(mosaic, SX0, SX1, 0, H, SZ1, SZ1 + MW, true);
-    for (const z of [SZ0 + 0.08, SZ1 - 0.08]) wbeam(steel, SX0 + 0.2, z, RISE + 0.9, SX1, z, TOP + 0.9, 0.05); // handrails
+    // East of the flight's top the passage's north side stands out flush with the beige mass by the pocket steps
+    // (使用者 2026-12-17: 那塊空間的牆壁要凸出來對齊): a solid grey mosaic block from the passage floor to the deck.
+    wbox(mosaic, SX1, POCK_SX0, 0, H, z0, SZ1 + MW, true);
+    wbeam(steel, FX0, SZ0 + 0.08, 3 * RISE + 0.9, SX1, SZ0 + 0.08, TOP + 0.9, 0.05); // handrail on 雲鄉's side
     // Posts: a mosaic pier at the west face between flight and passage, granite posts along the south edge.
     post(mosaic, x0 + 0.35, SZ1 + MW / 2, 0.35, 0, H);
     const nP = Math.round((x1 - x0 - 0.7) / 3.8), stepP = (x1 - x0 - 0.7) / nP;
     for (let i = 0; i <= nP; i++) {
       const x = x0 + 0.35 + i * stepP, z = z1 - 0.35, [px, py] = xf.toPlan(...yf.T(x, z));
-      post(granite, x, z, 0.3, inMoat(px, py) ? D : 0, H);
+      post(granite, x, z, 0.3, inMoat(px, py) ? D : inPocket(x, z) ? POCK.y : 0, H);
     }
     // Deck slab (open over the flight), dark grey square tiles on top, an edge beam over 雲鄉's fascia on the north.
     const deckTile = std({ map: tileTex, color: 0x77797b, roughness: 0.9 });
@@ -1101,6 +1182,39 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     wbox(deckTile, x0, SX1, TOP - 0.02, TOP, SZ1, z1);
     wbox(deckTile, SX1, x1, TOP - 0.02, TOP, z0, z1);
     wbox(concrete, SX1, x1, 3.85, H, z0, z0 + 0.3);
+    // The colonnade under it (使用者街景 2026-12-17): a white ceiling with a downstand beam over every post, square grid
+    // lights between them.
+    {
+      const ceil = std({ color: 0xefebe2, emissive: 0x77736a, roughness: 0.8 }); // lit from below only: a little glow keeps it cream
+      const CEIL = 3.5, za = SZ1 + MW, zb = z1 - 0.3, lamp = std({ color: 0xf2f4f5, emissive: 0xdfe6ea, emissiveIntensity: 0.5, roughness: 0.4 });
+      wbox(ceil, SX0, SX1, CEIL - 0.02, CEIL, za, zb);
+      wbox(ceil, SX1, x1, CEIL - 0.02, CEIL, z0 + 0.3, zb);
+      for (let i = 0; i <= nP; i++) {
+        const x = x0 + 0.35 + i * stepP;
+        if (x > SX0) wbox(ceil, x - 0.2, x + 0.2, CEIL - 0.4, CEIL, x < SX1 ? za : z0 + 0.3, zb);
+        if (i === nP) continue;
+        const xm = x + stepP / 2, zm = (za + zb) / 2;
+        if (xm < SX0) continue;
+        wbox(steel, xm - 0.32, xm + 0.32, CEIL - 0.05, CEIL - 0.02, zm - 0.32, zm + 0.32);
+        wbox(lamp, xm - 0.28, xm + 0.28, CEIL - 0.055, CEIL - 0.05, zm - 0.28, zm + 0.28);
+      }
+      // Its floor in small grey tiles, and where the moat drops away beyond the posts a granite sill wall with a
+      // stainless rail, open above (使用者街景 2026-12-17).
+      const greyTile = std({ map: tileTex, color: 0x9c9c98, roughness: 0.8 });
+      const moatAt = (x: number, z: number): boolean => { const [px, py] = xf.toPlan(...yf.T(x, z)); return inMoat(px, py); };
+      for (let i = 0; i < nP; i++) {
+        const xa = x0 + 0.35 + i * stepP, xb = xa + stepP, xm = (xa + xb) / 2;
+        const fa = Math.max(xa, SX0), fz0 = xa < SX1 ? za : z0;
+        const fb = Math.min(xb, POCK_SX0); // the pocket has its own floor
+        if (!moatAt(xm, (fz0 + z1) / 2) && fb > fa) wbox(greyTile, fa, fb, 0.02, 0.045, fz0, z1 - 0.05);
+        if (!moatAt(xm, z1 + 0.5) || moatAt(xm, z1 - 0.6)) continue;
+        wbox(granite, xa + 0.3, xb - 0.3, 0, 0.85, z1 - 0.6, z1 - 0.3, true);
+        wbox(graniteEdge, xa + 0.3, xb - 0.3, 0.85, 0.9, z1 - 0.64, z1 - 0.26);
+        wseg(steel, xa + 0.3, z1 - 0.45, xb - 0.3, z1 - 0.45, 0.05, 1.12, 1.17);
+        for (const x of [xa + 0.6, xm, xb - 0.6]) wbox(steel, x - 0.02, x + 0.02, 0.9, 1.15, z1 - 0.47, z1 - 0.43);
+        wsolid(xa + 0.3, xb - 0.3, 0.85, 1.2, z1 - 0.6, z1 - 0.3);
+      }
+    }
     // Parapets (使用者照片 5948–5958): concrete fascia below the deck, grey mosaic face above it, a granite-chip cap,
     // square mosaic piers every 3 m standing a little proud, a single stainless tube on short posts over the cap. The
     // west face (over the flight's foot and the passage), the south edge, the north edge east of the flight, and along
@@ -1178,7 +1292,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         const x = x1 + ((L - 1.2) * k) / nQ;
         for (const z of [z0 + 0.35, z1 - 0.35]) {
           const [px, py] = xf.toPlan(...yf.T(x, z));
-          post(granite, x, z, 0.3, inMoat(px, py) ? D : 0, top(x) - TH);
+          post(granite, x, z, 0.3, inMoat(px, py) ? D : inPocket(x, z) ? POCK.y : 0, top(x) - TH);
         }
       }
       // The bridge is wider than the landing: a short return on each side, the same distance from the door's axis, so the
@@ -1196,7 +1310,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // a floor 2.7 m below the plaza paved light with a brown edge, a low half-round stage in front of 雲鄉's back wall,
   // which is hung with the college's teal hoarding. West of the cheek wall the floor runs on into the sunken court.
   {
-    const SN = Math.round(ARC_SEG * 3 * (AMPH_W / Math.PI)), sdr = (AMPH.r - AMPH.r0) / AMPH.steps, crise = -AMPH.d / AMPH.steps;
+    const SN = Math.round(ARC_SEG * 3 * ((AMPH_W - PH0) / Math.PI)), SPAN = AMPH_W - PH0, sdr = (AMPH.r - AMPH.r0) / AMPH.steps, crise = -AMPH.d / AMPH.steps;
     const apt = (r: number, phi: number, h: number): number[] => { const [x, z] = amphPt(r, phi); return [x, h, z]; };
     // Floor of the whole opening (amphitheatre and sunken court), its own collider.
     const floor = wshape(pitOutline(), AMPH.d);
@@ -1227,7 +1341,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     // Seating steps.
     const seats = new Soup();
     for (let k = 0; k < SN; k++) {
-      const p0 = (k / SN) * AMPH_W, p1 = ((k + 1) / SN) * AMPH_W;
+      const p0 = PH0 + (k / SN) * SPAN, p1 = PH0 + ((k + 1) / SN) * SPAN;
       for (let i = 0; i < AMPH.steps; i++) {
         const ra = AMPH.r0 + i * sdr, rb = ra + sdr, h = AMPH.d + (i + 1) * crise;
         seats.quad(apt(ra, p0, h - crise), apt(ra, p0, h), apt(ra, p1, h), apt(ra, p1, h - crise)); // riser
@@ -1240,21 +1354,21 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       const r = AMPH.r0 + (i + 1) * sdr, h = AMPH.d + (i + 1) * crise + 0.004;
       const edge = new Soup();
       for (let k = 0; k < SN; k++) {
-        const p0 = (k / SN) * AMPH_W, p1 = ((k + 1) / SN) * AMPH_W;
+        const p0 = PH0 + (k / SN) * SPAN, p1 = PH0 + ((k + 1) / SN) * SPAN;
         edge.quad(apt(r - 0.05, p0, h), apt(r, p0, h), apt(r, p1, h), apt(r - 0.05, p1, h));
       }
       wadd(edge.geometry(1), groove, false);
     }
-    // East end of the steps against the chord wall.
+    // East end of the steps (behind the cheek wall at PH0).
     const endFace = new Soup();
     for (let i = 0; i < AMPH.steps; i++) {
       const ra = AMPH.r0 + i * sdr, rb = ra + sdr, h = AMPH.d + (i + 1) * crise;
-      endFace.quad(apt(ra, 0, AMPH.d), apt(rb, 0, AMPH.d), apt(rb, 0, h), apt(ra, 0, h));
+      endFace.quad(apt(ra, PH0, AMPH.d), apt(rb, PH0, AMPH.d), apt(rb, PH0, h), apt(ra, PH0, h));
     }
     wadd(endFace.geometry(1), concrete, false);
     // Sloping granite cheek wall where the seating stops (使用者照片), its top falling with the steps.
-    {
-      const T = 0.4, ux = Math.cos(AMPH_W), uz = -Math.sin(AMPH_W), nx = -uz, nz = ux; // along the ray / across it
+    for (const phi of [AMPH_W, PH0]) {
+      const T = 0.4, ux = Math.cos(phi), uz = -Math.sin(phi), nx = -uz, nz = ux; // along the ray / across it
       const r0 = AMPH.r0 - 0.2, r1 = AMPH_R, w = new Soup();
       const P = (r: number, side: number, h: number): number[] => [AMPH.x + ux * r + nx * side * T, h, AMPH.z + uz * r + nz * side * T];
       const t0 = AMPH.d + 1.0, t1 = 1.0;
@@ -1277,9 +1391,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       const [xa, za] = amphPt(AMPH.r + 0.15, p0), [xb, zb] = amphPt(AMPH.r + 0.15, p1);
       wseg(concrete, xa, za, xb, zb, 0.3, AMPH.d, 0.5, true);
     }
-    // Chord: 雲鄉's back wall carries its middle; east of it the stair block's footing, west of it a retaining wall
+    // Chord: 雲鄉's back wall carries its middle; east of it the stair well (below), west of it a retaining wall
     // with a railing at plaza level, out to the sunken court's west end.
-    wbox(concrete, YX.x1, AMPH.x + AMPH_R, AMPH.d, 0.1, YX.z0, YX.z0 + 0.3, true);
     wbox(concrete, SUNK.x0, YX.x0, AMPH.d, 0.1, YX.z0, YX.z0 + 0.3, true);
     wrail(SUNK.x0 + 0.1, YX.z0 + 0.15, YX.x0, YX.z0 + 0.15, 0.1);
     // The hoarding: teal panels with the college's orange mark and name, along the back wall and on west.
@@ -1328,6 +1441,196 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     // Paving round the amphitheatre out past the canopy, where the courtyard slabs do not reach.
     const outer = amphArc(CANOPY.rOut + 0.6, AMPH_W), inner = amphArc(AMPH_R, AMPH_W);
     wadd(wshape([...outer, ...inner.reverse()], 0.02), tile, false);
+  }
+
+  // The amphitheatre's east end (使用者街景照片 75–97, 2026-12-17). From the colonnade under the deck two flights with
+  // yellow nosings go down north beside 雲鄉's east wall (a dark grille low in it), split by a stepped planter of white
+  // gravel, to the floor, which runs on past 雲鄉's corner into the bowl; the seating stops short at a granite cheek wall
+  // with a curved planter of broad-leaved plants in front of it. East of the flights a beige mosaic wall with a round
+  // window and dark bands round it; over it all a roof with an X of beams under it, square mosaic posts at its edge.
+  {
+    const d = AMPH.d, { x0, x1, top } = WELL, PY = POCK.y, N = 8, RISE = (PY - d) / N, TREAD = 0.3, zBot = top - (N - 1) * TREAD;
+    const beigeTex = canvasTex(tracker, 128, 128, (c) => {
+      c.fillStyle = '#8f8574'; c.fillRect(0, 0, 128, 128);
+      let s = 17;
+      const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (let y = 0; y < 128; y += 8) for (let x = 0; x < 128; x += 8) {
+        const v = Math.floor(r() * 40);
+        c.fillStyle = `rgb(${178 + v},${165 + v},${140 + v})`; c.fillRect(x + 1, y + 1, 7, 7);
+      }
+    });
+    beigeTex.repeat.set(1 / 0.8, 1 / 0.8);
+    const beige = std({ map: beigeTex, roughness: 0.6 });
+    const nosing = std({ color: 0xd2ae55, roughness: 0.7 });
+    const gravel = std({ color: 0xdcdad3, roughness: 1 });
+    const WALL0 = x1 - 0.3; // the round-window wall: WALL0..x1
+    const FA: [number, number] = [x0, x0 + (x1 - 0.3 - x0 - 0.45) / 2], PL: [number, number] = [FA[1], FA[1] + 0.45], FB: [number, number] = [PL[1], WALL0];
+    // Treads from the floor up, i = 0 lowest; the last riser meets the colonnade floor at z = top.
+    for (let i = 0; i < N - 1; i++) {
+      const za = zBot + i * TREAD, h = d + (i + 1) * RISE;
+      for (const [xa, xb] of [FA, FB]) {
+        wbox(granite, xa, xb, d, h, za, za + TREAD, true);
+        wbox(nosing, xa, xb, h - 0.02, h + 0.004, za, za + 0.07);
+      }
+      wbox(beige, PL[0], PL[1], d, h + 0.55, za, za + TREAD, true); // planter, stepping down with the flights
+      wbox(gravel, PL[0] + 0.06, PL[1] - 0.06, h + 0.55, h + 0.56, za, za + TREAD);
+    }
+    wbox(beige, PL[0], PL[1], PY, PY + 0.55, top, top + 0.9, true); // its head at colonnade level
+    wbox(gravel, PL[0] + 0.06, PL[1] - 0.06, PY + 0.55, PY + 0.56, top, top + 0.84);
+    for (const [xa, xb] of [FA, FB]) wbox(nosing, xa, xb, PY - 0.02, PY + 0.004, top, top + 0.3); // warning strip at the head
+    // Handrails on 雲鄉's wall and the round-window wall.
+    for (const x of [x0 + 0.08, WALL0 - 0.08]) {
+      wbeam(steel, x, top, PY + 0.9, x, zBot, d + 0.9, 0.05);
+      for (let k = 0; k <= 3; k++) {
+        const z = top - ((top - zBot) * k) / 3, h = PY + ((d - PY) * k) / 3 + 0.9;
+        const [ba, bb] = x < WALL0 - 1 ? [x0, x] : [x, WALL0]; // bracket from the wall to the rail
+        wbox(steel, ba, bb, h - 0.08, h - 0.02, z - 0.015, z + 0.015);
+      }
+    }
+    // 雲鄉's east wall below the colonnade, with a dark grille near the foot of the flights.
+    wbox(concrete, x0 - 0.3, x0, d, 0, AMPH.z, top, true);
+    const gz0 = AMPH.z + 0.6, gz1 = gz0 + 2.2;
+    wbox(dark, x0, x0 + 0.02, d + 0.3, d + 2.1, gz0, gz1);
+    for (let y = d + 0.36; y < d + 2.1; y += 0.12) wbox(steel, x0 + 0.02, x0 + 0.05, y, y + 0.03, gz0, gz1);
+    // The round-window wall from the floor to the roof, three dark bands round it and one through the window. The
+    // window is an open round hole (使用者街景 2026-12-17: 看得穿), framed in granite; the collider stays whole.
+    const WZ = (AMPH.z + top) / 2 + 0.6, WY = 1.75, WR = 0.75;
+    {
+      const sh = new Shape([new Vector2(AMPH.z, d), new Vector2(top, d), new Vector2(top, H), new Vector2(AMPH.z, H)]);
+      const hole = new Path();
+      hole.absarc(WZ, WY, WR, 0, Math.PI * 2, true);
+      sh.holes.push(hole);
+      // Extruded along +z, then turned so the depth runs along x (WALL0..x1) and shape x becomes drawing z.
+      wadd(new ExtrudeGeometry(sh, { depth: x1 - WALL0, bevelEnabled: false, curveSegments: 32 }).rotateY(-Math.PI / 2).translate(x1, 0, 0), beige);
+      wsolid(WALL0, x1, d, H, AMPH.z, top);
+    }
+    for (const hy of [0.55, 0.75, 0.95]) wbox(groove, WALL0 - 0.02, x1 + 0.02, hy, hy + 0.05, AMPH.z, top);
+    wbox(groove, WALL0 - 0.02, x1 + 0.02, WY - 0.03, WY + 0.02, AMPH.z, WZ - WR - 0.2);
+    wbox(groove, WALL0 - 0.02, x1 + 0.02, WY - 0.03, WY + 0.02, WZ + WR + 0.2, top);
+    for (const [x, rot] of [[WALL0 - 0.035, -Math.PI / 2], [x1 + 0.035, Math.PI / 2]] as const) {
+      wadd(new RingGeometry(WR, WR + 0.18, 32).rotateY(rot).translate(x + (x < x1 ? -0.01 : 0.01), WY, WZ), graniteEdge, false);
+    }
+    // Retaining wall with a granite cap where the well meets the plaza north of it.
+    wbox(concrete, AMPH.x + AMPH_R - 0.15, WALL0, d, 1.0, AMPH.z - 0.3, AMPH.z, true);
+    wbox(granite, AMPH.x + AMPH_R - 0.19, WALL0, 1.0, 1.08, AMPH.z - 0.34, AMPH.z + 0.04);
+    // Curved planter in front of the cheek wall.
+    {
+      const rA = AMPH.r0 + 0.8, rB = AMPH.r - 0.8, pA = PH0 - 0.16, PH = 0.6, n = 10;
+      const ring: [number, number][] = [
+        ...Array.from({ length: n + 1 }, (_, i) => amphPt(rB, PH0 - (0.16 * i) / n)),
+        ...Array.from({ length: n + 1 }, (_, i) => amphPt(rA, pA + (0.16 * i) / n)),
+      ];
+      const sides = new Soup();
+      for (let i = 0; i < ring.length; i++) {
+        const [xa, za] = ring[i]!, [xb, zb] = ring[(i + 1) % ring.length]!;
+        sides.quad([xa, d, za], [xb, d, zb], [xb, d + PH, zb], [xa, d + PH, za]);
+      }
+      wadd(sides.geometry(1), granite);
+      wtrimeshGeo(sides.geometry(1));
+      const lid = wshape(ring, d + PH - 0.08);
+      wadd(lid, std({ color: 0x4a3a2c, roughness: 1 }), false);
+      wtrimeshGeo(wshape(ring, d + PH));
+      const leaves: BufferGeometry[] = [], leafGeo = new IcosahedronGeometry(0.5, 0);
+      for (let k = 0; k < 6; k++) {
+        const [x, z] = amphPt(rA + ((rB - rA) * (k + 0.5)) / 6, PH0 - 0.08);
+        leaves.push(leafGeo.clone().scale(1.2, 0.8 + (k % 2) * 0.3, 1.2).translate(x, d + PH + 0.3, z));
+      }
+      wadd(mergeGeometries(leaves) ?? leafGeo, shrub);
+    }
+    // The roof: a slab level with the deck, a pale soffit with an X of downstand beams, an edge beam on the north and
+    // square mosaic posts.
+    const RX1 = STAIR_X1, RZ1 = YX.z1, soffit = std({ color: 0xefebe2, emissive: 0x77736a, roughness: 0.8 });
+    wbox(concrete, x0, RX1, H, TOP, AMPH.z, RZ1, true);
+    wbox(soffit, x0, RX1, H - 0.02, H, AMPH.z, RZ1);
+    wbox(concrete, x0, RX1, 3.7, H, AMPH.z, AMPH.z + 0.35);
+    wseg(soffit, x0, AMPH.z, RX1, RZ1, 0.35, 3.85, H);
+    wseg(soffit, x0, RZ1, RX1, AMPH.z, 0.35, 3.85, H);
+    post(mosaic, (PL[0] + PL[1]) / 2, zBot - 0.45, 0.25, d, 3.7);
+    post(mosaic, x1 + 0.25, AMPH.z + 0.3, 0.25, PY, 3.7); // beside the wall, clear of the ramp
+    // The pocket (圖二): its floor in grey tiles, the steps up west into the passage under the deck and east on under the
+    // bridge, a retaining wall where the plaza stands above it, a sill wall with a stainless rail along the courtyard.
+    {
+      const RS = -PY / POCK.n, T = POCK.tread, Z0 = YX.z1, Z1 = DECK_Z1;
+      for (const [xa, xb, za, zb] of [[x0, x1, top, Z0], [x1, POCK.rx1, AMPH.z, Z0], [x0, POCK.rx1, Z0, Z1]] as const) {
+        wbox(concrete, xa, xb, d, PY - 0.03, za, zb, true);
+        wbox(tile, xa, xb, PY - 0.03, PY, za, zb); // white tiles (使用者 2026-12-17)
+      }
+      // 使用者 2026-12-17 (圖二圈起來的牆): beside 雲鄉's south-east corner a beige mosaic mass from the pocket up to the
+      // deck, a round window in its east face and the dark bands wrapping its corner; the west steps run beside it.
+      const MZ = Z0 + 2.85; // flush with the west flight's parapet line (使用者 2026-12-17: 牆再凸出來一點)
+      wbox(concrete, x0 - 0.3, x0, d, 0, top, Z0, true); // close 雲鄉's footing at its south-east corner
+      wbox(beige, POCK_SX0, x0, d, H, Z0, MZ, true);
+      {
+        const WZ2 = (Z0 + MZ) / 2, WY2 = PY + 2.5, R2 = 0.7;
+        wadd(new CircleGeometry(R2, 32).rotateY(Math.PI / 2).translate(x0 + 0.02, WY2, WZ2), std({ color: 0x5f7a6c, roughness: 0.15, metalness: 0.3 }), false);
+        wadd(new RingGeometry(R2, R2 + 0.18, 32).rotateY(Math.PI / 2).translate(x0 + 0.03, WY2, WZ2), graniteEdge, false);
+        for (const hy of [PY + 1.2, PY + 1.45, PY + 1.7]) {
+          wbox(groove, x0 - 0.01, x0 + 0.02, hy, hy + 0.05, Z0, MZ); // east face
+          wbox(groove, POCK_SX0, x0 + 0.02, hy, hy + 0.05, MZ - 0.01, MZ + 0.02); // round the corner along the steps
+        }
+      }
+      for (let k = 0; k < POCK.n - 1; k++) { // west: up into the passage beside the mass; east: up under the bridge
+        const h = PY + (k + 1) * RS;
+        wbox(granite, x0 - (k + 1) * T, x0 - k * T, d, h, MZ, Z1 - 0.3, true);
+        wbox(graniteEdge, x0 - k * T - 0.06, x0 - k * T, h - 0.04, h + 0.003, MZ, Z1 - 0.3);
+        wbox(granite, POCK.rx1 + k * T, POCK.rx1 + (k + 1) * T, d, h, Z0, Z1 - 0.3, true);
+        wbox(graniteEdge, POCK.rx1 + k * T, POCK.rx1 + k * T + 0.06, h - 0.04, h + 0.003, Z0, Z1 - 0.3);
+      }
+      wbox(mosaic, POCK_SX0, x0, d, 0, Z0, Z0 + 0.04); // 雲鄉's south wall face down to the pocket
+      // Close the cut in the ground round the steps (使用者 2026-12-17: 破圖): the last riser up to the floor at each end,
+      // and the side of the east steps where the lawn stands at plaza level.
+      wbox(granite, POCK_SX0 - 0.06, POCK_SX0, d, 0.003, Z0, Z1 - 0.3, true);
+      wbox(granite, POCK_EX1, POCK_EX1 + 0.06, d, 0.003, Z0, Z1 - 0.3, true);
+      wbox(concrete, POCK.rx1, POCK_EX1 + 0.06, d, 0.003, Z0 - 0.3, Z0, true);
+      wbox(concrete, POCK.rx1, POCK.rx1 + 0.3, d, 0, AMPH.z, Z0, true); // retaining wall under the lawn east of the ramp
+      wbox(concrete, x1, AMPH.x + CANOPY.rOut + 1.4, d, 1.0, AMPH.z - 0.3, AMPH.z, true); // and under the plaza north of it
+      // Along the courtyard: a retaining wall to plaza level, a granite sill and a stainless rail.
+      wbox(concrete, POCK_SX0, POCK_EX1, d, 0.85, Z1 - 0.3, Z1, true);
+      wbox(graniteEdge, POCK_SX0, POCK_EX1, 0.85, 0.9, Z1 - 0.34, Z1 + 0.04);
+      wseg(steel, POCK_SX0, Z1 - 0.15, POCK_EX1, Z1 - 0.15, 0.05, 1.12, 1.17);
+      for (let x = POCK_SX0 + 0.3; x < POCK_EX1; x += 1.5) wbox(steel, x - 0.02, x + 0.02, 0.9, 1.15, Z1 - 0.17, Z1 - 0.13);
+      wsolid(POCK_SX0, POCK_EX1, 0.85, 1.2, Z1 - 0.3, Z1);
+    }
+
+    // The ramp walk (使用者街景 2026-12-17): from the colonnade north past the round-window wall, then round the
+    // amphitheatre's east side outside the canopy, pale concrete between two stainless railings, the lawn beyond.
+    {
+      const RR0 = CANOPY.rOut + 1.4, RR1 = RR0 + 2.4, P1 = 1.25, n = 24;
+      const pale = std({ color: 0xd6d3cb, roughness: 0.85 });
+      const xa = AMPH.x + RR0, xb = AMPH.x + RR1;
+      // Its straight part slopes from the pocket floor up to plaza level at the chord, on a solid with its sides showing.
+      {
+        const ramp = new Soup(), h = (z: number): number => POCK.y + ((0.055 - POCK.y) * (RZ1 - z)) / (RZ1 - AMPH.z);
+        ramp.quad([xa, h(RZ1), RZ1], [xb, h(RZ1), RZ1], [xb, h(AMPH.z), AMPH.z], [xa, h(AMPH.z), AMPH.z]);
+        const side = new Soup();
+        for (const x of [xa, xb]) side.quad([x, d, RZ1], [x, h(RZ1), RZ1], [x, h(AMPH.z), AMPH.z], [x, d, AMPH.z]);
+        wadd(ramp.geometry(1), pale, false);
+        wadd(side.geometry(1), concrete, false);
+        wtrimeshGeo(ramp.geometry(1));
+        wbeam(steel, xa - 0.05, RZ1, h(RZ1) + 1.0, xa - 0.05, AMPH.z, h(AMPH.z) + 1.0, 0.05); // pocket-side rail
+        wbeam(steel, xb + 0.05, RZ1, h(RZ1) + 1.0, xb + 0.05, AMPH.z, h(AMPH.z) + 1.0, 0.05); // lawn side
+        for (let k = 0; k <= 5; k++) {
+          const z = RZ1 + ((AMPH.z - RZ1) * k) / 5;
+          for (const x of [xa - 0.05, xb + 0.05]) wbox(steel, x - 0.025, x + 0.025, h(z), h(z) + 1.0, z - 0.025, z + 0.025);
+        }
+        wseg(null, xa - 0.05, RZ1, xa - 0.05, AMPH.z, 0.06, -0.3, 1.2, true);
+      }
+      const arc = (r: number, a: number, b: number): [number, number][] =>
+        Array.from({ length: n + 1 }, (_, i) => amphPt(r, a + ((b - a) * i) / n));
+      wadd(wshape([...arc(RR1, 0, P1), ...arc(RR0, 0, P1).reverse()], 0.055), pale, false);
+      // Between the rim and the ramp the walk is laid in the canopy ring's white tiles, over the brick and pavers that
+      // otherwise show through there (使用者 2026-12-17: 綠框改白色地磚).
+      wadd(wshape([...arc(RR0 - 0.05, 0, P1), ...arc(AMPH_R, 0, P1).reverse()], 0.065), tile, false);
+      const railArc = (r: number, a: number, b: number): void => {
+        const pts = arc(r, a, b);
+        for (let i = 0; i < n; i += 2) {
+          const [p, q] = [pts[i]!, pts[Math.min(n, i + 2)]!];
+          wrail(p[0], p[1], q[0], q[1], 0);
+        }
+      };
+      railArc(RR1 + 0.05, 0, P1);
+      railArc(RR0 - 0.05, 0.15, P1); // the bowl side, open at its foot onto the walk under the canopy
+    }
   }
 
   // The sunken court west of the amphitheatre (使用者照片), at its floor level: on the north 管理三館's lower floor

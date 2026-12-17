@@ -207,12 +207,20 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     g.add(m);
   }
 
+  /** Plan X of the second ring's west edge (79.4, 72.6) → (79.8, 46.2 + shift) at plan Y. */
+  const wellEdgeX = (y: number): number => 79.4 + ((79.8 - 79.4) * (72.6 - y)) / (72.6 - (46.2 + MA_NORTH_SHIFT));
   // The west court is paved the same way (使用者 2026-12-05): from the passage's west face out to plan X 80, between
   // the north block's face and the south block's stepped faces; and the lawn past the north block's west end, under
   // the 管院中庭 walk, up to the brick plaza (管理二館's plan y −14 to −30, x −9 to the court).
   for (const ring of [
-    [[41, 48 + MA_NORTH_SHIFT], [80, 46.2 + MA_NORTH_SHIFT], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]],
-    [[62.3, 47.05 + MA_NORTH_SHIFT], [62.3, 72.4], [79.4, 72.6], [79.8, 46.2 + MA_NORTH_SHIFT]],
+    // Notched at its north-west corner for 雲鄉's sunken colonnade (mgmtCourtyard POCK; see the next ring).
+    [[41, 48 + MA_NORTH_SHIFT], [72.2, 48 + MA_NORTH_SHIFT - ((72.2 - 41) * 1.8) / 39], [72.2, 51.35], [80, 51.35], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]],
+    // Cut back where the colonnade at 雲鄉's east end sinks into its pocket and the stair well goes down to the
+    // amphitheatre (mgmtCourtyard POCK and WELL; in this plan frame X ≥ 74.8 north of Y 57, X ≥ 72.3 south of it;
+    // 使用者街景 2026-12-17).
+    [[62.3, 47.05 + MA_NORTH_SHIFT], [62.3, 72.4], [79.4, 72.6],
+      [wellEdgeX(64.62), 64.62], [74.65, 64.62], [74.75, 57.05], [72.2, 57.05],
+      [72.2, 46.2 + MA_NORTH_SHIFT + ((79.8 - 72.2) * 0.85) / 17.5]],
     // The lawn under the sky bridge, between this building's south block and 管理二館's stepped wing, from the
     // brick plaza's end out to the sidewalk (使用者 2026-12-05: 更換地板材質).
     // South edge 2.2 m further out since 管院轉正 2° (mgmtSite.ts) lifted the buildings off the sidewalk.
