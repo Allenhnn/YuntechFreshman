@@ -1,8 +1,10 @@
 import { keepSeparate, mergeStatic } from '../core/staticMerge';
 import { markNavPassable } from '../game/navGrid';
+import { COURT_LOW } from './mgmtCourtyard';
 import {
   BoxGeometry,
   CanvasTexture,
+  ConeGeometry,
   CylinderGeometry,
   Group,
   Mesh,
@@ -212,27 +214,32 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // The west court is paved the same way (使用者 2026-12-05): from the passage's west face out to plan X 80, between
   // the north block's face and the south block's stepped faces; and the lawn past the north block's west end, under
   // the 管院中庭 walk, up to the brick plaza (管理二館's plan y −14 to −30, x −9 to the court).
-  for (const ring of [
-    // Notched at its north-west corner for 雲鄉's sunken colonnade (mgmtCourtyard POCK; see the next ring).
-    [[41, 48 + MA_NORTH_SHIFT], [72.2, 48 + MA_NORTH_SHIFT - ((72.2 - 41) * 1.8) / 39], [72.2, 51.35], [80, 51.35], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]],
+  // The west court is the statue court (使用者照片 2026-12-17): sunk to COURT_LOW, out to 管二's plan y −1 and south to
+  // the sky bridge (mgmtCourtyard courtOutline); the strip under 雲鄉's bridge north of plan Y 51.4 stays up.
+  const northY = (x: number): number => 48 + MA_NORTH_SHIFT - ((x - 41) * 1.8) / 39;
+  for (const [ring, lvl] of [
+    [[[41, northY(41)], [62, northY(62)], [62, 51.4], [72.2, 51.4], [72.2, 51.35], [80, 51.35], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]], COURT_LOW],
+    [[[62, northY(62)], [72.2, northY(72.2)], [72.2, 51.4], [62, 51.4]], 0],
     // Cut back where the colonnade at 雲鄉's east end sinks into its pocket and the stair well goes down to the
     // amphitheatre (mgmtCourtyard POCK and WELL; in this plan frame X ≥ 74.8 north of Y 57, X ≥ 72.3 south of it;
     // 使用者街景 2026-12-17).
-    [[62.3, 47.05 + MA_NORTH_SHIFT], [62.3, 72.4], [79.4, 72.6],
+    [[[62.3, 47.05 + MA_NORTH_SHIFT], [62.3, 72.4], [79.4, 72.6],
       [wellEdgeX(64.62), 64.62], [74.65, 64.62], [74.75, 57.05], [72.2, 57.05],
-      [72.2, 46.2 + MA_NORTH_SHIFT + ((79.8 - 72.2) * 0.85) / 17.5]],
+      [72.2, 46.2 + MA_NORTH_SHIFT + ((79.8 - 72.2) * 0.85) / 17.5]], 0],
     // The lawn under the sky bridge, between this building's south block and 管理二館's stepped wing, from the
     // brick plaza's end out to the sidewalk (使用者 2026-12-05: 更換地板材質).
     // South edge 2.2 m further out since 管院轉正 2° (mgmtSite.ts) lifted the buildings off the sidewalk.
-    [[80.05, 23.2], [80.05, -2.8], [94.4, -2.6], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [104.8, 15.3], [104.7, 23.6]],
-  ] as [number, number][][]) {
+    // Its part inside the statue court is down with it; the rest, under the sky bridge to the sidewalk, stays at ground level.
+    [[[80.05, 23.2], [80.05, 14], [92.7, 14], [92.7, 23.4]], COURT_LOW],
+    [[[80.05, 14], [80.05, -2.8], [94.4, -2.6], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [104.8, 15.3], [104.7, 23.6], [92.7, 23.4], [92.7, 14]], 0],
+  ] as [[number, number][], number][]) {
     const t = paverTex.clone();
     tracker.texture(t);
     t.needsUpdate = true;
     t.repeat.set(1 / 3.2, 1 / 3.2); // ShapeGeometry's UVs are its coordinates in metres
     const geo = new ShapeGeometry(new Shape(ring.map(([x, y]) => new Vector2(x, -y)))).rotateX(-Math.PI / 2);
     const m = new Mesh(tracker.geometry(geo), mat({ map: t, roughness: 0.9 }));
-    m.position.y = 0.035;
+    m.position.y = lvl + 0.035;
     m.receiveShadow = true;
     g.add(m);
   }
@@ -437,15 +444,176 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   emblem.position.set(SXc - 0.08, 2.05, SY);
   g.add(emblem);
   // Behind (門口背面): a round planter of shrubs just out in the west court, a pale disc set in it.
-  const BP = { x: PX1 + 2.6, y: SY, r: 1.7 };
+  const BP = { x: PX1 + 4.6, y: SY, r: 1.7 }; // out past the steps down into the court
   const bowl = new Mesh(tracker.geometry(new CylinderGeometry(BP.r, BP.r + 0.05, 0.5, 40)), curb);
-  bowl.position.set(BP.x, 0.25, BP.y);
+  bowl.position.set(BP.x, COURT_LOW + 0.25, BP.y);
   const bush = new Mesh(tracker.geometry(new SphereGeometry(BP.r - 0.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1)), hedge);
-  bush.position.set(BP.x, 0.5, BP.y);
+  bush.position.set(BP.x, COURT_LOW + 0.5, BP.y);
   const plate = new Mesh(tracker.geometry(new CylinderGeometry(0.55, 0.55, 0.05, 32).rotateX(-0.5)), stone);
-  plate.position.set(BP.x + 0.2, 1.05, BP.y);
+  plate.position.set(BP.x + 0.2, COURT_LOW + 1.05, BP.y);
   g.add(bowl, bush, plate);
-  solidCyl(BP.x, 0.5, BP.y, 0.5, BP.r);
+  solidCyl(BP.x, COURT_LOW + 0.5, BP.y, 0.5, BP.r);
+
+  // Steps from the sunken court up to the 穿廊's floor across its whole west face, yellow nosings (照片 212340–212404).
+  {
+    const N = 9, T = 0.3, rise = (0.06 - COURT_LOW) / N, ya = 24.5, yb = northY(41);
+    const nose = mat({ color: 0xd8b84a, roughness: 0.8 }), stoneStep = mat({ color: 0xd9d8d3, roughness: 0.75 });
+    for (let k = 0; k < N - 1; k++) {
+      const x0 = PX1 + k * T, h = 0.06 - (k + 1) * rise;
+      box(stoneStep, x0, x0 + T, COURT_LOW, h, ya, yb);
+      box(nose, x0, x0 + 0.06, h - 0.01, h + 0.004, ya, yb);
+      solid(x0 + T / 2, (COURT_LOW + h) / 2, (ya + yb) / 2, T / 2, (h - COURT_LOW) / 2, (yb - ya) / 2);
+    }
+  }
+  const CL = COURT_LOW; // the west court's objects stand on the sunken floor
+  // The north block's door onto the court (ma.json 1F door X 50–51.8 on its south face) now stands above the sunken
+  // floor: steps up to it between two raised hedge planters. Outside the building, which is not touched.
+  {
+    const DX0 = 49.4, DX1 = 52.4, FY = northY(51) - 0.05, N = 9, T = 0.3, rise = (0.05 - CL) / N;
+    const stoneStep = mat({ color: 0xc7c3ba, roughness: 0.8 }), nose = mat({ color: 0x8c8780, roughness: 0.8 });
+    for (let k = 0; k < N - 1; k++) {
+      const y1 = FY - k * T, y0 = y1 - T, h = 0.05 - k * rise;
+      box(stoneStep, DX0, DX1, CL, h, y0, y1);
+      box(nose, DX0, DX1, h - 0.02, h + 0.004, y0, y0 + 0.05);
+      solid((DX0 + DX1) / 2, (CL + h) / 2, (y0 + y1) / 2, (DX1 - DX0) / 2, (h - CL) / 2, T / 2);
+    }
+    const Y0 = FY - (N - 1) * T, PT = CL + 1.0, rail = mat({ color: 0xa9adb0, roughness: 0.35, metalness: 0.7 });
+    for (const [a, b] of [[44.2, DX0], [DX1, 58.4]] as const) { // the planters
+      box(curb, a, b, CL, PT, Y0, Y0 + 0.25); box(curb, a, b, CL, PT, FY - 0.2, FY);
+      box(curb, a, a + 0.25, CL, PT, Y0, FY); box(curb, b - 0.25, b, CL, PT, Y0, FY);
+      box(hedge, a + 0.25, b - 0.25, PT - 0.1, PT + 0.45, Y0 + 0.25, FY - 0.2);
+      solid((a + b) / 2, (CL + PT) / 2 + 0.2, (Y0 + FY) / 2, (b - a) / 2, (PT - CL) / 2 + 0.2, (FY - Y0) / 2);
+    }
+    for (const x of [DX0 + 0.08, DX1 - 0.08]) { // handrails up the steps
+      const len = Math.hypot(FY - Y0, 0.05 - (CL + rise)), ang = Math.atan2(0.05 - (CL + rise), FY - Y0);
+      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len, 8).rotateX(Math.PI / 2 - ang)), rail);
+      tube.position.set(x, (CL + rise + 0.05) / 2 + 0.9, (Y0 + FY) / 2);
+      g.add(tube);
+      for (const t of [0.1, 0.5, 0.9]) {
+        const yy = Y0 + (FY - Y0) * t, hh = CL + rise + (0.05 - CL - rise) * t;
+        box(rail, x - 0.02, x + 0.02, hh, hh + 0.9, yy - 0.02, yy + 0.02);
+      }
+    }
+  }
+
+  // The south block's corner by the way out under the sky bridge (使用者照片 2026-12-18 紅框): the covered walkway in front
+  // of the double doors (plan X 72–80, Y 11–14, at ground level) is reached by steps up from the court at its east end;
+  // a raised planter of shrubs with dark bollards fills the rest of its front; in the inside corner of the faces (X 64.5,
+  // Y 14–18) an L-shaped raised hedge bed with the white statue on its pedestal and a big flame tree; a drainage grate
+  // along the planters' foot. All outside the building.
+  {
+    const FACE = 14, N = 9, T = 0.3, rise = -CL / N;
+    const stoneStep = mat({ color: 0xc9c6bf, roughness: 0.8 }), dark = mat({ color: 0x3b3a38, roughness: 0.7 });
+    const SX0 = 72.3, SX1 = 74.6;
+    for (let k = 0; k < N; k++) { // k = 0 level with the walkway, the last one riser above the court
+      const y0 = FACE + k * T, y1 = y0 + T, h = -k * rise;
+      box(stoneStep, SX0, SX1, CL, h, y0, y1);
+      box(dark, SX0, SX1, h - 0.02, h + 0.004, y1 - 0.05, y1);
+      solid((SX0 + SX1) / 2, (CL + h) / 2, (y0 + y1) / 2, (SX1 - SX0) / 2, (h - CL) / 2, T / 2);
+    }
+    // The raised shrub planter in front of the rest of the walkway, bollards at its corners.
+    const P0 = SX1 + 0.1, P1 = 79.9, PY1 = FACE + 7.0, PH = CL + 0.55; // well out past the steps (使用者 2026-12-18：花台更突出、更大)
+    box(curb, P0, P1, CL, PH, PY1 - 0.25, PY1); box(curb, P0, P0 + 0.25, CL, PH, FACE, PY1); box(curb, P1 - 0.25, P1, CL, PH, FACE, PY1);
+    box(mat({ color: 0x6f8f3a, roughness: 1 }), P0 + 0.25, P1 - 0.25, PH - 0.05, PH, FACE, PY1 - 0.25);
+    const bushes: BufferGeometry[] = [], blob = new SphereGeometry(0.55, 8, 6);
+    for (let x = P0 + 0.7; x < P1 - 0.4; x += 0.9) for (let y = FACE + 0.8; y < PY1 - 0.5; y += 1.0) bushes.push(blob.clone().scale(1.1, 0.75, 1).translate(x + ((y * 3) % 0.5), PH + 0.25, y));
+    for (const x of [P0 + 0.12, P1 - 0.12]) box(dark, x - 0.1, x + 0.1, PH, PH + 0.75, PY1 - 0.22, PY1 - 0.02); // bollards
+    solid((P0 + P1) / 2, (CL + PH) / 2 + 0.3, (FACE + PY1) / 2, (P1 - P0) / 2, (PH - CL) / 2 + 0.3, (PY1 - FACE) / 2);
+    // One big hedge bed in front of the south block's stepped faces (使用者 2026-12-18 橘線): its front stands well out
+    // into the court, furthest along its east part, and meets the face square at its east end (X 55).
+    // Curbs only along that front; the faces themselves are the building's.
+    const L1 = SX0 - 0.1, LH = CL + 0.5;
+    // Angular, not curved (使用者 2026-12-18：他是有稜角的): straight runs stepping out from the steps' end, one chamfered
+    // corner by the steps, the deepest run along the east part, square back to the face at X 55.
+    const front: [number, number][] = [[L1, FACE], [L1, 20.6], [71.4, 21.6], [68.8, 21.6], [68.8, 23.4], [66.2, 23.4], [66.2, 25.2], [55.0, 25.2], [55.0, 21]];
+    const bedPoly: [number, number][] = [...front, [61.5, 21], [61.5, 18], [64.5, 18], [64.5, FACE]];
+    const inBed = (x: number, y: number): boolean => {
+      let hit = false;
+      for (let i = 0, j = bedPoly.length - 1; i < bedPoly.length; j = i++) {
+        const [xi, yi] = bedPoly[i]!, [xj, yj] = bedPoly[j]!;
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+      }
+      return hit;
+    };
+    {
+      const sh = new Shape(bedPoly.map(([x, y]) => new Vector2(x, -y)));
+      const soil = new Mesh(tracker.geometry(new ShapeGeometry(sh).rotateX(-Math.PI / 2).translate(0, LH - 0.06, 0)), mat({ color: 0x5b3d2a, roughness: 1 }));
+      soil.receiveShadow = true;
+      g.add(soil);
+    }
+    /** A curb (and its collider) along (xa, ya) → (xb, yb), set in towards the bed. */
+    const curbRun = (xa: number, ya: number, xb: number, yb: number): void => {
+      const len = Math.hypot(xb - xa, yb - ya), ang = -Math.atan2(yb - ya, xb - xa);
+      let nx = -(yb - ya) / len, ny = (xb - xa) / len;
+      if (!inBed((xa + xb) / 2 + nx * 0.4, (ya + yb) / 2 + ny * 0.4)) { nx = -nx; ny = -ny; }
+      const cx = (xa + xb) / 2 + nx * 0.125, cy = (ya + yb) / 2 + ny * 0.125;
+      put(curb, new BoxGeometry(len + 0.25, LH - CL, 0.25).rotateY(ang).translate(cx, (CL + LH) / 2, cy));
+      const qs = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw + ang);
+      const [wx, wz] = ma.planToWorld(cx, cy);
+      colliders.push(tracker.collider(physics.createCollider(
+        RAPIER.ColliderDesc.cuboid((len + 0.25) / 2, 0.45, 0.125).setTranslation(wx, CL + 0.45, wz).setRotation({ x: qs.x, y: qs.y, z: qs.z, w: qs.w }),
+      )));
+    };
+    for (let i = 0; i < front.length - 1; i++) curbRun(...front[i]!, ...front[i + 1]!);
+    for (let x = 55.5; x < L1 - 0.3; x += 0.85) for (let y = FACE + 0.6; y < 25.2; y += 0.95) {
+      if (!inBed(x, y) || !inBed(x + 0.45, y) || !inBed(x - 0.45, y) || !inBed(x, y + 0.45) || !inBed(x, y - 0.45)) continue;
+      if (Math.hypot(x - 69.6, y - (FACE + 2.6)) < 0.9 || Math.hypot(x - 64.6, y - 23.0) < 0.8) continue; // round the statue and the tree
+      bushes.push(blob.clone().scale(1, 0.8, 0.9).translate(x, LH + 0.2, y));
+    }
+    const bm = new Mesh(tracker.geometry(mergeGeometries(bushes, false)!), hedge);
+    for (const ge of bushes) ge.dispose();
+    blob.dispose();
+    bm.castShadow = true;
+    g.add(bm);
+    const white = mat({ color: 0xe9e7e2, roughness: 0.6 }), sx = 69.6, sy = FACE + 2.6;
+    const ped = new Mesh(tracker.geometry(new CylinderGeometry(0.32, 0.42, 1.0, 20)), white);
+    ped.position.set(sx, LH + 0.5, sy);
+    const body = new Mesh(tracker.geometry(new CylinderGeometry(0.15, 0.28, 1.3, 14)), white);
+    body.position.set(sx, LH + 1.0 + 0.65, sy);
+    const head = new Mesh(tracker.geometry(new SphereGeometry(0.12, 12, 10)), white);
+    head.position.set(sx, LH + 1.0 + 1.42, sy);
+    const arm = new Mesh(tracker.geometry(new CylinderGeometry(0.045, 0.045, 0.55, 8).rotateZ(0.5)), white);
+    arm.position.set(sx + 0.18, LH + 1.0 + 0.95, sy);
+    for (const m of [ped, body, head, arm]) { m.castShadow = true; g.add(m); }
+    solidCyl(sx, LH + 0.8, sy, 0.8, 0.42);
+    // The flame tree: a leaning trunk forking low, a broad flat crown with a few red flowers.
+    {
+      // Out in the open part of the bed (使用者 2026-12-18 紅圈), its crown kept within ~3.2 m so no leaf reaches 管一's faces.
+      const tx = 64.6, ty = 23.0, bark = mat({ color: 0x4e3b2e, roughness: 0.95 });
+      const parts: BufferGeometry[] = [new CylinderGeometry(0.2, 0.3, 3.8, 9).rotateZ(-0.08).translate(tx + 0.15, LH + 1.9, ty)];
+      for (const [ax, az, len] of [[0.5, 0.3, 2.8], [-0.45, 0.35, 2.6], [0.15, -0.5, 2.5]] as const)
+        parts.push(new CylinderGeometry(0.09, 0.15, len, 7).translate(0, len / 2, 0).rotateZ(-ax).rotateX(az).translate(tx + 0.3, LH + 3.7, ty));
+      const tr = new Mesh(tracker.geometry(mergeGeometries(parts, false)!), bark);
+      for (const ge of parts) ge.dispose();
+      tr.castShadow = true;
+      g.add(tr);
+      const leaf: BufferGeometry[] = [], lump = new SphereGeometry(1.6, 9, 6);
+      for (const [dx, dy, dz, sc] of [[0, 6.4, 0, 1.2], [1.3, 6.0, 0.6, 0.9], [-1.2, 6.1, 0.5, 0.9], [0.4, 6.2, -1.3, 0.9], [-0.6, 5.9, 1.3, 0.85], [1.1, 5.8, -0.9, 0.8]] as const)
+        leaf.push(lump.clone().scale(sc * 1.3, sc * 0.45, sc * 1.3).translate(tx + dx, LH + dy, ty + dz));
+      const cr = new Mesh(tracker.geometry(mergeGeometries(leaf, false)!), mat({ color: 0x4f8f3a, roughness: 0.9, flatShading: true }));
+      for (const ge of leaf) ge.dispose();
+      lump.dispose();
+      cr.castShadow = true;
+      g.add(cr);
+      const red = mat({ color: 0xd2432e, roughness: 0.8 }), dots: BufferGeometry[] = [], dot = new SphereGeometry(0.18, 5, 4);
+      for (let k = 0; k < 18; k++) { const a = k * 2.4, r = 0.6 + (k % 5) * 0.45; dots.push(dot.clone().translate(tx + Math.cos(a) * r, LH + 6.3 + (k % 3) * 0.2, ty + Math.sin(a) * r)); }
+      const dm = new Mesh(tracker.geometry(mergeGeometries(dots, false)!), red);
+      for (const ge of dots) ge.dispose();
+      dot.dispose();
+      g.add(dm);
+      solidCyl(tx, LH + 1.9, ty, 1.9, 0.3);
+    }
+    // The drainage grate along the planters' foot.
+    const grateTex = canvasTex(tracker, 64, 64, (c) => { c.fillStyle = '#2b2d2f'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#8b9095'; for (let i = 0; i < 64; i += 8) c.fillRect(i, 0, 3, 64); });
+    grateTex.wrapS = grateTex.wrapT = RepeatWrapping;
+    grateTex.repeat.set(20, 1);
+    const grateM = mat({ map: grateTex, roughness: 0.5, metalness: 0.5 });
+    for (const [x0, x1, y] of [[P0, P1, PY1 + 0.3]] as const) { // along the shrub planter's front
+      const grate = new Mesh(tracker.geometry(new PlaneGeometry(x1 - x0, 0.35).rotateX(-Math.PI / 2)), grateM);
+      grate.position.set((x0 + x1) / 2, CL + 0.045, y);
+      g.add(grate);
+    }
+  }
 
   // --- The west court (使用者 2026-12-04 sketch) ---
   // The long flower bed down the middle.
@@ -461,13 +629,31 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   flowerTex.wrapS = flowerTex.wrapT = RepeatWrapping;
   flowerTex.repeat.set((WC.bed[1] - WC.bed[0]) / 2, (WC.bedHalf * 2) / 2);
   const [B0, B1] = WC.bed, BY0 = WC.axis - WC.bedHalf, BY1 = WC.axis + WC.bedHalf;
-  box(curb, B0, B1, 0, 0.4, BY0, BY0 + 0.2); box(curb, B0, B1, 0, 0.4, BY1 - 0.2, BY1);
-  box(curb, B0, B0 + 0.2, 0, 0.4, BY0, BY1); box(curb, B1 - 0.2, B1, 0, 0.4, BY0, BY1);
-  box(hedge, B0 + 0.2, B1 - 0.2, 0, 0.3, BY0 + 0.2, BY1 - 0.2);
+  box(curb, B0, B1, CL, CL + 0.4, BY0, BY0 + 0.2); box(curb, B0, B1, CL, CL + 0.4, BY1 - 0.2, BY1);
+  box(curb, B0, B0 + 0.2, CL, CL + 0.4, BY0, BY1); box(curb, B1 - 0.2, B1, CL, CL + 0.4, BY0, BY1);
+  box(hedge, B0 + 0.2, B1 - 0.2, CL, CL + 0.3, BY0 + 0.2, BY1 - 0.2);
   const bloom = new Mesh(tracker.geometry(new PlaneGeometry(B1 - B0 - 0.4, BY1 - BY0 - 0.4).rotateX(-Math.PI / 2)), mat({ map: flowerTex, roughness: 0.9 }));
-  bloom.position.set((B0 + B1) / 2, 0.36, WC.axis);
+  bloom.position.set((B0 + B1) / 2, CL + 0.36, WC.axis);
+  // A second, higher tier down its middle, flowering shrubs in it (照片：兩層的長花台).
+  {
+    const IY0 = BY0 + 0.7, IY1 = BY1 - 0.7, T2 = CL + 0.8;
+    box(curb, B0 + 0.8, B1 - 0.8, CL, T2, IY0, IY0 + 0.2); box(curb, B0 + 0.8, B1 - 0.8, CL, T2, IY1 - 0.2, IY1);
+    box(curb, B0 + 0.8, B0 + 1.0, CL, T2, IY0, IY1); box(curb, B1 - 1.0, B1 - 0.8, CL, T2, IY0, IY1);
+    const shrubs: BufferGeometry[] = [], bud = new SphereGeometry(0.45, 8, 6);
+    for (let x = B0 + 1.4; x < B1 - 1.2; x += 0.8) shrubs.push(bud.clone().scale(1.1, 0.7, 1).translate(x, T2 + 0.1, WC.axis + (((x * 7) % 3) - 1) * 0.08));
+    const shrubM = mat({ color: 0x8fae3e, roughness: 0.9, flatShading: true });
+    const sm = new Mesh(tracker.geometry(mergeGeometries(shrubs, false)!), shrubM);
+    for (const ge of shrubs) ge.dispose();
+    bud.dispose();
+    sm.castShadow = true;
+    g.add(sm);
+    const dots = new Mesh(tracker.geometry(new PlaneGeometry(B1 - B0 - 2.2, IY1 - IY0 - 0.4).rotateX(-Math.PI / 2)), mat({ map: flowerTex, roughness: 0.9, transparent: true, opacity: 0.9 }));
+    dots.position.set((B0 + B1) / 2, T2 + 0.42, WC.axis);
+    g.add(dots);
+    solid((B0 + B1) / 2, CL + 0.4, WC.axis, (B1 - B0) / 2 - 0.8, 0.4, (IY1 - IY0) / 2);
+  }
   g.add(bloom);
-  solid((B0 + B1) / 2, 0.2, WC.axis, (B1 - B0) / 2, 0.2, WC.bedHalf);
+  solid((B0 + B1) / 2, CL + 0.2, WC.axis, (B1 - B0) / 2, 0.2, WC.bedHalf);
   // Coconut palms: a ringed grey trunk leaning a little, a crown of drooping fronds.
   const trunkTex = canvasTex(tracker, 32, 128, (c) => {
     c.fillStyle = '#8d8173'; c.fillRect(0, 0, 32, 128);
@@ -481,16 +667,20 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   const trunks: BufferGeometry[] = [], fronds: BufferGeometry[] = [];
   WC.palms.forEach((x, i) => WC.palmY.forEach((y, j) => {
     const H = 7.2 + ((i * 3 + j * 5) % 4) * 0.45, lean = 0.06 * (((i + j) % 2) ? 1 : -1);
-    trunks.push(new CylinderGeometry(0.17, 0.24, H, 10).translate(0, H / 2, 0).rotateZ(lean).translate(x, 0, y));
+    // Each palm in a square granite planter of grass (照片 212427–212454).
+    box(curb, x - 0.85, x + 0.85, CL, CL + 0.45, y - 0.85, y + 0.85);
+    box(hedge, x - 0.72, x + 0.72, CL + 0.45, CL + 0.47, y - 0.72, y + 0.72);
+    solid(x, CL + 0.225, y, 0.85, 0.225, 0.85);
+    trunks.push(new CylinderGeometry(0.17, 0.24, H, 10).translate(0, H / 2, 0).rotateZ(lean).translate(x, CL + 0.45, y));
     const top = new Vector3(-Math.sin(lean) * H, Math.cos(lean) * H, 0);
     for (let k = 0; k < 9; k++) {
       const a = (k / 9) * Math.PI * 2 + i;
       // A frond 3.2 m long, its tip drooping: two planes, the outer one bent down.
       const inner = new PlaneGeometry(1.6, 0.55).translate(0.8, 0, 0).rotateX(Math.PI / 2).rotateZ(0.25);
       const outer = new PlaneGeometry(1.7, 0.45).translate(0.85, 0, 0).rotateX(Math.PI / 2).rotateZ(-0.55).translate(1.55, 0.39, 0);
-      for (const f of [inner, outer]) fronds.push(f.rotateY(a).translate(x + top.x, top.y, y));
+      for (const f of [inner, outer]) fronds.push(f.rotateY(a).translate(x + top.x, CL + 0.45 + top.y, y));
     }
-    solidCyl(x, H / 2, y, H / 2, 0.24);
+    solidCyl(x, CL + 0.45 + H / 2, y, H / 2, 0.24);
   }));
   for (const [m, list] of [[trunkM, trunks], [frondM, fronds]] as const) {
     const mesh = new Mesh(tracker.geometry(mergeGeometries(list, false)!), m);
@@ -501,18 +691,30 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // The small tree in its round planter at the far end.
   {
     const { x, r } = WC.tree, y = WC.axis;
+    // Two tiers (照片 212305：兩層的圓形草皮台): a low outer ring of grass round the raised middle.
+    const outerR = r + 0.8, lowTop = 0.25;
+    const ring = new Mesh(tracker.geometry(new CylinderGeometry(outerR, outerR, lowTop, 56, 1, true)), mat({ color: 0xcfcbc2, roughness: 0.85, side: 2 }));
+    ring.position.set(x, CL + lowTop / 2, y);
+    const ringTop = new Mesh(tracker.geometry(new CylinderGeometry(outerR - 0.15, outerR - 0.15, 0.02, 56)), hedge);
+    ringTop.position.set(x, CL + lowTop, y);
+    const lip = new Mesh(tracker.geometry(new CylinderGeometry(outerR, outerR, 0.03, 56)), mat({ color: 0xcfcbc2, roughness: 0.85 }));
+    lip.position.set(x, CL + lowTop - 0.01, y);
+    for (const m of [ring, lip, ringTop]) { m.receiveShadow = true; g.add(m); }
+    solidCyl(x, CL + lowTop / 2, y, lowTop / 2, outerR);
     const rim = new Mesh(tracker.geometry(new CylinderGeometry(r, r, 0.45, 48, 1, true)), mat({ color: 0xe9e6df, roughness: 0.8, side: 2 }));
-    rim.position.set(x, 0.225, y);
+    rim.position.set(x, CL + 0.225, y);
     const capRing = new Mesh(tracker.geometry(new CylinderGeometry(r, r, 0.02, 48).scale(1, 1, 1)), mat({ color: 0x6f6b66, roughness: 0.95 }));
-    capRing.position.set(x, 0.4, y);
+    capRing.position.set(x, CL + 0.4, y);
     const grassTop = new Mesh(tracker.geometry(new CylinderGeometry(r - 0.25, r - 0.25, 0.03, 48)), hedge);
-    grassTop.position.set(x, 0.42, y);
+    grassTop.position.set(x, CL + 0.42, y);
     const trunk = new Mesh(tracker.geometry(new CylinderGeometry(0.1, 0.14, 2.2, 8)), mat({ color: 0x5b4636, roughness: 0.9 }));
-    trunk.position.set(x, 0.4 + 1.1, y);
-    const crown = new Mesh(tracker.geometry(new SphereGeometry(1.4, 12, 9).scale(1, 0.85, 1)), mat({ color: 0x467f37, roughness: 0.9, flatShading: true }));
-    crown.position.set(x, 3.3, y);
+    trunk.position.set(x, CL + 0.4 + 1.1, y);
+    // A small pine in tiers rather than a round crown (照片).
+    const pineM = mat({ color: 0x3e6b34, roughness: 0.9, flatShading: true });
+    const crown = new Mesh(tracker.geometry(mergeGeometries([0, 1, 2].map((k) => new ConeGeometry(1.5 - k * 0.38, 1.1, 9).translate(0, k * 0.75, 0)), false)!), pineM);
+    crown.position.set(x, CL + 2.3, y);
     for (const m of [rim, capRing, grassTop, trunk, crown]) { m.castShadow = m.receiveShadow = true; g.add(m); }
-    solidCyl(x, 0.3, y, 0.3, r);
+    solidCyl(x, CL + 0.3, y, 0.3, r);
   }
 
   // --- The 管理學院 sign on the passage's beam, facing the court (east = plan −X). ---

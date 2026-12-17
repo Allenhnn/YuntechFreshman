@@ -285,8 +285,8 @@ async function boot(): Promise<void> {
   // 管理學院中庭: the sunken garden cuts the ground open; no trees anywhere in the courtyard.
   const lakeBank=activityLakeBank(handBuiltSrcs.find(s=>s.id==='activity-centre')!);
   const mbSrc = handBuiltSrcs.find((s) => s.id === 'mb');
-  const court = mbSrc ? courtPit(mbSrc) : null;
   const maSrc = handBuiltSrcs.find((s) => s.id === 'ma');
+  const court = mbSrc ? courtPit(mbSrc, maSrc) : null; // 雲鄉、圓劇場、下沉穿廊、雕像中庭與護城河一起挖開
   if (maSrc) shiftMgmt1North(campus, maSrc); // 管一北翼往北移，門對齊雲鄉的橋（使用者 2026-12-17）
   if (mbSrc) { // 雲鄉（管院中庭北側的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
     campus.buildings.push(yunxiangMark(mbSrc));
@@ -473,7 +473,7 @@ async function boot(): Promise<void> {
   const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
   const ponds = createPonds(scene, physics, sceneResources, lakeBank);
-  const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT)) : null;
+  const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT), ma ? (x, y) => ma.planToWorld(x, y) : undefined) : null;
   const mbLobby = mb ? createMbLobby(scene, physics, sceneResources, mb) : null;
 
   // Sensor sliding doors: plan exits of the hand-built buildings, and the shell entrance of every

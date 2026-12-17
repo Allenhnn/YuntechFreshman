@@ -22,6 +22,7 @@ import {
   Shape,
   ShapeGeometry,
   SphereGeometry,
+  TorusGeometry,
   Vector2,
   Vector3,
   type Material,
@@ -61,7 +62,8 @@ const BRICK_Y = -6;
  * to a landing at height `h` over the moat (to plan y `landing`), a red stair up through the plaza
  * wall (half-width `stair`), granite stairs down to the moat floor either side.
  */
-const BR = { x: 23, half: 2.6, stair: 2.3, h: -0.9, landing: 1.0, approach: 5 };
+// The landing two steps (0.3 m) above the sunken statue court (COURT_LOW −1.4; 使用者照片 2026-12-17).
+const BR = { x: 23, half: 2.6, stair: 2.3, h: -1.1, landing: 1.0, approach: 2 };
 /**
  * The raised deck the red stair climbs to (site photo: the stair rises a full flight above the brick
  * plaza): a strip behind the moat wall, UP above the street, from plan y 3.3 to DECK_Y1, over the
@@ -73,7 +75,7 @@ const UP = 0;
 const DECK_Y1 = 11;
 // Six steps (使用者 2026-12-17: 樓梯會吃人): with the deck level with the plaza the stair has to reach the plaza before the
 // moat ends (PIT[3]); past that the ground is not cut open and a longer stair sank below it.
-const RED_N = 6, RED_TREAD = 0.3;
+const RED_N = 8, RED_TREAD = 0.25; // from the landing up to the plaza, reaching it at the moat's edge (y 3)
 const RED_TOP = BR.landing + RED_N * RED_TREAD;
 const DOWN_N = 9, DOWN_TREAD = 0.3;
 /** The deck's two flights down its west edge to the plaza [x0, x1]. */
@@ -128,6 +130,38 @@ const POCK_SX0 = YX.x1 - (POCK.n - 1) * POCK.tread, POCK_EX1 = POCK.rx1 + (POCK.
 function inPocket(x: number, z: number): boolean {
   if (z < YX.z1) return x > YX.x1 && x < POCK.rx1 && z > AMPH.z;
   return z < DECK_Z1 && x > POCK_SX0 && x < POCK_EX1;
+}
+/**
+ * The statue court (雕像中庭) between 管理一館, 管理二館's south wing, 雲鄉's deck and the moat lies a storey below
+ * the plaza in front of 雲鄉 (使用者照片「管院外面中央紅樓梯上面廣場／下面空地」2026-12-17): its floor at COURT_LOW, level
+ * with the pocket under 雲鄉's deck, which opens straight onto it; steps up to 管一's 穿廊 and out under the sky bridge;
+ * the red stair's landing two steps above it.
+ */
+export const COURT_LOW = POCK.y;
+type P2 = [number, number];
+/** 管理一館's plan frame (X west, Y north): its north block's face. */
+const maNorthY = (X: number): number => 55.3 - ((X - 41) * 1.8) / 39;
+/** What runs along each edge of the court's floor outline: nothing (open, or something else stands there), a plain
+ * skirt where a building stands on the edge, or a retaining wall with a rail where the ground beyond is at plaza level. */
+export type CourtEdge = 'open' | 'skirt' | 'rail';
+/**
+ * The court's outline in world coordinates. `floor` is the floor itself (it leaves out the moat and the red stair's
+ * approach); `hole` also takes in the moat, for cutting the ground. Each `floor` edge i (point i to i + 1) has `edges[i]`.
+ */
+export function courtOutline(yf: YxFrame, mbToWorld: (x: number, y: number) => P2, maToWorld: (x: number, y: number) => P2): { floor: P2[]; edges: CourtEdge[]; hole: P2[] } {
+  const D = (x: number, z: number): P2 => yf.T(x, z), P = mbToWorld, A = maToWorld;
+  const cheek0 = BR.x - BR.half - 0.3, cheek1 = BR.x + BR.half + 0.3;
+  const tail: [P2, CourtEdge][] = [ // from the moat's south end round 管一 to the pocket's east corner
+    [P(PIT[2], PIT[1]), 'rail'], [A(92.7, 14), 'open'], [A(80.05, 14), 'skirt'], [A(64.5, 14), 'skirt'], [A(64.5, 18), 'skirt'],
+    [A(61.5, 18), 'skirt'], [A(61.5, 21), 'skirt'], [A(54.5, 21), 'skirt'], [A(54.5, 24.5), 'skirt'], [A(41, 24.5), 'open'],
+    [A(41, maNorthY(41)), 'skirt'], [A(62, maNorthY(62)), 'rail'], [A(62, 51.4), 'rail'], [D(POCK_EX1, DECK_Z1), 'open'],
+  ];
+  const floor: [P2, CourtEdge][] = [
+    [D(POCK_SX0, DECK_Z1), 'rail'], [P(PIT[0], PIT[1]), 'open'], [P(cheek0, PIT[1]), 'open'], [P(cheek0, BRICK_Y), 'open'],
+    [P(cheek1, BRICK_Y), 'open'], [P(cheek1, PIT[1]), 'open'], ...tail,
+  ];
+  const hole: P2[] = [D(POCK_SX0, DECK_Z1), P(PIT[0], PIT[1]), P(PIT[0], PIT[3]), P(PIT[2], PIT[3]), ...tail.map(([p]) => p)];
+  return { floor: floor.map(([p]) => p), edges: floor.map(([, e]) => e), hole };
 }
 /** The sunken court west of the amphitheatre, at its floor level: x0..x1, z0 (管理三館's south wall) .. z1 (the chord). */
 const SUNK = { x0: -216.5, x1: AMPH.x + AMPH_R * Math.cos(AMPH_W), z0: -212.3, z1: YX.z0 };
@@ -213,14 +247,24 @@ export function mgmt3SouthLine(src: BuildingSource): [number, number, number, nu
 }
 
 /** World-space openings for the campus ground, a point test for the ground collider, and the no-tree rings. */
-export function courtPit(src: BuildingSource): { rings: Ring[]; contains(x: number, z: number): boolean; treeFree: Ring; walkwayFree: Ring; yunxiangFree: Ring } {
+export function courtPit(src: BuildingSource, maSrc?: BuildingSource): { rings: Ring[]; contains(x: number, z: number): boolean; treeFree: Ring; walkwayFree: Ring; yunxiangFree: Ring } {
   const xf = createPlanTransform(src);
   const f = yxFrame(src);
   const [x0, y0, x1, y1] = COURT;
   const R = CANOPY.rOut + 4; // the canopy and the ramp walk round it
-  const pit = pitOutline().map(([x, z]) => f.T(x, z));
+  let pit = pitOutline().map(([x, z]) => f.T(x, z));
+  const rings: Ring[] = [];
+  if (maSrc) {
+    // One opening for the amphitheatre, the pocket, the statue court and the moat: the court's outline goes in where the
+    // pocket's south edge was (the two share it).
+    const xa = createPlanTransform(maSrc);
+    const { hole } = courtOutline(f, (x, y) => xf.toWorld(x, y), (x, y) => xa.toWorld(x, y));
+    const drawn = pitOutline(), i = drawn.findIndex(([x, z]) => x === POCK_SX0 && z === DECK_Z1);
+    pit = [...pit.slice(0, i + 1), ...hole.slice(1, -1), ...pit.slice(i + 1)];
+  } else rings.push(moatOutline().flatMap(([x, y]) => xf.toWorld(x, y)));
+  rings.push(pit.flat());
   return {
-    rings: [moatOutline().flatMap(([x, y]) => xf.toWorld(x, y)), pit.flat()],
+    rings,
     contains(x, z) {
       if (inPoly(x, z, pit)) return true;
       const [px, py] = xf.toPlan(x, z);
@@ -288,7 +332,7 @@ export function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: nu
   g.globalAlpha = 1;
 }
 
-export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding, maDoor?: [number, number]): { dispose(): void; seats: Seat[] } {
+export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding, maDoor?: [number, number], maToWorld?: (x: number, y: number) => [number, number]): { dispose(): void; seats: Seat[] } {
   /** Chairs, stools and the bench in 雲鄉 (使用者 2026-12-17: 雲寶寶 can sit down there). */
   const seats: Seat[] = [];
   const [ox, oz] = mb.planToWorld(0, 0), [px1, pz1] = mb.planToWorld(1, 0);
@@ -518,7 +562,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   paveRect(-10, 3, 40.4, 41.8, tile);
   // Brick plaza: east of the garden up to the north-east corner (the amphitheatre only reaches its west part).
   paveRect(-9, -14, GX0_, 3, brick);
-  slab([[40.4, -14], [GX0_, -14], [GX0_, BRICK_Y], [40.4, BRICK_Y]], 0.03, brick);
+  slab([[40.4, -14], [GX0_, -14], [GX0_, BRICK_Y], [40.4, BRICK_Y]], COURT_LOW + 0.03, brick); // in the sunken statue court
 
   // --- Sunken garden: a moat along the plaza wall, crossed by the granite approach and red stair ----
   const GX0 = GX0_, GX1 = PIT[2];
@@ -543,32 +587,40 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // South and north end walls, the east retaining wall (lawn above).
   box(concrete, GX1, GX1 + 0.3, D, 0.95, PIT[1] - 0.3, 3.3, true);
   box(concrete, GX0 - 0.3, GX0, D, 0.95, PIT[1] - 0.3, 3, true);
-  box(concrete, GX0, BX0 - CH, D, 0.12, PIT[1] - 0.3, PIT[1], true);
-  box(concrete, BX1 + CH, GX1, D, 0.12, PIT[1] - 0.3, PIT[1], true);
-  // Lawns at brick level between the brick plaza and the moat, either side of the approach.
+  const L = COURT_LOW; // the statue court's floor: the lawns, the approach's foot and the moat's east edge are down at it
+  box(concrete, GX0, BX0 - CH, D, L + 0.12, PIT[1] - 0.3, PIT[1], true);
+  box(concrete, BX1 + CH, GX1, D, L + 0.12, PIT[1] - 0.3, PIT[1], true);
+  // Lawns at court level between the court and the moat, either side of the approach.
   for (const [x0, x1] of [[GX0, BX0 - CH], [BX1 + CH, GX1]] as const) {
-    box(concrete, x0, x1, 0, 0.1, BRICK_Y, PIT[1] - 0.3);
-    box(grass, x0 + 0.12, x1 - 0.12, 0.1, 0.12, BRICK_Y + 0.12, PIT[1] - 0.42);
+    box(concrete, x0, x1, L, L + 0.1, BRICK_Y, PIT[1] - 0.3);
+    box(grass, x0 + 0.12, x1 - 0.12, L + 0.1, L + 0.12, BRICK_Y + 0.12, PIT[1] - 0.42);
   }
   // Steel railing along the lawn edge above the moat.
   for (const [x0, x1] of [[GX0, BX0 - CH], [BX1 + CH, GX1]] as const) {
-    for (let x = x0 + 0.1; x <= x1 - 0.05; x += 1.5) box(steel, x - 0.025, x + 0.025, 0.12, 1.05, PIT[1] - 0.2, PIT[1] - 0.15);
-    box(steel, x0 + 0.1, x1 - 0.1, 1.0, 1.05, PIT[1] - 0.21, PIT[1] - 0.14);
+    for (let x = x0 + 0.1; x <= x1 - 0.05; x += 1.5) box(steel, x - 0.025, x + 0.025, L + 0.12, L + 1.05, PIT[1] - 0.2, PIT[1] - 0.15);
+    box(steel, x0 + 0.1, x1 - 0.1, L + 1.0, L + 1.05, PIT[1] - 0.21, PIT[1] - 0.14);
+    solid(x0, x1, L, L + 1.1, PIT[1] - 0.22, PIT[1] - 0.13);
   }
 
   // Granite approach from the brick plaza: broad steps down to the landing over the moat.
   const steps = new Soup();
   const flat = (xa: number, xb: number, ya: number, yb: number, h: number): void => steps.quad([xa, h, ya], [xa, h, yb], [xb, h, yb], [xb, h, ya]);
   const riser = (xa: number, xb: number, y: number, h0: number, h1: number): void => steps.quad([xa, h0, y], [xb, h0, y], [xb, h1, y], [xa, h1, y]);
-  const ARISE = -BR.h / BR.approach, ATREAD = (PIT[1] - BRICK_Y) / BR.approach;
+  // Two broad steps up from the court, then flat to the landing (使用者照片：平台比中庭高兩階).
+  const ARISE = (BR.h - COURT_LOW) / BR.approach, ATREAD = 0.35;
+  {
+    const ya = BRICK_Y + BR.approach * ATREAD;
+    box(granite, BX0, BX1, D, BR.h, ya, PIT[1], false);
+    flat(BX0, BX1, ya, PIT[1], BR.h);
+  }
   for (let i = 0; i < BR.approach; i++) {
-    const ya = BRICK_Y + i * ATREAD, h = -(i + 1) * ARISE;
+    const ya = BRICK_Y + i * ATREAD, h = COURT_LOW + (i + 1) * ARISE;
     box(granite, BX0, BX1, D, h, ya, ya + ATREAD, false);
     box(graniteEdge, BX0, BX1, h - 0.04, h + 0.003, ya, ya + 0.12);
     riser(BX0, BX1, ya, h + ARISE, h);
     flat(BX0, BX1, ya, ya + ATREAD, h);
   }
-  for (const x of [BX0 - CH, BX1]) box(granite, x, x + CH, D, 0.16, BRICK_Y, PIT[1], true); // cheek walls
+  for (const x of [BX0 - CH, BX1]) box(granite, x, x + CH, D, BR.h + 0.16, BRICK_Y, PIT[1], true); // cheek walls
   // The landing: a granite deck on a solid pier, stairs down to the moat on both sides.
   const LY1 = BR.landing;
   box(concrete, BX0, BX1, D, BR.h - 0.12, PIT[1], LY1, true);
@@ -599,6 +651,21 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   box(terracotta, SX0, SX1, UP - 0.06, UP + 0.03, RED_TOP, RED_TOP + 0.6); // top landing onto the deck
   box(concrete, SX0, SX1, D, UP - 0.06, RED_TOP, PIT[3]); // solid under it to the moat's edge
   solid(SX0, SX1, D, UP, RED_TOP, RED_TOP + 0.6);
+  // Ring-topped lamp posts either side of the red stair's head on the plaza (照片 213336、213209).
+  {
+    const pole = std({ color: 0xa2a4a3, roughness: 0.5, metalness: 0.4 }), ringM = std({ color: 0xd9d9d4, roughness: 0.5 });
+    for (const x of [SX0 - 1.2, SX1 + 1.2]) {
+      const y = 4.4, Hp = 5.2;
+      add(new CylinderGeometry(0.07, 0.1, Hp, 10).translate(x, Hp / 2, y), pole);
+      add(new CylinderGeometry(0.14, 0.1, 0.35, 10).translate(x, Hp + 0.1, y), pole);
+      add(new TorusGeometry(0.75, 0.07, 8, 32).rotateX(Math.PI / 2 + 0.12).translate(x, Hp + 0.3, y), ringM);
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2;
+        add(new BoxGeometry(0.75, 0.04, 0.05).translate(0.37, 0, 0).rotateY(a).translate(x, Hp + 0.3, y), pole);
+      }
+      solid(x - 0.1, x + 0.1, 0, Hp, y - 0.1, y + 0.1);
+    }
+  }
   // Cheek walls: over the moat they stand a rail's height above the stair; in the deck they are its edge.
   for (const x of [SX0 - 0.3, SX1]) {
     box(concrete, x, x + 0.3, D, 0.95, LY1, 3.3, true);
@@ -716,10 +783,73 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   }
   add(mergeGeometries(shrubs) ?? shrubGeo, shrub);
 
+  // --- The sunken statue court (使用者照片 2026-12-17：整個中庭下沉): its floor and collider, a skirt along the buildings
+  // that stand on its edge, a retaining wall with a granite cap and stainless rail where plaza-level ground meets it,
+  // and broad steps up out of it under the sky bridge. The pocket under 雲鄉's deck opens onto it, level.
+  if (maToWorld) {
+    const co = courtOutline(yf, (x, y) => mb.planToWorld(x, y), maToWorld);
+    const poly = co.floor.map(([x, z]) => xf.toPlan(x, z));
+    slab(poly, COURT_LOW + 0.01, brick);
+    {
+      const sh = new Shape();
+      poly.forEach(([x, y], i) => (i ? sh.lineTo(x, -y) : sh.moveTo(x, -y)));
+      const geo = new ShapeGeometry(sh).rotateX(-Math.PI / 2);
+      const pos = geo.getAttribute('position'), idx = geo.getIndex();
+      const soup = new Soup(), n = idx ? idx.count : pos.count;
+      for (let i = 0; i < n; i += 3) {
+        const v = [0, 1, 2].map((k) => { const j = idx ? idx.getX(i + k) : i + k; return [pos.getX(j), COURT_LOW, pos.getZ(j)]; });
+        soup.p.push(...v[0]!, ...v[1]!, ...v[2]!);
+      }
+      geo.dispose();
+      trimesh(soup);
+    }
+    /** Plan-frame box along (xa, ya) → (xb, yb), `w` wide, pushed in from the line by `inset` towards the court. */
+    const along = (m: Material | null, a: [number, number], b: [number, number], w: number, inset: number, h0: number, h1: number, collide: boolean): void => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len < 0.05) return;
+      let nx = -dy / len, ny = dx / len;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      if (!inPoly(mx + nx * 0.5, my + ny * 0.5, poly)) { nx = -nx; ny = -ny; }
+      const cx = mx + nx * inset, cy = my + ny * inset, ang = -Math.atan2(dy, dx);
+      if (m) add(new BoxGeometry(len, h1 - h0, w).rotateY(ang).translate(cx, (h0 + h1) / 2, cy), m);
+      if (!collide) return;
+      const qs = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw + ang);
+      const [wx, wz] = mb.planToWorld(cx, cy);
+      colliders.push(tracker.collider(physics.createCollider(
+        RAPIER.ColliderDesc.cuboid(len / 2, (h1 - h0) / 2, w / 2).setTranslation(wx, (h0 + h1) / 2, wz).setRotation({ x: qs.x, y: qs.y, z: qs.z, w: qs.w }),
+      )));
+    };
+    co.edges.forEach((kind, i) => {
+      if (kind === 'open') return;
+      const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+      if (kind === 'skirt') { along(concrete, a, b, 0.25, 0.125, COURT_LOW, 0.02, true); return; }
+      along(concrete, a, b, 0.3, 0.15, COURT_LOW, 0.02, true);
+      along(granite, a, b, 0.4, 0.15, 0.02, 0.1, false);
+      along(null, a, b, 0.3, 0.15, 0.02, 1.15, true);
+      along(steel, a, b, 0.05, 0.15, 1.02, 1.07, false); // the tube
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), nP = Math.max(1, Math.round(len / 1.5));
+      for (let k = 0; k <= nP; k++) {
+        const t = k / nP, p: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const q: [number, number] = [p[0] + (b[0] - a[0]) * 0.03 / len, p[1] + (b[1] - a[1]) * 0.03 / len];
+        along(steel, p, q, 0.04, 0.15, 0.1, 1.02, false);
+      }
+    });
+    // Broad steps up out of the court under the sky bridge to the path to the road (照片：中庭經天橋下通往馬路).
+    {
+      const a = xf.toPlan(...maToWorld(92.7, 14)), b = xf.toPlan(...maToWorld(80.05, 14));
+      const N = 9, T = 0.3, rise = -COURT_LOW / N;
+      for (let k = 0; k < N - 1; k++) {
+        const h = COURT_LOW + (k + 1) * rise, d = (N - 1 - k) * T - T / 2; // k = 0 innermost
+        along(granite, a, b, T, d, COURT_LOW, h, true);
+        along(graniteEdge, a, b, 0.06, d + T / 2 - 0.03, h - 0.03, h + 0.004, false);
+      }
+    }
+  }
+
   // --- Drainage grates and a manhole on the brick plaza --------------------------------------------
-  box(grating, GX0 + 0.3, GX1, 0.03, 0.045, BRICK_Y - 0.85, BRICK_Y - 0.3);
-  for (const x of [14, 26]) box(grating, x, x + 1.2, 0.03, 0.045, -12.6, -11.4);
-  add(new CircleGeometry(0.55, 24).rotateX(-Math.PI / 2).translate(20, 0.05, -10), grating, false);
+  box(grating, GX0 + 0.3, GX1, COURT_LOW + 0.03, COURT_LOW + 0.045, BRICK_Y - 0.85, BRICK_Y - 0.3);
+  for (const x of [14, 26]) box(grating, x, x + 1.2, COURT_LOW + 0.03, COURT_LOW + 0.045, -12.6, -11.4);
+  add(new CircleGeometry(0.55, 24).rotateX(-Math.PI / 2).translate(20, COURT_LOW + 0.05, -10), grating, false);
 
   // --- The walk east (使用者 2026-12-04): a colonnade deck from the top of 雲鄉's stair block straight to 管理三館's west
   // wall, over the brick plaza and the moat, on two rows of square columns, a deep edge beam and railing each side.
@@ -1584,12 +1714,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       wbox(concrete, POCK.rx1, POCK_EX1 + 0.06, d, 0.003, Z0 - 0.3, Z0, true);
       wbox(concrete, POCK.rx1, POCK.rx1 + 0.3, d, 0, AMPH.z, Z0, true); // retaining wall under the lawn east of the ramp
       wbox(concrete, x1, AMPH.x + CANOPY.rOut + 1.4, d, 1.0, AMPH.z - 0.3, AMPH.z, true); // and under the plaza north of it
-      // Along the courtyard: a retaining wall to plaza level, a granite sill and a stainless rail.
-      wbox(concrete, POCK_SX0, POCK_EX1, d, 0.85, Z1 - 0.3, Z1, true);
-      wbox(graniteEdge, POCK_SX0, POCK_EX1, 0.85, 0.9, Z1 - 0.34, Z1 + 0.04);
-      wseg(steel, POCK_SX0, Z1 - 0.15, POCK_EX1, Z1 - 0.15, 0.05, 1.12, 1.17);
-      for (let x = POCK_SX0 + 0.3; x < POCK_EX1; x += 1.5) wbox(steel, x - 0.02, x + 0.02, 0.9, 1.15, Z1 - 0.17, Z1 - 0.13);
-      wsolid(POCK_SX0, POCK_EX1, 0.85, 1.2, Z1 - 0.3, Z1);
+      // Along the courtyard it is open: the statue court is down at the pocket's level (COURT_LOW).
     }
 
     // The ramp walk (使用者街景 2026-12-17): from the colonnade north past the round-window wall, then round the
