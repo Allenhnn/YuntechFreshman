@@ -28,6 +28,7 @@ import type { HandBuiltBuilding, Interactable } from './buildingWorld';
 import type { BuildingSource } from './buildingTypes';
 import type { Ring } from '../campus/campusTypes';
 import { createPlanTransform } from './planTransform';
+import { MA_NORTH_SHIFT } from './mgmtSite';
 import type { LooseVehicle, ParkingSlot } from '../bikes/bikeSystem';
 
 /**
@@ -43,8 +44,11 @@ import type { LooseVehicle, ParkingSlot } from '../bikes/bikeSystem';
  */
 const X0 = 2.5; // where the paving meets the road (east)
 const X1 = 34.4; // the 中央穿廊's east face
-const YS = 25.1, YN = 45.4; // the south and north blocks' faces by the passage (the south one steps; see below)
-const SCULPT = { x: 26.5, y: 35.2 };
+const YS = 25.1, YN = 45.4 + MA_NORTH_SHIFT; // the south and north blocks' faces by the passage (the south one steps; see below)
+/** Middle of the passage between the two blocks: the sign, the sculpture, the screen and the west court's planting line up on it
+ * (使用者 2026-12-17：北翼移開後要重新置中). ma.json's 1F open bays are spaced from it too. */
+const MID = (YS + YN) / 2;
+const SCULPT = { x: 26.5, y: MID };
 
 /** Department banners, in pairs on each lamp post: [label, colour]. */
 const BANNERS: readonly [string, string][] = [
@@ -60,12 +64,12 @@ const BANNERS: readonly [string, string][] = [
  * The west court (使用者 2026-12-04 sketch, the second, tighter one; its steps along the wings removed for now): a long
  * flower bed down the middle flanked by two rows of coconut palms, and a small tree in a round planter at its far end.
  */
-const WC = { axis: 35.3, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [32.3, 38.5], tree: { x: 68.6, r: 2.4 } };
+const WC = { axis: MID, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [MID - 3.1, MID + 3.1], tree: { x: 68.6, r: 2.4 } };
 
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
   const xf = createPlanTransform(src);
-  return [[0, 19], [80.5, 19], [80.5, 73], [0, 73]].flatMap(([x, y]) => xf.toWorld(x!, y!));
+  return [[0, 19], [80.5, 19], [80.5, 73 + MA_NORTH_SHIFT], [0, 73 + MA_NORTH_SHIFT]].flatMap(([x, y]) => xf.toWorld(x!, y!));
 }
 
 function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -207,8 +211,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // the north block's face and the south block's stepped faces; and the lawn past the north block's west end, under
   // the 管院中庭 walk, up to the brick plaza (管理二館's plan y −14 to −30, x −9 to the court).
   for (const ring of [
-    [[41, 48], [80, 46.2], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]],
-    [[62.3, 47.05], [62.3, 72.4], [79.4, 72.6], [79.8, 46.2]],
+    [[41, 48 + MA_NORTH_SHIFT], [80, 46.2 + MA_NORTH_SHIFT], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]],
+    [[62.3, 47.05 + MA_NORTH_SHIFT], [62.3, 72.4], [79.4, 72.6], [79.8, 46.2 + MA_NORTH_SHIFT]],
     // The lawn under the sky bridge, between this building's south block and 管理二館's stepped wing, from the
     // brick plaza's end out to the sidewalk (使用者 2026-12-05: 更換地板材質).
     // South edge 2.2 m further out since 管院轉正 2° (mgmtSite.ts) lifted the buildings off the sidewalk.
@@ -335,7 +339,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // --- Inside the 中央穿廊 (街景 2024-07, 門口正面 / 門口背面): white tiles in a red-brown grid, a ceiling of
   // white slats running through, the piers clad in brown mosaic with dark bands, and in the middle a planter
   // wall carrying a lattice screen between two red banners, the college emblem on its east face. ---
-  const PX0 = 34.5, PX1 = 41, PY0 = 24.5, PY1 = 47.7; // the open stretch of the passage
+  const PX0 = 34.5, PX1 = 41, PY0 = 24.5, PY1 = 47.7 + MA_NORTH_SHIFT; // the open stretch of the passage
   const floorTex = canvasTex(tracker, 256, 256, (c) => {
     c.fillStyle = '#e9e4dc';
     c.fillRect(0, 0, 256, 256);
@@ -380,7 +384,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   });
   const mosaic = mat({ map: mosaicTex, roughness: 0.75 });
   const pierGeo = tracker.geometry(new BoxGeometry(0.82, 3.27, 0.82));
-  for (const [x, ys] of [[PX0, [29.5, 34, 38.5, 43]], [PX1, [29, 33.5, 38, 42.5]]] as [number, number[]][]) {
+  const PIERS = [-11.25, -6.75, -2.25, 2.25, 6.75, 11.25].map((d) => MID + d); // 4.5 m bays, one centred on MID
+  for (const [x, ys] of [[PX0, PIERS], [PX1, PIERS]] as [number, number[]][]) {
     for (const y of ys) {
       const p = new Mesh(pierGeo, mosaic);
       p.position.set(x, 3.27 / 2, y);
@@ -389,7 +394,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     }
   }
   // The screen wall fills the middle bay of the passage's west face, flush with its piers (使用者 2026-12-04).
-  const SY = (33.91 + 37.59) / 2, SW = (37.59 - 33.91) / 2, SXc = PX1; // centre, half-width
+  const SY = MID, SW = 1.84, SXc = PX1; // centre, half-width
   box(curb, SXc - 0.5, SXc + 0.5, 0, 0.85, SY - SW, SY + SW);
   box(hedge, SXc - 0.38, SXc + 0.38, 0.85, 1.15, SY - SW + 0.5, SY + SW - 0.5);
   const latticeTex = canvasTex(tracker, 128, 128, (c) => {
@@ -587,8 +592,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // South: across the 穿廊, opening north (+Y = +v) into the open stretch.
   glassDoor('mgmt-glass:1', 'x', PY0 - 0.15, PX0, PX1, 0.95, 1);
   // The whole opening on the 穿廊's east side where the stair-B lobby and the south corridor both leave it (plan
-  // X 34.5, Y 53–58.75), sealed wall to wall (使用者: 全封門), opening out into the 穿廊 (+X = −v).
-  glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 53, 58.75, 0.9, -1);
+  // X 34.5, Y 53–58.75 before MA_NORTH_SHIFT), sealed wall to wall (使用者: 全封門), opening out into the 穿廊 (+X = −v).
+  glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 53 + MA_NORTH_SHIFT, 58.75 + MA_NORTH_SHIFT, 0.9, -1);
   let raf = 0, last = 0;
   const animate = (now: number): void => {
     const dt = Math.min(0.1, (now - last) / 1000);
