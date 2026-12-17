@@ -1160,12 +1160,13 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
           post(granite, x, z, 0.3, inMoat(px, py) ? D : 0, top(x) - TH);
         }
       }
-      // The bridge is wider than the landing on the north: a short return closes it there.
-      const zr = ze - 1.7; // the landing's north edge, 1.65 m from the door's axis
-      if (zr > z0 + 0.35) {
-        wbox(mosaic, xe - 0.25, xe, yEnd - 0.3, yEnd + CAP, z0 + 0.3, zr);
-        wbox(granite, xe - 0.29, xe + 0.04, yEnd + CAP, yEnd + CAP + 0.08, z0 + 0.3, zr + 0.04);
-        wsolid(xe - 0.25, xe, yEnd - 0.3, yEnd + 1.2, z0 + 0.3, zr);
+      // The bridge is wider than the landing: a short return on each side, the same distance from the door's axis, so the
+      // door stands in the middle of the way through (使用者 2026-12-17：右邊內縮，讓門在走道中間).
+      for (const [za, zb] of [[z0 + 0.3, ze - 1.65], [ze + 1.65, z1 - 0.3]] as const) {
+        if (zb - za < 0.05) continue;
+        wbox(mosaic, xe - 0.25, xe, yEnd - 0.3, yEnd + CAP, za, zb);
+        wbox(granite, xe - 0.29, xe + 0.04, yEnd + CAP, yEnd + CAP + 0.08, za - 0.04, zb + 0.04);
+        wsolid(xe - 0.25, xe, yEnd - 0.3, yEnd + 1.2, za, zb);
       }
     }
   }

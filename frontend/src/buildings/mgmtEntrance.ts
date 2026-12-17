@@ -45,7 +45,10 @@ import type { LooseVehicle, ParkingSlot } from '../bikes/bikeSystem';
 const X0 = 2.5; // where the paving meets the road (east)
 const X1 = 34.4; // the 中央穿廊's east face
 const YS = 25.1, YN = 45.4 + MA_NORTH_SHIFT; // the south and north blocks' faces by the passage (the south one steps; see below)
-const SCULPT = { x: 26.5, y: 35.2 };
+/** Middle of the passage between the two blocks: the sign, the sculpture, the screen and the west court's planting line up on it
+ * (使用者 2026-12-17：北翼移開後要重新置中). ma.json's 1F open bays are spaced from it too. */
+const MID = (YS + YN) / 2;
+const SCULPT = { x: 26.5, y: MID };
 
 /** Department banners, in pairs on each lamp post: [label, colour]. */
 const BANNERS: readonly [string, string][] = [
@@ -61,7 +64,7 @@ const BANNERS: readonly [string, string][] = [
  * The west court (使用者 2026-12-04 sketch, the second, tighter one; its steps along the wings removed for now): a long
  * flower bed down the middle flanked by two rows of coconut palms, and a small tree in a round planter at its far end.
  */
-const WC = { axis: 35.3, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [32.3, 38.5], tree: { x: 68.6, r: 2.4 } };
+const WC = { axis: MID, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [MID - 3.1, MID + 3.1], tree: { x: 68.6, r: 2.4 } };
 
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
@@ -381,7 +384,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   });
   const mosaic = mat({ map: mosaicTex, roughness: 0.75 });
   const pierGeo = tracker.geometry(new BoxGeometry(0.82, 3.27, 0.82));
-  for (const [x, ys] of [[PX0, [29.5, 34, 38.5, 43, 47.5]], [PX1, [29, 33.5, 38, 42.5, 47]]] as [number, number[]][]) {
+  const PIERS = [-11.25, -6.75, -2.25, 2.25, 6.75, 11.25].map((d) => MID + d); // 4.5 m bays, one centred on MID
+  for (const [x, ys] of [[PX0, PIERS], [PX1, PIERS]] as [number, number[]][]) {
     for (const y of ys) {
       const p = new Mesh(pierGeo, mosaic);
       p.position.set(x, 3.27 / 2, y);
@@ -390,7 +394,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     }
   }
   // The screen wall fills the middle bay of the passage's west face, flush with its piers (使用者 2026-12-04).
-  const SY = (33.91 + 37.59) / 2, SW = (37.59 - 33.91) / 2, SXc = PX1; // centre, half-width
+  const SY = MID, SW = 1.84, SXc = PX1; // centre, half-width
   box(curb, SXc - 0.5, SXc + 0.5, 0, 0.85, SY - SW, SY + SW);
   box(hedge, SXc - 0.38, SXc + 0.38, 0.85, 1.15, SY - SW + 0.5, SY + SW - 0.5);
   const latticeTex = canvasTex(tracker, 128, 128, (c) => {

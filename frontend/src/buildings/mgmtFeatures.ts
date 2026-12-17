@@ -345,11 +345,11 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
       g.add(m);
       solidAt(maNorth, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, T / 2, (z1 - z0) / 2);
     };
-    slab(61.6, 63.3, 44.05, 48.4, 0.45); // landing outside the door: as deep as the beam and flush with it, one piece
+    slab(61.6, 63.3, 45.1, 48.4, 0.45); // landing outside the door, 1.65 m either side of its axis (y 46.75), flush with the beam
     // 雲鄉's 2F bridge lands on its west edge (mgmtCourtyard.ts, 使用者 2026-12-17); steel rails on the two open sides, the
     // north one between the landing and the AC units.
     const tube = tracker.material(new MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.35, metalness: 0.7 }));
-    for (const z of [44.15, 48.35]) {
+    for (const z of [45.15, 48.35]) {
       const rail = (x0: number, x1: number, y0: number, y1: number, w: number): void => {
         const m = new Mesh(tracker.geometry(new BoxGeometry(x1 - x0, y1 - y0, w).translate((x0 + x1) / 2, FH + (y0 + y1) / 2, z)), tube);
         m.castShadow = true;
