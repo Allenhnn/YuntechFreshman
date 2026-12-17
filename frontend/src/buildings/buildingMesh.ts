@@ -346,10 +346,13 @@ function buildModelledFloor(
       continue;
     }
     if (voidEdge && kind === 'open') continue; // stair landing into the void
-    // Railing into a stairwell: glass to waist height, but nobody climbs over it.
+    // Railing into a stairwell: glass to waist height, but nobody climbs over it. The 管理學院 buildings have no glass, so
+    // nothing is drawn there (a cap alone hung in the air across the stairs); mgmtFeatures.ts builds 樓梯 B's low walls.
     if (kind === 'rail') {
-      if (stairGlass) for (const side of [-1, 1] as const) wallFace(part.glass, p, p.from, p.to, base, base + RAIL_H, side, false, floorH);
-      capTop(part.paint, p, p.from, p.to, base + RAIL_H);
+      if (stairGlass) {
+        for (const side of [-1, 1] as const) wallFace(part.glass, p, p.from, p.to, base, base + RAIL_H, side, false, floorH);
+        capTop(part.paint, p, p.from, p.to, base + RAIL_H);
+      }
       part.colliders.push(wallBox(p, p.from, p.to, base, base + top));
       continue;
     }
@@ -708,8 +711,8 @@ function buildShellLevel(rects: Rect[], below: Rect[], base: number, height: num
 
 /**
  * Stairs are seen but not walked: every flight is drawn (treads, risers, the slab underneath, a glass
- * balustrade), and every flight end that meets a floor is a doorway with an invisible barrier and a
- * handrail. Using it (E) moves the player to the matching end on the next floor up or down (see
+ * balustrade), and every flight end that meets a floor is a doorway with an invisible barrier (no rail drawn across
+ * it: 使用者 2026-12-17 樓梯口的欄杆是多餘的). Using it (E) moves the player to the matching end on the next floor up or down (see
  * StairPortal). The barrier spans the whole edge of the floor landing, so nobody steps into the shaft.
  */
 function drawFlight(part: PartBuilder, st: Stair): void {
@@ -742,23 +745,11 @@ function drawFlight(part: PartBuilder, st: Stair): void {
   for (const [l, s] of [[lat0, -1], [lat1, 1]] as const) {
     const nrm: V3 = alongX ? [0, 0, s] : [s, 0, 0];
     quad(part.paint, [P(start, st.low - T, l), P(end, st.high - T, l), P(end, st.high + 0.02, l), P(start, st.low + 0.02, l)], nrm, [[0, 0], [1, 0], [1, 0.2], [0, 0.2]]);
-    // Glass balustrade along both sides, following the slope (管理學院: a plain handrail, no glass).
+    // Glass balustrade along both sides, following the slope (none in 管理學院: a bar without posts just floated there).
     if (stairGlass) quad(part.glass, [P(start, st.low, l), P(end, st.high, l), P(end, st.high + 0.95, l), P(start, st.low + 0.95, l)], nrm, [[0, 0], [1, 0], [1, 0.5], [0, 0.5]]);
-    else quad(part.paint, [P(start, st.low + 0.9, l), P(end, st.high + 0.9, l), P(end, st.high + 0.95, l), P(start, st.low + 0.95, l)], nrm, [[0, 0], [1, 0], [1, 0.05], [0, 0.05]]);
   }
 }
 
-/** Handrail bar on the barrier line of a stair doorway. */
-function handrail(part: PartBuilder, alongX: boolean, at: number, lat0: number, lat1: number, e: number, into: 1 | -1): void {
-  const P = (l: number, y: number, d: number): V3 => (alongX ? [at + d, y, l] : [l, y, at + d]);
-  const n: V3 = alongX ? [-into, 0, 0] : [0, 0, -into];
-  for (const y of [e + 0.95, e + 0.5]) {
-    quad(part.paint, [P(lat0, y - 0.03, 0), P(lat1, y - 0.03, 0), P(lat1, y + 0.03, 0), P(lat0, y + 0.03, 0)], n, [[0, 0], [1, 0], [1, 0.1], [0, 0.1]]);
-  }
-  for (const l of [lat0 + 0.03, lat1 - 0.03]) {
-    quad(part.paint, [P(l - 0.03, e, 0), P(l + 0.03, e, 0), P(l + 0.03, e + 0.98, 0), P(l - 0.03, e + 0.98, 0)], n, [[0, 0], [0.1, 0], [0.1, 1], [0, 1]]);
-  }
-}
 function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: PartBuilder): StairPortal[] {
   const all = src.stairs ?? [];
   for (const st of all) if (st.walk) drawFlight(part, st);
@@ -828,7 +819,6 @@ function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: Pa
       if (!walls.has(key)) {
         walls.add(key);
         const top = elevations.find((e) => e > end.e + 0.5) ?? end.e + src.floorHeight;
-        handrail(part, alongX, end.c + end.into * 0.04, lat0, lat1, end.e, end.into);
         const mid = (lat0 + lat1) / 2, half = (lat1 - lat0) / 2, cy = (end.e + top) / 2, hy = (top - end.e) / 2, cc = end.c + end.into * 0.12;
         level.part.colliders.push({ c: alongX ? [cc, cy, mid] : [mid, cy, cc], h: alongX ? [0.1, hy, half] : [half, hy, 0.1] });
       }
