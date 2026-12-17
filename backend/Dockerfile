@@ -33,8 +33,11 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app /app
 USER app
 EXPOSE 8000
+# 打 /ping 不打 /health：/health 會連 Postgres，每 30 秒戳一次等於讓資料庫永遠無法休眠
+# （Neon 免費方案閒置 5 分鐘就睡，月額度 100 CU-hours，被戳著不睡大約 17 天就用光）。
+# 容器健康檢查只需要確認「程式還活著」，資料庫斷線不該讓容器被重啟。
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/ping', timeout=4).status == 200 else 1)"
 # 正式環境：信任反向代理的 X-Forwarded-*（訪客限流用 IP）；WEB_CONCURRENCY 可開多個 worker（啟動時會建表，第一次部署建議先用 1）
 # 固定聽 0.0.0.0:8000（.env 裡的 APP_HOST=127.0.0.1 是給本機 uv run 用的，容器裡不吃）。
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers \"${WEB_CONCURRENCY:-1}\" --proxy-headers --forwarded-allow-ips='*'"]

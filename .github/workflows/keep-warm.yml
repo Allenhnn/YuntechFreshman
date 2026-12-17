@@ -1,0 +1,60 @@
+# 報告當天保溫後端，避免冷啟動
+#
+# Render 免費方案的服務「沒有流量超過 15 分鐘就會休眠」，下一個請求要等約一分鐘才醒
+# （實測線上冷啟動 23 秒、本機模擬 0.1 CPU 是 29~34 秒）。Vercel 代理到外部後端的逾時
+# 是 120 秒，所以不會變成 504，但使用者就是得乾等——報告當場盯著白畫面半分鐘很難看。
+# 所以報告前後這段時間固定去戳一下，讓它保持清醒。
+#
+# 只在 WINDOW_START ~ WINDOW_END 之間才真的去戳（台灣時間），其他時間排程照跑但什麼都不做，
+# 免得整個月都在保溫——那樣 Render 的 750 instance hours 和 Neon 的額度都會被吃掉。
+#
+# 打的是 /ping 不是 /health：/ping 不碰 Postgres，所以 Render 保持醒著的同時
+# Neon 照樣可以休眠省額度，真的有人存檔時才會被叫醒（Neon 喚醒不到一秒）。
+name: keep-warm
+
+on:
+  schedule:
+    # 每 5 分鐘。GitHub 的排程常常會延遲 5~10 分鐘，用 5 分鐘才來得及趕在 15 分鐘休眠前戳到。
+    - cron: '*/5 * * * *'
+  workflow_dispatch: # 也可以在 Actions 頁面手動按，不管在不在時段內都會戳
+
+env:
+  BACKEND_URL: https://yuntechfreshman-1.onrender.com
+  # ↓↓↓ 報告當天改這兩行（台灣時間，格式 YYYY-MM-DD HH:MM）↓↓↓
+  # 建議設成報告前一小時 ~ 報告後半小時
+  WINDOW_START: '2026-12-24 08:00'
+  WINDOW_END: '2026-12-24 12:00'
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 確認現在在不在保溫時段內
+        id: window
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "手動觸發，直接保溫"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          now=$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')
+          # 格式固定，字串比大小就等於比時間
+          if [[ "$now" > "$WINDOW_START" && "$now" < "$WINDOW_END" ]]; then
+            echo "現在 $now，在 $WINDOW_START ~ $WINDOW_END 之間 → 保溫"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "現在 $now，不在 $WINDOW_START ~ $WINDOW_END 之間 → 這次不做事"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+
+      - name: 戳 /ping
+        if: steps.window.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          # 服務已經睡著的話，醒來要約一分鐘，所以給 90 秒
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 90 --retry 2 --retry-delay 5 "$BACKEND_URL/ping")
+          echo "GET $BACKEND_URL/ping -> $code"
+          test "$code" = "200"

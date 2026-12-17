@@ -90,7 +90,7 @@ async def register_with_google(
         db.add(user)
     user.username = body.username
     user.email = profile.email
-    user.password_hash = hash_password(body.password)
+    user.password_hash = await hash_password(body.password)
     user.display_name = body.display_name or profile.name or body.username
     user.avatar_url = profile.picture
     user.last_login_at = _now()
@@ -122,7 +122,7 @@ async def register_with_password(
         user = User()
         db.add(user)
     user.username = body.username
-    user.password_hash = hash_password(body.password)
+    user.password_hash = await hash_password(body.password)
     user.display_name = body.display_name or body.username
     user.last_login_at = _now()
     try:
@@ -165,7 +165,8 @@ async def login_with_password(
                             f"登入失敗次數過多，請 {max(ttl, 60) // 60} 分鐘後再試")
 
     user = await db.scalar(select(User).where(User.username == username))
-    ok = verify_password(password, user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH)
+    ok, new_hash = await verify_password(
+        password, user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH)
     if not (user and user.password_hash and ok and user.is_active):
         pipe = redis.pipeline()
         pipe.incr(fail_key)
@@ -176,6 +177,8 @@ async def login_with_password(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "帳號或密碼錯誤")
 
     await redis.delete(fail_key)
+    if new_hash is not None:
+        user.password_hash = new_hash  # 舊參數存的雜湊，順便升級成現在的參數
     user.last_login_at = _now()
     _log(db, client, "password", True, user.id, username)
     await db.commit()
