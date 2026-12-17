@@ -32,7 +32,8 @@ export const CHARACTER = {
   turnSharpness: 25,
 
   maxSlopeClimbDeg: 45,
-  minSlopeSlideDeg: 35,
+  /** Above this the character slides down when standing still; 管一樓梯 B's steep flight collides as a 38.7° slope. */
+  minSlopeSlideDeg: 40,
   autostepHeight: 0.35,
   autostepMinWidth: 0.2,
   snapToGround: 0.3,

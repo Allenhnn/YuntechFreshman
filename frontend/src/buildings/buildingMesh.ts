@@ -911,6 +911,17 @@ export function buildBuildingMeshes(src: BuildingSource): BuildingMeshes {
     const from = alongX ? x0 : y0, to = alongX ? x1 : y1, lat0 = alongX ? y0 : x0, lat1 = alongX ? y1 : x1;
     const n = Math.max(2, Math.round((st.high - st.low) / 0.16));
     const rise = (st.high - st.low) / n, run = (to - from) / n, dir = st.up === '+' ? 1 : -1, start = dir > 0 ? from : to;
+    if (run < 0.2) {
+      // Too steep to step up (管一樓梯 B's first flight: 1.8 m over 2 m, 角色卡在最下面一階): one sloping slab instead, from
+      // just in front of the foot (RAMP_LEAD keeps it clear of the 45° climb limit) to the top edge.
+      const RAMP_LEAD = 0.25, T = 0.2, L = to - from + RAMP_LEAD, H = st.high - st.low, ang = Math.atan2(H, L);
+      const mid = start + dir * (L / 2 - RAMP_LEAD) + (dir * Math.sin(ang) * T) / 2, y = st.low + H / 2 - (Math.cos(ang) * T) / 2;
+      const half = Math.hypot(L, H) / 2, lat = (lat0 + lat1) / 2, hw = (lat1 - lat0) / 2;
+      stairsPart.colliders.push(alongX
+        ? { c: [mid, y, lat], h: [half, T / 2, hw], tilt: { axis: 'z', angle: dir * ang } }
+        : { c: [lat, y, mid], h: [hw, T / 2, half], tilt: { axis: 'x', angle: -dir * ang } });
+      continue;
+    }
     for (let i = 0; i < n; i++) {
       const a0 = start + dir * i * run, a1 = start + dir * (i + 1) * run, yt = st.low + (i + 1) * rise;
       const lo = Math.min(a0, a1), hi = Math.max(a0, a1), T = 0.3;
