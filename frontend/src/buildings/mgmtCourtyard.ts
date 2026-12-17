@@ -30,7 +30,7 @@ import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusBuilding, Ring } from '../campus/campusTypes';
 import type { BuildingSource } from './buildingTypes';
-import type { HandBuiltBuilding } from './buildingWorld';
+import type { HandBuiltBuilding, Seat } from './buildingWorld';
 import { createPlanTransform } from './planTransform';
 
 /**
@@ -65,7 +65,9 @@ const BR = { x: 23, half: 2.6, stair: 2.3, h: -0.9, landing: 1.0, approach: 5 };
  * plaza): a strip behind the moat wall, UP above the street, from plan y 3.3 to DECK_Y1, over the
  * moat's length; the red stair cuts into it up to RED_TOP; two flights lead down its north edge.
  */
-const UP = 1.5;
+// 使用者 2026-12-17: the raised deck was too high; it is level with the plaza now (no deck block, flights or rails; the
+// moat's west wall is a plain parapet, the red stair climbs from the landing to the plaza).
+const UP = 0;
 const DECK_Y1 = 11;
 const RED_N = 14, RED_TREAD = 0.3;
 const RED_TOP = BR.landing + RED_N * RED_TREAD;
@@ -265,7 +267,9 @@ export function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: nu
   g.globalAlpha = 1;
 }
 
-export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding, maDoor?: [number, number]): { dispose(): void } {
+export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding, maDoor?: [number, number]): { dispose(): void; seats: Seat[] } {
+  /** Chairs, stools and the bench in 雲鄉 (使用者 2026-12-17: 雲寶寶 can sit down there). */
+  const seats: Seat[] = [];
   const [ox, oz] = mb.planToWorld(0, 0), [px1, pz1] = mb.planToWorld(1, 0);
   const yaw = -Math.atan2(pz1 - oz, px1 - ox);
   const g = new Group();
@@ -546,6 +550,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // The deck: a solid concrete block (the undercroft's roof), tiled on top, open where the red stair
   // comes up, a railing along its north edge between the two flights down.
   const DX0 = DECK_X0, DX1 = GX1 + 0.3;
+  if (UP > 0) {
   for (const [x0, x1, y0] of [[DX0, SX0 - 0.3, 3.3], [SX1 + 0.3, DX1, 3.3], [SX0 - 0.3, SX1 + 0.3, RED_TOP]] as const) {
     box(concrete, x0, x1, 0, UP, y0, DECK_Y1, true);
   }
@@ -574,6 +579,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   for (const [x0, x1] of edges) if (x1 - x0 > 0.3) deckRail(x0 + 0.1, DECK_Y1 - 0.1, x1 - 0.1, DECK_Y1 - 0.1);
   deckRail(DX0 + 0.1, 3.4, DX0 + 0.1, DECK_Y1 - 0.1);
   deckRail(DX1 - 0.1, 3.4, DX1 - 0.1, DECK_Y1 - 0.1);
+  }
   trimesh(steps);
   // Red handrails: both sides of the red stair, the landing's open edges and the side stairs.
   const rail = (xa: number, ya: number, ha: number, xb: number, yb: number, hb: number): void => {
@@ -823,24 +829,26 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     const counterTop = std({ color: 0xf3f1ec, roughness: 0.4 });
     // --- Shell -----------------------------------------------------------------------------------------------------
     wbox(terracotta2, x0 + 0.3, x1 - 0.3, 0, 0.08, z0 + 0.3, z1 - 0.3, true); // floor
-    wbox(concrete, x0, x1, AMPH.d, PARA, z0, z0 + 0.3, true); // back wall (the stage wall below the floor)
-    // South wall under the deck: mosaic-faced outside, a band of windows between sill and head.
+    // 使用者 2026-12-17: coming in, the chalkboard and the door are on the right (south), the windows with the bench and
+    // round tables, the air conditioners and the sink corner on the left (north).
+    // Back (north) wall: the stage wall below the floor; above it a band of windows over the bench.
     const SW = { x0: x0 + 3.4, x1: x1 - 0.8 };
     {
       const n = 5, w = (SW.x1 - SW.x0) / n;
-      wbox(concrete, x0 + 0.3, x1 - 0.3, 0, 0.9, z1 - 0.3, z1, true);
-      wbox(concrete, x0 + 0.3, x1 - 0.3, 2.6, PARA, z1 - 0.3, z1, true);
-      wbox(concrete, x0 + 0.3, SW.x0, 0.9, 2.6, z1 - 0.3, z1, true);
-      wbox(concrete, SW.x1, x1 - 0.3, 0.9, 2.6, z1 - 0.3, z1, true);
-      wbox(glass, SW.x0, SW.x1, 0.9, 2.6, z1 - 0.17, z1 - 0.13);
-      for (let i = 0; i <= n; i++) { const x = SW.x0 + i * w; wbox(paleFrame, x - 0.05, x + 0.05, 0.9, 2.6, z1 - 0.3, z1 + 0.02); }
-      wbox(paleFrame, SW.x0, SW.x1, 1.75, 1.8, z1 - 0.2, z1 - 0.1); // transom bar
-      wsolid(SW.x0, SW.x1, 0.9, 2.6, z1 - 0.3, z1);
-      wbox(mosaic, x0 + 0.3, x1 - 0.3, 0, 0.9, z1, z1 + 0.03);
-      wbox(mosaic, x0 + 0.3, x1 - 0.3, 2.6, PARA, z1, z1 + 0.03);
+      wbox(concrete, x0, x1, AMPH.d, 0.9, z0, z0 + 0.3, true);
+      wbox(concrete, x0, x1, 2.6, PARA, z0, z0 + 0.3, true);
+      wbox(concrete, x0, SW.x0, 0.9, 2.6, z0, z0 + 0.3, true);
+      wbox(concrete, SW.x1, x1, 0.9, 2.6, z0, z0 + 0.3, true);
+      wbox(glass, SW.x0, SW.x1, 0.9, 2.6, z0 + 0.13, z0 + 0.17);
+      for (let i = 0; i <= n; i++) { const x = SW.x0 + i * w; wbox(paleFrame, x - 0.05, x + 0.05, 0.9, 2.6, z0 - 0.02, z0 + 0.3); }
+      wbox(paleFrame, SW.x0, SW.x1, 1.75, 1.8, z0 + 0.1, z0 + 0.2); // transom bar
+      wsolid(SW.x0, SW.x1, 0.9, 2.6, z0, z0 + 0.3);
     }
-    // East end: windows over the sink and the bench, a white door to the north.
-    const EZ = { z0: z0 + 2.2, z1: z1 - 0.6 };
+    // South wall under the deck: solid, mosaic-faced outside, the chalkboard inside.
+    wbox(concrete, x0 + 0.3, x1 - 0.3, 0, PARA, z1 - 0.3, z1, true);
+    wbox(mosaic, x0 + 0.3, x1 - 0.3, 0, PARA, z1, z1 + 0.03);
+    // East end: windows over the sink, a white door to the south.
+    const EZ = { z0: z0 + 0.6, z1: z1 - 2.2 };
     wbox(concrete, x1 - 0.3, x1, 0, 0.9, z0 + 0.3, z1, true);
     wbox(concrete, x1 - 0.3, x1, 2.6, PARA, z0 + 0.3, z1, true);
     wbox(concrete, x1 - 0.3, x1, 0.9, 2.6, z0 + 0.3, EZ.z0, true);
@@ -849,9 +857,9 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     for (let i = 0; i <= 3; i++) { const z = EZ.z0 + (i * (EZ.z1 - EZ.z0)) / 3; wbox(paleFrame, x1 - 0.3, x1 + 0.02, 0.9, 2.6, z - 0.05, z + 0.05); }
     wsolid(x1 - 0.3, x1, 0.9, 2.6, EZ.z0, EZ.z1);
     // White paint on the inner faces.
-    wbox(whitePaint, x0 + 0.3, x1 - 0.3, 0.08, CEIL, z0 + 0.3, z0 + 0.31);
-    wbox(whitePaint, x1 - 0.31, x1 - 0.3, 0.08, CEIL, z0 + 0.3, EZ.z0);
-    wbox(whitePaint, x0 + 0.3, SW.x0, 0.08, CEIL, z1 - 0.31, z1 - 0.3);
+    wbox(whitePaint, x0 + 0.3, x1 - 0.3, 0.08, CEIL, z1 - 0.31, z1 - 0.3);
+    wbox(whitePaint, x1 - 0.31, x1 - 0.3, 0.08, CEIL, EZ.z1, z1 - 0.3);
+    wbox(whitePaint, x0 + 0.3, SW.x0, 0.08, CEIL, z0 + 0.3, z0 + 0.31);
     // Air conditioners on the roof's south edge by the stair (使用者照片: beside the stair well, from the deck).
     for (const x of [x0 + 1.0, x0 + 2.1]) {
       wbox(paleFrame, x - 0.45, x + 0.45, ROOF, ROOF + 0.75, z1 - 1.15, z1 - 0.4);
@@ -878,25 +886,26 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       for (let j = 0; j <= NZ; j++) { const z = SK.z0 + j * dd; wbox(steel, SK.x0, SK.x1, kerb - 0.02, kerb + 0.06, z - 0.04, z + 0.04); }
       wsolid(SK.x0, SK.x1, ROOF, kerb + 0.3, SK.z0, SK.z1);
     }
-    // --- The glass front on the west end: three bays between corner posts, the doorway in the NORTH bay (by the
-    // chalkboard wall, 內部 6762/6763), its leaves slid open; a fascia of small grey mosaic above (外部 5939), the sign.
-    const FZ0 = z0 + 0.4, FZ1 = z1 - 0.4, BW = (FZ1 - FZ0) / 3, DZ0 = FZ0, DZ1 = FZ0 + BW, DH = 2.3, FX = x0 + 0.15;
+    // --- The glass front on the west end: three bays between corner posts, the doorway in the SOUTH bay (by the
+    // chalkboard wall, 內部 6762/6763; on the right coming in), its leaves slid open; a fascia of small grey mosaic above
+    // (外部 5939), the sign.
+    const FZ0 = z0 + 0.4, FZ1 = z1 - 0.4, BW = (FZ1 - FZ0) / 3, DZ0 = FZ1 - BW, DZ1 = FZ1, DH = 2.3, FX = x0 + 0.15;
     wbox(mosaic, x0, x0 + 0.3, 0, PARA, z0, FZ0, true);
     wbox(mosaic, x0, x0 + 0.3, 0, PARA, FZ1, z1, true);
     wbox(mosaic, x0 - 0.02, x0 + 0.3, WALL, PARA, FZ0, FZ1, true);
-    wbox(glass, FX - 0.02, FX + 0.02, 0.08, WALL, DZ1, FZ1);
+    wbox(glass, FX - 0.02, FX + 0.02, 0.08, WALL, FZ0, DZ0);
     wbox(glass, FX - 0.02, FX + 0.02, DH, WALL, DZ0, DZ1); // transom over the door
     for (let i = 0; i <= 3; i++) { const z = FZ0 + i * BW; wbox(frame, FX - 0.05, FX + 0.05, 0.08, WALL, z - 0.04, z + 0.04); }
-    wbox(frame, FX - 0.05, FX + 0.05, 0.08, 0.16, DZ1, FZ1);
+    wbox(frame, FX - 0.05, FX + 0.05, 0.08, 0.16, FZ0, DZ0);
     wbox(frame, FX - 0.05, FX + 0.05, DH, DH + 0.06, FZ0, FZ1);
-    { // the two leaves slid open, behind the fixed pane to the south
-      const a = DZ1 - 0.02, b = DZ1 + BW * 0.9;
+    { // the two leaves slid open, behind the fixed pane to the north
+      const a = DZ0 - BW * 0.9, b = DZ0 + 0.02;
       wbox(glass, FX + 0.12, FX + 0.14, 0.1, DH - 0.02, a, b);
       wbox(frame, FX + 0.11, FX + 0.15, 0.1, DH - 0.02, a, a + 0.05);
       wbox(frame, FX + 0.11, FX + 0.15, 0.1, DH - 0.02, b - 0.05, b);
-      wbox(steel, FX + 0.19, FX + 0.22, 0.9, 1.2, a + 0.12, a + 0.15);
+      wbox(steel, FX + 0.19, FX + 0.22, 0.9, 1.2, b - 0.15, b - 0.12);
     }
-    wsolid(x0, x0 + 0.3, 0, WALL, DZ1, FZ1);
+    wsolid(x0, x0 + 0.3, 0, WALL, FZ0, DZ0);
     wsolid(x0, x0 + 0.3, DH, WALL, DZ0, DZ1);
     const signTex = canvasTex(tracker, 512, 128, (c) => {
       c.fillStyle = '#f2f1ec'; c.fillRect(0, 0, 512, 128);
@@ -941,10 +950,10 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       for (let i = 0; i <= NB; i++) for (const zc of [(iz0 + zm) / 2, (zm + iz1) / 2]) lightGeo.push(new CircleGeometry(0.07, 12).rotateX(Math.PI / 2).translate(ix0 + i * bw, CEIL - BD - 0.005, zc));
       wadd(mergeGeometries(lightGeo) ?? lightGeo[0]!, std({ color: 0xfff6dc, emissive: 0xffe2a0, emissiveIntensity: 0.9 }), false);
     }
-    // --- Chalkboard on the back wall: green board in a light-wood frame with 「YUNTECH 雲鄉」 chalked in its corner, wood
-    // panels either side (內部 6757, 6762).
+    // --- Chalkboard on the south wall (on the right coming in): green board in a light-wood frame with 「YUNTECH 雲鄉」
+    // chalked in its corner, wood panels either side (內部 6757, 6762).
     {
-      const bx0 = x0 + 3.0, bx1 = x0 + 10.6, bz = z0 + 0.31;
+      const bx0 = x0 + 3.0, bx1 = x0 + 10.6, bz = z1 - 0.31;
       const boardTex = canvasTex(tracker, 1024, 256, (c) => {
         c.fillStyle = '#1f3b30'; c.fillRect(0, 0, 1024, 256);
         c.strokeStyle = 'rgba(230,236,232,0.85)'; c.fillStyle = 'rgba(230,236,232,0.9)'; c.lineWidth = 3;
@@ -957,37 +966,42 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         for (let k = 0; k < 400; k++) c.fillRect((k * 97) % 1024, (k * 53) % 256, 3, 1);
       });
       boardTex.wrapS = boardTex.wrapT = ClampToEdgeWrapping;
-      wadd(new PlaneGeometry(bx1 - bx0, 1.9).translate((bx0 + bx1) / 2, 1.85, bz + 0.035), std({ map: boardTex, roughness: 0.9 }), false);
-      wbox(board, bx0, bx1, 0.9, 2.8, bz, bz + 0.03);
+      // Faces north into the room: turned half round, so its left edge (the logo) is at the west end, by the door.
+      wadd(new PlaneGeometry(bx1 - bx0, 1.9).rotateY(Math.PI).translate((bx0 + bx1) / 2, 1.85, bz - 0.035), std({ map: boardTex, roughness: 0.9 }), false);
+      wbox(board, bx0, bx1, 0.9, 2.8, bz - 0.03, bz);
       for (const [a, b, c, d] of [[bx0 - 0.1, bx1 + 0.1, 0.8, 0.9], [bx0 - 0.1, bx1 + 0.1, 2.8, 2.9], [bx0 - 0.1, bx0, 0.9, 2.8], [bx1, bx1 + 0.1, 0.9, 2.8]] as const) {
-        wbox(bamboo, a, b, c, d, bz, bz + 0.06);
+        wbox(bamboo, a, b, c, d, bz - 0.06, bz);
       }
-      wbox(bamboo, bx0 - 0.1, bx1 + 0.1, 0.8, 0.84, bz, bz + 0.12); // chalk ledge
-      for (const [a, b] of [[bx0 - 1.0, bx0 - 0.1], [bx1 + 0.1, bx1 + 1.0]] as const) wbox(bamboo, a, b, 0.08, 2.9, bz, bz + 0.04);
+      wbox(bamboo, bx0 - 0.1, bx1 + 0.1, 0.8, 0.84, bz - 0.12, bz); // chalk ledge
+      for (const [a, b] of [[bx0 - 1.0, bx0 - 0.1], [bx1 + 0.1, bx1 + 1.0]] as const) wbox(bamboo, a, b, 0.08, 2.9, bz - 0.04, bz);
     }
-    // --- A high counter with stools along the front glass (內部 6756, 6764; 外部 5939).
+    // Seats (使用者 2026-12-17: 雲寶寶 can sit down in 雲鄉): drawing position, seat height, facing (drawing x, z).
+    const seatsHere: { x: number; z: number; y: number; fx: number; fz: number }[] = [];
+    // --- A high counter with stools along the front glass, north of the door (內部 6756, 6764; 外部 5939).
     {
-      const cz0 = DZ1 + 0.5, cz1 = z1 - 0.5, cx = x0 + 0.32;
+      const cz0 = z0 + 0.5, cz1 = DZ0 - 0.5, cx = x0 + 0.32;
       wbox(counterTop, cx, cx + 0.45, 1.02, 1.07, cz0, cz1, true);
       for (const z of [cz0 + 0.1, (cz0 + cz1) / 2, cz1 - 0.1]) wbox(bamboo, cx + 0.15, cx + 0.25, 0.08, 1.02, z - 0.05, z + 0.05);
-      for (let z = cz0 + 0.4; z < cz1 - 0.2; z += 0.75) { // wooden stools
+      for (let z = cz0 + 0.4; z < cz1 - 0.2; z += 0.75) { // wooden stools, facing the glass
         const sx = cx + 0.8;
         wbox(bamboo, sx - 0.18, sx + 0.18, 0.72, 0.76, z - 0.18, z + 0.18);
         for (const dx of [-0.13, 0.13]) for (const dz of [-0.13, 0.13]) wbox(bamboo, sx + dx - 0.02, sx + dx + 0.02, 0.08, 0.72, z + dz - 0.02, z + dz + 0.02);
         wbox(bamboo, sx - 0.15, sx + 0.15, 0.3, 0.33, z - 0.15, z - 0.12);
+        seatsHere.push({ x: sx, z, y: 0.76, fx: -1, fz: 0 });
       }
     }
-    // --- Built-in bench with small round tables under the south windows (內部 6760, 6767, 6768).
+    // --- Built-in bench with small round tables under the north windows (on the left coming in; 內部 6760, 6767, 6768).
     {
-      const bz1 = z1 - 0.3, bz0 = bz1 - 0.45;
+      const bz0 = z0 + 0.3, bz1 = bz0 + 0.45;
       wbox(bamboo, SW.x0, SW.x1, 0.08, 0.45, bz0, bz1, true);
-      wbox(bamboo, SW.x0, SW.x1, 0.45, 0.48, bz0 - 0.02, bz1);
+      wbox(bamboo, SW.x0, SW.x1, 0.45, 0.48, bz0, bz1 + 0.02);
       for (let x = SW.x0 + 1.0; x < SW.x1 - 0.5; x += 2.2) {
-        wadd(new CylinderGeometry(0.32, 0.32, 0.03, 20).translate(x, 0.74, bz0 - 0.5), counterTop);
-        wadd(new CylinderGeometry(0.03, 0.03, 0.66, 8).translate(x, 0.41, bz0 - 0.5), blackLeg);
-        wadd(new CylinderGeometry(0.2, 0.22, 0.02, 16).translate(x, 0.09, bz0 - 0.5), blackLeg);
-        wsolid(x - 0.3, x + 0.3, 0.08, 0.76, bz0 - 0.8, bz0 - 0.2);
+        wadd(new CylinderGeometry(0.32, 0.32, 0.03, 20).translate(x, 0.74, bz1 + 0.5), counterTop);
+        wadd(new CylinderGeometry(0.03, 0.03, 0.66, 8).translate(x, 0.41, bz1 + 0.5), blackLeg);
+        wadd(new CylinderGeometry(0.2, 0.22, 0.02, 16).translate(x, 0.09, bz1 + 0.5), blackLeg);
+        wsolid(x - 0.3, x + 0.3, 0.08, 0.76, bz1 + 0.2, bz1 + 0.8);
       }
+      for (let x = SW.x0 + 0.4; x < SW.x1 - 0.3; x += 0.75) seatsHere.push({ x, z: (bz0 + bz1) / 2, y: 0.48, fx: 0, fz: 1 });
     }
     // --- Wood tables with bentwood chairs in the middle (內部 6756, 6760, 6764, 6765, 6767).
     {
@@ -997,8 +1011,9 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         const bzc = z - face * 0.2;
         for (const dx of [-0.17, 0.17]) wbox(blackLeg, x + dx - 0.015, x + dx + 0.015, 0.48, 0.92, bzc - 0.015, bzc + 0.015);
         wbox(bamboo, x - 0.2, x + 0.2, 0.74, 0.92, bzc - 0.03, bzc + 0.03); // curved back rail
+        seatsHere.push({ x, z, y: 0.48, fx: 0, fz: face });
       };
-      for (const zc of [z0 + 2.55, z0 + 4.55]) {
+      for (const zc of [z1 - 2.55, z1 - 4.55]) {
         for (const xc of [x0 + 5.2, x0 + 8.6, x0 + 12.0]) {
           wbox(bamboo, xc - 0.85, xc + 0.85, 0.72, 0.77, zc - 0.42, zc + 0.42, true);
           for (const dx of [-0.75, 0.75]) for (const dz of [-0.34, 0.34]) wbox(blackLeg, xc + dx - 0.025, xc + dx + 0.025, 0.08, 0.72, zc + dz - 0.025, zc + dz + 0.025);
@@ -1006,25 +1021,31 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         }
       }
     }
-    // --- East end: sink cabinet with a white top and a basin, black water dispenser, white door (內部 6758, 6759, 6768).
+    // --- East end, north part: sink cabinet with a white top and a basin, black water dispenser; a white door to the
+    // south (內部 6758, 6759, 6768).
     {
       const ex = x1 - 0.3;
-      wbox(bamboo, ex - 0.6, ex, 0.08, 0.86, EZ.z0 + 0.2, EZ.z0 + 1.8, true);
-      wbox(counterTop, ex - 0.62, ex, 0.86, 0.9, EZ.z0 + 0.18, EZ.z0 + 1.82);
-      wadd(new CylinderGeometry(0.2, 0.17, 0.05, 18).translate(ex - 0.3, 0.885, EZ.z0 + 0.7), std({ color: 0xdcdcd8, roughness: 0.3 }), false);
-      for (const z of [EZ.z0 + 1.05, EZ.z0 + 1.45]) wbox(paleFrame, ex - 0.61, ex - 0.6, 0.3, 0.8, z - 0.18, z + 0.18); // drawer fronts
-      wbox(blackLeg, ex - 0.45, ex - 0.05, 0.08, 1.5, EZ.z0 + 2.0, EZ.z0 + 2.4, true); // water dispenser
-      wbox(paleFrame, ex - 0.46, ex - 0.44, 1.1, 1.3, EZ.z0 + 2.1, EZ.z0 + 2.3);
-      // White door in the east wall's solid part to the north, with a vent.
-      const dz0 = z0 + 0.8, dz1 = dz0 + 0.95;
+      wbox(bamboo, ex - 0.6, ex, 0.08, 0.86, EZ.z1 - 1.8, EZ.z1 - 0.2, true);
+      wbox(counterTop, ex - 0.62, ex, 0.86, 0.9, EZ.z1 - 1.82, EZ.z1 - 0.18);
+      wadd(new CylinderGeometry(0.2, 0.17, 0.05, 18).translate(ex - 0.3, 0.885, EZ.z1 - 0.7), std({ color: 0xdcdcd8, roughness: 0.3 }), false);
+      for (const z of [EZ.z1 - 1.05, EZ.z1 - 1.45]) wbox(paleFrame, ex - 0.61, ex - 0.6, 0.3, 0.8, z - 0.18, z + 0.18); // drawer fronts
+      wbox(blackLeg, ex - 0.45, ex - 0.05, 0.08, 1.5, EZ.z1 - 2.4, EZ.z1 - 2.0, true); // water dispenser
+      wbox(paleFrame, ex - 0.46, ex - 0.44, 1.1, 1.3, EZ.z1 - 2.3, EZ.z1 - 2.1);
+      const dz1 = z1 - 0.8, dz0 = dz1 - 0.95;
       wbox(whitePaint, ex - 0.03, ex - 0.01, 0.08, 2.15, dz0, dz1);
       wbox(paleFrame, ex - 0.04, ex - 0.03, 0.2, 0.42, dz0 + 0.2, dz1 - 0.2);
-      wbox(steel, ex - 0.09, ex - 0.04, 1.0, 1.03, dz1 - 0.15, dz1 - 0.05);
+      wbox(steel, ex - 0.09, ex - 0.04, 1.0, 1.03, dz0 + 0.05, dz0 + 0.15);
     }
-    // --- Split air conditioners high on the walls (內部 6759, 6760, 6767, 6768).
-    for (const [x, z, alongX] of [[x0 + 6.0, z1 - 0.3, true], [x0 + 12.5, z1 - 0.3, true], [x1 - 0.3, z0 + 3.0, false]] as const) {
-      if (alongX) wbox(paleFrame, x - 0.5, x + 0.5, 2.6, 2.92, z - 0.24, z);
+    // --- Split air conditioners high on the north wall and the east end (內部 6759, 6760, 6767, 6768).
+    for (const [x, z, alongX] of [[x0 + 6.0, z0 + 0.3, true], [x0 + 12.5, z0 + 0.3, true], [x1 - 0.3, z0 + 3.0, false]] as const) {
+      if (alongX) wbox(paleFrame, x - 0.5, x + 0.5, 2.6, 2.92, z, z + 0.24);
       else wbox(paleFrame, x - 0.24, x, 2.6, 2.92, z - 0.5, z + 0.5);
+    }
+    // Hand the seats over in world coordinates (turned with the frame).
+    const c = Math.cos(yf.th), s = Math.sin(yf.th);
+    for (const st of seatsHere) {
+      const [wx, wz] = yf.T(st.x, st.z);
+      seats.push({ kind: 'chair', x: wx, y: st.y, z: wz, base: 0.08, yaw: Math.atan2(st.fx * c + st.fz * s, -st.fx * s + st.fz * c), building: YUNXIANG, room: YUNXIANG });
     }
   }
 
@@ -1394,6 +1415,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   mergeStatic(g, tracker);
 
   return {
+    seats,
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);
       g.removeFromParent();

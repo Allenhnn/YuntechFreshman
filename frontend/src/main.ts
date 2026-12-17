@@ -917,6 +917,7 @@ async function boot(): Promise<void> {
     };
     for (const b of buildings()) look(b.seats);
     look(dormBeds);
+    if (mgmtCourtyard) look(mgmtCourtyard.seats); // 雲鄉's chairs, stools and bench
     return best;
   };
   /** Free floor beside a bed (the room side): the longer clear ray of the two sideways. */
