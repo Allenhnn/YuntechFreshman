@@ -1,6 +1,6 @@
 import { keepSeparate, mergeStatic } from '../core/staticMerge';
 import { markNavPassable } from '../game/navGrid';
-import { COURT_LOW } from './mgmtCourtyard';
+import { COURT_LOW, LOW_N, YARD } from './mgmtCourtyard';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -218,20 +218,20 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // the sky bridge (mgmtCourtyard courtOutline); the strip under 雲鄉's bridge north of plan Y 51.4 stays up.
   const northY = (x: number): number => 48 + MA_NORTH_SHIFT - ((x - 41) * 1.8) / 39;
   for (const [ring, lvl] of [
-    [[[41, northY(41)], [62, northY(62)], [62, 51.4], [72.2, 51.4], [72.2, 51.35], [80, 51.35], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]], COURT_LOW],
-    [[[62, northY(62)], [72.2, northY(72.2)], [72.2, 51.4], [62, 51.4]], 0],
+    [[[41, 52.8], [62, 52.8], [62, 51.4], [72.2, 51.4], [72.2, 51.35], [80, 51.35], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]], COURT_LOW],
     // Cut back where the colonnade at 雲鄉's east end sinks into its pocket and the stair well goes down to the
     // amphitheatre (mgmtCourtyard POCK and WELL; in this plan frame X ≥ 74.8 north of Y 57, X ≥ 72.3 south of it;
     // 使用者街景 2026-12-17).
-    [[[62.3, 47.05 + MA_NORTH_SHIFT], [62.3, 72.4], [79.4, 72.6],
-      [wellEdgeX(64.62), 64.62], [74.65, 64.62], [74.75, 57.05], [72.2, 57.05],
-      [72.2, 46.2 + MA_NORTH_SHIFT + ((79.8 - 72.2) * 0.85) / 17.5]], 0],
+    // North of the bridge down at the court's level out to the lawn (使用者 2026-12-18: 通道一路低到草地); only the
+    // corner by the well head stays up.
+    [[[LOW_N.x0, 56.9], [LOW_N.x0, LOW_N.bank0], [LOW_N.x1, LOW_N.bank0], [LOW_N.x1, LOW_N.well], [74.75, 57.05], [72.2, 57.05], [72.2, 56.9]], COURT_LOW],
+    [[[LOW_N.x1, LOW_N.bank0], [79.4, 72.6], [wellEdgeX(LOW_N.well), LOW_N.well], [LOW_N.x1, LOW_N.well]], 0],
     // The lawn under the sky bridge, between this building's south block and 管理二館's stepped wing, from the
     // brick plaza's end out to the sidewalk (使用者 2026-12-05: 更換地板材質).
     // South edge 2.2 m further out since 管院轉正 2° (mgmtSite.ts) lifted the buildings off the sidewalk.
     // Its part inside the statue court is down with it; the rest, under the sky bridge to the sidewalk, stays at ground level.
     [[[80.05, 23.2], [80.05, 14], [92.7, 14], [92.7, 23.4]], COURT_LOW],
-    [[[80.05, 14], [80.05, -2.8], [94.4, -2.6], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [104.8, 15.3], [104.7, 23.6], [92.7, 23.4], [92.7, 14]], 0],
+    [[[80.05, 14], [80.05, -2.8], [94.4, -2.6], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [92.74, 15.2], [92.7, 14]], 0],
   ] as [[number, number][], number][]) {
     const t = paverTex.clone();
     tracker.texture(t);
@@ -242,6 +242,97 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     m.position.y = lvl + 0.035;
     m.receiveShadow = true;
     g.add(m);
+  }
+
+  // --- North of the court (使用者 2026-12-18 照片四、九): from 管一's door at the north block's west end a flight goes down
+  // west under the bridge into the low walk; north of the bridge the low ground runs out to the lawn, which banks up
+  // to it. ---
+  {
+    const stone = mat({ color: 0xbdbab3, roughness: 0.85 }), nose = mat({ color: 0x8f8c86, roughness: 0.8 });
+    const N = 8, T = 0.3, rise = -COURT_LOW / N, Y0 = 52.95, Y1 = 56.2, X0 = LOW_N.x0;
+    for (let k = 0; k < N - 1; k++) {
+      const h = -(k + 1) * rise, x0 = X0 + k * T;
+      box(stone, x0, x0 + T, COURT_LOW, h, Y0, Y1);
+      box(nose, x0, x0 + 0.05, h - 0.01, h + 0.004, Y0, Y1);
+      solid(x0 + T / 2, (COURT_LOW + h) / 2, (Y0 + Y1) / 2, T / 2, (h - COURT_LOW) / 2, (Y1 - Y0) / 2);
+    }
+    box(stone, X0 - 0.05, X0 + 0.02, COURT_LOW, 0.02, Y0, Y1); // the head of the flight
+    // A low wall down its south side (the walk under the bridge drops away there) and its north side.
+    for (const [ya, yb] of [[Y0 - 0.2, Y0], [Y1, Y1 + 0.2]] as const) {
+      box(stone, X0, X0 + N * T, COURT_LOW, 0.9, ya, yb);
+      solid(X0 + (N * T) / 2, (COURT_LOW + 0.9) / 2, (ya + yb) / 2, (N * T) / 2, (0.9 - COURT_LOW) / 2, (yb - ya) / 2);
+    }
+    // The lawn's bank: grass rising north from the low ground to the lawn.
+    const grass = mat({ color: 0x5f9a45, roughness: 1 });
+    const geo = new BoxGeometry(LOW_N.x1 - X0, 1, LOW_N.bank1 - LOW_N.bank0, 1, 1, 8).translate((X0 + LOW_N.x1) / 2, 0.5, (LOW_N.bank0 + LOW_N.bank1) / 2);
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getZ(i) - LOW_N.bank0) / (LOW_N.bank1 - LOW_N.bank0);
+      pos.setY(i, pos.getY(i) > 0.5 ? COURT_LOW + (0.01 - COURT_LOW) * t : COURT_LOW);
+    }
+    geo.computeVertexNormals();
+    put(grass, geo.clone());
+    const v = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const [wx, wz] = ma.planToWorld(pos.getX(i), pos.getZ(i));
+      v[i * 3] = wx; v[i * 3 + 1] = pos.getY(i); v[i * 3 + 2] = wz;
+    }
+    colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, new Uint32Array(geo.getIndex()!.array)))));
+    geo.dispose();
+  }
+
+  // --- The sunken yard west of the court's south-west corner (使用者照片 2026-12-18 圖五～八): pink square tiles five
+  // steps below the plaza, along the tall mosaic wall of the wing west of it; at its north-west corner the steps up
+  // to the plaza, a mosaic planter of shrubs beside them; a wall with a rail between it and the court. ---
+  {
+    const { x0, x1, y0, y1, low } = YARD;
+    const tile = mat({ map: (() => { const t = canvasTex(tracker, 256, 256, (c) => {
+      c.fillStyle = '#d9b9aa'; c.fillRect(0, 0, 256, 256);
+      c.strokeStyle = '#6f625c'; c.lineWidth = 3;
+      for (let i = 0; i <= 256; i += 32) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 256); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(256, i); c.stroke(); }
+    }); t.repeat.set(1 / 2.4, 1 / 2.4); return t; })(), roughness: 0.75 });
+    const mosaic = mat({ color: 0xa59c90, roughness: 0.9 }), cap = mat({ color: 0x8e8a83, roughness: 0.85 });
+    const steel = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
+    // The floor.
+    const fl = new ShapeGeometry(new Shape([new Vector2(x0, -y0), new Vector2(x1, -y0), new Vector2(x1, -y1), new Vector2(x0, -y1)])).rotateX(-Math.PI / 2).translate(0, low + 0.01, 0);
+    put(tile, fl);
+    solid((x0 + x1) / 2, low - 0.25, (y0 + y1) / 2, (x1 - x0) / 2, 0.25, (y1 - y0) / 2);
+    // Its sides down to the floor: the wing's mosaic base on the west and south, a plain wall on the north.
+    box(mosaic, x1 - 0.12, x1, low, 0.02, y0, y1);
+    box(mosaic, x0, x1, low, 0.02, y0, y0 + 0.12);
+    box(mosaic, x0, 102.1, low, 0.02, y1 - 0.12, y1);
+    // Between it and the court, and along its south side where the walk under the sky bridge passes: a wall with a cap
+    // and a rail.
+    for (const [ax, bx, ay, by] of [[x0 - 0.3, x0, y0, y1], [x0, 101.6, y0 - 0.25, y0]] as const) {
+      box(mosaic, ax, bx, COURT_LOW, 0.55, ay, by);
+      box(cap, ax - 0.03, bx + 0.03, 0.55, 0.62, ay - 0.03, by + 0.03);
+      solid((ax + bx) / 2, (COURT_LOW + 1.1) / 2, (ay + by) / 2, (bx - ax) / 2, (1.1 - COURT_LOW) / 2, (by - ay) / 2);
+      const along = bx - ax > by - ay, len = along ? bx - ax : by - ay;
+      const tube = new BoxGeometry(along ? len : 0.05, 0.05, along ? 0.05 : len).translate((ax + bx) / 2, 1.05, (ay + by) / 2);
+      put(steel, tube);
+      for (let k = 0; k <= Math.round(len / 1.5); k++) {
+        const t = k / Math.round(len / 1.5), px = along ? ax + (bx - ax) * t : (ax + bx) / 2, py = along ? (ay + by) / 2 : ay + (by - ay) * t;
+        box(steel, px - 0.02, px + 0.02, 0.62, 1.05, py - 0.02, py + 0.02);
+      }
+    }
+    // The steps up north to the plaza, between the planter and the west wall.
+    const N = 5, T = 0.32, rise = -low / N, SX0 = 102.2;
+    for (let k = 0; k < N - 1; k++) {
+      const h = low + (k + 1) * rise, ya = y1 - (N - 1 - k) * T;
+      box(tile, SX0, x1 - 0.12, low, h, ya, y1);
+      solid((SX0 + x1 - 0.12) / 2, (low + h) / 2, (ya + y1) / 2, (x1 - 0.12 - SX0) / 2, (h - low) / 2, (y1 - ya) / 2);
+    }
+    // The planter beside them: a mosaic box with a concrete cap, shrubs in it.
+    const PX0 = 96.6, PX1 = 102.1, PY0 = y1 - 1.5;
+    box(mosaic, PX0, PX1, low, 0.25, PY0, y1);
+    box(cap, PX0 - 0.03, PX1 + 0.03, 0.25, 0.32, PY0 - 0.03, y1);
+    solid((PX0 + PX1) / 2, (low + 0.32) / 2, (PY0 + y1) / 2, (PX1 - PX0) / 2, (0.32 - low) / 2, (y1 - PY0) / 2);
+    const leaf = mat({ color: 0x3d6e2f, roughness: 0.9, flatShading: true });
+    const bush = new SphereGeometry(0.5, 7, 5);
+    for (let x = PX0 + 0.5; x < PX1 - 0.2; x += 0.8) {
+      put(leaf, bush.clone().scale(1, 0.8 + ((x * 7) % 1) * 0.4, 0.9).translate(x, 0.65 + ((x * 3) % 1) * 0.2, PY0 + 0.75));
+    }
+    bush.dispose();
   }
 
   // --- Hedges in concrete curbs along both wings (a gap at the connecting wing for the doors). ---
@@ -485,7 +576,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const nose = mat({ color: 0xd8b84a, roughness: 0.8 }), stoneStep = mat({ color: 0xd9d8d3, roughness: 0.75 });
     for (let k = 0; k < N - 1; k++) {
       const x0 = PX1 + k * T, h = 0.06 - (k + 1) * rise;
-      for (const [y0, y1] of [[ya, MID - 2.7], [MID + 2.7, yb]] as const) { // either side of the fern planter
+      for (const [y0, y1] of [[ya, MID - 2.7], [MID + 2.7, Math.min(yb, 49.6)]] as const) { // either side of the fern planter
         box(stoneStep, x0, x0 + T, COURT_LOW, h, y0, y1);
         box(nose, x0, x0 + 0.06, h - 0.01, h + 0.004, y0, y1);
         solid(x0 + T / 2, (COURT_LOW + h) / 2, (y0 + y1) / 2, T / 2, (h - COURT_LOW) / 2, (y1 - y0) / 2);
@@ -527,33 +618,63 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
       }
     }
   }
-  // The north block's door onto the court (ma.json 1F door X 50–51.8 on its south face) now stands above the sunken
-  // floor: steps up to it between two raised hedge planters. Outside the building, which is not touched.
+  // In front of the north block's ground-floor arcade (at 0 m, its edge at Y 52.8 over the sunken court; 照片 212340–
+  // 212414、使用者 2026-12-18): a landing by the passage, curved steps wrapping its south-west corner down to the court,
+  // straight steps along its south side, and a ramp from it west along the arcade between a low wall with a rail on the
+  // court side and a hedge strip against the arcade's edge. All outside the building.
   {
-    const DX0 = 49.4, DX1 = 52.4, FY = northY(51) - 0.05, N = 9, T = 0.3, rise = (0.05 - CL) / N;
-    const stoneStep = mat({ color: 0xc7c3ba, roughness: 0.8 }), nose = mat({ color: 0x8c8780, roughness: 0.8 });
-    for (let k = 0; k < N - 1; k++) {
-      const y1 = FY - k * T, y0 = y1 - T, h = 0.05 - k * rise;
-      box(stoneStep, DX0, DX1, CL, h, y0, y1);
-      box(nose, DX0, DX1, h - 0.02, h + 0.004, y0, y0 + 0.05);
-      solid((DX0 + DX1) / 2, (CL + h) / 2, (y0 + y1) / 2, (DX1 - DX0) / 2, (h - CL) / 2, T / 2);
+    const EDGE = 52.8, LX1 = 45, LY0 = 49.6, N = 8, T = 0.3, TOP = 0.06, rise = (TOP - CL) / N;
+    const pale = mat({ color: 0xd9d6cf, roughness: 0.8 }), yellow = mat({ color: 0xd8b84a, roughness: 0.8 });
+    const railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
+    const trimeshOf = (geo: BufferGeometry): void => {
+      const pos = geo.getAttribute('position'), v = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { const [wx, wz] = ma.planToWorld(pos.getX(i), pos.getZ(i)); v[i * 3] = wx; v[i * 3 + 1] = pos.getY(i); v[i * 3 + 2] = wz; }
+      const idx = geo.getIndex();
+      colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, idx ? new Uint32Array(idx.array) : new Uint32Array(pos.count).map((_, i) => i)))));
+    };
+    // The landing, level with the passage and the arcade.
+    box(pale, PX1, LX1, CL, TOP, LY0, EDGE);
+    solid((PX1 + LX1) / 2, (CL + TOP) / 2, (LY0 + EDGE) / 2, (LX1 - PX1) / 2, (TOP - CL) / 2, (EDGE - LY0) / 2);
+    // Straight steps along its south side (their corner with the passage steps mitres by itself: boxes overlap).
+    for (let k = 0; k < N; k++) {
+      const h = TOP - k * rise, y1 = LY0 - k * T;
+      box(pale, PX1, LX1, CL, h, y1 - T, y1);
+      solid((PX1 + LX1) / 2, (CL + h) / 2, y1 - T / 2, (LX1 - PX1) / 2, (h - CL) / 2, T / 2);
     }
-    const Y0 = FY - (N - 1) * T, PT = CL + 1.0, rail = mat({ color: 0xa9adb0, roughness: 0.35, metalness: 0.7 });
-    for (const [a, b] of [[44.2, DX0], [DX1, 58.4]] as const) { // the planters
-      box(curb, a, b, CL, PT, Y0, Y0 + 0.25); box(curb, a, b, CL, PT, FY - 0.2, FY);
-      box(curb, a, a + 0.25, CL, PT, Y0, FY); box(curb, b - 0.25, b, CL, PT, Y0, FY);
-      box(hedge, a + 0.25, b - 0.25, PT - 0.1, PT + 0.45, Y0 + 0.25, FY - 0.2);
-      solid((a + b) / 2, (CL + PT) / 2 + 0.2, (Y0 + FY) / 2, (b - a) / 2, (PT - CL) / 2 + 0.2, (FY - Y0) / 2);
+    // Curved steps round its south-west corner (concentric quarter rings, highest inside), a yellow band at their foot.
+    for (let k = N - 1; k >= 0; k--) {
+      const h = TOP - k * rise, R = (k + 1) * T;
+      const geo = new CylinderGeometry(R, R, h - CL, 24, 1, false, Math.PI / 2, Math.PI / 2).translate(LX1, (CL + h) / 2, LY0);
+      put(pale, geo.clone());
+      trimeshOf(geo);
+      geo.dispose();
     }
-    for (const x of [DX0 + 0.08, DX1 - 0.08]) { // handrails up the steps
-      const len = Math.hypot(FY - Y0, 0.05 - (CL + rise)), ang = Math.atan2(0.05 - (CL + rise), FY - Y0);
-      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len, 8).rotateX(Math.PI / 2 - ang)), rail);
-      tube.position.set(x, (CL + rise + 0.05) / 2 + 0.9, (Y0 + FY) / 2);
+    put(yellow, new CylinderGeometry(N * T + 0.4, N * T + 0.4, 0.02, 24, 1, false, Math.PI / 2, Math.PI / 2).translate(LX1, CL + 0.01, LY0));
+    box(yellow, PX1, LX1, CL, CL + 0.02, LY0 - N * T - 0.4, LY0 - N * T);
+    // The ramp west along the arcade: from the landing down to the court, 1 in 10.
+    const RY0 = LY0 + 0.2, RY1 = 51.6, XB = LX1 + (TOP - CL) * 10;
+    const hAt = (x: number): number => (x <= LX1 ? TOP : x >= XB ? CL : TOP + ((CL - TOP) * (x - LX1)) / (XB - LX1));
+    const sloped = (m: Material, x0: number, x1: number, y0: number, y1: number, top: (x: number) => number, collide: boolean): void => {
+      const geo = new BoxGeometry(x1 - x0, 1, y1 - y0, 10, 1, 1).translate((x0 + x1) / 2, 0.5, (y0 + y1) / 2);
+      const pos = geo.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) > 0.5 ? top(pos.getX(i)) : CL);
+      geo.computeVertexNormals();
+      put(m, geo);
+      if (collide) trimeshOf(geo);
+    };
+    sloped(pale, LX1, XB + 0.2, RY0, RY1, hAt, true);
+    sloped(curb, LX1, XB + 0.2, LY0, RY0, (x) => Math.max(hAt(x) + 0.8, CL + 0.4), true); // the low wall on the court side
+    // The hedge strip between the ramp and the arcade's edge, its face down to the court beyond the ramp.
+    box(curb, LX1, 62, CL, 0.45, RY1, EDGE);
+    box(hedge, LX1 + 0.15, 61.85, 0.45, 0.95, RY1 + 0.15, EDGE - 0.1);
+    solid((LX1 + 62) / 2, (CL + 0.95) / 2, (RY1 + EDGE) / 2, (62 - LX1) / 2, (0.95 - CL) / 2, (EDGE - RY1) / 2);
+    // Rails: on the low wall and along the ramp's inner edge, both following the slope.
+    for (const [y, lift] of [[(LY0 + RY0) / 2, 1.1], [RY1 - 0.05, 0.9]] as const) {
+      const run = XB - LX1, drop = TOP - CL, len = Math.hypot(run, drop);
+      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len, 8).rotateZ(Math.PI / 2 - Math.atan2(drop, run))), railM);
+      tube.position.set((LX1 + XB) / 2, (TOP + CL) / 2 + lift, y);
       g.add(tube);
-      for (const t of [0.1, 0.5, 0.9]) {
-        const yy = Y0 + (FY - Y0) * t, hh = CL + rise + (0.05 - CL - rise) * t;
-        box(rail, x - 0.02, x + 0.02, hh, hh + 0.9, yy - 0.02, yy + 0.02);
-      }
+      for (let k = 0; k <= 7; k++) { const x = LX1 + (run * k) / 7, h = hAt(x); box(railM, x - 0.02, x + 0.02, h + (y < RY0 ? 0.8 : 0), h + lift, y - 0.02, y + 0.02); }
     }
   }
 

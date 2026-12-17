@@ -287,6 +287,31 @@ async function boot(): Promise<void> {
   const mbSrc = handBuiltSrcs.find((s) => s.id === 'mb');
   const maSrc = handBuiltSrcs.find((s) => s.id === 'ma');
   const court = mbSrc ? courtPit(mbSrc, maSrc) : null; // 雲鄉、圓劇場、下沉穿廊、雕像中庭與護城河一起挖開
+  // Footpaths OSM runs across ground the court sinks (the lawn path north of 雲鄉's bridge, 使用者 2026-12-18): cut out
+  // the stretches inside it, so none floats over the low ground.
+  if (court) {
+    const kept: typeof campus.roads = [];
+    for (const r of campus.roads) {
+      if (r.kind !== 'walkway') { kept.push(r); continue; }
+      let run: number[] = [];
+      const flush = (): void => { if (run.length >= 4) kept.push({ ...r, points: run }); run = []; };
+      for (let i = 0; i + 1 < r.points.length; i += 2) {
+        const x = r.points[i]!, z = r.points[i + 1]!, inNow = court.contains(x, z);
+        if (i > 0) {
+          const px = r.points[i - 2]!, pz = r.points[i - 1]!, inPrev = court.contains(px, pz);
+          if (inPrev !== inNow) { // the edge: halve the step until it is found to 5 cm
+            let lo = 0, hi = 1;
+            while ((hi - lo) * Math.hypot(x - px, z - pz) > 0.05) { const m = (lo + hi) / 2; if (court.contains(px + (x - px) * m, pz + (z - pz) * m) === inPrev) lo = m; else hi = m; }
+            const t = inPrev ? hi : lo, ex = px + (x - px) * t, ez = pz + (z - pz) * t;
+            if (inPrev) run.push(ex, ez); else { run.push(ex, ez); flush(); }
+          }
+        }
+        if (!inNow) run.push(x, z);
+      }
+      flush();
+    }
+    campus.roads = kept;
+  }
   if (maSrc) shiftMgmt1North(campus, maSrc); // 管一北翼往北移，門對齊雲鄉的橋（使用者 2026-12-17）
   if (mbSrc) { // 雲鄉（管院中庭北側的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
     campus.buildings.push(yunxiangMark(mbSrc));

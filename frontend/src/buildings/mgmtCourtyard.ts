@@ -127,9 +127,17 @@ const WELL = { x0: YX.x1, x1: -173.0, top: -189.6 };
  */
 const POCK = { y: -1.4, n: 9, tread: 0.32, rx1: -170.0 } as const;
 const POCK_SX0 = YX.x1 - (POCK.n - 1) * POCK.tread, POCK_EX1 = POCK.rx1 + (POCK.n - 1) * POCK.tread;
+/** The walk under the bridge on to 管一 lies at the pocket's level too, out to STRIP_X1 (管一 X 63.2; 使用者 2026-12-18:
+ *  弄得跟雕像中庭一樣低), and on north of the bridge out to the lawn (使用者 2026-12-18: 通道一路低到草地). */
+const STRIP_X1 = -158.3;
+/** 管理一館 plan frame (X west, Y north): the low ground north of the court, east edge, lawn bank, west edge. */
+export const LOW_N = { x0: 62.3, bank0: 72.4, bank1: 76.4, x1: 74.65, well: 64.62 } as const;
+/** The sunken tiled yard west of the court's south-west corner (使用者照片 2026-12-18 圖五～八), 管一 plan frame, and its
+ *  floor: five steps below the plaza. */
+export const YARD = { x0: 93.0, x1: 104.7, y0: 15.25, y1: 23.5, low: -0.85 } as const;
 function inPocket(x: number, z: number): boolean {
   if (z < YX.z1) return x > YX.x1 && x < POCK.rx1 && z > AMPH.z;
-  return z < DECK_Z1 && x > POCK_SX0 && x < POCK_EX1;
+  return z < DECK_Z1 && x > POCK_SX0 && x < STRIP_X1;
 }
 /**
  * The statue court (雕像中庭) between 管理一館, 管理二館's south wing, 雲鄉's deck and the moat lies a storey below
@@ -139,8 +147,6 @@ function inPocket(x: number, z: number): boolean {
  */
 export const COURT_LOW = POCK.y;
 type P2 = [number, number];
-/** 管理一館's plan frame (X west, Y north): its north block's face. */
-const maNorthY = (X: number): number => 55.3 - ((X - 41) * 1.8) / 39;
 /** What runs along each edge of the court's floor outline: nothing (open, or something else stands there), a plain
  * skirt where a building stands on the edge, or a retaining wall with a rail where the ground beyond is at plaza level. */
 export type CourtEdge = 'open' | 'skirt' | 'rail';
@@ -152,12 +158,18 @@ export function courtOutline(yf: YxFrame, mbToWorld: (x: number, y: number) => P
   const D = (x: number, z: number): P2 => yf.T(x, z), P = mbToWorld, A = maToWorld;
   const cheek0 = BR.x - BR.half - 0.3, cheek1 = BR.x + BR.half + 0.3;
   const tail: [P2, CourtEdge][] = [ // from the moat's south end round 管一 to the pocket's east corner
-    [P(PIT[2], PIT[1]), 'rail'], [A(92.7, 14), 'open'], [A(80.05, 14), 'skirt'], [A(64.5, 14), 'skirt'], [A(64.5, 18), 'skirt'],
+    // West of the court's south-west corner the yard (YARD) opens off it, a step above it behind its own wall.
+    [P(PIT[2], PIT[1]), 'rail'], [A(YARD.x0, YARD.y1 - 0.1), 'skirt'], [A(YARD.x1, YARD.y1 + 0.1), 'skirt'], [A(YARD.x1 + 0.05, YARD.y0), 'skirt'],
+    [A(YARD.x0 - 0.26, YARD.y0 - 0.05), 'rail'], [A(92.7, 14), 'open'], [A(80.05, 14), 'skirt'], [A(64.5, 14), 'skirt'], [A(64.5, 18), 'skirt'],
     [A(61.5, 18), 'skirt'], [A(61.5, 21), 'skirt'], [A(54.5, 21), 'skirt'], [A(54.5, 24.5), 'skirt'], [A(41, 24.5), 'open'],
-    [A(41, maNorthY(41)), 'skirt'], [A(62, maNorthY(62)), 'rail'], [A(62, 51.4), 'rail'], [D(POCK_EX1, DECK_Z1), 'open'],
+    // North side: 管一's north arcade (at 0) ends at Y 52.8; a bare edge, no wall or rail (使用者 2026-12-18). Then the
+    // low ground under the bridge and north of it out to the lawn's bank, back round the ramp walk to the pocket.
+    [A(41, 52.8), 'skirt'], [A(LOW_N.x0, 52.8), 'skirt'], [A(LOW_N.x0, LOW_N.bank1), 'open'], [A(LOW_N.x1, LOW_N.bank1), 'skirt'],
+    [A(LOW_N.x1, LOW_N.well), 'open'], [D(POCK.rx1, AMPH.z), 'open'], [D(POCK.rx1, YX.z1), 'open'], [D(POCK_EX1, YX.z1), 'open'],
+    [D(POCK_EX1, DECK_Z1), 'open'],
   ];
-  const floor: [P2, CourtEdge][] = [
-    [D(POCK_SX0, DECK_Z1), 'rail'], [P(PIT[0], PIT[1]), 'open'], [P(cheek0, PIT[1]), 'open'], [P(cheek0, BRICK_Y), 'open'],
+  const floor: [P2, CourtEdge][] = [ // east of the pocket a bare edge too (使用者 2026-12-18)
+    [D(POCK_SX0, DECK_Z1), 'skirt'], [P(PIT[0], PIT[1]), 'open'], [P(cheek0, PIT[1]), 'open'], [P(cheek0, BRICK_Y), 'open'],
     [P(cheek1, BRICK_Y), 'open'], [P(cheek1, PIT[1]), 'open'], ...tail,
   ];
   const hole: P2[] = [D(POCK_SX0, DECK_Z1), P(PIT[0], PIT[1]), P(PIT[0], PIT[3]), P(PIT[2], PIT[3]), ...tail.map(([p]) => p)];
@@ -515,15 +527,24 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   const xf = createPlanTransform(mb.source);
   const yf = yxFrame(mb.source);
   const amphPlan = pitOutline().map(([x, z]) => xf.toPlan(...yf.T(x, z)));
+  // The brick plaza north of the court is cut along the court's edge as well, not just the pocket's (使用者 2026-12-18:
+  // 破圖的底板 — a sliver of it was left standing over the court's edge).
+  const courtCut = ((): [number, number][] => {
+    if (!maToWorld) return amphPlan;
+    const { hole } = courtOutline(yf, (x, y) => mb.planToWorld(x, y), maToWorld);
+    const drawn = pitOutline(), i = drawn.findIndex(([x, z]) => x === POCK_SX0 && z === DECK_Z1);
+    return [...drawn.slice(0, i + 1).map(([x, z]) => yf.T(x, z)), ...hole.slice(1, -1), ...drawn.slice(i + 1).map(([x, z]) => yf.T(x, z))]
+      .map(([x, z]) => xf.toPlan(x, z));
+  })();
   /**
    * A rectangular paving slab with the opening cut out. An opening inside the slab is a hole; one that reaches the slab's
    * edge (the stair well at 雲鄉's east end crosses the seam at plan y 3) is cut into the outline itself, so no sliver of
    * paving is left across it (使用者 2026-12-17: 樓梯上那條黑線).
    */
-  const paveRect = (x0: number, y0: number, x1: number, y1: number, m: Material): void => {
+  const paveRect = (x0: number, y0: number, x1: number, y1: number, m: Material, cut = amphPlan): void => {
     const rect: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    const inner = clipToRect(amphPlan, x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02);
-    const h = clipToRect(amphPlan, x0, y0, x1, y1);
+    const inner = clipToRect(cut, x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02);
+    const h = clipToRect(cut, x0, y0, x1, y1);
     const e = 1e-4, W = x1 - x0, Hh = y1 - y0, P = 2 * (W + Hh);
     const onB = ([x, y]: readonly [number, number]): boolean => Math.abs(x - x0) < e || Math.abs(x - x1) < e || Math.abs(y - y0) < e || Math.abs(y - y1) < e;
     const n = h.length;
@@ -561,7 +582,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // Tiled plaza over the crook of the L (west of the garden).
   paveRect(-10, 3, 40.4, 41.8, tile);
   // Brick plaza: east of the garden up to the north-east corner (the amphitheatre only reaches its west part).
-  paveRect(-9, -14, GX0_, 3, brick);
+  paveRect(-9, -14, GX0_, 3, brick, courtCut);
   slab([[40.4, -14], [GX0_, -14], [GX0_, BRICK_Y], [40.4, BRICK_Y]], COURT_LOW + 0.03, brick); // in the sunken statue court
 
   // --- Sunken garden: a moat along the plaza wall, crossed by the granite approach and red stair ----
@@ -1681,7 +1702,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     // bridge, a retaining wall where the plaza stands above it, a sill wall with a stainless rail along the courtyard.
     {
       const RS = -PY / POCK.n, T = POCK.tread, Z0 = YX.z1, Z1 = DECK_Z1;
-      for (const [xa, xb, za, zb] of [[x0, x1, top, Z0], [x1, POCK.rx1, AMPH.z, Z0], [x0, POCK.rx1, Z0, Z1]] as const) {
+      for (const [xa, xb, za, zb] of [[x0, x1, top, Z0], [x1, POCK.rx1, AMPH.z, Z0], [x0, STRIP_X1, Z0, Z1]] as const) {
         wbox(concrete, xa, xb, d, PY - 0.03, za, zb, true);
         wbox(tile, xa, xb, PY - 0.03, PY, za, zb); // white tiles (使用者 2026-12-17)
       }
@@ -1703,16 +1724,13 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         const h = PY + (k + 1) * RS;
         wbox(granite, x0 - (k + 1) * T, x0 - k * T, d, h, MZ, Z1 - 0.3, true);
         wbox(graniteEdge, x0 - k * T - 0.06, x0 - k * T, h - 0.04, h + 0.003, MZ, Z1 - 0.3);
-        wbox(granite, POCK.rx1 + k * T, POCK.rx1 + (k + 1) * T, d, h, Z0, Z1 - 0.3, true);
-        wbox(graniteEdge, POCK.rx1 + k * T, POCK.rx1 + k * T + 0.06, h - 0.04, h + 0.003, Z0, Z1 - 0.3);
       }
+      wbox(tile, POCK_EX1 - 0.02, STRIP_X1 + 0.9, PY + 0.012, PY + 0.016, Z0, Z1); // under the bridge, over the court's brick
       wbox(mosaic, POCK_SX0, x0, d, 0, Z0, Z0 + 0.04); // 雲鄉's south wall face down to the pocket
       // Close the cut in the ground round the steps (使用者 2026-12-17: 破圖): the last riser up to the floor at each end,
       // and the side of the east steps where the lawn stands at plaza level.
       wbox(granite, POCK_SX0 - 0.06, POCK_SX0, d, 0.003, Z0, Z1 - 0.3, true);
-      wbox(granite, POCK_EX1, POCK_EX1 + 0.06, d, 0.003, Z0, Z1 - 0.3, true);
-      wbox(concrete, POCK.rx1, POCK_EX1 + 0.06, d, 0.003, Z0 - 0.3, Z0, true);
-      wbox(concrete, POCK.rx1, POCK.rx1 + 0.3, d, 0, AMPH.z, Z0, true); // retaining wall under the lawn east of the ramp
+      // East of the ramp the ground is down at this level too now (LOW_N): no retaining wall there.
       wbox(concrete, x1, AMPH.x + CANOPY.rOut + 1.4, d, 1.0, AMPH.z - 0.3, AMPH.z, true); // and under the plaza north of it
       // Along the courtyard it is open: the statue court is down at the pocket's level (COURT_LOW).
     }
