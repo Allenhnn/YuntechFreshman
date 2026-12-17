@@ -105,7 +105,7 @@ import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dor
 import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
-import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, trimMgmt3South, turnMgmtCollege } from './buildings/mgmtSite';
+import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, MA_NORTH_SHIFT, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, shiftMgmt1North, trimMgmt3South, turnMgmtCollege } from './buildings/mgmtSite';
 import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLongtan, includeLongtanRoad, remapSplitTraced, sealBuildings, splitDormC, streetscapeFixes, widenCampusRoads, widenLawnRoads, widenCentralAxis } from './campus/campusFixes';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
@@ -286,6 +286,8 @@ async function boot(): Promise<void> {
   const lakeBank=activityLakeBank(handBuiltSrcs.find(s=>s.id==='activity-centre')!);
   const mbSrc = handBuiltSrcs.find((s) => s.id === 'mb');
   const court = mbSrc ? courtPit(mbSrc) : null;
+  const maSrc = handBuiltSrcs.find((s) => s.id === 'ma');
+  if (maSrc) shiftMgmt1North(campus, maSrc); // 管一北翼往北移，門對齊雲鄉的橋（使用者 2026-12-17）
   if (mbSrc) { // 雲鄉（管院中庭北側的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
     campus.buildings.push(yunxiangMark(mbSrc));
     trimMgmt3South(campus, mgmt3SouthLine(mbSrc)); // 管理三館南牆貼齊雲鄉後方下沉廣場的北牆（跟著雲鄉轉正）
@@ -471,7 +473,7 @@ async function boot(): Promise<void> {
   const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
   const ponds = createPonds(scene, physics, sceneResources, lakeBank);
-  const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb) : null;
+  const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT)) : null;
   const mbLobby = mb ? createMbLobby(scene, physics, sceneResources, mb) : null;
 
   // Sensor sliding doors: plan exits of the hand-built buildings, and the shell entrance of every
@@ -511,7 +513,7 @@ async function boot(): Promise<void> {
   }
   // 管一 2F 走廊東端的黑框雙開門（使用者 2026-12-16 街景照紅框）：plan x 62、y 45.9–47.6，外面是冷氣架平台（mgmtFeatures.ts）。
   if (ma) {
-    const [ax, az] = ma.planToWorld(62, 45.9), [bx, bz] = ma.planToWorld(62, 47.6);
+    const [ax, az] = ma.planToWorld(62, 45.9 + MA_NORTH_SHIFT), [bx, bz] = ma.planToWorld(62, 47.6 + MA_NORTH_SHIFT);
     const len = Math.hypot(bx - ax, bz - az);
     doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, baseY: 3.6 });
   }

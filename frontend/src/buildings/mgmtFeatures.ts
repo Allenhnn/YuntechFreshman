@@ -22,6 +22,7 @@ import {
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { HandBuiltBuilding } from './buildingWorld';
+import { MA_NORTH_SHIFT } from './mgmtSite';
 
 /**
  * 管理學院 features from the photos that the floor-plan pipeline can't express:
@@ -107,6 +108,11 @@ function tallWindowStorey(g: CanvasRenderingContext2D): void {
   g.fillRect(0, H - 6, W, 6);
 }
 
+/** 管理一館 seen from its north wing: the plan coordinates used there before the wing moved (MA_NORTH_SHIFT). */
+function northWing(b: HandBuiltBuilding): HandBuiltBuilding {
+  return { ...b, planToWorld: (x, y) => b.planToWorld(x, y + MA_NORTH_SHIFT) };
+}
+
 export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, ma: HandBuiltBuilding | undefined): { dispose(): void } {
   const colliders: RAPIER.Collider[] = [];
   const groups: Group[] = [];
@@ -119,10 +125,11 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     )));
   };
   const concrete = tracker.material(new MeshStandardMaterial({ color: 0xc4c2bb, roughness: 0.85 }));
+  const maNorth = ma && northWing(ma);
 
   // --- 管理一館: curved east end of the 101 / 201 block. -------------------------------------------
-  if (ma) {
-    const g = planGroup(scene, ma, 'MA curved end');
+  if (maNorth) {
+    const g = planGroup(scene, maNorth, 'MA curved end');
     groups.push(g);
     const C = { x: 55, z: 56 }, R = 8, H = 2 * FH; // matches CURVE_C / CURVE_R in scripts/floorplan/handbuilt/ma.py
     // Runs the whole half circle, from the top end (plan y 48) round to y 64: no stair inside it (使用者 2026-12-16 街景照：
@@ -158,14 +165,14 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     for (let i = 0; i < SEG; i++) {
       const th = ((i + 0.5) / SEG) * arc;
       const x = C.x + R * Math.sin(th), z = C.z + R * Math.cos(th);
-      solidAt(ma, x, H / 2, z, ((arc * R) / SEG) / 2 + 0.05, H / 2, 0.15, th);
+      solidAt(maNorth, x, H / 2, z, ((arc * R) / SEG) / 2 + 0.05, H / 2, 0.15, th);
     }
   }
 
   // 管理一館 3F above the curved end: plain stone walls with single punched windows (使用者 2026-12-16 街景照), the walls
   // themselves are plainWalls in ma.json. Window: dark aluminium frame, 1.0 × 1.4 m, sill 1.0 m, every ~2.4 m.
-  if (ma) {
-    const g = planGroup(scene, ma, 'MA 3F punched windows');
+  if (maNorth) {
+    const g = planGroup(scene, maNorth, 'MA 3F punched windows');
     groups.push(g);
     const frame = tracker.material(new MeshStandardMaterial({ color: 0x3c3f42, roughness: 0.5, metalness: 0.4 }));
     const glass = tracker.material(new MeshStandardMaterial({ color: 0x2c3a45, roughness: 0.15, metalness: 0.5 }));
@@ -328,17 +335,30 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
   // The door itself is an opening in ma.json 2F (x 62, y 45.9–47.6) with black hinged leaves from main.ts; outside it a
   // concrete landing (x 61.9–63.3), and from the landing's north end a deep beam runs north into the curved wall
   // (centre (55, 56), R 8), its top at the 2F floor, carrying the outdoor AC units.
-  if (ma) {
-    const g = planGroup(scene, ma, 'MA 2F AC beam');
+  if (maNorth) {
+    const g = planGroup(scene, maNorth, 'MA 2F AC beam');
     groups.push(g);
     const slab = (x0: number, x1: number, z0: number, z1: number, T: number): void => {
       const y1 = FH, y0 = FH - T;
       const m = new Mesh(tracker.geometry(new BoxGeometry(x1 - x0, T, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), concrete);
       m.castShadow = m.receiveShadow = true;
       g.add(m);
-      solidAt(ma, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, T / 2, (z1 - z0) / 2);
+      solidAt(maNorth, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, T / 2, (z1 - z0) / 2);
     };
-    slab(61.6, 63.3, 44.6, 48.4, 0.45); // landing outside the door: as deep as the beam and flush with it, one piece
+    slab(61.6, 63.3, 44.05, 48.4, 0.45); // landing outside the door: as deep as the beam and flush with it, one piece
+    // 雲鄉's 2F bridge lands on its west edge (mgmtCourtyard.ts, 使用者 2026-12-17); steel rails on the two open sides, the
+    // north one between the landing and the AC units.
+    const tube = tracker.material(new MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.35, metalness: 0.7 }));
+    for (const z of [44.15, 48.35]) {
+      const rail = (x0: number, x1: number, y0: number, y1: number, w: number): void => {
+        const m = new Mesh(tracker.geometry(new BoxGeometry(x1 - x0, y1 - y0, w).translate((x0 + x1) / 2, FH + (y0 + y1) / 2, z)), tube);
+        m.castShadow = true;
+        g.add(m);
+      };
+      for (const x of [62.16, 62.72, 63.24]) rail(x - 0.025, x + 0.025, 0, 1.05, 0.05);
+      for (const h of [0.55, 1.05]) rail(62.12, 63.28, h - 0.025, h + 0.025, 0.05);
+      solidAt(maNorth, 62.7, FH + 0.55, z, 0.6, 0.55, 0.04);
+    }
     // Fascia over the open 1F corridor (1F 走廊整段打開): its ceiling is at 3.3 m and 2F's floor at 3.6 m, so the open sides
     // showed the sky through that slot (使用者：二樓走道的地方有縫隙). A concrete band closes it on all three open sides.
     const fascia = (x0: number, x1: number, z0: number, z1: number): void => {
@@ -368,7 +388,7 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
         m.castShadow = m.receiveShadow = true;
         g.add(m);
       }
-      solidAt(ma, (x0 + x1) / 2, FH + Hh / 2, z, D / 2, Hh / 2, W / 2);
+      solidAt(maNorth, (x0 + x1) / 2, FH + Hh / 2, z, D / 2, Hh / 2, W / 2);
     }
   }
 
@@ -376,8 +396,8 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
   // Black "ribbon" desks that drop from the ceiling down the east OSB wall and bend out into a table (4, each 2.3 m out
   // from the wall, three loose chairs a side), one shorter desk by the north window (a chair a side), a pale curved floor
   // inlay, a handrail along the window, and a notice board with a big 「2」 on the store room's wall.
-  if (ma) {
-    const g = planGroup(scene, ma, 'MA 2F commons');
+  if (maNorth) {
+    const g = planGroup(scene, maNorth, 'MA 2F commons');
     groups.push(g);
     const B = FH, CEIL = 3.3, TOP = 0.76;
     const black = tracker.material(new MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.55 }));
@@ -392,7 +412,7 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     };
     const box = (m: MeshStandardMaterial, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, solid = false): void => {
       add(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, B + (y0 + y1) / 2, (z0 + z1) / 2), m);
-      if (solid) solidAt(ma, (x0 + x1) / 2, B + (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2);
+      if (solid) solidAt(maNorth, (x0 + x1) / 2, B + (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2);
     };
     // OSB particle-board panels on the east wall over a bare concrete dado.
     const osb = tracker.material(new MeshStandardMaterial({
@@ -464,8 +484,8 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
       for (const k of [0.45, 0.8, 1.15]) box(lamp, Math.min(wall + dir * k, wall + dir * (k + 0.12)), Math.max(wall + dir * k, wall + dir * (k + 0.12)), top - RIB / 2 - 0.011, top - RIB / 2 - 0.001, (z0 + z1) / 2 - 0.06, (z0 + z1) / 2 + 0.06);
       // Colliders: the top and the waterfall end.
       const tx0 = Math.min(wall, tip), tx1 = Math.max(wall, tip);
-      solidAt(ma, (tx0 + tx1) / 2, B + TOP - RIB / 2, (z0 + z1) / 2, (tx1 - tx0) / 2, RIB / 2, (z1 - z0) / 2);
-      solidAt(ma, tip - dir * 0.03, B + TOP / 2, (z0 + z1) / 2, 0.03, TOP / 2, (z1 - z0) / 2);
+      solidAt(maNorth, (tx0 + tx1) / 2, B + TOP - RIB / 2, (z0 + z1) / 2, (tx1 - tx0) / 2, RIB / 2, (z1 - z0) / 2);
+      solidAt(maNorth, tip - dir * 0.03, B + TOP / 2, (z0 + z1) / 2, 0.03, TOP / 2, (z1 - z0) / 2);
     };
     // A loose black chair at (x, z) turned by yaw (seat 0.45 m, thin steel legs).
     const chair = (x: number, z: number, yaw: number): void => {
@@ -481,7 +501,7 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
       part(black, 0.46, 0.4, 0.04, 0, 0.7, -0.22);
       for (const [lx, lz] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]] as const) part(steel, 0.025, 0.45, 0.025, lx, 0.225, lz);
       g.add(c);
-      solidAt(ma, x, B + 0.4, z, 0.23, 0.4, 0.23, yaw);
+      solidAt(maNorth, x, B + 0.4, z, 0.23, 0.4, 0.23, yaw);
     };
     // Deterministic scatter (no Math.random: the same every load).
     const jit = (k: number): number => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) - 0.5; };
@@ -534,7 +554,7 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     // 使用者草圖（藍線）：the low walls run along the well's two hall sides — east (x 33.5) and north (y 51.7).
     // Finished like the bridge's parapet (使用者：矮牆材質跟空橋牆壁一樣): the interior wall paint, whose bottom 2 m is the
     // mosaic dado — UVs measured from the floor, 2 m per repeat, as the generated walls do.
-    const paintMat = ma.interiorMaterials.paint;
+    const paintMat = maNorth.interiorMaterials.paint;
     const lowWall = (x0: number, x1: number, z0: number, z1: number, h: number): void => {
       const geo = new BoxGeometry(x1 - x0, h, z1 - z0);
       const uv = geo.attributes.uv!, n = geo.attributes.normal!, pos = geo.attributes.position!;
@@ -543,7 +563,7 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
         uv.setXY(i, along / 2, (pos.getY(i) + h / 2) / 2);
       }
       add(geo.translate((x0 + x1) / 2, B + h / 2, (z0 + z1) / 2), paintMat);
-      solidAt(ma, (x0 + x1) / 2, B + h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
+      solidAt(maNorth, (x0 + x1) / 2, B + h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
     };
     lowWall(33.4, 33.6, 47.2, 51.8, 0.95);
     lowWall(31.5, 33.4, 51.6, 51.8, 0.95);

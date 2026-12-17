@@ -265,7 +265,7 @@ export function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: nu
   g.globalAlpha = 1;
 }
 
-export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding): { dispose(): void } {
+export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding, maDoor?: [number, number]): { dispose(): void } {
   const [ox, oz] = mb.planToWorld(0, 0), [px1, pz1] = mb.planToWorld(1, 0);
   const yaw = -Math.atan2(pz1 - oz, px1 - ox);
   const g = new Group();
@@ -661,8 +661,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   const deckEnd = [yf.T(STAIR_X1, YX.z1), yf.T(STAIR_X1, DECK_Z1)].map(([x, z]) => xf.toPlan(x, z));
   const walkStart = (deckEnd[0]![1] + deckEnd[1]![1]) / 2 + 0.2;
   const deckPx0 = Math.min(deckEnd[0]![0], deckEnd[1]![0]), deckPx1 = Math.max(deckEnd[0]![0], deckEnd[1]![0]);
-  // The walk east to 管理一館 stops where 雲鄉's own deck ends (使用者 2026-12-17：紅線右邊那段拿掉，管一用 main 的); only
-  // a parapet across the deck's end is left, below.
+  // From there a sloping bridge runs on to 管理一館's 2F door (maDoor, below with 雲鄉's deck); without 管理一館 a parapet
+  // closes the deck's end.
   /** Steel railing from (xa, ya) to (xb, yb), its foot at ha → hb (plan frame). */
   const steelRail = (xa: number, ya: number, ha: number, xb: number, yb: number, hb: number, posts = 1.6): void => {
     const len = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(len / posts));
@@ -674,9 +674,11 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
       .translate((xa + xb) / 2, (ha + hb) / 2 + 0.95, (ya + yb) / 2), steel);
   };
   // Parapet with a steel rail across 雲鄉's deck where the walk east used to carry on.
-  box(concrete, deckPx0, deckPx1, H - 0.7, H + 0.9, walkStart - 0.5, walkStart - 0.2);
-  solid(deckPx0, deckPx1, H - 0.7, TOP + 1.15, walkStart - 0.5, walkStart - 0.2);
-  steelRail(deckPx0, walkStart - 0.35, H + 0.85, deckPx1, walkStart - 0.35, H + 0.85);
+  if (!maDoor) {
+    box(concrete, deckPx0, deckPx1, H - 0.7, H + 0.9, walkStart - 0.5, walkStart - 0.2);
+    solid(deckPx0, deckPx1, H - 0.7, TOP + 1.15, walkStart - 0.5, walkStart - 0.2);
+    steelRail(deckPx0, walkStart - 0.35, H + 0.85, deckPx1, walkStart - 0.35, H + 0.85);
+  }
 
   // --- 雲鄉, its stair block and the amphitheatre (衛星圖＋街景＋使用者照片 2026-12-16): drawn north-up ("drawing"
   // coordinates below), the group turned with yxFrame into 管理二館's plan frame; colliders are placed through yf.T.
@@ -1106,7 +1108,66 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     parapet(x0 + 0.35, x1, z1 - 0.3, z1);
     parapet(SX1, x1, z0, z0 + 0.3, H);
     parapet(x0 + 0.35, SX1, SZ1, SZ1 + MW, TOP);
-    // The deck's east end runs straight onto the walk east (plan frame), which starts there.
+    // The bridge on to 管理一館 (使用者 2026-12-17 截圖紅線：雲鄉二樓的橋延伸接到管一 2F 的門): the same deck, parapets and
+    // posts carried on from the deck's east end to the landing outside the door, falling evenly from the deck's height to
+    // 管一's 2F floor (about 1 m over 13 m, walked without steps).
+    if (maDoor) {
+      const [xe, ze] = yf.inv(maDoor[0], maDoor[1]), yEnd = 3.6, L = xe - x1;
+      const top = (x: number): number => TOP + ((yEnd - TOP) * (x - x1)) / L;
+      /** Prism along the bridge, za..zb wide, from `lo` to `hi` above its sloping surface; UVs in metres like wbox. */
+      const slope = (m: Material | null, xa: number, xb: number, lo: number, hi: number, za: number, zb: number, solidToo = false): void => {
+        const geo = new BoxGeometry(xb - xa, hi - lo, zb - za).translate((xa + xb) / 2, (lo + hi) / 2, (za + zb) / 2);
+        const pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), uv = geo.getAttribute('uv');
+        for (let i = 0; i < pos.count; i++) {
+          uv.setXY(i, Math.abs(nor.getX(i)) > 0.5 ? pos.getZ(i) : pos.getX(i), Math.abs(nor.getY(i)) > 0.5 ? pos.getZ(i) : pos.getY(i));
+          pos.setY(i, pos.getY(i) + top(pos.getX(i)));
+        }
+        geo.computeVertexNormals();
+        if (solidToo) wtrimeshGeo(geo);
+        if (!m) { geo.dispose(); return; }
+        const list = wboxes.get(m);
+        if (list) list.push(geo);
+        else wboxes.set(m, [geo]);
+      };
+      const CAP = 0.85, TH = TOP - H;
+      slope(concrete, x1, xe, -TH, -0.02, z0, z1, false);
+      slope(deckTile, x1, xe, -0.02, 0, z0, z1, false);
+      slope(null, x1 - 0.02, xe, -TH, 0, z0, z1, true);
+      const nB = Math.max(1, Math.round(L / 3));
+      for (const [za, zb] of [[z0, z0 + 0.3], [z1 - 0.3, z1]] as const) {
+        const zm = (za + zb) / 2;
+        slope(concrete, x1, xe, 3.3 - TOP, 0, za, zb);
+        slope(mosaic, x1, xe, 0, CAP, za, zb);
+        slope(granite, x1, xe, CAP, CAP + 0.08, za - 0.04, zb + 0.04);
+        slope(null, x1, xe, 0, 1.2, za, zb, true);
+        wbeam(steel, x1, zm, top(x1) + CAP + 0.38, xe, zm, top(xe) + CAP + 0.38, 0.06);
+        for (let k = 0; k <= nB; k++) {
+          const x = x1 + (L * k) / nB;
+          if (k > 0) { // the deck's own parapet ends in a pier at k = 0
+            const px = Math.min(x, xe - 0.24);
+            wbox(mosaic, px - 0.24, px + 0.24, top(px) - 0.1, top(px) + CAP + 0.12, zm - 0.24, zm + 0.24);
+            wbox(granite, px - 0.27, px + 0.27, top(px) + CAP + 0.12, top(px) + CAP + 0.2, zm - 0.27, zm + 0.27);
+          }
+          if (k < nB) wbox(steel, x + L / nB / 2 - 0.025, x + L / nB / 2 + 0.025, top(x + L / nB / 2) + CAP + 0.04, top(x + L / nB / 2) + CAP + 0.38, zm - 0.025, zm + 0.025);
+        }
+      }
+      // Granite posts under both edges, clear of the door end (管一's own landing carries that).
+      const nQ = Math.max(1, Math.round((L - 1.2) / 3.8));
+      for (let k = 1; k <= nQ; k++) {
+        const x = x1 + ((L - 1.2) * k) / nQ;
+        for (const z of [z0 + 0.35, z1 - 0.35]) {
+          const [px, py] = xf.toPlan(...yf.T(x, z));
+          post(granite, x, z, 0.3, inMoat(px, py) ? D : 0, top(x) - TH);
+        }
+      }
+      // The bridge is wider than the landing on the north: a short return closes it there.
+      const zr = ze - 1.7; // the landing's north edge, 1.65 m from the door's axis
+      if (zr > z0 + 0.35) {
+        wbox(mosaic, xe - 0.25, xe, yEnd - 0.3, yEnd + CAP, z0 + 0.3, zr);
+        wbox(granite, xe - 0.29, xe + 0.04, yEnd + CAP, yEnd + CAP + 0.08, z0 + 0.3, zr + 0.04);
+        wsolid(xe - 0.25, xe, yEnd - 0.3, yEnd + 1.2, z0 + 0.3, zr);
+      }
+    }
   }
 
   // The amphitheatre north of 雲鄉 (使用者照片): twelve rows of grey seating steps round to the AMPH_W cheek wall, down to

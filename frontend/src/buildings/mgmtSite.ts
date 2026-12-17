@@ -8,6 +8,8 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedMes
 import { campusTreeGeometry } from '../campus/campusWorld';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
+import { createPlanTransform } from './planTransform';
+import type { BuildingSource } from './buildingTypes';
 import type { CampusData } from '../campus/campusTypes';
 
 /** 管理二館 plan (63.9, 55.7), its south-west corner (= its transform's world centroid). */
@@ -21,6 +23,23 @@ const T = (MGMT_TURN_DEG * Math.PI) / 180, C = Math.cos(T), S = Math.sin(T);
 export function mgmtTurn(x: number, z: number): [number, number] {
   const dx = x - MGMT_PIVOT[0], dz = z - MGMT_PIVOT[1];
   return [MGMT_PIVOT[0] + dx * C - dz * S, MGMT_PIVOT[1] + dx * S + dz * C];
+}
+
+/**
+ * 管理一館北翼（plan y 45.5 以北整段）往北移這麼多公尺（使用者 2026-12-17 截圖虛線→實線），讓 2F 走廊東端的門正對雲鄉 2F 的橋。
+ * ma.json is already moved; this is for what is laid out in code in that wing's old plan coordinates.
+ */
+export const MA_NORTH_SHIFT = 7.3;
+
+/** The OSM outline of 管理一館 (map, minimap) follows its north wing. Call after turnMgmtCollege. */
+export function shiftMgmt1North(campus: CampusData, src: Pick<BuildingSource, 'transform'>): void {
+  const b = campus.buildings.find((q) => q.name === '管理一館');
+  if (!b) return;
+  const xf = createPlanTransform(src), r = b.outer as number[];
+  for (let i = 0; i < r.length; i += 2) {
+    const [x, y] = xf.toPlan(r[i]!, r[i + 1]!);
+    if (y > 45) [r[i], r[i + 1]] = xf.toWorld(x, y + MA_NORTH_SHIFT);
+  }
 }
 
 const NAMES = ['管理一館', '管理二館', '管理三館'];
