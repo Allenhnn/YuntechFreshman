@@ -121,7 +121,7 @@ import { inspectView } from './items/inspectView';
 import { RACE_ROUTE } from './story/storyData';
 import { BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
 import { outsideRing, safeTeleportTarget } from './game/teleport';
-import { buildNavGraph, progressOn } from './game/navGraph';
+import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
 import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
 import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
 import { INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
@@ -1150,7 +1150,9 @@ async function boot(): Promise<void> {
   /** The route to a goal from where the player stands; the road race follows the roads instead. */
   type NavGoal = { name: string; x: number; y?: number; z: number };
   const planRoute = (x: number, z: number, to: NavGoal): NavRoute => {
-    const path = navRoute(x, z, to.x, to.z), leg: number[] = [];
+    // 路跑: the course itself (what the cones fence off), not another way to the same checkpoint.
+    const course = navRoads ? story.raceLeg(to.x, to.z) : null;
+    const path = course ? pathAhead(course, x, z) : navRoute(x, z, to.x, to.z), leg: number[] = [];
     for (let i = 0; i < path.length; i += 2) leg.push(path[i]!, 0, path[i + 1]!);
     return { leg, via: null, path, partial: false };
   };
@@ -2081,7 +2083,8 @@ async function boot(): Promise<void> {
       const mainPin = sst.pins.find((p) => p.key === 'main');
       const nav = ui.nav, n = nav?.leg.length ?? 0;
       // Toward the stairs / lift / door first when the goal is on another floor.
-      const target = nav ? (nav.via && n >= 3
+      const aim = nav && navRoads && story.raceLeg(nav.x, nav.z) ? story.raceAim(px, pz) : null; // 路跑: along the course
+      const target = nav && aim ? { x: aim.x, z: aim.z, dist: aim.left, name: nav.name, color: '#2f6fd0', icon: '🏁' } : nav ? (nav.via && n >= 3
         ? { x: nav.leg[n - 3]!, y: nav.leg[n - 2]!, z: nav.leg[n - 1]!, name: `${nav.via}（${nav.name}）`, color: '#2f6fd0', icon: '🏁' }
         : { x: nav.x, y: nav.y ?? 0, z: nav.z, name: nav.name, color: '#2f6fd0', icon: '🏁' })
         : mainPin && sst.enabled ? { x: mainPin.x, z: mainPin.z, name: sst.live.place ?? '主線目標', color: '#f08a24', icon: mainPin.icon } : null;

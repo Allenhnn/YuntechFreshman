@@ -17,6 +17,7 @@ import { createNpcs, type NpcSpec } from './npcs';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
 import { FX, successFx } from '../ui/fx';
 import { topTimer } from '../ui/topTimer';
+import { pathAhead } from '../game/navGraph';
 
 /**
  * Runs the first week: checks the current step's condition against what the player does, starts
@@ -126,6 +127,9 @@ export type SceneResult =
   | { kind: 'club'; club: ClubId; score: number; win: boolean }
   | { kind: 'diploma' };
 
+/** 路跑 guidance: the point to head for and the metres left to the next checkpoint along the course. */
+export interface RaceAim { x: number; z: number; left: number }
+
 export interface StoryRuntime {
   update(dt: number, f: StoryFrame): void;
   /** The E prompt the story offers here, or null. */
@@ -153,6 +157,10 @@ export interface StoryRuntime {
   readonly speedFactor: number;
   /** The roads [x, z, …] a route to this goal keeps to (the current step's, when it is the step's place), or null. */
   courseTo(x: number, z: number): readonly number[] | null;
+  /** 路跑: the stretch of the course [x, z, …] from the last checkpoint to this one, or null when it is not the next one. */
+  raceLeg(x: number, z: number): readonly number[] | null;
+  /** 路跑: a point a little ahead of (x, z) along the course, and how far it still is to the next checkpoint. */
+  raceAim(x: number, z: number): RaceAim | null;
   /** Navigate to the current objective. */
   guide(): void;
   /** The 社團博覽會 booths (click to play). */
@@ -354,6 +362,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     started: boolean;
     /** The whole course along the walkways (start, then every checkpoint): you may not leave it. */
     path: { x: number; z: number }[];
+    /** The same course cut at the checkpoints: `legs[i]` [x, z, …] leads to `points[i]`. */
+    legs: number[][];
     /** Speed pads: where, which way, and the seconds until each works again. */
     pads: { x: number; z: number; cool: number }[];
     /** Seconds of boost left. */
@@ -390,6 +400,20 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (dd < bd) { bd = dd; best = g.at + g.len * t; }
     }
     return best;
+  };
+  /** Where to head now: AIM metres on along the stretch to the next checkpoint, never straight across to it. */
+  const AIM = 25;
+  const raceAim = (x: number, z: number): RaceAim | null => {
+    const leg = run?.legs[run.next];
+    if (!leg) return null;
+    const ahead = pathAhead(leg, x, z);
+    let left = 0, aim: { x: number; z: number } | null = null;
+    for (let i = 0; i + 3 < ahead.length; i += 2) {
+      const ax = ahead[i]!, az = ahead[i + 1]!, dx = ahead[i + 2]! - ax, dz = ahead[i + 3]! - az, len = Math.hypot(dx, dz);
+      if (!aim && left + len >= AIM) { const t = (AIM - left) / len; aim = { x: ax + dx * t, z: az + dz * t }; }
+      left += len;
+    }
+    return { ...(aim ?? { x: ahead[ahead.length - 2]!, z: ahead[ahead.length - 1]! }), left };
   };
   const placeNow = (r: NonNullable<typeof run>): number => 1 + r.runners.filter((o) => o.s > r.ps).length;
   /** A speed item's effect (×f for t more seconds), on top of the race pace. */
@@ -629,11 +653,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     void from;
     // The course: along the roads from the start through every checkpoint (not across the grass).
     const path: { x: number; z: number }[] = [{ x: start.x, z: start.z }];
+    const legs: number[][] = [];
     let prev = { x: start.x, z: start.z };
     for (const p of points) {
+      const from = path.length - 1;
       const r = d.roadRoute(prev.x, prev.z, p.x, p.z);
       for (let k = 2; k + 1 < r.length; k += 2) path.push({ x: r[k]!, z: r[k + 1]! });
       path.push(p);
+      legs.push(path.slice(from).flatMap((q) => [q.x, q.z]));
       prev = p;
     }
     // Cones every 5 m on both edges, except where the other edge of the course (it crosses and
@@ -749,7 +776,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         boxes.push({ x, z, m, cool: 0 });
       }
     }
-    run = { points, next: 0, t: 0, started: false, path, pads, boost: 0, outWarned: 0, blocks, runners, at, length: total, boxes, padS, ps: 0, segs };
+    run = { points, next: 0, t: 0, started: false, path, legs, pads, boost: 0, outWarned: 0, blocks, runners, at, length: total, boxes, padS, ps: 0, segs };
     raceSlots = [];
     placeRunners(0);
     // Gates: square to the way the course arrives at each checkpoint.
@@ -1909,10 +1936,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     tick++;
 
     // Tracker: distance and direction to the objective.
-    const target = step ? (run && step.cond.t === 'run' ? run.points[run.next] ?? null : stepTarget(step)) : null;
+    // The race: along the course, not straight across to the checkpoint.
+    const aim = step?.cond.t === 'run' ? raceAim(f.x, f.z) : null;
+    const target = step ? aim ?? stepTarget(step) : null;
     if (target) {
       const dx = target.x - f.x, dz = target.z - f.z;
-      const dist = Math.hypot(dx, dz);
+      const dist = aim ? aim.left : Math.hypot(dx, dz);
       const view = Math.atan2(-Math.sin(f.viewYaw), -Math.cos(f.viewYaw));
       const rel = Math.atan2(dx, dz) - view;
       const idx = ((Math.round(-rel / (Math.PI / 4)) % 8) + 8) % 8;
@@ -2004,6 +2033,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const step = on() ? currentStep() : null, t = step?.course ? stepTarget(step) : null;
       return t && Math.hypot(t.x - x, t.z - z) < 40 ? step!.course! : null;
     },
+    raceLeg(x, z) {
+      const p = run?.points[run.next];
+      return p && Math.hypot(p.x - x, p.z - z) < 1 ? run!.legs[run!.next] ?? null : null;
+    },
+    raceAim,
     get confined() { return on() && currentStep()?.cond.t === 'tutorial'; },
     get forceCrouch() { return sneak !== null; },
     get racing() { return on() && currentStep()?.cond.t === 'run'; },
