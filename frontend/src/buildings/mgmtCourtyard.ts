@@ -132,9 +132,9 @@ const POCK_SX0 = YX.x1 - (POCK.n - 1) * POCK.tread, POCK_EX1 = POCK.rx1 + (POCK.
 const STRIP_X1 = -158.3;
 /** 管理一館 plan frame (X west, Y north): the low ground north of the court, east edge, lawn bank, west edge. */
 export const LOW_N = { x0: 62.3, bank0: 72.4, bank1: 76.4, x1: 74.65, well: 64.62 } as const;
-/** The sunken tiled yard west of the court's south-west corner (使用者照片 2026-12-18 圖五～八), 管一 plan frame, and its
- *  floor: five steps below the plaza. */
-export const YARD = { x0: 93.0, x1: 104.7, y0: 15.25, y1: 23.5, low: -0.85 } as const;
+/** West of the court's south-west corner, 管一 plan frame: the court's floor runs on to 管二's wall here, with a flight
+ *  up to the landing at 管二's door (使用者照片 2026-12-18 圖三、四、七). */
+export const YARD = { x0: 93.0, x1: 104.7, y0: 15.25, y1: 23.5 } as const;
 function inPocket(x: number, z: number): boolean {
   if (z < YX.z1) return x > YX.x1 && x < POCK.rx1 && z > AMPH.z;
   return z < DECK_Z1 && x > POCK_SX0 && x < STRIP_X1;
@@ -158,8 +158,8 @@ export function courtOutline(yf: YxFrame, mbToWorld: (x: number, y: number) => P
   const D = (x: number, z: number): P2 => yf.T(x, z), P = mbToWorld, A = maToWorld;
   const cheek0 = BR.x - BR.half - 0.3, cheek1 = BR.x + BR.half + 0.3;
   const tail: [P2, CourtEdge][] = [ // from the moat's south end round 管一 to the pocket's east corner
-    // West of the court's south-west corner the yard (YARD) opens off it, a step above it behind its own wall.
-    [P(PIT[2], PIT[1]), 'rail'], [A(YARD.x0, YARD.y1 - 0.1), 'skirt'], [A(YARD.x1, YARD.y1 + 0.1), 'skirt'], [A(YARD.x1 + 0.05, YARD.y0), 'skirt'],
+    // West of the court's south-west corner the court runs on to 管二's wall (YARD), the landing at its door built up there.
+    [P(PIT[2], PIT[1]), 'skirt'], [A(YARD.x0, YARD.y1 - 0.1), 'skirt'], [A(YARD.x1, YARD.y1 + 0.1), 'open'], [A(YARD.x1 + 0.05, YARD.y0), 'skirt'],
     [A(YARD.x0 - 0.26, YARD.y0 - 0.05), 'rail'], [A(92.7, 14), 'open'], [A(80.05, 14), 'skirt'], [A(64.5, 14), 'skirt'], [A(64.5, 18), 'skirt'],
     [A(61.5, 18), 'skirt'], [A(61.5, 21), 'skirt'], [A(54.5, 21), 'skirt'], [A(54.5, 24.5), 'skirt'], [A(41, 24.5), 'open'],
     // North side: 管一's north arcade (at 0) ends at Y 52.8; a bare edge, no wall or rail (使用者 2026-12-18). Then the
@@ -527,21 +527,13 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   const xf = createPlanTransform(mb.source);
   const yf = yxFrame(mb.source);
   const amphPlan = pitOutline().map(([x, z]) => xf.toPlan(...yf.T(x, z)));
-  // The brick plaza north of the court is cut along the court's edge as well, not just the pocket's (使用者 2026-12-18:
-  // 破圖的底板 — a sliver of it was left standing over the court's edge).
-  const courtCut = ((): [number, number][] => {
-    if (!maToWorld) return amphPlan;
-    const { hole } = courtOutline(yf, (x, y) => mb.planToWorld(x, y), maToWorld);
-    const drawn = pitOutline(), i = drawn.findIndex(([x, z]) => x === POCK_SX0 && z === DECK_Z1);
-    return [...drawn.slice(0, i + 1).map(([x, z]) => yf.T(x, z)), ...hole.slice(1, -1), ...drawn.slice(i + 1).map(([x, z]) => yf.T(x, z))]
-      .map(([x, z]) => xf.toPlan(x, z));
-  })();
   /**
    * A rectangular paving slab with the opening cut out. An opening inside the slab is a hole; one that reaches the slab's
    * edge (the stair well at 雲鄉's east end crosses the seam at plan y 3) is cut into the outline itself, so no sliver of
    * paving is left across it (使用者 2026-12-17: 樓梯上那條黑線).
    */
-  const paveRect = (x0: number, y0: number, x1: number, y1: number, m: Material, cut = amphPlan): void => {
+  const paveRect = (x0: number, y0: number, x1: number, y1: number, m: Material): void => {
+    const cut = amphPlan;
     const rect: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     const inner = clipToRect(cut, x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02);
     const h = clipToRect(cut, x0, y0, x1, y1);
@@ -582,7 +574,9 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // Tiled plaza over the crook of the L (west of the garden).
   paveRect(-10, 3, 40.4, 41.8, tile);
   // Brick plaza: east of the garden up to the north-east corner (the amphitheatre only reaches its west part).
-  paveRect(-9, -14, GX0_, 3, brick, courtCut);
+  // Its south edge stops 0.7 m short of the court's north wall and the moat's end (管一 plan Y 51.1 → 51.8): the wall
+  // tops there carry a concrete coping instead (mgmtEntrance; 使用者 2026-12-18: 牆頂紅磚刪掉).
+  paveRect(-9, -14, GX0_ - 0.7, 3, brick);
   slab([[40.4, -14], [GX0_, -14], [GX0_, BRICK_Y], [40.4, BRICK_Y]], COURT_LOW + 0.03, brick); // in the sunken statue court
 
   // --- Sunken garden: a moat along the plaza wall, crossed by the granite approach and red stair ----
@@ -616,12 +610,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     box(concrete, x0, x1, L, L + 0.1, BRICK_Y, PIT[1] - 0.3);
     box(grass, x0 + 0.12, x1 - 0.12, L + 0.1, L + 0.12, BRICK_Y + 0.12, PIT[1] - 0.42);
   }
-  // Steel railing along the lawn edge above the moat.
-  for (const [x0, x1] of [[GX0, BX0 - CH], [BX1 + CH, GX1]] as const) {
-    for (let x = x0 + 0.1; x <= x1 - 0.05; x += 1.5) box(steel, x - 0.025, x + 0.025, L + 0.12, L + 1.05, PIT[1] - 0.2, PIT[1] - 0.15);
-    box(steel, x0 + 0.1, x1 - 0.1, L + 1.0, L + 1.05, PIT[1] - 0.21, PIT[1] - 0.14);
-    solid(x0, x1, L, L + 1.1, PIT[1] - 0.22, PIT[1] - 0.13);
-  }
+  // No railing along the lawn edge: grass terraces step down from it into the moat (使用者照片 2026-12-18 圖八).
 
   // Granite approach from the brick plaza: broad steps down to the landing over the moat.
   const steps = new Soup();
@@ -648,15 +637,49 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   box(granite, BX0, BX1, BR.h - 0.12, BR.h, PIT[1], LY1);
   box(graniteEdge, BX0, BX1, BR.h - 0.12, BR.h + 0.003, LY1 - 0.12, LY1);
   flat(BX0, BX1, PIT[1], LY1, BR.h);
-  const SIDE = { y1: PIT[1] + 1.25, n: 13, tread: 0.32 };
-  const srise = (BR.h - D) / SIDE.n;
+  // Beside the landing on both sides a red flight goes down from its edge straight on toward the undercroft, alongside
+  // the grass terraces (使用者照片 2026-12-18 圖三: 下段紅樓梯往雨遮下走).
+  const SIDE = { w: 1.4, n: 12, tread: 0.3 };
+  const srise = (BR.h - D) / SIDE.n, SIDE_Y1 = PIT[1] + SIDE.n * SIDE.tread;
   for (const dir of [-1, 1] as const) {
-    const x0 = dir < 0 ? BX0 : BX1;
+    const xa = dir < 0 ? BX0 - SIDE.w : BX1, xb = xa + SIDE.w;
     for (let i = 0; i < SIDE.n; i++) {
-      const xa = x0 + dir * i * SIDE.tread, xb = xa + dir * SIDE.tread, h = BR.h - (i + 1) * srise;
-      box(granite, Math.min(xa, xb), Math.max(xa, xb), D, h, PIT[1], SIDE.y1);
-      steps.quad([xa, h + srise, PIT[1]], [xa, h + srise, SIDE.y1], [xa, h, SIDE.y1], [xa, h, PIT[1]]);
-      steps.quad([xa, h, PIT[1]], [xa, h, SIDE.y1], [xb, h, SIDE.y1], [xb, h, PIT[1]]);
+      const ya = PIT[1] + i * SIDE.tread, h = BR.h - (i + 1) * srise;
+      box(concrete, xa, xb, D, h - 0.06, ya, ya + SIDE.tread, true);
+      box(terracotta, xa, xb, h - 0.06, h, ya, ya + SIDE.tread);
+      box(nosing, xa, xb, h - 0.065, h + 0.004, ya, ya + 0.07);
+    }
+  }
+  // Either side of the crossing the moat floor steps down from the lawn edge to the undercroft in grass terraces with
+  // concrete edges, and the plaza reaches out over the undercroft's front on square columns and a deep edge beam
+  // (使用者照片 2026-12-18 圖八: 紅樓梯右側；左側也一樣).
+  {
+    const TN = 4, TD = 0.8, TR = (L - D) / TN, ROOF0 = PIT[1] + TN * TD - 0.4;
+    for (const dir of [-1, 1] as const) {
+      // The pit on this side, beyond its red flight.
+      const xa = dir < 0 ? GX0 : BX1 + SIDE.w, xb = dir < 0 ? BX0 - SIDE.w : GX1;
+      for (let k = 0; k < TN - 1; k++) {
+        const y0 = PIT[1] + k * TD, y1 = y0 + TD, h = L - (k + 1) * TR;
+        box(concrete, xa, xb, D, h, y0, y1, true);
+        box(grass, xa + 0.05, xb - 0.05, h, h + 0.02, y0, y1 - 0.15);
+        box(concrete, xa, xb, h, h + 0.06, y1 - 0.15, y1); // the concrete edge at the drop
+      }
+      // The undercroft's front: columns and an edge beam under the plaza's overhang, its soffit dark.
+      const cx0 = dir < 0 ? GX0 : SX1 + 0.3, cx1 = dir < 0 ? SX0 - 0.3 : GX1;
+      box(concrete, cx0, cx1, -0.55, 0.02, ROOF0, 3, true);
+      box(concrete, cx0, cx1, -0.85, -0.55, ROOF0, ROOF0 + 0.35);
+      box(dark, cx0, cx1, -0.56, -0.55, ROOF0 + 0.35, 3);
+      // Columns along the pit, clear of the red flight.
+      const c0 = xa + 0.25, c1 = xb - 0.25, nc = Math.max(1, Math.round((c1 - c0) / 4));
+      for (let i = 0; i <= nc; i++) {
+        const x = c0 + ((c1 - c0) * i) / nc;
+        box(concrete, x - 0.2, x + 0.2, D, -0.85, ROOF0, ROOF0 + 0.4, true);
+      }
+      // A low parapet with a steel rail along the overhang's edge.
+      box(concrete, cx0, cx1, 0.02, 0.5, ROOF0, ROOF0 + 0.25, true);
+      box(steel, cx0 + 0.05, cx1 - 0.05, 0.95, 1.0, ROOF0 + 0.1, ROOF0 + 0.15);
+      for (let x = cx0 + 0.1; x <= cx1 - 0.05; x += 1.5) box(steel, x - 0.025, x + 0.025, 0.5, 0.97, ROOF0 + 0.1, ROOF0 + 0.15);
+      solid(cx0, cx1, 0, 1.1, ROOF0, ROOF0 + 0.25);
     }
   }
   // Red stair from the landing up through the wall to the plaza, between planted cheek walls.
@@ -744,11 +767,11 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   };
   for (const x of [SX0 + 0.1, SX1 - 0.1]) rail(x, LY1, BR.h, x, RED_TOP, UP);
   for (const dir of [-1, 1] as const) {
-    const x0 = dir < 0 ? BX0 : BX1, x1 = x0 + dir * SIDE.n * SIDE.tread;
-    rail(x0, LY1 - 0.05, BR.h, x0, SIDE.y1, BR.h); // landing edge beyond the side stair
-    rail(x0, SIDE.y1, BR.h, x1, SIDE.y1, D); // open side of the side stair
-    solid(Math.min(x0, x1), Math.max(x0, x1), D, BR.h + 1, SIDE.y1, SIDE.y1 + 0.05);
-    solid(x0 - 0.03, x0 + 0.03, BR.h, BR.h + 1, SIDE.y1, LY1);
+    const x0 = dir < 0 ? BX0 : BX1, xo = x0 + dir * SIDE.w; // the landing's edge, the flight's outer side
+    rail(x0, PIT[1] + 0.45, BR.h, x0, LY1 - 0.05, BR.h); // landing edge, open at its south end onto the flight
+    solid(x0 - 0.03, x0 + 0.03, BR.h, BR.h + 1, PIT[1] + 0.45, LY1);
+    rail(xo, PIT[1] + 0.05, BR.h, xo, SIDE_Y1, D); // the flight's outer side, above the terraces
+    solid(xo - 0.03, xo + 0.03, D, BR.h + 1, PIT[1], SIDE_Y1);
   }
 
   /** Box along a plan segment (xa, ya) → (xb, yb), w wide, from h0 to h1; `collide` adds a matching collider. */

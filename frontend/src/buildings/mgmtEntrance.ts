@@ -230,7 +230,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     // brick plaza's end out to the sidewalk (使用者 2026-12-05: 更換地板材質).
     // South edge 2.2 m further out since 管院轉正 2° (mgmtSite.ts) lifted the buildings off the sidewalk.
     // Its part inside the statue court is down with it; the rest, under the sky bridge to the sidewalk, stays at ground level.
-    [[[80.05, 23.2], [80.05, 14], [92.7, 14], [92.7, 23.4]], COURT_LOW],
+    [[[80.05, 23.2], [80.05, 14], [92.7, 14], [92.74, YARD.y0], [99, YARD.y0], [99, YARD.y1], [92.7, YARD.y1]], COURT_LOW],
     [[[80.05, 14], [80.05, -2.8], [94.4, -2.6], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [92.74, 15.2], [92.7, 14]], 0],
   ] as [[number, number][], number][]) {
     const t = paverTex.clone();
@@ -244,27 +244,38 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     g.add(m);
   }
 
-  // --- North of the court (使用者 2026-12-18 照片四、九): from 管一's door at the north block's west end a flight goes down
-  // west under the bridge into the low walk; north of the bridge the low ground runs out to the lawn, which banks up
-  // to it. ---
+  // --- North of the court: from 管一's door at the north block's west end an accessible ramp, 1 in 10, runs down west
+  // under the bridge into the low walk (使用者 2026-12-18 圖五: 把無障礙坡道搬來這裡，取代原本的樓梯); north of the bridge
+  // the low ground runs out to the lawn, which banks up to it. ---
   {
-    const stone = mat({ color: 0xbdbab3, roughness: 0.85 }), nose = mat({ color: 0x8f8c86, roughness: 0.8 });
-    const N = 8, T = 0.3, rise = -COURT_LOW / N, Y0 = 52.95, Y1 = 56.2, X0 = LOW_N.x0;
-    for (let k = 0; k < N - 1; k++) {
-      const h = -(k + 1) * rise, x0 = X0 + k * T;
-      box(stone, x0, x0 + T, COURT_LOW, h, Y0, Y1);
-      box(nose, x0, x0 + 0.05, h - 0.01, h + 0.004, Y0, Y1);
-      solid(x0 + T / 2, (COURT_LOW + h) / 2, (Y0 + Y1) / 2, T / 2, (h - COURT_LOW) / 2, (Y1 - Y0) / 2);
+    const stone = mat({ color: 0xbdbab3, roughness: 0.85 }), railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
+    const X0 = LOW_N.x0, XE = X0 + -COURT_LOW * 10, RY0 = 52.95, RY1 = 56.2; // as wide as the walk it comes off (使用者 2026-12-18 圖三紅線)
+    const hAt = (x: number): number => (x <= X0 ? 0.02 : x >= XE ? COURT_LOW : 0.02 + ((COURT_LOW - 0.02) * (x - X0)) / (XE - X0));
+    const sloped = (m: Material, x0: number, x1: number, y0: number, y1: number, top: (x: number) => number): void => {
+      const geo = new BoxGeometry(x1 - x0, 1, y1 - y0, 14, 1, 1).translate((x0 + x1) / 2, 0.5, (y0 + y1) / 2);
+      const pos = geo.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) > 0.5 ? top(pos.getX(i)) : COURT_LOW);
+      geo.computeVertexNormals();
+      put(m, geo.clone());
+      const v = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { const [wx, wz] = ma.planToWorld(pos.getX(i), pos.getZ(i)); v[i * 3] = wx; v[i * 3 + 1] = pos.getY(i); v[i * 3 + 2] = wz; }
+      colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, new Uint32Array(geo.getIndex()!.array)))));
+      geo.dispose();
+    };
+    sloped(stone, X0 - 0.05, XE, RY0, RY1, hAt);
+    // No low wall on its south side (使用者 2026-12-18 圖二: 框起來那段拿掉): a rail along each edge, following the slope.
+    solid((X0 + XE) / 2, (COURT_LOW + 1.0) / 2, RY0 + 0.05, (XE - X0) / 2, (1.0 - COURT_LOW) / 2, 0.03);
+    for (const [y, lift] of [[RY0 + 0.05, 0.9], [RY1 - 0.05, 0.9]] as const) {
+      const run = XE - X0, drop = 0.02 - COURT_LOW, len = Math.hypot(run, drop);
+      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len, 8).rotateZ(Math.PI / 2 - Math.atan2(drop, run))), railM);
+      tube.position.set((X0 + XE) / 2, (0.02 + COURT_LOW) / 2 + lift, y);
+      g.add(tube);
+      for (let k = 0; k <= 9; k++) { const x = X0 + (run * k) / 9, h = hAt(x); box(railM, x - 0.02, x + 0.02, h, h + lift, y - 0.02, y + 0.02); }
     }
-    box(stone, X0 - 0.05, X0 + 0.02, COURT_LOW, 0.02, Y0, Y1); // the head of the flight
-    // A low wall down its south side (the walk under the bridge drops away there) and its north side.
-    for (const [ya, yb] of [[Y0 - 0.2, Y0], [Y1, Y1 + 0.2]] as const) {
-      box(stone, X0, X0 + N * T, COURT_LOW, 0.9, ya, yb);
-      solid(X0 + (N * T) / 2, (COURT_LOW + 0.9) / 2, (ya + yb) / 2, (N * T) / 2, (0.9 - COURT_LOW) / 2, (yb - ya) / 2);
-    }
+    const X0b = X0;
     // The lawn's bank: grass rising north from the low ground to the lawn.
     const grass = mat({ color: 0x5f9a45, roughness: 1 });
-    const geo = new BoxGeometry(LOW_N.x1 - X0, 1, LOW_N.bank1 - LOW_N.bank0, 1, 1, 8).translate((X0 + LOW_N.x1) / 2, 0.5, (LOW_N.bank0 + LOW_N.bank1) / 2);
+    const geo = new BoxGeometry(LOW_N.x1 - X0b, 1, LOW_N.bank1 - LOW_N.bank0, 1, 1, 8).translate((X0b + LOW_N.x1) / 2, 0.5, (LOW_N.bank0 + LOW_N.bank1) / 2);
     const pos = geo.getAttribute('position');
     for (let i = 0; i < pos.count; i++) {
       const t = (pos.getZ(i) - LOW_N.bank0) / (LOW_N.bank1 - LOW_N.bank0);
@@ -281,58 +292,51 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     geo.dispose();
   }
 
-  // --- The sunken yard west of the court's south-west corner (使用者照片 2026-12-18 圖五～八): pink square tiles five
-  // steps below the plaza, along the tall mosaic wall of the wing west of it; at its north-west corner the steps up
-  // to the plaza, a mosaic planter of shrubs beside them; a wall with a rail between it and the court. ---
+
+  // --- West of the court's south-west corner, up to 管二's wall (使用者 2026-12-18 圖四): from the court a broad stair
+  // (e) climbs west to a platform (d) by the wall; from the platform a short flight (b) goes up north onto the plaza;
+  // east of that a raised planter (c) fills the north half. ---
   {
-    const { x0, x1, y0, y1, low } = YARD;
-    const tile = mat({ map: (() => { const t = canvasTex(tracker, 256, 256, (c) => {
-      c.fillStyle = '#d9b9aa'; c.fillRect(0, 0, 256, 256);
-      c.strokeStyle = '#6f625c'; c.lineWidth = 3;
-      for (let i = 0; i <= 256; i += 32) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 256); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(256, i); c.stroke(); }
-    }); t.repeat.set(1 / 2.4, 1 / 2.4); return t; })(), roughness: 0.75 });
-    const mosaic = mat({ color: 0xa59c90, roughness: 0.9 }), cap = mat({ color: 0x8e8a83, roughness: 0.85 });
-    const steel = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
-    // The floor.
-    const fl = new ShapeGeometry(new Shape([new Vector2(x0, -y0), new Vector2(x1, -y0), new Vector2(x1, -y1), new Vector2(x0, -y1)])).rotateX(-Math.PI / 2).translate(0, low + 0.01, 0);
-    put(tile, fl);
-    solid((x0 + x1) / 2, low - 0.25, (y0 + y1) / 2, (x1 - x0) / 2, 0.25, (y1 - y0) / 2);
-    // Its sides down to the floor: the wing's mosaic base on the west and south, a plain wall on the north.
-    box(mosaic, x1 - 0.12, x1, low, 0.02, y0, y1);
-    box(mosaic, x0, x1, low, 0.02, y0, y0 + 0.12);
-    box(mosaic, x0, 102.1, low, 0.02, y1 - 0.12, y1);
-    // Between it and the court, and along its south side where the walk under the sky bridge passes: a wall with a cap
-    // and a rail.
-    for (const [ax, bx, ay, by] of [[x0 - 0.3, x0, y0, y1], [x0, 101.6, y0 - 0.25, y0]] as const) {
-      box(mosaic, ax, bx, COURT_LOW, 0.55, ay, by);
-      box(cap, ax - 0.03, bx + 0.03, 0.55, 0.62, ay - 0.03, by + 0.03);
-      solid((ax + bx) / 2, (COURT_LOW + 1.1) / 2, (ay + by) / 2, (bx - ax) / 2, (1.1 - COURT_LOW) / 2, (by - ay) / 2);
-      const along = bx - ax > by - ay, len = along ? bx - ax : by - ay;
-      const tube = new BoxGeometry(along ? len : 0.05, 0.05, along ? 0.05 : len).translate((ax + bx) / 2, 1.05, (ay + by) / 2);
-      put(steel, tube);
-      for (let k = 0; k <= Math.round(len / 1.5); k++) {
-        const t = k / Math.round(len / 1.5), px = along ? ax + (bx - ax) * t : (ax + bx) / 2, py = along ? (ay + by) / 2 : ay + (by - ay) * t;
-        box(steel, px - 0.02, px + 0.02, 0.62, 1.05, py - 0.02, py + 0.02);
-      }
+    const { x0, x1, y0, y1 } = YARD, YM = 19.6, DX = 99.0, DH = -0.5;
+    const stone = mat({ color: 0xc3bfb7, roughness: 0.9 }), nose = mat({ color: 0x8f8c86, roughness: 0.8 });
+    const cap = mat({ color: 0x9d9a94, roughness: 0.85 }), soil = mat({ color: 0x5a4636, roughness: 1 });
+    const step = (xa: number, xb: number, h: number, ya: number, yb: number, noseX: number | null, noseY: number | null): void => {
+      box(stone, xa, xb, COURT_LOW, h, ya, yb);
+      if (noseX !== null) box(nose, noseX, noseX + 0.05, h - 0.01, h + 0.004, ya, yb);
+      if (noseY !== null) box(nose, xa, xb, h - 0.01, h + 0.004, noseY, noseY + 0.05);
+      solid((xa + xb) / 2, (COURT_LOW + h) / 2, (ya + yb) / 2, (xb - xa) / 2, (h - COURT_LOW) / 2, (yb - ya) / 2);
+    };
+    // e: five broad steps up west from the court to the platform.
+    const EN = 5, ET = 0.9, ER = (DH - COURT_LOW) / EN;
+    for (let k = 0; k < EN - 1; k++) {
+      const xa = DX - (EN - 1 - k) * ET;
+      step(xa, xa + ET, COURT_LOW + (k + 1) * ER, y0, YM, xa, null);
     }
-    // The steps up north to the plaza, between the planter and the west wall.
-    const N = 5, T = 0.32, rise = -low / N, SX0 = 102.2;
-    for (let k = 0; k < N - 1; k++) {
-      const h = low + (k + 1) * rise, ya = y1 - (N - 1 - k) * T;
-      box(tile, SX0, x1 - 0.12, low, h, ya, y1);
-      solid((SX0 + x1 - 0.12) / 2, (low + h) / 2, (ya + y1) / 2, (x1 - 0.12 - SX0) / 2, (h - low) / 2, (y1 - ya) / 2);
+    // d: the platform along the wall.
+    step(DX, x1, DH, y0, YM, DX, null);
+    // b: a short flight north from the platform up to the plaza, then level with it.
+    const BN = 3, BT = 0.4, BR_ = -DH / BN;
+    for (let k = 0; k < BN - 1; k++) {
+      const ya = YM + k * BT;
+      step(DX, x1, DH + (k + 1) * BR_, ya, ya + BT, null, ya);
     }
-    // The planter beside them: a mosaic box with a concrete cap, shrubs in it.
-    const PX0 = 96.6, PX1 = 102.1, PY0 = y1 - 1.5;
-    box(mosaic, PX0, PX1, low, 0.25, PY0, y1);
-    box(cap, PX0 - 0.03, PX1 + 0.03, 0.25, 0.32, PY0 - 0.03, y1);
-    solid((PX0 + PX1) / 2, (low + 0.32) / 2, (PY0 + y1) / 2, (PX1 - PX0) / 2, (0.32 - low) / 2, (y1 - PY0) / 2);
-    const leaf = mat({ color: 0x3d6e2f, roughness: 0.9, flatShading: true });
-    const bush = new SphereGeometry(0.5, 7, 5);
-    for (let x = PX0 + 0.5; x < PX1 - 0.2; x += 0.8) {
-      put(leaf, bush.clone().scale(1, 0.8 + ((x * 7) % 1) * 0.4, 0.9).translate(x, 0.65 + ((x * 3) % 1) * 0.2, PY0 + 0.75));
-    }
+    step(DX, x1, 0.02, YM + (BN - 1) * BT, y1, null, YM + (BN - 1) * BT);
+    // c: a raised planter from the court in front of the flight, shrubs in it.
+    const CX0 = x0, CX1 = DX - 0.05, CY0 = YM + 0.05, CH = -0.45;
+    box(stone, CX0, CX1, COURT_LOW, CH, CY0, y1);
+    box(cap, CX0 - 0.03, CX1, CH, CH + 0.06, CY0 - 0.03, CY0 + 0.2);
+    box(cap, CX0 - 0.03, CX0 + 0.2, CH, CH + 0.06, CY0, y1);
+    box(soil, CX0 + 0.2, CX1, CH - 0.02, CH, CY0 + 0.2, y1);
+    solid((CX0 + CX1) / 2, (COURT_LOW + CH + 0.4) / 2, (CY0 + y1) / 2, (CX1 - CX0) / 2, (CH + 0.4 - COURT_LOW) / 2, (y1 - CY0) / 2);
+    const leaf = mat({ color: 0x4f8434, roughness: 0.9, flatShading: true });
+    const bush = new SphereGeometry(0.42, 7, 5);
+    for (let x = CX0 + 0.6; x < CX1 - 0.3; x += 0.85)
+      for (let y = CY0 + 0.6; y < y1 - 0.2; y += 0.85) put(leaf, bush.clone().scale(1, 0.8 + ((x * 3 + y) % 1) * 0.3, 1).translate(x, CH + 0.25, y));
     bush.dispose();
+    // South: the passage's low planter wall along the stair and the platform.
+    box(stone, x0 - 0.3, x1, COURT_LOW, 0.55, y0 - 0.3, y0);
+    box(cap, x0 - 0.33, x1, 0.55, 0.62, y0 - 0.33, y0 + 0.03);
+    solid((x0 - 0.3 + x1) / 2, (COURT_LOW + 1.0) / 2, y0 - 0.15, (x1 - x0 + 0.3) / 2, (1.0 - COURT_LOW) / 2, 0.15);
   }
 
   // --- Hedges in concrete curbs along both wings (a gap at the connecting wing for the doors). ---
@@ -619,13 +623,11 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     }
   }
   // In front of the north block's ground-floor arcade (at 0 m, its edge at Y 52.8 over the sunken court; 照片 212340–
-  // 212414、使用者 2026-12-18): a landing by the passage, curved steps wrapping its south-west corner down to the court,
-  // straight steps along its south side, and a ramp from it west along the arcade between a low wall with a rail on the
-  // court side and a hedge strip against the arcade's edge. All outside the building.
+  // 212414、使用者 2026-12-18): a landing by the passage, straight steps along part of its south side, and a long broad
+  // flight west along the arcade down to the court with a parapet block at its head. All outside the building.
   {
     const EDGE = 52.8, LX1 = 45, LY0 = 49.6, N = 8, T = 0.3, TOP = 0.06, rise = (TOP - CL) / N;
     const pale = mat({ color: 0xd9d6cf, roughness: 0.8 }), yellow = mat({ color: 0xd8b84a, roughness: 0.8 });
-    const railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
     const trimeshOf = (geo: BufferGeometry): void => {
       const pos = geo.getAttribute('position'), v = new Float32Array(pos.count * 3);
       for (let i = 0; i < pos.count; i++) { const [wx, wz] = ma.planToWorld(pos.getX(i), pos.getZ(i)); v[i * 3] = wx; v[i * 3 + 1] = pos.getY(i); v[i * 3 + 2] = wz; }
@@ -635,47 +637,46 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     // The landing, level with the passage and the arcade.
     box(pale, PX1, LX1, CL, TOP, LY0, EDGE);
     solid((PX1 + LX1) / 2, (CL + TOP) / 2, (LY0 + EDGE) / 2, (LX1 - PX1) / 2, (TOP - CL) / 2, (EDGE - LY0) / 2);
-    // Straight steps along its south side (their corner with the passage steps mitres by itself: boxes overlap).
+    // Straight steps along its south side by the passage's own steps (their corner mitres by itself: boxes overlap).
+    const AX0 = 43.4;
     for (let k = 0; k < N; k++) {
       const h = TOP - k * rise, y1 = LY0 - k * T;
-      box(pale, PX1, LX1, CL, h, y1 - T, y1);
-      solid((PX1 + LX1) / 2, (CL + h) / 2, y1 - T / 2, (LX1 - PX1) / 2, (h - CL) / 2, T / 2);
+      box(pale, PX1, AX0, CL, h, y1 - T, y1);
+      solid((PX1 + AX0) / 2, (CL + h) / 2, y1 - T / 2, (AX0 - PX1) / 2, (h - CL) / 2, T / 2);
     }
-    // Curved steps round its south-west corner (concentric quarter rings, highest inside), a yellow band at their foot.
-    for (let k = N - 1; k >= 0; k--) {
-      const h = TOP - k * rise, R = (k + 1) * T;
-      const geo = new CylinderGeometry(R, R, h - CL, 24, 1, false, Math.PI / 2, Math.PI / 2).translate(LX1, (CL + h) / 2, LY0);
-      put(pale, geo.clone());
-      trimeshOf(geo);
-      geo.dispose();
+    box(yellow, PX1, AX0, CL, CL + 0.02, LY0 - N * T - 0.4, LY0 - N * T);
+    // The main flight (使用者 2026-12-18 圖四～六 B): long and broad, west along the arcade from the landing, coming down
+    // south to the court off a strip at the arcade's level, a rail down its middle and a yellow band at its foot. The
+    // landing's south-west corner (圖六 A) is a solid parapet block at the flight's head instead of the old curved steps.
+    const BX1 = 55, BY1 = 51.6, BT = 0.45, BN = N - 1, BY0 = BY1 - BN * BT, AX1 = LX1 + 0.2;
+    box(pale, LX1, BX1 + 0.25, CL, TOP, BY1, EDGE); // the strip along the arcade, level with the landing
+    solid((LX1 + BX1 + 0.25) / 2, (CL + TOP) / 2, (BY1 + EDGE) / 2, (BX1 + 0.25 - LX1) / 2, (TOP - CL) / 2, (EDGE - BY1) / 2);
+    for (let k = 1; k <= BN; k++) {
+      const h = TOP - k * rise, y1 = BY1 - (k - 1) * BT;
+      box(pale, AX1, BX1, CL, h, y1 - BT, y1);
+      box(yellow, AX1, BX1, h - 0.005, h + 0.003, y1 - 0.06, y1); // nosing
+      solid((AX1 + BX1) / 2, (CL + h) / 2, y1 - BT / 2, (BX1 - AX1) / 2, (h - CL) / 2, BT / 2);
     }
-    put(yellow, new CylinderGeometry(N * T + 0.4, N * T + 0.4, 0.02, 24, 1, false, Math.PI / 2, Math.PI / 2).translate(LX1, CL + 0.01, LY0));
-    box(yellow, PX1, LX1, CL, CL + 0.02, LY0 - N * T - 0.4, LY0 - N * T);
-    // The ramp west along the arcade: from the landing down to the court, 1 in 10.
-    const RY0 = LY0 + 0.2, RY1 = 51.6, XB = LX1 + (TOP - CL) * 10;
-    const hAt = (x: number): number => (x <= LX1 ? TOP : x >= XB ? CL : TOP + ((CL - TOP) * (x - LX1)) / (XB - LX1));
-    const sloped = (m: Material, x0: number, x1: number, y0: number, y1: number, top: (x: number) => number, collide: boolean): void => {
-      const geo = new BoxGeometry(x1 - x0, 1, y1 - y0, 10, 1, 1).translate((x0 + x1) / 2, 0.5, (y0 + y1) / 2);
-      const pos = geo.getAttribute('position');
-      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) > 0.5 ? top(pos.getX(i)) : CL);
-      geo.computeVertexNormals();
-      put(m, geo);
-      if (collide) trimeshOf(geo);
-    };
-    sloped(pale, LX1, XB + 0.2, RY0, RY1, hAt, true);
-    sloped(curb, LX1, XB + 0.2, LY0, RY0, (x) => Math.max(hAt(x) + 0.8, CL + 0.4), true); // the low wall on the court side
-    // The hedge strip between the ramp and the arcade's edge, its face down to the court beyond the ramp.
-    box(curb, LX1, 62, CL, 0.45, RY1, EDGE);
-    box(hedge, LX1 + 0.15, 61.85, 0.45, 0.95, RY1 + 0.15, EDGE - 0.1);
-    solid((LX1 + 62) / 2, (CL + 0.95) / 2, (RY1 + EDGE) / 2, (62 - LX1) / 2, (0.95 - CL) / 2, (EDGE - RY1) / 2);
-    // Rails: on the low wall and along the ramp's inner edge, both following the slope.
-    for (const [y, lift] of [[(LY0 + RY0) / 2, 1.1], [RY1 - 0.05, 0.9]] as const) {
-      const run = XB - LX1, drop = TOP - CL, len = Math.hypot(run, drop);
-      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len, 8).rotateZ(Math.PI / 2 - Math.atan2(drop, run))), railM);
-      tube.position.set((LX1 + XB) / 2, (TOP + CL) / 2 + lift, y);
+    box(yellow, AX1, BX1, CL, CL + 0.02, BY0 - 0.4, BY0);
+    // The parapet block (圖六 A) and a cheek wall closing the flight's west end.
+    box(pale, AX0, AX1, CL, TOP + 0.85, BY0, BY1);
+    box(curb, AX0 - 0.03, AX1 + 0.03, TOP + 0.85, TOP + 0.9, BY0 - 0.03, BY1 + 0.03);
+    solid((AX0 + AX1) / 2, (CL + TOP + 0.9) / 2, (BY0 + BY1) / 2, (AX1 - AX0) / 2, (TOP + 0.9 - CL) / 2, (BY1 - BY0) / 2);
+    box(pale, BX1, BX1 + 0.25, CL, TOP + 0.85, BY0, EDGE);
+    solid(BX1 + 0.125, (CL + TOP + 0.85) / 2, (BY0 + EDGE) / 2, 0.125, (TOP + 0.85 - CL) / 2, (EDGE - BY0) / 2);
+    // Stainless rails down the flight's middle and along the parapet block's side, top to foot.
+    const railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
+    for (const x of [(AX1 + BX1) / 2, AX1 + 0.15]) {
+      const run = BY1 - BY0, drop = TOP - CL, len = Math.hypot(run, drop);
+      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len + 0.6, 8).rotateX(Math.PI / 2 - Math.atan2(drop, run))), railM);
+      tube.position.set(x, (TOP + CL) / 2 + 0.9, (BY0 + BY1) / 2);
       g.add(tube);
-      for (let k = 0; k <= 7; k++) { const x = LX1 + (run * k) / 7, h = hAt(x); box(railM, x - 0.02, x + 0.02, h + (y < RY0 ? 0.8 : 0), h + lift, y - 0.02, y + 0.02); }
+      for (let k = 1; k <= BN; k += 2) {
+        const y = BY1 - (k - 0.5) * BT, line = CL + ((y - BY0) * drop) / run;
+        box(railM, x - 0.02, x + 0.02, TOP - k * rise, line + 0.9, y - 0.02, y + 0.02);
+      }
     }
+    void trimeshOf;
   }
 
   // The south block's corner by the way out under the sky bridge (使用者照片 2026-12-18 紅框): the covered walkway in front
