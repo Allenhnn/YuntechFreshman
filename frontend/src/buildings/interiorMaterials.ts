@@ -116,6 +116,16 @@ const darkTile: Painter = (g, s, rand) => {
   g.strokeRect(1, 1, s - 2, s - 2);
 };
 
+/** The 管理學院 corridor floor's dark tile as a bare canvas (the same seed as the interiors use), for outdoor paving
+ * that has to match it (mgmtEntrance: the arcade corner by 雲鄉's bridge). One canvas = one 60 cm tile. */
+export function darkTileCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  if (g) darkTile(g, 256, mulberry32(18));
+  return c;
+}
+
 /**
  * One 2 m storey-relative wall repeat: grey glass-mosaic dado to 1.2 m, a dark cap strip, cream
  * paint above. The texture clamps vertically, so everything above 2 m stays cream.

@@ -85,7 +85,7 @@ import { createDormFeatures, dormTreeFree } from './buildings/dormFeatures';
 import { createDormCFacade, dormCFacadeTreeFree, dormCLobbyDoor } from './buildings/dormCFacade';
 import { DORM_C_LOFT_TOP, DORM_C_ROOMS, DORM_C_ROOMS_FLOOR, DORM_C_UNIT_FLOOR, dormCRoomBeds, dormCUnit } from './buildings/dormCUnit';
 import { createDormCUnitDecor } from './buildings/dormCUnitDecor';
-import { courtPit, createMgmtCourtyard, mgmt3SouthLine, yunxiangMark } from './buildings/mgmtCourtyard';
+import { COURT_LOW, courtPit, createMgmtCourtyard, mgmt3SouthLine, yunxiangMark } from './buildings/mgmtCourtyard';
 import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
@@ -285,8 +285,41 @@ async function boot(): Promise<void> {
   // 管理學院中庭: the sunken garden cuts the ground open; no trees anywhere in the courtyard.
   const lakeBank=activityLakeBank(handBuiltSrcs.find(s=>s.id==='activity-centre')!);
   const mbSrc = handBuiltSrcs.find((s) => s.id === 'mb');
-  const court = mbSrc ? courtPit(mbSrc) : null;
   const maSrc = handBuiltSrcs.find((s) => s.id === 'ma');
+  const court = mbSrc ? courtPit(mbSrc, maSrc) : null; // 雲鄉、圓劇場、下沉穿廊、雕像中庭與護城河一起挖開
+  // Footpaths OSM runs across ground the court sinks (the lawn path north of 雲鄉's bridge, 使用者 2026-12-18): cut out
+  // the stretches inside it, so none floats over the low ground.
+  if (court) {
+    const kept: typeof campus.roads = [];
+    for (const r of campus.roads) {
+      if (r.kind !== 'walkway') { kept.push(r); continue; }
+      let run: number[] = [], edge = false;
+      // A stub left between the court's edge and the next bend (under 3 m) goes too: it would be a lone slab
+      // in the way (使用者 2026-12-19：管理學院牌子旁那塊磁磚).
+      const flush = (): void => {
+        let len = 0;
+        for (let k = 2; k + 1 < run.length; k += 2) len += Math.hypot(run[k]! - run[k - 2]!, run[k + 1]! - run[k - 1]!);
+        if (run.length >= 4 && !(edge && len < 3)) kept.push({ ...r, points: run });
+        run = []; edge = false;
+      };
+      for (let i = 0; i + 1 < r.points.length; i += 2) {
+        const x = r.points[i]!, z = r.points[i + 1]!, inNow = court.contains(x, z);
+        if (i > 0) {
+          const px = r.points[i - 2]!, pz = r.points[i - 1]!, inPrev = court.contains(px, pz);
+          if (inPrev !== inNow) { // the edge: halve the step until it is found to 5 cm
+            let lo = 0, hi = 1;
+            while ((hi - lo) * Math.hypot(x - px, z - pz) > 0.05) { const m = (lo + hi) / 2; if (court.contains(px + (x - px) * m, pz + (z - pz) * m) === inPrev) lo = m; else hi = m; }
+            const t = inPrev ? hi : lo, ex = px + (x - px) * t, ez = pz + (z - pz) * t;
+            edge = true;
+            if (inPrev) run.push(ex, ez); else { run.push(ex, ez); flush(); }
+          }
+        }
+        if (!inNow) run.push(x, z);
+      }
+      flush();
+    }
+    campus.roads = kept;
+  }
   if (maSrc) shiftMgmt1North(campus, maSrc); // 管一北翼往北移，門對齊雲鄉的橋（使用者 2026-12-17）
   if (mbSrc) { // 雲鄉（管院中庭北側的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
     campus.buildings.push(yunxiangMark(mbSrc));
@@ -388,7 +421,7 @@ async function boot(): Promise<void> {
   const byId = (id: string): HandBuiltBuilding | undefined => handBuilt.find((b) => b.source.id === id);
   const activity = byId('activity-centre');
   const ma = byId('ma'), mb = byId('mb');
-  const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.45, 7.3], mosaicSetback: 7.17, mosaicOffset: 2.95 }, { building: ma, at: [72, 12.5], sideDoors: [[74.25, 11]] }, 3.6) : null;
+  const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.45, 7.3], mosaicSetback: 7.17, mosaicOffset: 2.95 }, { building: ma, at: [72, 12.5], sideDoors: [[74.25, 11]] }, 3.6, court ? (x, z) => (court.contains(x, z) ? COURT_LOW : 0) : undefined) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
   // The path under the sky bridge (使用者 2026-12-05 街景): flat grey pavers with trench grates and kerbs, lawns, hedges, trees, a globe lamp.
   const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources, env.materials);
@@ -473,7 +506,7 @@ async function boot(): Promise<void> {
   const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
   const ponds = createPonds(scene, physics, sceneResources, lakeBank);
-  const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT)) : null;
+  const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT), ma ? (x, y) => ma.planToWorld(x, y) : undefined) : null;
   const mbLobby = mb ? createMbLobby(scene, physics, sceneResources, mb) : null;
 
   // Sensor sliding doors: plan exits of the hand-built buildings, and the shell entrance of every
@@ -517,6 +550,7 @@ async function boot(): Promise<void> {
     const len = Math.hypot(bx - ax, bz - az);
     doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, baseY: 3.6 });
   }
+  if (mgmtCourtyard) doorSpecs.push(...mgmtCourtyard.doors); // 雲鄉's front door (使用者 2026-12-19：感應門)
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
   // Asked for many times a frame: a new list only when an interior has streamed in or out.
   let allBuildings: readonly HandBuiltBuilding[] = [], allRevision = -1;
@@ -917,6 +951,7 @@ async function boot(): Promise<void> {
     };
     for (const b of buildings()) look(b.seats);
     look(dormBeds);
+    if (mgmtCourtyard) look(mgmtCourtyard.seats); // 雲鄉's chairs, stools and bench
     return best;
   };
   /** Free floor beside a bed (the room side): the longer clear ray of the two sideways. */

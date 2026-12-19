@@ -99,7 +99,8 @@ function greyMosaic(tracker: ResourceTracker): CanvasTexture {
   return t;
 }
 
-export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, from: BridgeEnd, to: BridgeEnd, level: number): { dispose(): void } {
+/** `ground` gives the ground height under a pier (world x, z): where the ground is sunk the piers go down to it. */
+export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, from: BridgeEnd, to: BridgeEnd, level: number, ground?: (x: number, z: number) => number): { dispose(): void } {
   const [ax, az] = from.building.planToWorld(from.at[0], from.at[1]);
   const [bx, bz] = to.building.planToWorld(to.at[0], to.at[1]);
   const len = Math.hypot(bx - ax, bz - az);
@@ -171,7 +172,11 @@ export function createSkyBridge(scene: Scene, physics: RAPIER.World, tracker: Re
   const pierMat = tracker.material(new MeshStandardMaterial({ map: pierTex, roughness: 0.75 }));
   for (let i = 1; i < bays; i++) {
     const x = -len / 2 + 0.3 + ((len - 0.6) * i) / bays;
-    for (const side of [-1, 1]) box(0.45, level - DECK_T, 0.45, x, -level, side * (half + 0.09), pierMat, true);
+    for (const side of [-1, 1]) {
+      const z = side * (half + 0.09), w = new Vector3(x, 0, z).applyQuaternion(q).add(root.position);
+      const foot = ground ? ground(w.x, w.z) : 0;
+      box(0.45, level - DECK_T - foot, 0.45, x, -level + foot, z, pierMat, true);
+    }
   }
   // Red-brick mosaic on the 管理二館 end, beside the door.
   const mosaic = new Mesh(tracker.geometry(new BoxGeometry(0.02, 2.2, 2.0)), tracker.material(new MeshStandardMaterial({ map: brickMosaic(tracker), roughness: 0.6 })));

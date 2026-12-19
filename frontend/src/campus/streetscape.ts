@@ -852,7 +852,8 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
     {
       const [px0, pz0] = MGMT_PATH.points;
       const sign = tracker.material(new MeshStandardMaterial({ map: tracker.texture(mgmtSign()), roughness: 0.6 }));
-      const sx = px0 - 1.9, sz = pz0 - 1.2; // west of the path mouth
+      // Off to the side by 管理一館's planter (使用者 2026-12-19 圖四：牌子不該長在路中間), clear of the way down under the sky bridge.
+      const sx = px0 + 6.72, sz = pz0 - 2.49;
       add(new BoxGeometry(0.34, 1.6, 0.12).translate(0, 0.8, 0), mat(0xf4f3ef), sx, 0, sz, 0, [0.17, 0.8, 0.06]);
       const face = new Mesh(tracker.geometry(new PlaneGeometry(0.32, 1.5)), sign);
       face.position.set(sx, 0.82, sz + 0.061); // facing the road (+z)
