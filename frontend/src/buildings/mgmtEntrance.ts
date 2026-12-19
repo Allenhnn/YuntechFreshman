@@ -607,6 +607,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   {
     const N = 9, T = 0.3, rise = (0.06 - COURT_LOW) / N, ya = 28.05, yb = northY(41); // the ramp takes the south end
     const nose = mat({ color: 0xd8b84a, roughness: 0.8 }), stoneStep = mat({ color: 0xd9d8d3, roughness: 0.75 });
+    // The riser from the 穿廊's floor (0.08) down to the top tread: the ground's green edge showed there (使用者 2026-12-19).
+    for (const [y0, y1] of [[ya, MID - 2.7], [MID + 2.7, Math.min(yb, 49.6)]] as const) box(stoneStep, PX1 - 0.25, PX1, COURT_LOW, 0.07, y0, y1);
     for (let k = 0; k < N - 1; k++) {
       const x0 = PX1 + k * T, h = 0.06 - (k + 1) * rise;
       for (const [y0, y1] of [[ya, MID - 2.7], [MID + 2.7, Math.min(yb, 49.6)]] as const) { // either side of the fern planter
