@@ -34,6 +34,7 @@ import type { ResourceTracker } from '../core/resources';
 import type { CampusBuilding, Ring } from '../campus/campusTypes';
 import type { BuildingSource } from './buildingTypes';
 import type { HandBuiltBuilding, Seat } from './buildingWorld';
+import type { DoorSpec } from './autoDoors';
 import { createPlanTransform } from './planTransform';
 
 /**
@@ -54,7 +55,7 @@ import { createPlanTransform } from './planTransform';
  */
 const D = -3.2; // garden floor
 // x0, y0, x1, y1: the moat. Its north end starts south of the deck along 雲鄉's south side (使用者照片 2026-12-16).
-const PIT: readonly [number, number, number, number] = [12.6, -1, 38, 3];
+const PIT: readonly [number, number, number, number] = [11.9, -1, 38, 3]; // north end at 雲鄉's column line (使用者 2026-12-19)
 /** Edge of the brick plaza; lawns run from here to the moat. */
 const BRICK_Y = -6;
 /**
@@ -160,7 +161,11 @@ export function courtOutline(yf: YxFrame, mbToWorld: (x: number, y: number) => P
   const tail: [P2, CourtEdge][] = [ // from the moat's south end round 管一 to the pocket's east corner
     // West of the court's south-west corner the court runs on to 管二's wall (YARD), the landing at its door built up there.
     [P(PIT[2], PIT[1]), 'skirt'], [A(YARD.x0, YARD.y1 - 0.1), 'skirt'], [A(YARD.x1, YARD.y1 + 0.1), 'open'], [A(YARD.x1 + 0.05, YARD.y0), 'skirt'],
-    [A(YARD.x0 - 0.26, YARD.y0 - 0.05), 'rail'], [A(92.7, 14), 'open'], [A(80.05, 14), 'skirt'], [A(64.5, 14), 'skirt'], [A(64.5, 18), 'skirt'],
+    [A(YARD.x0 - 0.26, YARD.y0 - 0.05), 'skirt'], // its rail is gone (使用者 2026-12-19 圖五：飄起來的竿子刪掉)
+    // The way under the sky bridge is down at the court's level too, between the planters at the two buildings' feet,
+    // out to the lawn at its south end; a flight down from each door's walkway (使用者 2026-12-19 圖八～十).
+    [A(92.7, 14), 'skirt'], [A(92.75, -2.6), 'open'], [A(81.4, -2.6), 'skirt'], [A(81.4, 11.8), 'open'], [A(80.05, 11.8), 'open'],
+    [A(80.05, 14), 'skirt'], [A(64.5, 14), 'skirt'], [A(64.5, 18), 'skirt'],
     [A(61.5, 18), 'skirt'], [A(61.5, 21), 'skirt'], [A(54.5, 21), 'skirt'], [A(54.5, 24.5), 'skirt'], [A(41, 24.5), 'open'],
     // North side: 管一's north arcade (at 0) ends at Y 52.8; a bare edge, no wall or rail (使用者 2026-12-18). Then the
     // low ground under the bridge and north of it out to the lawn's bank, back round the ramp walk to the pocket.
@@ -169,10 +174,11 @@ export function courtOutline(yf: YxFrame, mbToWorld: (x: number, y: number) => P
     [D(POCK_EX1, DECK_Z1), 'open'],
   ];
   const floor: [P2, CourtEdge][] = [ // east of the pocket a bare edge too (使用者 2026-12-18)
-    [D(POCK_SX0, DECK_Z1), 'skirt'], [P(PIT[0], PIT[1]), 'open'], [P(cheek0, PIT[1]), 'open'], [P(cheek0, BRICK_Y), 'open'],
+    // The wall along 雲鄉's column line, straight, on to the moat's end (使用者 2026-12-19 圖一、二).
+    [D(POCK_SX0, DECK_Z1), 'skirt'], [D(POCK_SX0, DECK_Z1 - 0.3), 'skirt'], [P(PIT[0], PIT[1]), 'open'], [P(cheek0, PIT[1]), 'open'], [P(cheek0, BRICK_Y), 'open'],
     [P(cheek1, BRICK_Y), 'open'], [P(cheek1, PIT[1]), 'open'], ...tail,
   ];
-  const hole: P2[] = [D(POCK_SX0, DECK_Z1), P(PIT[0], PIT[1]), P(PIT[0], PIT[3]), P(PIT[2], PIT[3]), ...tail.map(([p]) => p)];
+  const hole: P2[] = [D(POCK_SX0, DECK_Z1), D(POCK_SX0, DECK_Z1 - 0.3), P(PIT[0], PIT[1]), P(PIT[0], PIT[3]), P(PIT[2], PIT[3]), ...tail.map(([p]) => p)];
   return { floor: floor.map(([p]) => p), edges: floor.map(([, e]) => e), hole };
 }
 /** The sunken court west of the amphitheatre, at its floor level: x0..x1, z0 (管理三館's south wall) .. z1 (the chord). */
@@ -344,7 +350,8 @@ export function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: nu
   g.globalAlpha = 1;
 }
 
-export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding, maDoor?: [number, number], maToWorld?: (x: number, y: number) => [number, number]): { dispose(): void; seats: Seat[] } {
+export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, mb: HandBuiltBuilding, maDoor?: [number, number], maToWorld?: (x: number, y: number) => [number, number]): { dispose(): void; seats: Seat[]; doors: DoorSpec[] } {
+  const doors: DoorSpec[] = [];
   /** Chairs, stools and the bench in 雲鄉 (使用者 2026-12-17: 雲寶寶 can sit down there). */
   const seats: Seat[] = [];
   const [ox, oz] = mb.planToWorld(0, 0), [px1, pz1] = mb.planToWorld(1, 0);
@@ -574,9 +581,8 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   // Tiled plaza over the crook of the L (west of the garden).
   paveRect(-10, 3, 40.4, 41.8, tile);
   // Brick plaza: east of the garden up to the north-east corner (the amphitheatre only reaches its west part).
-  // Its south edge stops 0.7 m short of the court's north wall and the moat's end (管一 plan Y 51.1 → 51.8): the wall
-  // tops there carry a concrete coping instead (mgmtEntrance; 使用者 2026-12-18: 牆頂紅磚刪掉).
-  paveRect(-9, -14, GX0_ - 0.7, 3, brick);
+  // Its south edge is the court's north wall and the moat's end, along 雲鄉's column line (使用者 2026-12-18: 牆頂紅磚刪掉).
+  paveRect(-9, -14, GX0_, 3, brick);
   slab([[40.4, -14], [GX0_, -14], [GX0_, BRICK_Y], [40.4, BRICK_Y]], COURT_LOW + 0.03, brick); // in the sunken statue court
 
   // --- Sunken garden: a moat along the plaza wall, crossed by the granite approach and red stair ----
@@ -601,7 +607,18 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
   }
   // South and north end walls, the east retaining wall (lawn above).
   box(concrete, GX1, GX1 + 0.3, D, 0.95, PIT[1] - 0.3, 3.3, true);
-  box(concrete, GX0 - 0.3, GX0, D, 0.95, PIT[1] - 0.3, 3, true);
+  // As thick as the stretch east of it, out to the colonnade tiles' edge so none show (使用者 2026-12-19 圖二).
+  box(concrete, GX0 - 0.3, GX0 + 0.23, D, 0.95, PIT[1] - 0.3, 3, true);
+  // The same parapet carried on east along the court's north wall over the lawn bays (使用者 2026-12-19 圖三 A、B), to
+  // the head of the steps down under 雲鄉's bridge.
+  // Thicker on its court side, out to the edge of the colonnade's tiles so none show past it (使用者 2026-12-19 圖二).
+  box(concrete, GX0 - 0.3, GX0 + 0.23, COURT_LOW, 0.95, -9.1, PIT[1] - 0.3, true);
+  // A low steel rail on its top (使用者 2026-12-19 圖四：A、B 牆加上欄杆): short posts, a tube along them.
+  {
+    const ya = -9.1 + 0.08, yb = PIT[1] - 0.3 - 0.08, xr = GX0 - 0.035, n = Math.max(1, Math.round((yb - ya) / 1.6));
+    for (let k = 0; k <= n; k++) { const y = ya + ((yb - ya) * k) / n; box(steel, xr - 0.025, xr + 0.025, 0.95, 1.3, y - 0.025, y + 0.025); }
+    box(steel, xr - 0.03, xr + 0.03, 1.28, 1.33, ya - 0.03, yb + 0.03);
+  }
   const L = COURT_LOW; // the statue court's floor: the lawns, the approach's foot and the moat's east edge are down at it
   box(concrete, GX0, BX0 - CH, D, L + 0.12, PIT[1] - 0.3, PIT[1], true);
   box(concrete, BX1 + CH, GX1, D, L + 0.12, PIT[1] - 0.3, PIT[1], true);
@@ -878,16 +895,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         along(steel, p, q, 0.04, 0.15, 0.1, 1.02, false);
       }
     });
-    // Broad steps up out of the court under the sky bridge to the path to the road (照片：中庭經天橋下通往馬路).
-    {
-      const a = xf.toPlan(...maToWorld(92.7, 14)), b = xf.toPlan(...maToWorld(80.05, 14));
-      const N = 9, T = 0.3, rise = -COURT_LOW / N;
-      for (let k = 0; k < N - 1; k++) {
-        const h = COURT_LOW + (k + 1) * rise, d = (N - 1 - k) * T - T / 2; // k = 0 innermost
-        along(granite, a, b, T, d, COURT_LOW, h, true);
-        along(graniteEdge, a, b, 0.06, d + T / 2 - 0.03, h - 0.03, h + 0.004, false);
-      }
-    }
+    // (The broad steps that came up out of the court here are gone: the way under the sky bridge is down too.)
   }
 
   // --- Drainage grates and a manhole on the brick plaza --------------------------------------------
@@ -1134,12 +1142,11 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     for (let i = 0; i <= 3; i++) { const z = FZ0 + i * BW; wbox(frame, FX - 0.05, FX + 0.05, 0.08, WALL, z - 0.04, z + 0.04); }
     wbox(frame, FX - 0.05, FX + 0.05, 0.08, 0.16, FZ0, DZ0);
     wbox(frame, FX - 0.05, FX + 0.05, DH, DH + 0.06, FZ0, FZ1);
-    { // the two leaves slid open, behind the fixed pane to the north
-      const a = DZ0 - BW * 0.9, b = DZ0 + 0.02;
-      wbox(glass, FX + 0.12, FX + 0.14, 0.1, DH - 0.02, a, b);
-      wbox(frame, FX + 0.11, FX + 0.15, 0.1, DH - 0.02, a, a + 0.05);
-      wbox(frame, FX + 0.11, FX + 0.15, 0.1, DH - 0.02, b - 0.05, b);
-      wbox(steel, FX + 0.19, FX + 0.22, 0.9, 1.2, b - 0.15, b - 0.12);
+    // The doorway's two leaves are drawn and moved by autoDoors.ts (main.ts adds this spec): a pair of hinged glass doors
+    // that swing open as someone walks up and stay shut, with a collider, otherwise.
+    {
+      const [ax, az] = yf.T(FX, DZ0), [bx, bz] = yf.T(FX, DZ1), len = Math.hypot(bx - ax, bz - az);
+      doors.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: DH - 0.02, swing: -1 }); // hinged leaves swinging out onto the plaza (使用者 2026-12-19：改成推拉門)
     }
     wsolid(x0, x0 + 0.3, 0, WALL, FZ0, DZ0);
     wsolid(x0, x0 + 0.3, DH, WALL, DZ0, DZ1);
@@ -1417,6 +1424,10 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     parapet(x0 + 0.35, x1, z1 - 0.3, z1);
     parapet(SX1, x1, z0, z0 + 0.3, H);
     parapet(x0 + 0.35, SX1, SZ1, SZ1 + MW, TOP);
+    // The well's north edge too, along 雲鄉's wall top over the flight (使用者 2026-12-19 圖七：加上擋牆和欄杆), carrying the
+    // north edge's parapet on west to the corner pier.
+    // Set back a little onto the wall so the flight's handrail on 雲鄉's side stays clear of it.
+    parapet(x0 + 0.35, SX1, z0 - 0.2, z0 + 0.08, 3.85);
     // The bridge on to 管理一館 (使用者 2026-12-17 截圖紅線：雲鄉二樓的橋延伸接到管一 2F 的門): the same deck, parapets and
     // posts carried on from the deck's east end to the landing outside the door, falling evenly from the deck's height to
     // 管一's 2F floor (about 1 m over 13 m, walked without steps).
@@ -1613,7 +1624,15 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
     }
     wadd(canopy.geometry(1), blueGlass, false);
     // Paving round the amphitheatre out past the canopy, where the courtyard slabs do not reach.
-    const outer = amphArc(CANOPY.rOut + 0.6, AMPH_W), inner = amphArc(AMPH_R, AMPH_W);
+    // Its west end stops at the sunken court's edge (使用者 2026-12-19 圖八：多一角): the outer arc ran on past the line
+    // from the bowl's rim to the court's corner, a wedge of paving hanging over the court.
+    const RO = CANOPY.rOut + 0.6, pit = pitOutline();
+    const outPt = (phi: number): boolean => !inPoly(...amphPt(RO, phi), pit);
+    let lo = 0, hi = AMPH_W;
+    if (!outPt(hi)) { // find where the arc enters the court
+      while (hi - lo > 1e-4) { const m = (lo + hi) / 2; if (outPt(m)) lo = m; else hi = m; }
+    } else lo = AMPH_W;
+    const outer = amphArc(RO, lo), inner = amphArc(AMPH_R, AMPH_W);
     wadd(wshape([...outer, ...inner.reverse()], 0.02), tile, false);
   }
 
@@ -1885,6 +1904,7 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
 
   return {
     seats,
+    doors,
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);
       g.removeFromParent();

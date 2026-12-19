@@ -6,12 +6,15 @@ import {
   CanvasTexture,
   ConeGeometry,
   CylinderGeometry,
+  CapsuleGeometry,
+  ExtrudeGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
+  RingGeometry,
   Shape,
   ShapeGeometry,
   SphereGeometry,
@@ -30,6 +33,7 @@ import type { HandBuiltBuilding, Interactable } from './buildingWorld';
 import type { BuildingSource } from './buildingTypes';
 import type { Ring } from '../campus/campusTypes';
 import { createPlanTransform } from './planTransform';
+import { darkTileCanvas } from './interiorMaterials';
 import { MA_NORTH_SHIFT } from './mgmtSite';
 import type { LooseVehicle, ParkingSlot } from '../bikes/bikeSystem';
 
@@ -66,7 +70,7 @@ const BANNERS: readonly [string, string][] = [
  * The west court (使用者 2026-12-04 sketch, the second, tighter one; its steps along the wings removed for now): a long
  * flower bed down the middle flanked by two rows of coconut palms, and a small tree in a round planter at its far end.
  */
-const WC = { axis: MID, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [MID - 3.1, MID + 3.1], tree: { x: 68.6, r: 2.4 } };
+const WC = { axis: MID, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5, 58.5, 62.5], palmY: [MID - 3.1, MID + 3.1], tree: { x: 69.4, r: 3.2 } }; // the Christmas tree's planter: bigger, a little west, clear of the bed and palms (使用者 2026-12-19 圖八)
 
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
@@ -218,7 +222,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // the sky bridge (mgmtCourtyard courtOutline); the strip under 雲鄉's bridge north of plan Y 51.4 stays up.
   const northY = (x: number): number => 48 + MA_NORTH_SHIFT - ((x - 41) * 1.8) / 39;
   for (const [ring, lvl] of [
-    [[[41, 52.8], [62, 52.8], [62, 51.4], [72.2, 51.4], [72.2, 51.35], [80, 51.35], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]], COURT_LOW],
+    [[[41, 52.8], [62.32, 52.8], [62.32, 51.4], [72.2, 51.4], // out to the white tiles: a sliver of brick showed by the ring's foot (使用者 2026-12-19 圖一藍框)
+      [72.2, 51.35], [80, 51.35], [80, 14], [64.5, 14], [64.5, 18], [61.5, 18], [61.5, 21], [54.5, 21], [54.5, 24.5], [41, 24.5]], COURT_LOW],
     // Cut back where the colonnade at 雲鄉's east end sinks into its pocket and the stair well goes down to the
     // amphitheatre (mgmtCourtyard POCK and WELL; in this plan frame X ≥ 74.8 north of Y 57, X ≥ 72.3 south of it;
     // 使用者街景 2026-12-17).
@@ -231,7 +236,14 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     // South edge 2.2 m further out since 管院轉正 2° (mgmtSite.ts) lifted the buildings off the sidewalk.
     // Its part inside the statue court is down with it; the rest, under the sky bridge to the sidewalk, stays at ground level.
     [[[80.05, 23.2], [80.05, 14], [92.7, 14], [92.74, YARD.y0], [99, YARD.y0], [99, YARD.y1], [92.7, YARD.y1]], COURT_LOW],
-    [[[80.05, 14], [80.05, -2.8], [94.4, -2.6], [94.3, 8.2], [94.8, 8.2], [94.7, 11.5], [98, 11.6], [98, 15.2], [92.74, 15.2], [92.7, 14]], 0],
+    // Under the sky bridge the way itself is down at the court's level now (使用者 2026-12-19), out to the lawn's bank;
+    // the strips under the two buildings' planters and the walkway by 管二's door stay up.
+    [[[80.05, 14], [80.05, 11.8], [81.4, 11.8], [81.4, 0.6], [92.75, 0.6], [92.7, 14]], COURT_LOW],
+    [[[80.05, 11.8], [81.4, 11.8], [81.4, -2.79], [80.05, -2.8]], 0],
+    // 管一's covered walkway in front of its east doors, to the head of the flight (使用者 2026-12-19 圖六: grass showed
+    // through in a strip at the flight's top).
+    [[[72.15, 14], [72.15, 11], [80.05, 11], [80.05, 14]], 0],
+    [[[92.7, 14], [92.74, 15.2], [98, 15.2], [98, 11.6], [94.7, 11.5], [94.8, 8.2], [94.3, 8.2], [94.4, -2.6], [92.75, -2.62]], 0],
   ] as [[number, number][], number][]) {
     const t = paverTex.clone();
     tracker.texture(t);
@@ -243,13 +255,30 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     m.receiveShadow = true;
     g.add(m);
   }
+  // Under the north block's arcade by 雲鄉's bridge, the grass the arcade's own floor leaves between the flight's strip,
+  // the ramp's edge and the curved end wall: grey square tiles like that floor (使用者 2026-12-19 圖三：草皮改為灰色格子磁磚).
+  // Just below the floor (0.08), so where the floor reaches it stays hidden. Outside the building.
+  {
+    // The very texture of the arcade's own floor (interiorMaterials darkTile, 60 cm), lined up on the same 0.6 m grid
+    // (使用者 2026-12-19 圖一：紅框換成黑框那種地板).
+    const t = tracker.texture(new CanvasTexture(darkTileCanvas()));
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.repeat.set(1 / 0.6, 1 / 0.6);
+    const ring: [number, number][] = [[LOW_N.x0 + 0.33, 52.55], [58.8, 52.55], [58.8, 52.8], [52, 52.8], [52, 56.8], [57.6, 56.8], [59, 57.6], [60, 58.3], [61, 59.0], [LOW_N.x0 + 0.33, 59.9]];
+    const geo = new ShapeGeometry(new Shape(ring.map(([x, y]) => new Vector2(x, -y)))).rotateX(-Math.PI / 2);
+    const m = new Mesh(tracker.geometry(geo), mat({ map: t, roughness: 0.28 }));
+    m.position.y = 0.06;
+    m.receiveShadow = true;
+    g.add(m);
+  }
 
-  // --- North of the court: from 管一's door at the north block's west end an accessible ramp, 1 in 10, runs down west
-  // under the bridge into the low walk (使用者 2026-12-18 圖五: 把無障礙坡道搬來這裡，取代原本的樓梯); north of the bridge
+  // --- North of the court: from 管一's door at the north block's west end an accessible ramp runs down west
+  // under the bridge into the low walk (使用者 2026-12-18 圖五: 把無障礙坡道搬來這裡，取代原本的樓梯), ending at the third column (2026-12-19 圖三); north of the bridge
   // the low ground runs out to the lawn, which banks up to it. ---
   {
     const stone = mat({ color: 0xbdbab3, roughness: 0.85 }), railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
-    const X0 = LOW_N.x0, XE = X0 + -COURT_LOW * 10, RY0 = 52.95, RY1 = 56.2; // as wide as the walk it comes off (使用者 2026-12-18 圖三紅線)
+    const X0 = LOW_N.x0, XE = 72.4, RY0 = 52.95, RY1 = 56.2; // as wide as the walk it comes off (使用者 2026-12-18 圖三紅線)
     const hAt = (x: number): number => (x <= X0 ? 0.02 : x >= XE ? COURT_LOW : 0.02 + ((COURT_LOW - 0.02) * (x - X0)) / (XE - X0));
     const sloped = (m: Material, x0: number, x1: number, y0: number, y1: number, top: (x: number) => number): void => {
       const geo = new BoxGeometry(x1 - x0, 1, y1 - y0, 14, 1, 1).translate((x0 + x1) / 2, 0.5, (y0 + y1) / 2);
@@ -626,7 +655,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // 212414、使用者 2026-12-18): a landing by the passage, straight steps along part of its south side, and a long broad
   // flight west along the arcade down to the court with a parapet block at its head. All outside the building.
   {
-    const EDGE = 52.8, LX1 = 45, LY0 = 49.6, N = 8, T = 0.3, TOP = 0.06, rise = (TOP - CL) / N;
+    const EDGE = 52.8, N = 8, TOP = 0.06, rise = (TOP - CL) / N;
     const pale = mat({ color: 0xd9d6cf, roughness: 0.8 }), yellow = mat({ color: 0xd8b84a, roughness: 0.8 });
     const trimeshOf = (geo: BufferGeometry): void => {
       const pos = geo.getAttribute('position'), v = new Float32Array(pos.count * 3);
@@ -634,39 +663,51 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
       const idx = geo.getIndex();
       colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, idx ? new Uint32Array(idx.array) : new Uint32Array(pos.count).map((_, i) => i)))));
     };
-    // The landing, level with the passage and the arcade.
-    box(pale, PX1, LX1, CL, TOP, LY0, EDGE);
-    solid((PX1 + LX1) / 2, (CL + TOP) / 2, (LY0 + EDGE) / 2, (LX1 - PX1) / 2, (TOP - CL) / 2, (EDGE - LY0) / 2);
-    // Straight steps along its south side by the passage's own steps (their corner mitres by itself: boxes overlap).
-    const AX0 = 43.4;
-    for (let k = 0; k < N; k++) {
-      const h = TOP - k * rise, y1 = LY0 - k * T;
-      box(pale, PX1, AX0, CL, h, y1 - T, y1);
-      solid((PX1 + AX0) / 2, (CL + h) / 2, y1 - T / 2, (AX0 - PX1) / 2, (h - CL) / 2, T / 2);
-    }
-    box(yellow, PX1, AX0, CL, CL + 0.02, LY0 - N * T - 0.4, LY0 - N * T);
     // The main flight (使用者 2026-12-18 圖四～六 B): long and broad, west along the arcade from the landing, coming down
     // south to the court off a strip at the arcade's level, a rail down its middle and a yellow band at its foot. The
-    // landing's south-west corner (圖六 A) is a solid parapet block at the flight's head instead of the old curved steps.
-    const BX1 = 55, BY1 = 51.6, BT = 0.45, BN = N - 1, BY0 = BY1 - BN * BT, AX1 = LX1 + 0.2;
-    box(pale, LX1, BX1 + 0.25, CL, TOP, BY1, EDGE); // the strip along the arcade, level with the landing
-    solid((LX1 + BX1 + 0.25) / 2, (CL + TOP) / 2, (BY1 + EDGE) / 2, (BX1 + 0.25 - LX1) / 2, (TOP - CL) / 2, (EDGE - BY1) / 2);
+    // landing's curved steps are gone.
+    // At its head by the 穿廊 a solid parapet block again (使用者 2026-12-19 圖一：擋牆改回來並拓寬到框住的地方, east to
+    // the 穿廊's steps); west it runs on past the old cheek wall (圖二：擋板拿掉) and wraps round in a quarter ring at its
+    // west end, down to the court there too.
+    const AX0 = PX1, BY1 = 51.6, BT = 0.45, BN = N - 1, BY0 = BY1 - BN * BT, AX1 = 45.2, BX1 = 57.5;
+    box(pale, PX1, BX1, CL, TOP, BY1, EDGE); // the strip along the arcade, level with the 穿廊
+    solid((PX1 + BX1) / 2, (CL + TOP) / 2, (BY1 + EDGE) / 2, (BX1 - PX1) / 2, (TOP - CL) / 2, (EDGE - BY1) / 2);
     for (let k = 1; k <= BN; k++) {
       const h = TOP - k * rise, y1 = BY1 - (k - 1) * BT;
       box(pale, AX1, BX1, CL, h, y1 - BT, y1);
-      box(yellow, AX1, BX1, h - 0.005, h + 0.003, y1 - 0.06, y1); // nosing
+      box(yellow, AX1, BX1, h - 0.005, h + 0.003, y1 - BT, y1 - BT + 0.06); // nosing on the tread's front edge, as the ring's (使用者 2026-12-19 圖一：對齊)
       solid((AX1 + BX1) / 2, (CL + h) / 2, y1 - BT / 2, (BX1 - AX1) / 2, (h - CL) / 2, BT / 2);
     }
     box(yellow, AX1, BX1, CL, CL + 0.02, BY0 - 0.4, BY0);
-    // The parapet block (圖六 A) and a cheek wall closing the flight's west end.
-    box(pale, AX0, AX1, CL, TOP + 0.85, BY0, BY1);
-    box(curb, AX0 - 0.03, AX1 + 0.03, TOP + 0.85, TOP + 0.9, BY0 - 0.03, BY1 + 0.03);
-    solid((AX0 + AX1) / 2, (CL + TOP + 0.9) / 2, (BY0 + BY1) / 2, (AX1 - AX0) / 2, (TOP + 0.9 - CL) / 2, (BY1 - BY0) / 2);
-    box(pale, BX1, BX1 + 0.25, CL, TOP + 0.85, BY0, EDGE);
-    solid(BX1 + 0.125, (CL + TOP + 0.85) / 2, (BY0 + EDGE) / 2, 0.125, (TOP + 0.85 - CL) / 2, (EDGE - BY0) / 2);
-    // Stainless rails down the flight's middle and along the parapet block's side, top to foot.
+    // The quarter ring round (BX1, EDGE): the strip's corner, then each step a sector stacked on the one below.
+    {
+      const R0 = EDGE - BY1, seg = 20;
+      const sector = (r: number, y0: number, y1: number): BufferGeometry =>
+        new CylinderGeometry(r, r, y1 - y0, seg, 1, false, Math.PI / 2, Math.PI / 2).translate(BX1, (y0 + y1) / 2, EDGE);
+      const add = (m: Material, geo: BufferGeometry, collide = true): void => {
+        const mesh = new Mesh(tracker.geometry(geo), m);
+        mesh.castShadow = mesh.receiveShadow = true;
+        g.add(mesh);
+        if (collide) trimeshOf(geo);
+      };
+      add(pale, sector(R0, CL, TOP));
+      for (let k = 1; k <= BN; k++) {
+        const h = TOP - k * rise, r = R0 + k * BT;
+        add(pale, sector(r, CL, h));
+        add(yellow, new RingGeometry(r - 0.06, r, seg, 1, 0, Math.PI / 2).rotateX(-Math.PI / 2).translate(BX1, h + 0.004, EDGE), false);
+      }
+      const rF = R0 + BN * BT;
+      add(yellow, new RingGeometry(rF, rF + 0.4, seg, 1, 0, Math.PI / 2).rotateX(-Math.PI / 2).translate(BX1, CL + 0.02, EDGE), false);
+    }
+    // The parapet block, from the 穿廊's steps to the flight's head.
+    // It covers the top of the 穿廊's own steps there too, out to the pillar (the framed area).
+    // Sunk to the floor's level (使用者 2026-12-19 圖二：跟灰色格子磁磚和白色地板一樣高): now a landing, not a block.
+    const xa = AX0;
+    box(pale, xa, AX1, CL, TOP, BY0, BY1);
+    solid((xa + AX1) / 2, (CL + TOP) / 2, (BY0 + BY1) / 2, (AX1 - xa) / 2, (TOP - CL) / 2, (BY1 - BY0) / 2);
+    // Stainless rails down the flight, top to foot: one along the block's side, one down the middle.
     const railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
-    for (const x of [(AX1 + BX1) / 2, AX1 + 0.15]) {
+    for (const x of [AX1 + 0.15, (AX1 + BX1) / 2]) {
       const run = BY1 - BY0, drop = TOP - CL, len = Math.hypot(run, drop);
       const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len + 0.6, 8).rotateX(Math.PI / 2 - Math.atan2(drop, run))), railM);
       tube.position.set(x, (TOP + CL) / 2 + 0.9, (BY0 + BY1) / 2);
@@ -676,7 +717,58 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
         box(railM, x - 0.02, x + 0.02, TOP - k * rise, line + 0.9, y - 0.02, y + 0.02);
       }
     }
-    void trimeshOf;
+  }
+
+  // The way under the sky bridge, down at the court's level (使用者 2026-12-19 圖八～十; mgmtCourtyard courtOutline):
+  // from each building's door walkway a flight goes down into it beside the bridge's piers, a rail on its court side;
+  // at its south end a grass bank rises to the lawn (通道一路低到草地). The planters at the buildings' feet stay up.
+  {
+    const stone = mat({ color: 0xc9c6bf, roughness: 0.8 }), nose = mat({ color: 0x8f8c86, roughness: 0.8 });
+    const railM = mat({ color: 0xa7abae, roughness: 0.35, metalness: 0.7 });
+    const N = 8, T = 0.3, rise = -CL / N;
+    // [top x, direction down, y0, y1]: 管一's walkway (east) and 管二's (west).
+    for (const [xTop, dir, y0, y1] of [[80.05, 1, 11.8, 14.02], [92.7, -1, 12.05, 14.0]] as const) {
+      // A stone riser from the walkway's paving down to the first tread (使用者 2026-12-19 圖六：頂端那條綠邊／破洞).
+      box(stone, Math.min(xTop, xTop - dir * 0.3), Math.max(xTop, xTop - dir * 0.3), CL, 0.025, y0, y1);
+      for (let k = 0; k < N - 1; k++) {
+        const xa = xTop + dir * k * T, xb = xa + dir * T, h = -(k + 1) * rise;
+        const lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+        box(stone, lo, hi, CL, h, y0, y1);
+        box(nose, dir > 0 ? lo : hi - 0.05, dir > 0 ? lo + 0.05 : hi, h - 0.01, h + 0.004, y0, y1);
+        solid((lo + hi) / 2, (CL + h) / 2, (y0 + y1) / 2, T / 2, (h - CL) / 2, (y1 - y0) / 2);
+      }
+      // The rail down its court side.
+      const xEnd = xTop + dir * (N - 1) * T, yR = y1 - 0.06, run = (N - 1) * T, drop = -CL - rise;
+      const len = Math.hypot(run, drop);
+      const tube = new Mesh(tracker.geometry(new CylinderGeometry(0.025, 0.025, len, 8).rotateZ(dir * (Math.PI / 2 - Math.atan2(drop, run)))), railM);
+      tube.position.set((xTop + xEnd) / 2, (-rise + CL) / 2 + 0.9, yR);
+      g.add(tube);
+      for (let k = 0; k < N - 1; k += 2) {
+        const x = xTop + dir * (k + 0.5) * T, h = -(k + 1) * rise;
+        box(railM, x - 0.02, x + 0.02, h, -rise - ((k + 0.5) * T * drop) / run + 0.9, yR - 0.02, yR + 0.02);
+      }
+      solid((xTop + xEnd) / 2, (CL + 0.9) / 2, yR, run / 2, (0.9 - CL) / 2, 0.03);
+    }
+    // 管一's side: a cheek wall between the flight and the walkway corner south of it.
+    box(stone, 80.05, 81.7, CL, 0.9, 11.6, 11.8);
+    solid((80.05 + 81.7) / 2, (CL + 0.9) / 2, 11.7, (81.7 - 80.05) / 2, (0.9 - CL) / 2, 0.1);
+    // 管二's side: a parapet where the walkway drops to the way, between its planter's end and the flight.
+    box(stone, 92.75, 92.95, CL, 0.9, 11.0, 12.05);
+    solid(92.85, (CL + 0.9) / 2, 11.525, 0.1, (0.9 - CL) / 2, 0.525);
+    // The lawn's bank at the south end.
+    const grass = mat({ color: 0x5f9a45, roughness: 1 }), BX0 = 81.4, BX1 = 92.75, BY0 = -2.6, BY1 = 0.6;
+    const geo = new BoxGeometry(BX1 - BX0, 1, BY1 - BY0, 1, 1, 8).translate((BX0 + BX1) / 2, 0.5, (BY0 + BY1) / 2);
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getZ(i), t = (BY1 - y) / (BY1 - BY0);
+      pos.setY(i, pos.getY(i) > 0.5 ? CL + (0.02 - CL) * t : CL);
+    }
+    geo.computeVertexNormals();
+    put(grass, geo.clone());
+    const v = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { const [wx, wz] = ma.planToWorld(pos.getX(i), pos.getZ(i)); v[i * 3] = wx; v[i * 3 + 1] = pos.getY(i); v[i * 3 + 2] = wz; }
+    colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, new Uint32Array(geo.getIndex()!.array)))));
+    geo.dispose();
   }
 
   // The south block's corner by the way out under the sky bridge (使用者照片 2026-12-18 紅框): the covered walkway in front
@@ -875,7 +967,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   {
     const { x, r } = WC.tree, y = WC.axis;
     // Two tiers (照片 212305：兩層的圓形草皮台): a low outer ring of grass round the raised middle.
-    const outerR = r + 0.8, lowTop = 0.25;
+    const outerR = r + 0.9, lowTop = 0.25;
     const ring = new Mesh(tracker.geometry(new CylinderGeometry(outerR, outerR, lowTop, 56, 1, true)), mat({ color: 0xcfcbc2, roughness: 0.85, side: 2 }));
     ring.position.set(x, CL + lowTop / 2, y);
     const ringTop = new Mesh(tracker.geometry(new CylinderGeometry(outerR - 0.15, outerR - 0.15, 0.02, 56)), hedge);
@@ -890,14 +982,248 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     capRing.position.set(x, CL + 0.4, y);
     const grassTop = new Mesh(tracker.geometry(new CylinderGeometry(r - 0.25, r - 0.25, 0.03, 48)), hedge);
     grassTop.position.set(x, CL + 0.42, y);
-    const trunk = new Mesh(tracker.geometry(new CylinderGeometry(0.1, 0.14, 2.2, 8)), mat({ color: 0x5b4636, roughness: 0.9 }));
-    trunk.position.set(x, CL + 0.4 + 1.1, y);
-    // A small pine in tiers rather than a round crown (照片).
-    const pineM = mat({ color: 0x3e6b34, roughness: 0.9, flatShading: true });
-    const crown = new Mesh(tracker.geometry(mergeGeometries([0, 1, 2].map((k) => new ConeGeometry(1.5 - k * 0.38, 1.1, 9).translate(0, k * 0.75, 0)), false)!), pineM);
-    crown.position.set(x, CL + 2.3, y);
-    for (const m of [rim, capRing, grassTop, trunk, crown]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+    for (const m of [rim, capRing, grassTop]) { m.castShadow = m.receiveShadow = true; g.add(m); }
     solidCyl(x, CL + 0.3, y, 0.3, r);
+    buildChristmasTree(x, CL + 0.43, y, r - 0.25, outerR, CL + lowTop);
+  }
+
+  /**
+   * 聖誕樹（使用者 2026-12-19：圓形花台的樹做成華麗的聖誕樹——燈條、裝飾、頂上一顆星星，圈圈裡的地上擺滿禮物和聖誕娃娃）。
+   * (cx, base, cz) is the middle of the raised grass top; rIn its radius; rOut the low ring's outer edge at height ringTop.
+   */
+  function buildChristmasTree(cx: number, base: number, cz: number, rIn: number, rOut: number, ringTop: number): void {
+    const parts = new Map<Material, BufferGeometry[]>();
+    const put = (m: Material, geo: BufferGeometry, px: number, py: number, pz: number, ry = 0): void => {
+      if (ry) geo.rotateY(ry);
+      geo.translate(px, py, pz);
+      (parts.get(m) ?? parts.set(m, []).get(m)!).push(geo.index ? geo.toNonIndexed() : geo);
+    };
+    const glow = (color: number, k = 1.6): MeshStandardMaterial => mat({ color, emissive: color, emissiveIntensity: k, roughness: 0.4 });
+    const shiny = (color: number): MeshStandardMaterial => mat({ color, metalness: 0.6, roughness: 0.25 });
+    // Seeded so the tree looks the same every visit.
+    let seed = 20261225;
+    const rnd = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+    // The tree: a stout trunk, seven tiers of deep green narrowing to a point, about 8 m in all (使用者 2026-12-19 圖八：更高更大).
+    const S = 1.4, H = 7.0, R0 = 2.45, tiers = 7, trunkH = 0.75;
+    put(mat({ color: 0x5b4636, roughness: 0.9 }), new CylinderGeometry(0.22, 0.28, trunkH + 0.5, 10), cx, base + (trunkH + 0.5) / 2, cz);
+    const fir = mat({ color: 0x1f5a2e, roughness: 0.85, flatShading: true });
+    const firTip = mat({ color: 0x2b7038, roughness: 0.85, flatShading: true });
+    const radiusAt = (h: number): number => R0 * (1 - h / H) + 0.05; // the cone the tiers sit on, h above trunkH
+    for (let k = 0; k < tiers; k++) {
+      const h0 = (k * H) / tiers * 0.92, tierH = H / tiers + 0.55 * S, r = radiusAt(h0);
+      put(k % 2 ? firTip : fir, new ConeGeometry(r, tierH, 16, 1, false), cx, base + trunkH + h0 + tierH / 2, cz, k * 0.4);
+    }
+    const surf = (h: number, a: number, out = 0.04): [number, number, number] => {
+      // A point on the tiers' outer skin at height h (0..H) round angle a; the tiers flare, so follow each one's slope.
+      const tierLen = (H / tiers) * 0.92, k = Math.min(tiers - 1, Math.floor(h / tierLen)), h0 = k * tierLen;
+      const tierH = H / tiers + 0.55 * S, r0 = radiusAt(h0), r = r0 * (1 - (h - h0) / tierH) + out;
+      return [cx + Math.cos(a) * r, base + trunkH + h, cz + Math.sin(a) * r];
+    };
+
+    // Light strings: three spirals of small bulbs in warm white, red, green, blue and gold, and a gold garland.
+    const bulbColors = [0xfff1c4, 0xff4a4a, 0x55ff7a, 0x5aa8ff, 0xffd23c].map((c) => glow(c, 2.2));
+    const wire = mat({ color: 0x173f22, roughness: 0.8 });
+    for (let s = 0; s < 3; s++) {
+      const turns = 5, n = 96, a0 = (s * Math.PI * 2) / 3;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, h = 0.12 + t * (H - 0.75), a = a0 + t * turns * Math.PI * 2;
+        const [px, py, pz] = surf(h, a, 0.06);
+        put(bulbColors[(i + s) % bulbColors.length]!, new SphereGeometry(0.07, 6, 4), px, py, pz);
+        if (i < n) {
+          const [qx, qy, qz] = surf(0.12 + ((i + 1) / n) * (H - 0.75), a0 + ((i + 1) / n) * turns * Math.PI * 2, 0.06);
+          const d = new Vector3(qx - px, qy - py, qz - pz), len = d.length();
+          const seg = new CylinderGeometry(0.008, 0.008, len, 3);
+          seg.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize()));
+          put(wire, seg, (px + qx) / 2, (py + qy) / 2, (pz + qz) / 2);
+        }
+      }
+    }
+    const garland = shiny(0xe8c252);
+    {
+      const turns = 3.6, n = 130;
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 1) / n;
+        const [px, py, pz] = surf(0.35 + t0 * (H - 1.4), 1.3 + t0 * turns * Math.PI * 2, 0.12);
+        const [qx, qy, qz] = surf(0.35 + t1 * (H - 1.4), 1.3 + t1 * turns * Math.PI * 2, 0.12);
+        const d = new Vector3(qx - px, qy - py, qz - pz), len = d.length();
+        const seg = new CylinderGeometry(0.045, 0.045, len + 0.02, 5);
+        seg.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize()));
+        put(garland, seg, (px + qx) / 2, (py + qy) / 2, (pz + qz) / 2);
+      }
+    }
+    // Ornaments: shiny baubles in red, gold, silver and blue, a few candy canes and little bows.
+    const baubles = [0xc8102e, 0xd4a017, 0xc0c4cc, 0x1f4fbf, 0x8e1b6b].map(shiny);
+    const capM = shiny(0xd9c27a);
+    for (let i = 0; i < 120; i++) {
+      const h = 0.15 + rnd() * (H - 1.1), a = rnd() * Math.PI * 2, size = (0.09 + rnd() * 0.07 * (1 - h / H)) * 1.25;
+      const [px, py, pz] = surf(h, a, size * 0.6);
+      put(baubles[i % baubles.length]!, new SphereGeometry(size, 10, 8), px, py - size * 0.6, pz);
+      put(capM, new CylinderGeometry(size * 0.3, size * 0.3, size * 0.35, 6), px, py, pz);
+    }
+    const caneRed = mat({ color: 0xd61f2a, roughness: 0.4 }), caneWhite = mat({ color: 0xf7f4ee, roughness: 0.4 });
+    for (let i = 0; i < 16; i++) {
+      const h = 0.4 + rnd() * (H - 2.0), a = rnd() * Math.PI * 2;
+      const [px, py, pz] = surf(h, a, 0.08);
+      for (let b = 0; b < 5; b++) put(b % 2 ? caneWhite : caneRed, new CylinderGeometry(0.025, 0.025, 0.07, 6), px, py - 0.18 + b * 0.07, pz);
+      put(caneRed, new TorusGeometry(0.06, 0.025, 6, 10, Math.PI), px + 0.06 * Math.cos(a + 1.57), py + 0.17, pz + 0.06 * Math.sin(a + 1.57), -a);
+    }
+    // The star on top: a fat five-pointed gold star, glowing, with a soft halo.
+    {
+      const star = new Shape();
+      for (let i = 0; i < 10; i++) {
+        const rr = (i % 2 ? 0.17 : 0.42) * S, a = Math.PI / 2 + (i * Math.PI) / 5;
+        if (i) star.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else star.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      const sg = new ExtrudeGeometry(star, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1 });
+      sg.translate(0, 0, -0.07);
+      const top = base + trunkH + H + 0.55 * S + 0.1;
+      for (const ry of [0, Math.PI / 2]) put(glow(0xffcf3a, 2.6), sg.clone(), cx, top, cz, ry);
+      put(mat({ color: 0xfff3b0, emissive: 0xfff3b0, emissiveIntensity: 1.2, transparent: true, opacity: 0.25, depthWrite: false }), new SphereGeometry(0.62 * S, 16, 10), cx, top, cz);
+      put(shiny(0xd4a017), new CylinderGeometry(0.04, 0.06, 0.55, 6), cx, top - 0.6, cz);
+    }
+
+    // Presents all round the foot, on the raised grass and on the low ring: boxes in festive papers with ribbons and bows.
+    const papers = [0xc8102e, 0x1d7a3a, 0x1f4fbf, 0xd4a017, 0xf2efe8, 0x8e1b6b, 0xe8742a, 0x2aa7a0].map((c) => mat({ color: c, roughness: 0.6 }));
+    const ribbons = [0xf5d04a, 0xffffff, 0xd61f2a, 0x2c8a46].map(shiny);
+    const gift = (gx: number, gy: number, gz: number, w: number, h: number, d: number, ry: number, i: number): void => {
+      const paper = papers[i % papers.length]!, rib = ribbons[(i * 3 + 1) % ribbons.length]!;
+      const c = Math.cos(ry), sn = Math.sin(ry);
+      put(paper, new BoxGeometry(w, h, d), gx, gy + h / 2, gz, ry);
+      put(rib, new BoxGeometry(w + 0.012, h + 0.012, Math.min(0.06, d * 0.2)), gx, gy + h / 2, gz, ry);
+      put(rib, new BoxGeometry(Math.min(0.06, w * 0.2), h + 0.012, d + 0.012), gx, gy + h / 2, gz, ry);
+      for (const s of [-1, 1]) {
+        const bow = new TorusGeometry(0.05 + w * 0.06, 0.018, 6, 10);
+        bow.rotateY(Math.PI / 2 + s * 0.5);
+        put(rib, bow, gx + s * 0.04 * c, gy + h + 0.05, gz - s * 0.04 * sn, ry);
+      }
+    };
+    // Inner ring on the raised grass (clear of the trunk and the lowest tier's skirt edge doesn't matter: they tuck under).
+    const occupied: [number, number, number][] = [];
+    const free = (px: number, pz: number, rad: number): boolean => occupied.every(([ox, oz, or]) => Math.hypot(px - ox, pz - oz) > rad + or);
+    const dollSpots: number[] = [0.35, 1.9, 3.35, 4.6, 5.7]; // angles kept for the dolls on the low ring
+    let gi = 0;
+    for (const [ringR0, ringR1, gy, count] of [[1.4, rIn - 0.2, base, 32], [rIn + 0.35, rOut - 0.2, ringTop, 60]] as const) {
+      for (let tries = 0, placed = 0; tries < 1500 && placed < count; tries++) {
+        const a = rnd() * Math.PI * 2, rr = ringR0 + rnd() * (ringR1 - ringR0);
+        if (gy === ringTop && dollSpots.some((da) => Math.abs(((a - da + 9.42) % 6.283) - 3.14) < 0.32)) continue;
+        const w = 0.22 + rnd() * 0.3, d = 0.22 + rnd() * 0.3, h = 0.16 + rnd() * 0.3;
+        const px = cx + Math.cos(a) * rr, pz = cz + Math.sin(a) * rr, rad = Math.hypot(w, d) / 2;
+        if (!free(px, pz, rad)) continue;
+        occupied.push([px, pz, rad]);
+        placed++;
+        gift(px, gy, pz, w, h, d, rnd() * Math.PI, gi++);
+        if (rnd() < 0.3 && h < 0.3) { // a small one stacked on top
+          const w2 = w * 0.6, d2 = d * 0.6, h2 = 0.12 + rnd() * 0.12;
+          gift(px, gy + h, pz, w2, h2, d2, rnd() * Math.PI, gi++);
+        }
+      }
+    }
+
+    // Christmas dolls on the low ring between the presents, all facing out: a snowman, Santa, a reindeer, a nutcracker
+    // soldier and a teddy bear in a Santa hat.
+    const white = mat({ color: 0xfbfbf8, roughness: 0.7 }), black = mat({ color: 0x1b1b1b, roughness: 0.6 });
+    const red = mat({ color: 0xc8102e, roughness: 0.6 }), skin = mat({ color: 0xf2c9a5, roughness: 0.7 });
+    const brown = mat({ color: 0x7a4b2a, roughness: 0.8 }), orange = mat({ color: 0xf07a1a, roughness: 0.6 });
+    const gold = shiny(0xd4a017), green = mat({ color: 0x1d7a3a, roughness: 0.6 }), blue = mat({ color: 0x1f3c8f, roughness: 0.6 });
+    const noseRed = glow(0xff2020, 1.2), tan = mat({ color: 0xb98a5a, roughness: 0.85 });
+    const dolls: ((px: number, py: number, pz: number, f: number) => void)[] = [
+      (px, py, pz, f) => { // snowman
+        const fx = Math.cos(f), fz = Math.sin(f);
+        put(white, new SphereGeometry(0.3, 14, 10), px, py + 0.27, pz);
+        put(white, new SphereGeometry(0.22, 14, 10), px, py + 0.68, pz);
+        put(white, new SphereGeometry(0.16, 12, 9), px, py + 1.0, pz);
+        put(black, new CylinderGeometry(0.15, 0.15, 0.02, 14), px, py + 1.14, pz);
+        put(black, new CylinderGeometry(0.1, 0.1, 0.2, 14), px, py + 1.24, pz);
+        put(red, new CylinderGeometry(0.102, 0.102, 0.04, 14), px, py + 1.17, pz);
+        put(red, new TorusGeometry(0.17, 0.04, 6, 14).rotateX(Math.PI / 2), px, py + 0.86, pz);
+        const nose = new ConeGeometry(0.03, 0.16, 6).rotateZ(-Math.PI / 2);
+        put(orange, nose, px + fx * 0.22, py + 1.0, pz + fz * 0.22, -f);
+        for (const s of [-1, 1]) put(black, new SphereGeometry(0.022, 6, 4), px + fx * 0.14 - fz * 0.06 * s, py + 1.05, pz + fz * 0.14 + fx * 0.06 * s);
+        for (const k of [0.55, 0.68, 0.81]) put(black, new SphereGeometry(0.022, 6, 4), px + fx * (0.21 - Math.abs(k - 0.68) * 0.3), py + k, pz + fz * (0.21 - Math.abs(k - 0.68) * 0.3));
+        for (const s of [-1, 1]) {
+          const arm = new CylinderGeometry(0.015, 0.015, 0.4, 4).rotateZ(s * 1.0);
+          put(brown, arm, px - fz * s * 0.33, py + 0.75, pz + fx * s * 0.33, -f - Math.PI / 2);
+        }
+      },
+      (px, py, pz, f) => { // Santa
+        const fx = Math.cos(f), fz = Math.sin(f);
+        put(black, new BoxGeometry(0.18, 0.1, 0.12), px - fz * 0.09, py + 0.05, pz + fx * 0.09, -f);
+        put(black, new BoxGeometry(0.18, 0.1, 0.12), px + fz * 0.09, py + 0.05, pz - fx * 0.09, -f);
+        put(red, new CylinderGeometry(0.2, 0.28, 0.55, 14), px, py + 0.37, pz);
+        put(white, new CylinderGeometry(0.285, 0.285, 0.06, 14), px, py + 0.13, pz);
+        put(black, new CylinderGeometry(0.255, 0.255, 0.07, 14), px, py + 0.42, pz);
+        put(gold, new BoxGeometry(0.08, 0.08, 0.03), px + fx * 0.255, py + 0.42, pz + fz * 0.255, -f);
+        put(skin, new SphereGeometry(0.16, 12, 9), px, py + 0.78, pz);
+        put(white, new SphereGeometry(0.15, 10, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55).scale(1, 1.25, 1), px + fx * 0.04, py + 0.75, pz + fz * 0.04);
+        put(red, new ConeGeometry(0.16, 0.34, 12), px, py + 1.03, pz);
+        put(white, new TorusGeometry(0.15, 0.04, 6, 14).rotateX(Math.PI / 2), px, py + 0.88, pz);
+        put(white, new SphereGeometry(0.05, 8, 6), px, py + 1.21, pz);
+        put(noseRed, new SphereGeometry(0.03, 6, 4), px + fx * 0.16, py + 0.8, pz + fz * 0.16);
+        for (const s of [-1, 1]) put(red, new CylinderGeometry(0.06, 0.06, 0.38, 8).rotateX(s * 0.35), px - fz * s * 0.24, py + 0.45, pz + fx * s * 0.24, -f);
+      },
+      (px, py, pz, f) => { // reindeer, side-on to the path
+        const fx = Math.cos(f), fz = Math.sin(f), sx = -fz, sz = fx; // body along the ring
+        put(tan, new CapsuleGeometry(0.15, 0.45, 4, 10).rotateZ(Math.PI / 2), px, py + 0.5, pz, -f - Math.PI / 2);
+        for (const [a, b] of [[-0.2, -0.09], [-0.2, 0.09], [0.2, -0.09], [0.2, 0.09]] as const)
+          put(brown, new CylinderGeometry(0.035, 0.03, 0.42, 6), px + sx * a + fx * b, py + 0.21, pz + sz * a + fz * b);
+        put(tan, new CylinderGeometry(0.07, 0.09, 0.3, 8).rotateX(0.5), px + sx * 0.3, py + 0.72, pz + sz * 0.3, -f);
+        put(tan, new SphereGeometry(0.12, 10, 8), px + sx * 0.36, py + 0.9, pz + sz * 0.36);
+        put(tan, new SphereGeometry(0.075, 8, 6), px + sx * 0.36 + fx * 0.11, py + 0.86, pz + sz * 0.36 + fz * 0.11);
+        put(noseRed, new SphereGeometry(0.045, 8, 6), px + sx * 0.36 + fx * 0.19, py + 0.86, pz + sz * 0.36 + fz * 0.19);
+        for (const s of [-1, 1]) {
+          const bx = px + sx * (0.36 + 0.06 * s), bz = pz + sz * (0.36 + 0.06 * s);
+          put(brown, new CylinderGeometry(0.015, 0.02, 0.26, 4).rotateZ(s * 0.35), bx, py + 1.1, bz, -f);
+          put(brown, new CylinderGeometry(0.012, 0.012, 0.12, 4).rotateZ(-s * 0.6), bx + sx * s * 0.07, py + 1.15, bz + sz * s * 0.07, -f);
+        }
+        put(red, new TorusGeometry(0.1, 0.02, 6, 12).rotateX(Math.PI / 2 - 0.5), px + sx * 0.3, py + 0.7, pz + sz * 0.3, -f);
+        put(gold, new SphereGeometry(0.035, 8, 6), px + sx * 0.3 + fx * 0.1, py + 0.64, pz + sz * 0.3 + fz * 0.1);
+      },
+      (px, py, pz, f) => { // nutcracker soldier
+        const fx = Math.cos(f), fz = Math.sin(f);
+        put(black, new BoxGeometry(0.28, 0.08, 0.2), px, py + 0.04, pz, -f);
+        for (const s of [-1, 1]) put(blue, new CylinderGeometry(0.055, 0.055, 0.34, 8), px - fz * s * 0.07, py + 0.25, pz + fx * s * 0.07);
+        put(red, new CylinderGeometry(0.15, 0.15, 0.36, 12), px, py + 0.6, pz);
+        put(gold, new CylinderGeometry(0.152, 0.152, 0.04, 12), px, py + 0.45, pz);
+        for (const k of [0.55, 0.64, 0.73]) put(gold, new SphereGeometry(0.02, 6, 4), px + fx * 0.15, py + k, pz + fz * 0.15);
+        put(skin, new CylinderGeometry(0.11, 0.11, 0.2, 12), px, py + 0.88, pz);
+        put(white, new BoxGeometry(0.06, 0.08, 0.16), px + fx * 0.1, py + 0.82, pz + fz * 0.1, -f);
+        put(black, new CylinderGeometry(0.13, 0.12, 0.3, 12), px, py + 1.13, pz);
+        put(gold, new CylinderGeometry(0.135, 0.135, 0.04, 12), px, py + 1.0, pz);
+        put(red, new SphereGeometry(0.045, 8, 6), px + fx * 0.12, py + 1.22, pz + fz * 0.12);
+        for (const s of [-1, 1]) put(red, new CylinderGeometry(0.045, 0.045, 0.3, 8), px - fz * s * 0.19, py + 0.6, pz + fx * s * 0.19);
+      },
+      (px, py, pz, f) => { // teddy bear in a Santa hat, sitting
+        const fx = Math.cos(f), fz = Math.sin(f), sx = -fz, sz = fx;
+        put(brown, new SphereGeometry(0.2, 12, 9).scale(1, 1.1, 0.9), px, py + 0.22, pz, -f);
+        put(tan, new SphereGeometry(0.11, 10, 8), px + fx * 0.12, py + 0.22, pz + fz * 0.12);
+        put(brown, new SphereGeometry(0.15, 12, 9), px, py + 0.52, pz);
+        put(tan, new SphereGeometry(0.06, 8, 6), px + fx * 0.13, py + 0.49, pz + fz * 0.13);
+        put(black, new SphereGeometry(0.025, 6, 4), px + fx * 0.185, py + 0.5, pz + fz * 0.185);
+        for (const s of [-1, 1]) {
+          put(brown, new SphereGeometry(0.055, 8, 6), px + sx * s * 0.11, py + 0.65, pz + sz * s * 0.11);
+          put(black, new SphereGeometry(0.018, 6, 4), px + fx * 0.13 + sx * s * 0.05, py + 0.56, pz + fz * 0.13 + sz * s * 0.05);
+          put(brown, new SphereGeometry(0.07, 8, 6), px + fx * 0.14 + sx * s * 0.11, py + 0.06, pz + fz * 0.14 + sz * s * 0.11);
+          put(brown, new SphereGeometry(0.06, 8, 6), px + fx * 0.05 + sx * s * 0.19, py + 0.3, pz + fz * 0.05 + sz * s * 0.19);
+        }
+        put(red, new ConeGeometry(0.12, 0.24, 12).rotateZ(-0.3), px, py + 0.72, pz, -f);
+        put(white, new TorusGeometry(0.115, 0.03, 6, 14).rotateX(Math.PI / 2), px, py + 0.63, pz);
+        put(white, new SphereGeometry(0.04, 8, 6), px - fx * 0.07, py + 0.82, pz - fz * 0.07);
+        put(green, new TorusGeometry(0.12, 0.025, 6, 12).rotateX(Math.PI / 2), px, py + 0.4, pz);
+      },
+    ];
+    const dollR = (rIn + 0.15 + rOut) / 2;
+    dolls.forEach((make, i) => {
+      const a = dollSpots[i]!;
+      make(cx + Math.cos(a) * dollR, ringTop, cz + Math.sin(a) * dollR, a);
+    });
+
+    for (const [m, geos] of parts) {
+      const mesh = new Mesh(tracker.geometry(mergeGeometries(geos, false)!), m);
+      mesh.castShadow = !(m as MeshStandardMaterial).transparent;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    }
   }
 
   // --- The 管理學院 sign on the passage's beam, facing the court (east = plan −X). ---

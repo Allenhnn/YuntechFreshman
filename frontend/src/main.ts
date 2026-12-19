@@ -85,7 +85,7 @@ import { createDormFeatures, dormTreeFree } from './buildings/dormFeatures';
 import { createDormCFacade, dormCFacadeTreeFree, dormCLobbyDoor } from './buildings/dormCFacade';
 import { DORM_C_LOFT_TOP, DORM_C_ROOMS, DORM_C_ROOMS_FLOOR, DORM_C_UNIT_FLOOR, dormCRoomBeds, dormCUnit } from './buildings/dormCUnit';
 import { createDormCUnitDecor } from './buildings/dormCUnitDecor';
-import { courtPit, createMgmtCourtyard, mgmt3SouthLine, yunxiangMark } from './buildings/mgmtCourtyard';
+import { COURT_LOW, courtPit, createMgmtCourtyard, mgmt3SouthLine, yunxiangMark } from './buildings/mgmtCourtyard';
 import { createDormCourtyard, dormCourtPit } from './buildings/dormCourtyard';
 import { createDormYard, dormRideables, dormYardClearings } from './campus/dormYard';
 import { createDormPaving, dormPavingClearings } from './campus/dormPaving';
@@ -293,8 +293,15 @@ async function boot(): Promise<void> {
     const kept: typeof campus.roads = [];
     for (const r of campus.roads) {
       if (r.kind !== 'walkway') { kept.push(r); continue; }
-      let run: number[] = [];
-      const flush = (): void => { if (run.length >= 4) kept.push({ ...r, points: run }); run = []; };
+      let run: number[] = [], edge = false;
+      // A stub left between the court's edge and the next bend (under 3 m) goes too: it would be a lone slab
+      // in the way (使用者 2026-12-19：管理學院牌子旁那塊磁磚).
+      const flush = (): void => {
+        let len = 0;
+        for (let k = 2; k + 1 < run.length; k += 2) len += Math.hypot(run[k]! - run[k - 2]!, run[k + 1]! - run[k - 1]!);
+        if (run.length >= 4 && !(edge && len < 3)) kept.push({ ...r, points: run });
+        run = []; edge = false;
+      };
       for (let i = 0; i + 1 < r.points.length; i += 2) {
         const x = r.points[i]!, z = r.points[i + 1]!, inNow = court.contains(x, z);
         if (i > 0) {
@@ -303,6 +310,7 @@ async function boot(): Promise<void> {
             let lo = 0, hi = 1;
             while ((hi - lo) * Math.hypot(x - px, z - pz) > 0.05) { const m = (lo + hi) / 2; if (court.contains(px + (x - px) * m, pz + (z - pz) * m) === inPrev) lo = m; else hi = m; }
             const t = inPrev ? hi : lo, ex = px + (x - px) * t, ez = pz + (z - pz) * t;
+            edge = true;
             if (inPrev) run.push(ex, ez); else { run.push(ex, ez); flush(); }
           }
         }
@@ -413,7 +421,7 @@ async function boot(): Promise<void> {
   const byId = (id: string): HandBuiltBuilding | undefined => handBuilt.find((b) => b.source.id === id);
   const activity = byId('activity-centre');
   const ma = byId('ma'), mb = byId('mb');
-  const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.45, 7.3], mosaicSetback: 7.17, mosaicOffset: 2.95 }, { building: ma, at: [72, 12.5], sideDoors: [[74.25, 11]] }, 3.6) : null;
+  const skyBridge = ma && mb ? createSkyBridge(scene, physics, sceneResources, { building: mb, at: [50.45, 7.3], mosaicSetback: 7.17, mosaicOffset: 2.95 }, { building: ma, at: [72, 12.5], sideDoors: [[74.25, 11]] }, 3.6, court ? (x, z) => (court.contains(x, z) ? COURT_LOW : 0) : undefined) : null;
   const mgmtFeatures = createMgmtFeatures(scene, physics, sceneResources, ma);
   // The path under the sky bridge (使用者 2026-12-05 街景): flat grey pavers with trench grates and kerbs, lawns, hedges, trees, a globe lamp.
   const mgmtSteps = createMgmtPathSteps(scene, physics, sceneResources, env.materials);
@@ -542,6 +550,7 @@ async function boot(): Promise<void> {
     const len = Math.hypot(bx - ax, bz - az);
     doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, baseY: 3.6 });
   }
+  if (mgmtCourtyard) doorSpecs.push(...mgmtCourtyard.doors); // 雲鄉's front door (使用者 2026-12-19：感應門)
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
   // Asked for many times a frame: a new list only when an interior has streamed in or out.
   let allBuildings: readonly HandBuiltBuilding[] = [], allRevision = -1;
