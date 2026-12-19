@@ -350,6 +350,9 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
       step(DX, x1, DH + (k + 1) * BR_, ya, ya + BT, null, ya);
     }
     step(DX, x1, 0.02, YM + (BN - 1) * BT, y1, null, YM + (BN - 1) * BT);
+    // A thin facing in the platform's stone against 管二's wall (not part of the building), over the dark plinth that
+    // showed between the platform and the plaza level (使用者 2026-12-19).
+    box(stone, x1 - 0.06, x1 + 0.04, DH - 0.01, 0.05, y0, YM + (BN - 1) * BT);
     // c: a raised planter from the court in front of the flight, shrubs in it.
     const CX0 = x0, CX1 = DX - 0.05, CY0 = YM + 0.05, CH = -0.45;
     box(stone, CX0, CX1, COURT_LOW, CH, CY0, y1);
