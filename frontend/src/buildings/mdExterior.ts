@@ -51,6 +51,8 @@ export const MD_LEVELS = STRIPS[0].levels;
 /** 北牆往北推多遠（衛星圖）、西北角往哪裡收（西牆從西南角朝這點走）。 */
 const NORTH_SHIFT = 4.5;
 const WEST_AIM: Pt = [-246.5, -226];
+/** 西面道路（中心線兩點，往北）：西面轉到跟它平行（使用者 2026-12-21：西邊看起來歪）。 */
+const WEST_ROAD: readonly [Pt, Pt] = [[-250.0, -120.2], [-268.7, -224.2]];
 
 const COLOUR = {
   concrete: 0x9e9c96,
@@ -175,6 +177,22 @@ export function reshapeMgmt3(campus: CampusData): void {
   r[3] = w0[1] + s * wd[1];
   // The whole building back (north) by ARCADE.back; the old south line stays as the arcade's outer edge.
   for (let i = 0; i < r.length; i += 2) { r[i] += nx * ARCADE.back; r[i + 1] += nz * ARCADE.back; }
+  // West face turned about its midpoint until it runs parallel to the road west of it: the NW corner slides along the
+  // north wall, the SW corner along the short diagonal edge (vertex 6 → 0).
+  {
+    const n = r.length / 2;
+    const v = (k: number): Pt => [r[k * 2]!, r[k * 2 + 1]!];
+    const meet = (p: Pt, d: Pt, q: Pt, e: Pt): Pt => {
+      const det = d[0] * -e[1] - d[1] * -e[0];
+      const t = ((q[0] - p[0]) * -e[1] - (q[1] - p[1]) * -e[0]) / det;
+      return [p[0] + d[0] * t, p[1] + d[1] * t];
+    };
+    const m: Pt = [(r[0]! + r[2]!) / 2, (r[1]! + r[3]!) / 2];
+    const rd: Pt = [WEST_ROAD[1][0] - WEST_ROAD[0][0], WEST_ROAD[1][1] - WEST_ROAD[0][1]];
+    const v1 = meet(m, rd, v(2), [v(2)[0] - v(1)[0], v(2)[1] - v(1)[1]]);
+    const v0 = meet(m, rd, v(n - 1), [v(0)[0] - v(n - 1)[0], v(0)[1] - v(n - 1)[1]]);
+    [r[0], r[1], r[2], r[3]] = [v0[0], v0[1], v1[0], v1[1]];
+  }
   footprint = r;
   // Three strips: the OSM id keeps the north one; the other two are new pieces with the same look.
   const ids = [b.id, MD_STRIPS.middle, MD_STRIPS.south];
@@ -198,7 +216,7 @@ export function mdTreeFree(): number[][] {
   if (!footprint) return [];
   const e = edgesOf(footprint);
   const west = e[0]!, north = e[1]!;
-  const reach = PORTAL.depth + STAIR.landing + STAIR.steps * STAIR.tread + STAIR.spill + 1;
+  const reach = PORTAL.depth + STAIR.landing + STAIR.steps * STAIR.tread + WEST.court + 1.5; // steps, ramp and the forecourt
   const rect = (edge: Edge, a0: number, a1: number, o0: number, o1: number): number[] =>
     [at(edge, a0, o0), at(edge, a1, o0), at(edge, a1, o1), at(edge, a0, o1)].flat();
   return [
@@ -1262,6 +1280,193 @@ function addEastGrounds(ctx: Ctx, north: Edge, prow: Edge, notch: Edge, east: Ed
   }
 }
 
+// ---------------------------------------------------------------- west side (照片西 32–58)
+const WEST = { rampRun: 7.5, rampIn: PYLON.batter + 0.15, rampW: 1.7, wall: 0.3, rail: 0.9, court: 6.5, lampEvery: 9, hedge: 2.4 };
+
+/** Along edge 0 where the portal centre sits (same rule as addWestEntrance). */
+function portalMid(w: Edge): number {
+  const outerW = PORTAL.width + 2 * PORTAL.splay;
+  return Math.min(Math.max((PORTAL.centreZ - w.a[1]) / w.u[1], outerW / 2 + 7), w.len - outerW / 2 - 7);
+}
+
+/** A wall `t` thick on the centre line p → q whose top runs from hp to hq (both faces and the top). */
+function slopedWall(ctx: Ctx, p: Pt, q: Pt, n: Pt, t: number, hp: number, hq: number, m: Material, collide = true): void {
+  const o = (s: Pt, k: number): Pt => [s[0] + n[0] * k, s[1] + n[1] * k];
+  const P0 = o(p, t / 2), Q0 = o(q, t / 2), P1 = o(p, -t / 2), Q1 = o(q, -t / 2);
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]), H = Math.max(hp, hq);
+  ctx.add(quad([[P0[0], 0, P0[1]], [Q0[0], 0, Q0[1]], [Q0[0], hq, Q0[1]], [P0[0], hp, P0[1]]], len / 1.6, H / 0.8), m);
+  ctx.add(quad([[Q1[0], 0, Q1[1]], [P1[0], 0, P1[1]], [P1[0], hp, P1[1]], [Q1[0], hq, Q1[1]]], len / 1.6, H / 0.8), m);
+  ctx.add(quad([[P1[0], hp, P1[1]], [P0[0], hp, P0[1]], [Q0[0], hq, Q0[1]], [Q1[0], hq, Q1[1]]], len / 1.6, 0.3), m);
+  if (collide) {
+    const c: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    ctx.solid(c[0], c[1], -Math.atan2(q[1] - p[1], q[0] - p[0]), len, H, t, 0);
+  }
+}
+
+/**
+ * 西面入口南側的無障礙坡道（照片西 51、55、57）：從大台階的平台貼著南側石牆往南降到地面；外側斜頂花崗石女兒牆，
+ * 牆頂一道扶手，牆外一排半圓鐵環；坡道底一個矮牆圍起的灌木花台。
+ */
+function addWestRamp(ctx: Ctx, w: Edge, granite: CanvasTexture): void {
+  const g = tiled(ctx, granite, 1, 1, 1.6, 0.8);
+  const paving = ctx.mat(0x9c978d, { roughness: 0.95 });
+  const railM = ctx.mat(COLOUR.rail, { metalness: 0.45, roughness: 0.4 });
+  const wallM = ctx.mat(COLOUR.planter);
+  const shrub = ctx.mat(0x6c9a3a, { roughness: 0.9 });
+  const soil = ctx.mat(0x5d4a37, { roughness: 1 });
+  const { rampRun, rampIn, rampW, wall, rail } = WEST;
+  const outerW = PORTAL.width + 2 * PORTAL.splay;
+  const top = STAIR.steps * STAIR.rise;
+  const a1 = portalMid(w) - outerW / 2 - STAIR.spill; // the landing's south end: the ramp's top
+  const a0 = a1 - rampRun;
+  const oMid = rampIn + rampW / 2;
+  // Ramp surface as stepped colliders plus one sloped quad on top.
+  const steps = 8;
+  for (let s = 0; s < steps; s++) {
+    const h = ((s + 0.5) / steps) * top;
+    const [x, z] = at(w, a0 + ((s + 0.5) * rampRun) / steps, oMid);
+    ctx.solid(x, z, w.yaw, rampRun / steps + 0.02, h, rampW, 0);
+  }
+  {
+    const A = at(w, a0, rampIn), B = at(w, a1, rampIn), C = at(w, a1, rampIn + rampW), D = at(w, a0, rampIn + rampW);
+    ctx.add(quad([[D[0], 0.01, D[1]], [C[0], top, C[1]], [B[0], top, B[1]], [A[0], 0.01, A[1]]], rampW, rampRun), paving);
+    for (const [p, q] of [[A, B], [D, C]] as [Pt, Pt][]) { // side faces under the slope
+      const sg = new BufferGeometry();
+      sg.setAttribute('position', new Float32BufferAttribute([p[0], 0, p[1], q[0], 0, q[1], q[0], top, q[1]], 3));
+      sg.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 0.2], 2));
+      sg.computeVertexNormals();
+      const sm = ctx.add(sg, g);
+      (sm.material as MeshStandardMaterial).side = DoubleSide;
+    }
+  }
+  // Outer parapet: low at the foot, rising with the ramp, level along the landing's side.
+  const wo = rampIn + rampW + wall / 2;
+  const p0 = at(w, a0 - 0.3, wo), p1 = at(w, a1, wo), p2 = at(w, a1 + 1.2, wo);
+  slopedWall(ctx, p0, p1, w.n, wall, 0.5, top + rail, g);
+  slopedWall(ctx, p1, p2, w.n, wall, top + rail, top + rail, g);
+  // Handrail on top of the parapet (a sloped bar), and one along the south wall.
+  for (const [o, h0, h1] of [[wo, 0.55 + 0.12, top + rail + 0.12], [rampIn + 0.08, 0.9, top + 0.9]] as const) {
+    const s0 = at(w, a0 - 0.2, o), s1 = at(w, a1 + 1.1, o);
+    const len = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]), dy = h1 - h0;
+    const bar = ctx.add(new CylinderGeometry(0.035, 0.035, Math.hypot(len, dy), 6), railM);
+    bar.position.set((s0[0] + s1[0]) / 2, (h0 + h1) / 2, (s0[1] + s1[1]) / 2);
+    const dir = new Vector3(s1[0] - s0[0], dy, s1[1] - s0[1]).normalize();
+    bar.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir));
+  }
+  // Posts under the handrail along the south wall.
+  for (let a = a0 + 0.2; a <= a1 + 1.0; a += 1.6) {
+    const k = Math.min(1, Math.max(0, (a - a0) / rampRun));
+    const [x, z] = at(w, a, rampIn + 0.08);
+    const post = ctx.add(new CylinderGeometry(0.025, 0.025, 0.9, 5), railM);
+    post.position.set(x, k * top + 0.45, z);
+  }
+  // Half hoops along the parapet's outer face (照片西 51).
+  for (let a = a0 + 0.4; a < a1 + 1.0; a += 0.75) {
+    const k = Math.min(1, (a - a0 + 0.3) / (rampRun + 0.3));
+    const y = 0.25 + k * 0.35;
+    const [x, z] = at(w, a, wo + wall / 2 + 0.06);
+    const hoop = ctx.add(new CylinderGeometry(0.02, 0.02, 0.32, 5), railM);
+    hoop.position.set(x, y, z);
+    for (const s of [-1, 1]) {
+      const [lx, lz] = at(w, a, wo + wall / 2 + 0.03);
+      const leg = ctx.add(new CylinderGeometry(0.02, 0.02, 0.07, 5), railM);
+      leg.position.set(lx, y + s * 0.15, lz);
+      leg.rotation.order = 'YXZ';
+      leg.rotation.y = w.yaw;
+      leg.rotation.x = Math.PI / 2;
+    }
+  }
+  // Shrub planter at the ramp's foot (照片西 57).
+  {
+    const h = 0.6, c0 = a0 - 0.6 - WEST.hedge * 2, c1 = a0 - 0.6, o0 = rampIn, o1 = wo + wall / 2 + 0.8;
+    const cs: Pt[] = [at(w, c0, o0), at(w, c1, o0), at(w, c1, o1), at(w, c0, o1)];
+    for (let i = 1; i < 4; i++) span(ctx, cs[i]!, cs[(i + 1) % 4]!, 0.25, h, 0, wallM, true);
+    const [x, z] = at(w, (c0 + c1) / 2, (o0 + o1) / 2);
+    ctx.box(x, z, w.yaw, c1 - c0 - 0.3, h - 0.1, o1 - o0 - 0.3, 0, soil);
+    for (let a = c0 + 0.6; a < c1 - 0.3; a += 0.9) {
+      for (let o = o0 + 0.5; o < o1 - 0.2; o += 0.9) {
+        const m = ctx.add(new SphereGeometry(0.55, 8, 6), shrub);
+        const [sx, sz] = at(w, a, o);
+        m.position.set(sx, h + 0.15, sz);
+        m.scale.y = 0.7;
+      }
+    }
+  }
+}
+
+/**
+ * 西面花崗石的三道細橫溝（照片西 37、45、51）：入口兩側石牆、斜面石牆腳、西北塔北面的牆腳都有。
+ */
+function addWestGrooves(ctx: Ctx, w: Edge, north: Edge): void {
+  const line = ctx.mat(0x4a4a47, { roughness: 0.6 });
+  const outerW = PORTAL.width + 2 * PORTAL.splay;
+  const mid = portalMid(w);
+  const ys = [1.05, 1.22, 1.39];
+  for (const side of [-1, 1]) {
+    const c = mid + side * (outerW / 2 + PYLON.width / 2);
+    for (const y of ys) { // pylon front: battered, so set each groove at that height's offset
+      const o = PYLON.batter * (1 - y / PYLON.plinth) + 0.015;
+      const [x, z] = at(w, c, o);
+      ctx.box(x, z, w.yaw, PYLON.width - 0.05, 0.05, 0.04, y, line);
+    }
+    // Splayed walls: groove on the outer face of each triangle (inner glass corner → front corner).
+    const inner = at(w, mid + side * (PORTAL.width / 2), 0), front = at(w, mid + side * (outerW / 2), PORTAL.depth);
+    const len = Math.hypot(front[0] - inner[0], front[1] - inner[1]);
+    const yaw = -Math.atan2(front[1] - inner[1], front[0] - inner[0]);
+    const nx = -(front[1] - inner[1]) / len * -side, nz = (front[0] - inner[0]) / len * -side;
+    for (const y of ys) {
+      ctx.box((inner[0] + front[0]) / 2 + nx * 0.02, (inner[1] + front[1]) / 2 + nz * 0.02, yaw, len - 0.1, 0.05, 0.04, y + STAIR.steps * STAIR.rise, line);
+    }
+  }
+  for (const y of ys) {
+    const [x, z] = at(north, TOWER.width / 2, 0.08);
+    ctx.box(x, z, north.yaw, TOWER.width, 0.05, 0.03, y, line);
+  }
+}
+
+/**
+ * 西面入口前廣場（照片西 37、47）：大台階外一片灰色石板鋪面夾紅磚條，兩側一排雙球路燈。
+ */
+function addWestForecourt(ctx: Ctx, w: Edge): void {
+  const stone = ctx.mat(0x8f8c86, { roughness: 0.95 });
+  const red = ctx.mat(0x8d4c3e, { roughness: 0.95 });
+  const pole = ctx.mat(0x4a4e50, { roughness: 0.5, metalness: 0.5 });
+  const globe = ctx.mat(0xf4f2ea, { emissive: 0xfff3d0, emissiveIntensity: 0.5, roughness: 0.3 });
+  const outerW = PORTAL.width + 2 * PORTAL.splay;
+  const mid = portalMid(w);
+  const o0 = PORTAL.depth + STAIR.landing + STAIR.steps * STAIR.tread;
+  const o1 = o0 + WEST.court;
+  const half = outerW / 2 + STAIR.spill + STAIR.steps * STAIR.tread + 1.5;
+  {
+    const [x, z] = at(w, mid, (o0 + o1) / 2);
+    ctx.box(x, z, w.yaw, 2 * half, 0.04, o1 - o0, 0, stone);
+  }
+  for (let o = o0 + 1.2; o < o1; o += 2.4) { // red brick strips across the court
+    const [x, z] = at(w, mid, o);
+    ctx.box(x, z, w.yaw, 2 * half, 0.045, 0.35, 0, red);
+  }
+  for (const s of [-1, 1]) {
+    const [x, z] = at(w, mid + s * (half - 0.2), (o0 + o1) / 2);
+    ctx.box(x, z, w.yaw, 0.4, 0.05, o1 - o0, 0, red);
+  }
+  // Twin-globe lamps along both sides of the court.
+  for (const s of [-1, 1]) {
+    for (let o = o0 + 1.5; o < o1 + 0.01; o += WEST.lampEvery / 2) {
+      const [x, z] = at(w, mid + s * (half + 0.6), o);
+      const p = ctx.add(new CylinderGeometry(0.07, 0.1, 4.2, 8), pole);
+      p.position.set(x, 2.1, z);
+      const arm = ctx.box(x, z, w.yaw, 0.9, 0.06, 0.06, 4.15, pole);
+      void arm;
+      for (const k of [-1, 1]) {
+        const [gx, gz] = at(w, mid + s * (half + 0.6) + k * 0.42, o);
+        const b = ctx.add(new SphereGeometry(0.22, 10, 8), globe, false);
+        b.position.set(gx, 4.42, gz);
+      }
+      ctx.solid(x, z, 0, 0.25, 2, 0.25, 0);
+    }
+  }
+}
+
 export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, isPit?: (x: number, z: number) => boolean): { dispose(): void } {
   const ring = footprint;
   if (!ring) return { dispose() {} };
@@ -1273,6 +1478,9 @@ export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: R
   addDrum(ctx, e[5]!);
   addSouthArcade(ctx, e[5]!, isPit);
   addWestEntrance(ctx, ring, e[0]!, e[1]!, brick, granite);
+  addWestRamp(ctx, e[0]!, granite);
+  addWestGrooves(ctx, e[0]!, e[1]!);
+  addWestForecourt(ctx, e[0]!);
   addNorthPlanter(ctx, e[1]!);
   addNorthFacadeLife(ctx, e[1]!, brick);
   addNorthGrounds(ctx, e[1]!);
