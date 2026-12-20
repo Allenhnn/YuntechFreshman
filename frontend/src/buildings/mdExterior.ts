@@ -205,6 +205,10 @@ export function mdTreeFree(): number[][] {
     rect(west, -1, west.len + 1, -0.5, reach),
     rect(north, -1, north.len + 1, -0.5, PLANTER.off + PLANTER.wall + 1.2),
     rect(e[5]!, -0.5, e[5]!.len + 0.5, -0.5, ARCADE.back + 0.5),
+    // East side: arcade, ramp, corner planter and the footpath (the pines are placed by hand).
+    rect(e[2]!, -6, e[2]!.len + 1, -0.5, EAST.path + EAST.pathW),
+    rect(e[3]!, -1, e[3]!.len + 1, -0.5, EAST.depth + EAST.ramp + EAST.wall + 0.6 + EAST.pathW),
+    rect(e[4]!, -1, e[4]!.len + 4, -0.5, EAST.depth + EAST.ramp + EAST.wall + 0.6 + EAST.pathW),
   ];
 }
 
@@ -688,6 +692,7 @@ function addNorthPlanter(ctx: Ctx, north: Edge): void {
   const flowers = ctx.mat(COLOUR.flowers, { roughness: 0.9 });
   const leaves = ctx.mat(COLOUR.leaves, { roughness: 0.9 });
   const { off, wall: t, height, margin } = PLANTER;
+  // The east end runs on into the corner planter (addEastGrounds): wall and soil reach the east end of the wall.
   const len = north.len - 2 * margin;
   const mid = north.len / 2;
   {
@@ -695,14 +700,14 @@ function addNorthPlanter(ctx: Ctx, north: Edge): void {
     ctx.box(x, z, north.yaw, len, height, t, 0, wall, true);
     ctx.box(x, z, north.yaw, len + 0.06, 0.08, t + 0.08, height, wall); // coping
   }
-  for (const a of [margin, north.len - margin]) {
+  for (const a of [margin]) {
     const [x, z] = at(north, a, off / 2);
     ctx.box(x, z, north.yaw + Math.PI / 2, off, height, t, 0, wall, true);
   }
   {
-    const [x, z] = at(north, mid, off / 2);
-    ctx.box(x, z, north.yaw, len - t, height - 0.12, off - 0.1, 0, soil);
-    ctx.box(x, z, north.yaw, len - t, 0.35, off - 0.3, height - 0.12, leaves);
+    const [x, z] = at(north, mid + margin / 2, off / 2);
+    ctx.box(x, z, north.yaw, len + margin - t, height - 0.12, off - 0.1, 0, soil);
+    ctx.box(x, z, north.yaw, len + margin - t, 0.35, off - 0.3, height - 0.12, leaves);
   }
   for (let a = margin + 0.8; a < north.len - margin - 0.6; a += 1.3) {
     const [x, z] = at(north, a, off * (0.35 + 0.3 * ((a * 7) % 1)));
@@ -744,6 +749,331 @@ function addTerracePlanters(ctx: Ctx, ring: readonly number[], north: Edge, sout
 }
 
 /** `isPit`: the courtyard's cut-open ground (下沉廣場、草坪), where the arcade's outer edge needs a parapet. */
+// ---------------------------------------------------------------- east side (照片東 0–11)
+/** 東側騎樓：凸起平台、花崗石方柱、梁架與玻璃天窗；凹口那面（邊 3）外側一道坡道，外緣斜面石材矮牆。 */
+const EAST = {
+  deck: 0.45, depth: 3.0, column: 0.75, beamY: 4.6, beam: 0.6, ramp: 1.3, rampRun: 4.5, parapet: 0.9, wall: 0.28,
+  path: 5.9, pathW: 1.8, bollardEvery: 6.5,
+};
+
+/** Box spanning world points a → b (centre line), `w` across, bottom at `y0`. */
+function span(ctx: Ctx, a: Pt, b: Pt, w: number, h: number, y0: number, m: Material, collide = false): Mesh {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return ctx.box((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, yaw, len, h, w, y0, m, collide);
+}
+
+/** Closed solid from four bottom corners at y0 to four top corners at y1 (same winding). */
+function frustum(bot: readonly Pt[], top: readonly Pt[], y0: number, y1: number, tile = 1.2): BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4, k = pos.length / 3;
+    const w = Math.hypot(bot[j]![0] - bot[i]![0], bot[j]![1] - bot[i]![1]);
+    pos.push(bot[i]![0], y0, bot[i]![1], bot[j]![0], y0, bot[j]![1], top[j]![0], y1, top[j]![1], top[i]![0], y1, top[i]![1]);
+    uv.push(0, 0, w / tile, 0, w / tile, (y1 - y0) / tile, 0, (y1 - y0) / tile);
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const k = pos.length / 3;
+  for (const p of top) { pos.push(p[0], y1, p[1]); uv.push(0, 0); }
+  idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Points offset `off` outside a chain of consecutive edges (corners where the offset lines meet). */
+function offsetChain(edges: readonly Edge[], off: number): Pt[] {
+  const pts: Pt[] = [at(edges[0]!, 0, off)];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const e = edges[i]!, f = edges[i + 1]!;
+    const p = at(e, 0, off), q = at(f, 0, off);
+    const det = e.u[0] * -f.u[1] - e.u[1] * -f.u[0];
+    if (Math.abs(det) < 1e-6) { pts.push(q); continue; }
+    const t = ((q[0] - p[0]) * -f.u[1] - (q[1] - p[1]) * -f.u[0]) / det;
+    pts.push([p[0] + e.u[0] * t, p[1] + e.u[1] * t]);
+  }
+  const last = edges[edges.length - 1]!;
+  pts.push(at(last, last.len, off));
+  return pts;
+}
+
+/**
+ * 東側騎樓（照片東 0–4）：凹口兩面（邊 3、4）外一條比地面高三階的平台，花崗石方柱、牆到柱之間的梁、梁間玻璃天窗；
+ * 邊 3 外側一道坡道從東北端升到平台高，外緣斜面石材矮牆（頂面跟著坡道斜）；邊 4 外緣矮牆、南端三階下到南面騎樓；
+ * 東南角一根斜撐石柱。
+ */
+function addEastArcade(ctx: Ctx, notch: Edge, east: Edge, granite: CanvasTexture): void {
+  const g = tiled(ctx, granite, 1, 1, 1.6, 0.8);
+  const paving = ctx.mat(0xc2bfb6, { roughness: 0.95 });
+  const glass = ctx.mat(0x9fc4cf, { roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.55 });
+  const railM = ctx.mat(COLOUR.rail, { metalness: 0.4, roughness: 0.45 });
+  const { deck, depth, column, beamY, beam, ramp, rampRun, parapet, wall } = EAST;
+  for (const e of [notch, east]) {
+    // Deck.
+    const [x, z] = at(e, e.len / 2, depth / 2);
+    ctx.box(x, z, e.yaw, e.len, deck, depth, 0, paving, true);
+    // Columns on the outer edge, beams from the wall to each column, an edge beam, glass between the beams.
+    const n = Math.max(1, Math.round(e.len / 3.6));
+    for (let k = 0; k <= n; k++) {
+      const a = 0.4 + (k * (e.len - 0.8)) / n;
+      const [cx, cz] = at(e, a, depth - column / 2);
+      ctx.box(cx, cz, e.yaw, column, beamY - deck, column, deck, g, true);
+      for (const y of [deck + 1.0, deck + 1.12, deck + 2.4]) { // grooves round the columns (照片)
+        ctx.box(cx, cz, e.yaw, column + 0.02, 0.05, column + 0.02, y, ctx.mat(0x6d6c68));
+      }
+      const [bx, bz] = at(e, a, depth / 2);
+      ctx.box(bx, bz, e.yaw, 0.4, beam, depth, beamY, g);
+    }
+    const [ex, ez] = at(e, e.len / 2, depth - column / 2);
+    ctx.box(ex, ez, e.yaw, e.len, beam, column, beamY, g);
+    const [wx, wz] = at(e, e.len / 2, 0.2);
+    ctx.box(wx, wz, e.yaw, e.len, beam, 0.4, beamY, g);
+    const [gx, gz] = at(e, e.len / 2, depth / 2);
+    ctx.box(gx, gz, e.yaw, e.len - 0.6, 0.04, depth - 1.0, beamY + beam - 0.08, glass);
+    // Railing along the deck edge between the columns.
+    const [rx, rz] = at(e, e.len / 2, depth - 0.1);
+    ctx.box(rx, rz, e.yaw, e.len - 0.6, 0.05, 0.05, deck + 0.95, railM);
+  }
+  // The ramp outside the notch face, rising from its north-east end; parapet outside it, top following the ramp.
+  {
+    const steps = 6;
+    for (let s = 0; s < steps; s++) {
+      const a0 = 0.3 + (s * rampRun) / steps;
+      const h = ((s + 1) / steps) * deck;
+      const [x, z] = at(notch, a0 + rampRun / steps / 2, depth + ramp / 2);
+      ctx.box(x, z, notch.yaw, rampRun / steps + 0.02, h, ramp, 0, paving, true);
+    }
+    const [lx, lz] = at(notch, (0.3 + rampRun + notch.len) / 2, depth + ramp / 2);
+    ctx.box(lx, lz, notch.yaw, notch.len - 0.3 - rampRun, deck, ramp, 0, paving, true);
+    // Parapet: battered granite wall, top sloping with the ramp then level.
+    const out = depth + ramp + wall / 2;
+    const a0: Pt = at(notch, 0.3, out), a1: Pt = at(notch, 0.3 + rampRun, out), a2: Pt = at(notch, notch.len, out);
+    const quadWall = (p: Pt, q: Pt, hp: number, hq: number): void => {
+      const n = notch.n, t = wall / 2, b = 0.25; // batter outwards at the foot
+      const P0: Pt = [p[0] + n[0] * (t + b), p[1] + n[1] * (t + b)], Q0: Pt = [q[0] + n[0] * (t + b), q[1] + n[1] * (t + b)];
+      const P1: Pt = [p[0] - n[0] * t, p[1] - n[1] * t], Q1: Pt = [q[0] - n[0] * t, q[1] - n[1] * t];
+      const P2: Pt = [p[0] + n[0] * t, p[1] + n[1] * t], Q2: Pt = [q[0] + n[0] * t, q[1] + n[1] * t];
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      // outer battered face, inner face, top
+      ctx.add(quad([[P0[0], 0, P0[1]], [Q0[0], 0, Q0[1]], [Q2[0], hq, Q2[1]], [P2[0], hp, P2[1]]], len / 1.6, Math.max(hp, hq) / 0.8), g);
+      ctx.add(quad([[Q1[0], 0, Q1[1]], [P1[0], 0, P1[1]], [P1[0], hp, P1[1]], [Q1[0], hq, Q1[1]]], len / 1.6, Math.max(hp, hq) / 0.8), g);
+      ctx.add(quad([[P1[0], hp, P1[1]], [P2[0], hp, P2[1]], [Q2[0], hq, Q2[1]], [Q1[0], hq, Q1[1]]], len / 1.6, 0.3), g);
+      const m = notch.yaw;
+      const c: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      ctx.solid(c[0], c[1], m, len, Math.max(hp, hq), wall, 0);
+    };
+    quadWall(a0, a1, parapet * 0.6, deck + parapet);
+    quadWall(a1, a2, deck + parapet, deck + parapet);
+    // Ramp handrail.
+    const r0 = at(notch, 0.3, depth + 0.1), r1 = at(notch, 0.3 + rampRun, depth + 0.1);
+    const hr = new BufferGeometry();
+    hr.setAttribute('position', new Float32BufferAttribute([r0[0], 0.9, r0[1], r1[0], deck + 0.9, r1[1], r1[0], deck + 0.95, r1[1], r0[0], 0.95, r0[1]], 3));
+    hr.setIndex([0, 1, 2, 0, 2, 3]);
+    hr.computeVertexNormals();
+    ctx.add(hr, railM);
+  }
+  // Low granite wall along the east face's outer edge; three steps at its south end down to the south arcade.
+  {
+    const [x, z] = at(east, east.len / 2 - 0.5, depth + wall / 2);
+    ctx.box(x, z, east.yaw, east.len - 1.0, deck + parapet, wall, 0, g, true);
+    for (let s = 0; s < 3; s++) {
+      const h = deck - (s + 1) * 0.15;
+      if (h <= 0.001) break;
+      const [sx, sz] = at(east, east.len + 0.2 + s * 0.35, depth / 2);
+      ctx.box(sx, sz, east.yaw, 0.35, h, depth, 0, paving, true);
+    }
+  }
+  // Raking granite strut at the south-east corner (照片東 4): from the ground outside up under the edge beam.
+  {
+    const foot = at(east, east.len - 0.4, depth + 1.6), head = at(east, east.len - 0.4, depth - 0.4);
+    const h = beamY, run = Math.hypot(head[0] - foot[0], head[1] - foot[1]);
+    const len = Math.hypot(h, run);
+    const m = ctx.box((foot[0] + head[0]) / 2, (foot[1] + head[1]) / 2, east.yaw, 0.7, len, 0.7, h / 2 - len / 2, g);
+    m.rotation.order = 'YXZ';
+    m.rotation.x = Math.atan2(run, h); // lean the top inwards (local +z is outwards)
+  }
+}
+
+/**
+ * 東端的大斜柱與層層退縮的陽台（照片東 3、4）：凹口東北角一根從牆腳斜到屋頂的花崗石斜柱；凹口兩面每層一個陽台，
+ * 越高越淺，實心女兒牆、後面紅磚牆與深色門窗。
+ */
+function addEastTowerDetails(ctx: Ctx, ring: readonly number[], notch: Edge, east: Edge, granite: CanvasTexture, brick: CanvasTexture): void {
+  const g = tiled(ctx, granite, 1, 1, 1, 1);
+  const concrete = ctx.mat(COLOUR.concrete);
+  const dark = ctx.mat(0x23292d, { roughness: 0.4 });
+  // The big raking pier at vertex 3 (notch.a), up to the roof there.
+  {
+    const roof = roofAt(ring, ...at(notch, 0.5, -0.5));
+    const v = notch.a, u = notch.u, n = notch.n;
+    const P = (a: number, o: number): Pt => [v[0] + u[0] * a + n[0] * o, v[1] + u[1] * a + n[1] * o];
+    const bot = [P(-0.4, -0.6), P(1.6, -0.6), P(1.6, 2.4), P(-0.4, 2.4)];
+    const top = [P(-0.2, -0.6), P(1.2, -0.6), P(1.2, 0.5), P(-0.2, 0.5)];
+    ctx.add(frustum(bot, top, 0, roof + 0.3), g);
+    const [sx, sz] = at(notch, 0.6, 1.0);
+    ctx.solid(sx, sz, notch.yaw, 2.0, 3.0, 2.6, 0);
+  }
+  // Stepped balconies from the second floor up.
+  for (const e of [notch, east]) {
+    const mid = e.len / 2 + (e === notch ? 0.8 : 0);
+    const w = Math.min(4.6, e.len - 2.6);
+    const roof = roofAt(ring, ...at(e, mid, -0.5));
+    let depthB = 1.7;
+    for (let lv = 2; (lv + 1) * FLOOR <= roof + 0.01; lv++, depthB = Math.max(0.7, depthB - 0.45)) {
+      const y = lv * FLOOR;
+      const [bx, bz] = at(e, mid, 0.05);
+      ctx.box(bx, bz, e.yaw, w - 0.4, FLOOR - 0.9, 0.06, y + 0.1, tiled(ctx, brick, w - 0.4, FLOOR - 0.9, 1.2, 0.6));
+      const [dx, dz] = at(e, mid, 0.1);
+      ctx.box(dx, dz, e.yaw, 1.5, 2.3, 0.04, y + 0.1, dark);
+      const [sx, sz] = at(e, mid, depthB / 2);
+      ctx.box(sx, sz, e.yaw, w, 0.25, depthB, y - 0.25, concrete);
+      const [px, pz] = at(e, mid, depthB - 0.1);
+      ctx.box(px, pz, e.yaw, w, 1.0, 0.2, y, concrete);
+      for (const s of [-1, 1]) {
+        const [qx, qz] = at(e, mid + s * (w / 2 - 0.1), depthB / 2);
+        ctx.box(qx, qz, e.yaw, 0.2, 1.0, depthB, y, concrete);
+      }
+    }
+  }
+}
+
+/** 斜面灰磚牆（邊 2）上幾道細長小窗、頂緣一條植栽（照片東 5–10）。 */
+function addProwDetails(ctx: Ctx, ring: readonly number[], prow: Edge): void {
+  const dark = ctx.mat(0x23292d, { roughness: 0.4 });
+  const green = ctx.mat(COLOUR.leaves, { roughness: 0.9 });
+  const roof = roofAt(ring, ...at(prow, prow.len / 2, -0.5));
+  const slope = TILE_SKIN.batter / roof; // horizontal offset per metre of height
+  for (const [a, y] of [[prow.len * 0.3, roof - 3.2], [prow.len * 0.55, roof - 3.2], [prow.len * 0.8, roof * 0.45]] as const) {
+    const out = TILE_SKIN.batter * (1 - (y + 0.9) / roof) + 0.04;
+    const [x, z] = at(prow, a, out);
+    const m = ctx.box(x, z, prow.yaw, 0.45, 1.8, 0.04, y, dark);
+    m.rotation.order = 'YXZ';
+    m.rotation.x = -Math.atan(slope);
+  }
+  const [gx, gz] = at(prow, prow.len / 2, 0.35);
+  ctx.box(gx, gz, prow.yaw, prow.len - 0.6, 0.5, 0.6, roof, green);
+}
+
+/**
+ * 東北角花台（照片東 8、11、北 14–17）：北面花台的牆從東端繞過東北角、沿斜面灰磚牆往南；外面一條弧形步道沿著管三東側
+ * 一路到東南騎樓外，路邊矮柱燈；草地上幾棵南洋杉、兩張長椅（照片東 5）。
+ */
+function addEastGrounds(ctx: Ctx, north: Edge, prow: Edge, notch: Edge, east: Edge): void {
+  const wallM = ctx.mat(COLOUR.planter);
+  const soil = ctx.mat(0x5d4a37, { roughness: 1 });
+  const leaves = ctx.mat(COLOUR.leaves, { roughness: 0.9 });
+  const flowers = ctx.mat(COLOUR.flowers, { roughness: 0.9 });
+  const pathM = ctx.mat(0xbdb9ae, { roughness: 0.95 });
+  const pole = ctx.mat(0x3b3e40, { roughness: 0.5, metalness: 0.4 });
+  const lamp = ctx.mat(0xfff1c8, { emissive: 0xffe2a0, emissiveIntensity: 0.6 });
+  const { off, wall: t, height } = PLANTER;
+  // Planter wall: north wall's east end → arc round the north-east corner → along the prow foot.
+  const c = north.b; // the north-east corner
+  const a0 = Math.atan2(north.n[1], north.n[0]), a1 = Math.atan2(prow.n[1], prow.n[0]);
+  let da = a1 - a0;
+  while (da > Math.PI) da -= 2 * Math.PI;
+  while (da < -Math.PI) da += 2 * Math.PI;
+  const R = off + t / 2;
+  const chain: Pt[] = [at(north, north.len - PLANTER.margin, R)];
+  for (let k = 0; k <= 8; k++) {
+    const a = a0 + (da * k) / 8;
+    chain.push([c[0] + Math.cos(a) * R, c[1] + Math.sin(a) * R]);
+  }
+  const prowRun = prow.len * 0.75;
+  chain.push(at(prow, prowRun, R));
+  for (let i = 0; i + 1 < chain.length; i++) {
+    span(ctx, chain[i]!, chain[i + 1]!, t, height, 0, wallM, true);
+    span(ctx, chain[i]!, chain[i + 1]!, t + 0.08, 0.08, height, wallM);
+  }
+  { // end return wall back to the prow foot
+    const p = at(prow, prowRun, R), q = at(prow, prowRun, TILE_SKIN.batter);
+    span(ctx, p, q, t, height, 0, wallM, true);
+  }
+  // Soil, leaves and flowers inside it (along the prow: between the battered foot and the wall).
+  {
+    const inner = TILE_SKIN.batter + 0.1, o = (inner + off) / 2;
+    span(ctx, at(prow, 0, o), at(prow, prowRun, o), off - inner, height - 0.12, 0, soil);
+    span(ctx, at(prow, 0, o), at(prow, prowRun, o), off - inner - 0.2, 0.35, height - 0.12, leaves);
+    for (let a = 0.6; a < prowRun - 0.4; a += 1.2) {
+      const [x, z] = at(prow, a, inner + (off - inner) * (0.3 + 0.4 * ((a * 7) % 1)));
+      const m = ctx.add(new SphereGeometry(0.42, 8, 6), flowers);
+      m.position.set(x, height + 0.25, z);
+      m.scale.y = 0.6;
+    }
+    // Corner fill between the north planter and the prow planter.
+    const ring8: Pt[] = [c];
+    for (let k = 0; k <= 8; k++) {
+      const a = a0 + (da * k) / 8;
+      ring8.push([c[0] + Math.cos(a) * (off - 0.05), c[1] + Math.sin(a) * (off - 0.05)]);
+    }
+    ctx.add(prism(ring8, 0, height - 0.12), soil);
+    ctx.add(prism(ring8, height - 0.12, height + 0.23), leaves);
+  }
+  // Footpath round the east side: from the north path, round the corner, past the prow, the notch and the east face.
+  const P = EAST.path;
+  const pts: Pt[] = [at(north, north.len - 12, P)];
+  for (let k = 0; k <= 8; k++) {
+    const a = a0 + (da * k) / 8;
+    pts.push([c[0] + Math.cos(a) * P, c[1] + Math.sin(a) * P]);
+  }
+  const notchOff = EAST.depth + EAST.ramp + EAST.wall + 0.3 + EAST.pathW / 2;
+  const tail = offsetChain([notch, east], notchOff);
+  const prowEnd = at(prow, prow.len, P);
+  pts.push(prowEnd, ...tail, at(east, east.len + 3.5, notchOff));
+  for (let i = 0; i + 1 < pts.length; i++) {
+    span(ctx, pts[i]!, pts[i + 1]!, EAST.pathW, 0.05, 0, pathM);
+    // round joint so the corners close
+    const j = ctx.add(new CylinderGeometry(EAST.pathW / 2, EAST.pathW / 2, 0.05, 12), pathM);
+    j.position.set(pts[i + 1]![0], 0.025, pts[i + 1]![1]);
+  }
+  // Bollard lights along the path's outer side.
+  let run = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p = pts[i]!, q = pts[i + 1]!, len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const ux = (q[0] - p[0]) / len, uz = (q[1] - p[1]) / len;
+    // outward = to the right of the walking direction (path runs clockwise round the building)
+    const ox = -uz, oz = ux;
+    for (let s = (EAST.bollardEvery - (run % EAST.bollardEvery)) % EAST.bollardEvery; s < len; s += EAST.bollardEvery) {
+      const x = p[0] + ux * s + ox * (EAST.pathW / 2 + 0.3), z = p[1] + uz * s + oz * (EAST.pathW / 2 + 0.3);
+      const b = ctx.add(new CylinderGeometry(0.11, 0.12, 0.75, 10), pole);
+      b.position.set(x, 0.375, z);
+      const l = ctx.add(new CylinderGeometry(0.1, 0.1, 0.12, 10), lamp, false);
+      l.position.set(x, 0.62, z);
+    }
+    run += len;
+  }
+  // Norfolk pines and benches on the lawn east of the path.
+  const trunk = ctx.mat(0x5b4636, { roughness: 1 });
+  const needles = ctx.mat(0x2f5a2e, { roughness: 0.95 });
+  const pines: [Edge, number, number][] = [[prow, prow.len * 0.25, P + 4.5], [prow, prow.len * 0.8, P + 6.5], [notch, notch.len * 0.5, notchOff + 5.5], [north, north.len - 18, P + 5]];
+  for (const [e, a, o] of pines) {
+    const [x, z] = at(e, a, o);
+    const tr = ctx.add(new CylinderGeometry(0.18, 0.26, 11, 8), trunk);
+    tr.position.set(x, 5.5, z);
+    for (let k = 0; k < 6; k++) { // tiers of horizontal branches, smaller towards the top
+      const r = 2.4 - k * 0.33, y = 3.2 + k * 1.45;
+      const tier = ctx.add(new CylinderGeometry(r * 0.25, r, 0.9, 9), needles);
+      tier.position.set(x, y, z);
+    }
+    const tip = ctx.add(new CylinderGeometry(0, 0.5, 1.6, 8), needles);
+    tip.position.set(x, 11.6, z);
+    ctx.solid(x, z, 0, 0.5, 3, 0.5, 0);
+  }
+  const wood = ctx.mat(0x8a6a4a, { roughness: 0.85 });
+  for (const [e, a] of [[prow, prow.len * 0.5], [notch, notch.len * 0.2]] as [Edge, number][]) {
+    const o = (e === prow ? P : notchOff) + EAST.pathW / 2 + 1.2;
+    const [x, z] = at(e, a, o);
+    ctx.box(x, z, e.yaw, 1.8, 0.08, 0.45, 0.42, wood);
+    for (const s of [-1, 1]) {
+      const [lx, lz] = at(e, a + s * 0.75, o);
+      ctx.box(lx, lz, e.yaw, 0.1, 0.42, 0.45, 0, pole);
+    }
+  }
+}
+
 export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, isPit?: (x: number, z: number) => boolean): { dispose(): void } {
   const ring = footprint;
   if (!ring) return { dispose() {} };
@@ -757,6 +1087,10 @@ export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: R
   addWestEntrance(ctx, ring, e[0]!, e[1]!, brick, granite);
   addNorthPlanter(ctx, e[1]!);
   addTerracePlanters(ctx, ring, e[1]!, e[5]!);
+  addEastArcade(ctx, e[3]!, e[4]!, granite);
+  addEastTowerDetails(ctx, ring, e[3]!, e[4]!, granite, brick);
+  addProwDetails(ctx, ring, e[2]!);
+  addEastGrounds(ctx, e[1]!, e[2]!, e[3]!, e[4]!);
   mergeStatic(ctx.group, tracker);
   return { dispose: ctx.dispose };
 }
