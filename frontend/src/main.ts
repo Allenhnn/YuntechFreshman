@@ -81,6 +81,7 @@ import { addActivityCorner } from './buildings/activityCorner';
 import { addActivityAtrium } from './buildings/activityAtrium';
 import { addActivityEntrance } from './buildings/activityEntrance';
 import { createYuntayExterior, yuntayTreeFree } from './buildings/yuntayExterior';
+import { createMdExterior, mdTreeFree, reshapeMgmt3 } from './buildings/mdExterior';
 import { createDormFeatures, dormTreeFree } from './buildings/dormFeatures';
 import { createDormCFacade, dormCFacadeTreeFree, dormCLobbyDoor } from './buildings/dormCFacade';
 import { DORM_C_LOFT_TOP, DORM_C_ROOMS, DORM_C_ROOMS_FLOOR, DORM_C_UNIT_FLOOR, dormCRoomBeds, dormCUnit } from './buildings/dormCUnit';
@@ -324,6 +325,7 @@ async function boot(): Promise<void> {
   if (mbSrc) { // 雲鄉（管院中庭北側的自修玻璃屋）：只在地圖、搜尋、區域提示出現，模型由 mgmtCourtyard 做
     campus.buildings.push(yunxiangMark(mbSrc));
     trimMgmt3South(campus, mgmt3SouthLine(mbSrc)); // 管理三館南牆貼齊雲鄉後方下沉廣場的北牆（跟著雲鄉轉正）
+    reshapeMgmt3(campus); // 管理三館照衛星圖＋街景修正外框、切成北高南低三條（6／5／4 層）
     actions.setMapData({ ...campus });
   }
   // 學生宿舍 C / D 之間的下沉中庭: also cut into the ground.
@@ -347,7 +349,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...mdTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -489,6 +491,7 @@ async function boot(): Promise<void> {
   }
   addActivityCorner(scene, sceneResources);
   const yuntayExterior = createYuntayExterior(scene, physics, sceneResources);
+  const mdExterior = createMdExterior(scene, physics, sceneResources, court ? (x, z) => court.contains(x, z) : undefined); // 管理三館外觀（MD周圍 截圖＋街景＋衛星圖）
   const dormFeatures = createDormFeatures(scene, physics, campus, sceneResources, env.materials);
   const dormCFacade = createDormCFacade(scene, physics, campus, sceneResources);
   const dormDFacade = createDormCFacade(scene, physics, campus, sceneResources, 'D'); // 學生宿舍D：C 區外觀鏡射過去
@@ -2293,6 +2296,7 @@ async function boot(): Promise<void> {
     raisedWalks.dispose();
     shedTrees.dispose();
     yuntayExterior.dispose();
+    mdExterior.dispose();
     dormFeatures.dispose();
     dormCFacade.dispose();
     dormDFacade.dispose();
