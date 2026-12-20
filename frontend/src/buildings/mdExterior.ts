@@ -194,6 +194,9 @@ export function reshapeMgmt3(campus: CampusData): void {
     [r[0], r[1], r[2], r[3]] = [v0[0], v0[1], v1[0], v1[1]];
   }
   footprint = r;
+  // The short campus walkway from the arcade south to the plaza beside the bridge to MB (使用者 2026-12-21：刪掉).
+  campus.roads = campus.roads.filter((q) => !(q.kind === 'walkway' && q.points.length === 4 &&
+    q.points.every((v, k) => (k % 2 === 0 ? v > -233 && v < -227 : v > -211 && v < -194))));
   // Three strips: the OSM id keeps the north one; the other two are new pieces with the same look.
   const ids = [b.id, MD_STRIPS.middle, MD_STRIPS.south];
   const pieces = STRIPS.map((q, i) => ({
@@ -642,7 +645,7 @@ function addWestEntrance(ctx: Ctx, ring: readonly number[], w: Edge, north: Edge
  * 南面整排騎樓（照片南 85–97）：管三往北退出來的那條帶子鋪面；一樓深色玻璃牆與直櫺；外緣一排方柱撐著露台樓板，露台外緣
  * 一條花台；外面是坑（下沉廣場、草坪）的段落，柱間加女兒牆與欄杆。
  */
-function addSouthArcade(ctx: Ctx, south: Edge, isPit?: (x: number, z: number) => boolean, gaps: [number, number][] = []): void {
+function addSouthArcade(ctx: Ctx, south: Edge, isPit?: (x: number, z: number) => boolean, gaps: [number, number][] = [], noColumns?: [number, number]): void {
   const concrete = ctx.mat(COLOUR.concrete);
   const paving = ctx.mat(0xc9c6bd, { roughness: 0.95 });
   const dark = ctx.mat(0x2a3034, { roughness: 0.35, metalness: 0.2 });
@@ -694,6 +697,7 @@ function addSouthArcade(ctx: Ctx, south: Edge, isPit?: (x: number, z: number) =>
   const n = Math.max(1, Math.round((len - 2 * margin) / every));
   const step = (len - 2 * margin) / n;
   for (let k = 0; k <= n; k++) {
+    if (noColumns && margin + k * step > noColumns[0] && margin + k * step < noColumns[1]) continue; // inside the bridge to MB
     const [x, z] = at(south, margin + k * step, back - column / 2);
     ctx.box(x, z, south.yaw, column, FLOOR - slab, column, 0, concrete, true);
   }
@@ -1387,11 +1391,11 @@ function addWestRamp(ctx: Ctx, w: Edge, granite: CanvasTexture): void {
       leg.rotation.x = Math.PI / 2;
     }
   }
-  // Shrub planter at the ramp's foot (照片西 57).
+  // Shrub planter (照片西 57), beside the stair landing outside the ramp's parapet (使用者 2026-12-21 截圖藍框).
   {
-    const h = 0.6, c0 = a0 - 0.6 - WEST.hedge * 2, c1 = a0 - 0.6, o0 = rampIn, o1 = wo + wall / 2 + 0.8;
+    const h = 0.6, c1 = a1 - 0.1, c0 = c1 - 4.6, o0 = wo + wall / 2 + 0.15, o1 = PORTAL.depth + STAIR.landing - 0.1;
     const cs: Pt[] = [at(w, c0, o0), at(w, c1, o0), at(w, c1, o1), at(w, c0, o1)];
-    for (let i = 1; i < 4; i++) span(ctx, cs[i]!, cs[(i + 1) % 4]!, 0.25, h, 0, wallM, true);
+    for (let i = 0; i < 4; i++) span(ctx, cs[i]!, cs[(i + 1) % 4]!, 0.25, h, 0, wallM, true);
     const [x, z] = at(w, (c0 + c1) / 2, (o0 + o1) / 2);
     ctx.box(x, z, w.yaw, c1 - c0 - 0.3, h - 0.1, o1 - o0 - 0.3, 0, soil);
     for (let a = c0 + 0.6; a < c1 - 0.3; a += 0.9) {
@@ -1591,7 +1595,7 @@ function addSouthStair(ctx: Ctx, south: Edge, c: number): void {
 /**
  * 南面的球形壁燈（照片南 65、68、71、74）：騎樓外緣每隔一根柱子一盞，柱外側一支鐵臂托著白色球燈。
  */
-function addSouthLamps(ctx: Ctx, south: Edge): void {
+function addSouthLamps(ctx: Ctx, south: Edge, skip?: [number, number]): void {
   const arm = ctx.mat(0x2f3235, { roughness: 0.5, metalness: 0.5 });
   const globe = ctx.mat(0xf2efe6, { emissive: 0xfff0c8, emissiveIntensity: 0.45, roughness: 0.3 });
   const { back, column, every, margin } = ARCADE;
@@ -1599,6 +1603,7 @@ function addSouthLamps(ctx: Ctx, south: Edge): void {
   const step = (south.len - 2 * margin) / n;
   for (let k = 1; k < n; k += SOUTH.lampEvery) {
     const a = margin + k * step;
+    if (skip && a > skip[0] && a < skip[1]) continue;
     const [x, z] = at(south, a, back + 0.25);
     ctx.box(x, z, south.yaw, 0.06, 0.06, 0.5, 2.55, arm);
     const [gx, gz] = at(south, a, back + 0.55);
@@ -1651,7 +1656,7 @@ function addSouthWestPlanters(ctx: Ctx, e: Edge): void {
  * `wingEnd`、管二牆面在 c0 往前 `mbFace`。
  */
 const MB_LINK = {
-  c0: [-232.85, -199.0] as Pt, c1: [-230.15, -185.0] as Pt, half: 1.33, wingEnd: -1.0, mbFace: 15.3,
+  c0: [-232.85, -199.0] as Pt, c1: [-230.15, -185.0] as Pt, half: 1.35, wingEnd: -1.15, mbFace: 15.3,
   under: 3.25, roof: 7.2, wall: 0.3, archR: 1.5, spring: 1.6,
 };
 
@@ -1681,10 +1686,7 @@ function addMbLinkArch(ctx: Ctx, south: Edge, brick: CanvasTexture, granite: Can
   const { c0, c1, half, wingEnd, mbFace, under, roof, wall, archR, spring } = MB_LINK;
   const red = tiled(ctx, brick, 1, 1, 0.9, 0.45);
   const g = tiled(ctx, granite, 1, 1, 1.6, 0.8);
-  const concrete = ctx.mat(COLOUR.concrete);
   const lane = ctx.mat(0x9a6050, { roughness: 0.95 });
-  const glass = ctx.mat(COLOUR.glass, { roughness: 0.25, metalness: 0.3 });
-  const frame = ctx.mat(COLOUR.frame);
   const arm = ctx.mat(0x2f3235, { roughness: 0.5, metalness: 0.5 });
   const globe = ctx.mat(0xf2efe6, { emissive: 0xfff0c8, emissiveIntensity: 0.45, roughness: 0.3 });
   // Where the axis meets the arcade's outer edge (t0) and MD's south wall itself (tW): both behind c0 (negative).
@@ -1700,7 +1702,7 @@ function addMbLinkArch(ctx: Ctx, south: Edge, brick: CanvasTexture, granite: Can
   const wo = half - wall / 2; // walls flush with the wing's faces
   for (const s of [-1, 1]) {
     const o = s * wo;
-    for (const [p, q] of [[a0, mid - archR], [mid + archR, a1]] as const) {
+    for (const [p, q] of [[tW, mid - archR], [mid + archR, a1]] as const) { // solid right up to MD's wall (使用者：補洞)
       box(p, q, o, 0.9, wall + 0.04, 0, g, true);
       box(p, q, o, under - 0.9, wall, 0.9, red);
     }
@@ -1710,9 +1712,6 @@ function addMbLinkArch(ctx: Ctx, south: Edge, brick: CanvasTexture, granite: Can
       const y = spring + Math.sqrt(Math.max(0, archR * archR - xc * xc));
       if (under - y > 0.02) box(mid + x0, mid + x1 + 0.01, o, under - y, wall, y, red);
     }
-    // Across the arcade, up to MD's wall: only a lintel over the arcade walk, so the walls meet the building (使用者 2026-12-21).
-    box(tW, a0, o, under - 2.6, wall, 2.6, red);
-    box(tW, a0, o, 0.12, wall + 0.04, 2.6, concrete);
     for (const d of [-1, 1]) { // lamps on the outer face
       const a = mid + d * (archR + 0.6);
       box(a - 0.03, a + 0.03, s * (half + 0.22), 0.06, 0.45, 2.45, arm);
@@ -1721,18 +1720,24 @@ function addMbLinkArch(ctx: Ctx, south: Edge, brick: CanvasTexture, granite: Can
     }
   }
   // Brick-paved walk between the walls, from the arcade to MB's door.
-  box(a0, a1, 0, 0.045, 2 * (half - wall), 0, lane);
-  // The wing continued to MD in its own look: soffit, brick sill band, glazing with mullions, concrete fascia.
+  box(tW, a1, 0, 0.045, 2 * (half - wall), 0, lane);
+  // The wing continued to MD, copying its skin as measured on MB's model (使用者：要跟凸出段一模一樣):
+  // 3.25–3.6 light slab band, 3.6–4.8 brick, 4.8–6.3 MB's tinted glass with 0.1 m mullions about every 0.97 m,
+  // 6.3–7.2 wall band; flat roof at 7.2.
   if (wingEnd - tW > 0.3) {
-    const e0 = tW - 0.1, e1 = wingEnd + 0.05, w2 = 2 * half; // starts just inside MD's wall: no seam
-    box(e0, e1, 0, 0.3, w2, under, concrete);
-    box(e0, e1, 0, roof - under - 0.3, w2 - 0.2, under + 0.3, concrete, false); // the body behind the skin
+    const e0 = tW - 0.1, e1 = wingEnd + 0.02, w2 = 2 * half;
+    const slabBand = ctx.mat(0xb9b8b2);
+    const tinted = ctx.mat(0x3d4f5c, { transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.55, depthWrite: false });
+    const roofM = ctx.mat(0x8c8b86, { roughness: 0.95 });
+    const wallBand = ctx.mat(0x8f8d88);
+    box(e0, e1, 0, 0.35, w2, under, slabBand); // underside and slab band
+    box(e0, e1, 0, roof - under - 0.35, w2 - 0.1, under + 0.35, ctx.mat(0x3a3f42), false); // dark interior behind the glass
+    box(e0, e1, 0, 1.2, w2, 3.6, tiled(ctx, brick, 1, 1, 0.9, 0.3));
+    box(e0, e1, 0, 0.9, w2, 6.3, wallBand);
+    box(e0, e1, 0, 0.04, w2, roof, roofM);
     for (const s of [-1, 1]) {
-      const o = s * (half - 0.02);
-      box(e0, e1, o, 0.85, 0.06, under + 0.3, red);
-      box(e0, e1, o, 2.1, 0.05, under + 1.15, glass);
-      for (let a = e0 + 0.05; a <= e1; a += 1.25) box(a, a + 0.1, s * half, 2.1, 0.08, under + 1.15, frame);
-      box(e0, e1, o, roof - under - 3.25, 0.08, under + 3.25, concrete);
+      box(e0, e1, s * (half - 0.01), 1.5, 0.02, 4.8, tinted);
+      for (let a = e1 - 0.97; a > e0 + 0.05; a -= 0.97) box(a - 0.05, a + 0.05, s * (half - 0.01), 1.5, 0.06, 4.8, wallBand);
     }
   }
 }
@@ -1748,12 +1753,13 @@ export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: R
   addDrum(ctx, e[5]!);
   const stairAt = southStairAt(e[5]!, isPit);
   const half = SOUTH.stairW / 2 + 0.2;
-  const gaps: [number, number][] = [mbLinkSpanOnSouth(e[5]!)];
+  const bridge = mbLinkSpanOnSouth(e[5]!);
+  const gaps: [number, number][] = [bridge];
   if (stairAt !== undefined) gaps.push([stairAt - half, stairAt + half]);
-  addSouthArcade(ctx, e[5]!, isPit, gaps);
+  addSouthArcade(ctx, e[5]!, isPit, gaps, bridge);
   if (stairAt !== undefined) addSouthStair(ctx, e[5]!, stairAt);
   addSouthBands(ctx, ring, e[1]!, e[5]!, brick);
-  addSouthLamps(ctx, e[5]!);
+  addSouthLamps(ctx, e[5]!, bridge);
   addSouthWestPlanters(ctx, faceOut(ring, e[6]!));
   addMbLinkArch(ctx, e[5]!, brick, granite);
   addWestEntrance(ctx, ring, e[0]!, e[1]!, brick, granite);
