@@ -203,7 +203,7 @@ export function mdTreeFree(): number[][] {
     [at(edge, a0, o0), at(edge, a1, o0), at(edge, a1, o1), at(edge, a0, o1)].flat();
   return [
     rect(west, -1, west.len + 1, -0.5, reach),
-    rect(north, -1, north.len + 1, -0.5, PLANTER.off + PLANTER.wall + 1.2),
+    rect(north, -2, north.len + 1, -0.5, EAST.path + EAST.pathW + 1.0), // planter, path and the north-west forecourt
     rect(e[5]!, -0.5, e[5]!.len + 0.5, -0.5, ARCADE.back + 0.5),
     // East side: arcade, ramp, corner planter and the footpath (the pines are placed by hand).
     rect(e[2]!, -6, e[2]!.len + 1, -0.5, EAST.path + EAST.pathW),
@@ -366,11 +366,11 @@ function graniteTexture(ctx: Ctx): CanvasTexture {
  * 北面女兒牆上的「/|」鋸齒框（街景）：每個開間一格，斜桿往西升到頂、西端一根直柱落回女兒牆，框裡是空的。
  * 北牆（邊 1）由西往東走，所以「往西」是沿邊往回。
  */
-function addSawtooth(ctx: Ctx, e: Edge, top: number): void {
+function addSawtooth(ctx: Ctx, e: Edge, top: number, from = 0, to = e.len): void {
   const m = ctx.mat(COLOUR.concrete);
   const { width, height, member, depth, margin } = TOOTH;
-  const count = Math.floor((e.len - 2 * margin) / width);
-  const start = (e.len - count * width) / 2;
+  const count = Math.floor((to - from - 2 * margin) / width);
+  const start = from + (to - from - count * width) / 2;
   const slant = Math.hypot(width, height);
   const tilt = Math.atan2(height, width);
   for (let i = 0; i < count; i++) {
@@ -685,35 +685,223 @@ function addSouthArcade(ctx: Ctx, south: Edge, isPit?: (x: number, z: number) =>
   }
 }
 
-/** 北面牆外的矮花台：混凝土擋土牆，裡面一條紫花。 */
+/**
+ * 北面牆外的花台（照片北 14–27）：粗面混凝土擋土牆，平面上彎彎曲曲（離牆 `off` 上下擺 `wave`），從西北塔東側起，西端圓弧
+ * 收回牆邊，東端接東北角花台；裡面土、葉叢、紫花，兩處淺藍色的採光斜坡往下斜到地下層窗前。
+ */
+const NORTH = { wave: 0.8, waveLen: 17, slopes: [0.33, 0.6], slopeW: 3.2, endTrim: 6.5, bay: 4.5 };
+
 function addNorthPlanter(ctx: Ctx, north: Edge): void {
-  const wall = ctx.mat(COLOUR.planter);
+  const wallM = ctx.mat(COLOUR.planter);
   const soil = ctx.mat(0x5d4a37, { roughness: 1 });
   const flowers = ctx.mat(COLOUR.flowers, { roughness: 0.9 });
   const leaves = ctx.mat(COLOUR.leaves, { roughness: 0.9 });
+  const grass = ctx.mat(0x7f9a4a, { roughness: 0.95 });
+  const teal = ctx.mat(0x86c9bf, { roughness: 0.6 });
   const { off, wall: t, height, margin } = PLANTER;
-  // The east end runs on into the corner planter (addEastGrounds): wall and soil reach the east end of the wall.
-  const len = north.len - 2 * margin;
-  const mid = north.len / 2;
+  const a0 = TOWER.width + 0.6, a1 = north.len - margin;
+  const R = off + t / 2;
+  const offAt = (a: number): number => {
+    const k = (a - a0) / (a1 - a0);
+    const taper = Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
+    return R + NORTH.wave * taper * Math.sin(((a - a0) / NORTH.waveLen) * Math.PI * 2);
+  };
+  // Wall line.
+  const line: [number, number][] = []; // [along, offset]
+  for (let a = a0; a < a1; a += 1.0) line.push([a, offAt(a)]);
+  line.push([a1, R]);
+  for (let i = 0; i + 1 < line.length; i++) {
+    const p = at(north, line[i]![0], line[i]![1]), q = at(north, line[i + 1]![0], line[i + 1]![1]);
+    span(ctx, p, q, t, height, 0, wallM, true);
+    span(ctx, p, q, t + 0.08, 0.08, height, wallM);
+  }
+  // Rounded west end back to the building.
   {
-    const [x, z] = at(north, mid, off + t / 2);
-    ctx.box(x, z, north.yaw, len, height, t, 0, wall, true);
-    ctx.box(x, z, north.yaw, len + 0.06, 0.08, t + 0.08, height, wall); // coping
+    const r = R / 2, c = at(north, a0, r);
+    const pts: Pt[] = [];
+    for (let k = 0; k <= 8; k++) {
+      const ang = Math.PI / 2 + (k / 8) * Math.PI; // from the wall line round the west to the facade
+      const al = Math.cos(ang) * r, of = Math.sin(ang) * r;
+      pts.push(at(north, a0 + al, r + of));
+    }
+    for (let i = 0; i + 1 < pts.length; i++) {
+      span(ctx, pts[i]!, pts[i + 1]!, t, height, 0, wallM, true);
+      span(ctx, pts[i]!, pts[i + 1]!, t + 0.08, 0.08, height, wallM);
+    }
+    const fill: Pt[] = [c, ...pts.slice(0, 9)];
+    ctx.add(prism(fill, 0, height - 0.12), soil);
+    ctx.add(prism(fill, height - 0.12, height + 0.15), grass);
   }
-  for (const a of [margin]) {
-    const [x, z] = at(north, a, off / 2);
-    ctx.box(x, z, north.yaw + Math.PI / 2, off, height, t, 0, wall, true);
+  // Soil and plants per wall segment, leaving the light-well slopes open.
+  const slopeAt = NORTH.slopes.map((k) => a0 + (a1 - a0) * k);
+  const inSlope = (a: number): boolean => slopeAt.some((s) => Math.abs(a - s) < NORTH.slopeW / 2);
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [aa, oa] = line[i]!, [ab, ob] = line[i + 1]!;
+    if (inSlope((aa + ab) / 2)) continue;
+    const poly: Pt[] = [at(north, aa, 0.05), at(north, ab, 0.05), at(north, ab, ob - t / 2), at(north, aa, oa - t / 2)];
+    ctx.add(prism(poly, 0, height - 0.12), soil);
+    const grassy = Math.floor(aa / 6) % 3 === 1; // stretches of tall grass between the flowers (照片北 24–27)
+    const top: Pt[] = [at(north, aa, 0.25), at(north, ab, 0.25), at(north, ab, ob - t / 2 - 0.1), at(north, aa, oa - t / 2 - 0.1)];
+    ctx.add(prism(top, height - 0.12, height + (grassy ? 0.45 : 0.25)), grassy ? grass : leaves);
+    if (!grassy) {
+      const o = (oa - t / 2) * (0.3 + 0.45 * ((aa * 7.3) % 1));
+      const [x, z] = at(north, aa + 0.5, o);
+      const m = ctx.add(new SphereGeometry(0.4, 8, 6), flowers);
+      m.position.set(x, height + 0.28, z);
+      m.scale.y = 0.6;
+    }
   }
+  // Light-well slopes: teal tiles from the planter top down to the basement windows.
+  for (const s of slopeAt) {
+    const o = offAt(s) - t / 2;
+    const A = at(north, s - NORTH.slopeW / 2, 0.08), B = at(north, s + NORTH.slopeW / 2, 0.08);
+    const C = at(north, s + NORTH.slopeW / 2, o), D2 = at(north, s - NORTH.slopeW / 2, o);
+    ctx.add(quad([[A[0], 0.15, A[1]], [B[0], 0.15, B[1]], [C[0], height - 0.05, C[1]], [D2[0], height - 0.05, D2[1]]], NORTH.slopeW, o), teal);
+    for (const [p, q] of [[A, D2], [B, C]] as [Pt, Pt][]) { // side cheeks
+      const g = new BufferGeometry();
+      g.setAttribute('position', new Float32BufferAttribute([p[0], 0, p[1], q[0], 0, q[1], q[0], height - 0.05, q[1], p[0], 0.15, p[1]], 3));
+      g.setIndex([0, 1, 2, 0, 2, 3]);
+      g.computeVertexNormals();
+      ctx.add(g, soil);
+    }
+  }
+}
+
+/**
+ * 北立面的生活細節（照片北 12–23）：東端一段素灰牆（每層一個小橫窗、一列深凹陽台，沒有紅磚），各層錯落的冷氣室外機、
+ * 幾道爬上三四樓的爬藤、柱邊的白色排水管；地面層一扇百葉鐵捲門。
+ */
+function addNorthFacadeLife(ctx: Ctx, north: Edge, brick: CanvasTexture): void {
+  const concrete = ctx.mat(COLOUR.concrete);
+  const dark = ctx.mat(0x23292d, { roughness: 0.4 });
+  const ac = ctx.mat(0xdcdcd6, { roughness: 0.6 });
+  const fan = ctx.mat(0x6b6e70, { roughness: 0.5 });
+  const ivy = ctx.mat(0x466c34, { roughness: 0.95 });
+  const pipe = ctx.mat(0xe4e4df, { roughness: 0.5 });
+  const railM = ctx.mat(COLOUR.rail, { metalness: 0.3, roughness: 0.5 });
+  const top = MD_LEVELS * FLOOR;
+  const out = 0.46; // in front of the facade style's fins
+  // East end bay: plain grey, small windows, a column of deep balconies.
   {
-    const [x, z] = at(north, mid + margin / 2, off / 2);
-    ctx.box(x, z, north.yaw, len + margin - t, height - 0.12, off - 0.1, 0, soil);
-    ctx.box(x, z, north.yaw, len + margin - t, 0.35, off - 0.3, height - 0.12, leaves);
+    const w = NORTH.endTrim, a = north.len - w / 2;
+    const [x, z] = at(north, a, out);
+    ctx.box(x, z, north.yaw, w, top + 0.9, 0.1, 0, concrete);
+    for (let lv = 0; lv < MD_LEVELS; lv++) {
+      const y = lv * FLOOR;
+      const [wx, wz] = at(north, north.len - 1.6, out + 0.06);
+      ctx.box(wx, wz, north.yaw, 1.4, 0.7, 0.03, y + 1.5, dark);
+      if (lv === 0) continue;
+      const [bx, bz] = at(north, north.len - w + 1.6, out + 0.06);
+      ctx.box(bx, bz, north.yaw, 2.0, FLOOR - 0.5, 0.03, y + 0.1, dark); // the recess
+      const [rx, rz] = at(north, north.len - w + 1.6, out + 0.12);
+      ctx.box(rx, rz, north.yaw, 2.0, 0.05, 0.05, y + 1.0, railM);
+      for (let k = -2; k <= 2; k++) {
+        const [px, pz] = at(north, north.len - w + 1.6 + k * 0.45, out + 0.12);
+        ctx.box(px, pz, north.yaw, 0.03, 1.0, 0.03, y, railM);
+      }
+      ctx.box(...at(north, north.len - w + 3.8, out + 0.06), north.yaw, 1.0, 0.6, 0.03, y + 1.6, dark);
+    }
   }
-  for (let a = margin + 0.8; a < north.len - margin - 0.6; a += 1.3) {
-    const [x, z] = at(north, a, off * (0.35 + 0.3 * ((a * 7) % 1)));
-    const m = ctx.add(new SphereGeometry(0.42, 8, 6), flowers);
-    m.position.set(x, height + 0.25, z);
-    m.scale.y = 0.6;
+  // Red brick spandrel band under each floor's windows (照片北 13、20), between the end towers.
+  {
+    const b0 = TOWER.width, b1 = north.len - NORTH.endTrim, len = b1 - b0;
+    const red = tiled(ctx, brick, len, 0.75, 1.2, 0.6);
+    for (let lv = 1; lv < MD_LEVELS; lv++) {
+      const [x, z] = at(north, (b0 + b1) / 2, 0.06);
+      ctx.box(x, z, north.yaw, len, 0.75, 0.08, lv * FLOOR + 0.35, red);
+    }
+  }
+  // Air conditioners: scattered, more on the lower floors.
+  const hash = (i: number): number => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const a0 = TOWER.width + 0.8, a1 = north.len - NORTH.endTrim - 0.6;
+  let idx = 0;
+  for (let a = a0; a < a1; a += NORTH.bay / 2) {
+    for (let lv = 0; lv < MD_LEVELS - 1; lv++, idx++) {
+      if (hash(idx) > 0.5 - lv * 0.07) continue;
+      const y = lv * FLOOR + (lv === 0 ? 1.2 : 0.35);
+      const [x, z] = at(north, a + 0.6, out + 0.15);
+      ctx.box(x, z, north.yaw, 0.82, 0.58, 0.3, y, ac);
+      const [fx, fz] = at(north, a + 0.48, out + 0.31);
+      ctx.box(fx, fz, north.yaw, 0.42, 0.42, 0.02, y + 0.08, fan);
+      if (hash(idx + 999) < 0.35) { // a second unit stacked beside it
+        const [sx, sz] = at(north, a + 1.5, out + 0.15);
+        ctx.box(sx, sz, north.yaw, 0.82, 0.58, 0.3, y, ac);
+      }
+    }
+  }
+  // Ivy climbing up a few piers, ragged at the top.
+  for (const k of [0.12, 0.31, 0.47, 0.71, 0.9]) {
+    const a = a0 + (a1 - a0) * k;
+    const h = 7 + hash(k * 100) * 7;
+    for (let y = 0.9, i = 0; y < h; y += 1.1, i++) {
+      const w = 1.6 - (y / h) * 1.0 + hash(k * 50 + i) * 0.6;
+      const [x, z] = at(north, a + (hash(k + i) - 0.5) * 0.5, out + 0.05);
+      ctx.box(x, z, north.yaw, w, 1.15, 0.12, y, ivy);
+    }
+  }
+  // Downpipes beside some piers.
+  for (const k of [0.2, 0.55, 0.83]) {
+    const [x, z] = at(north, a0 + (a1 - a0) * k + 0.25, out + 0.1);
+    const p = ctx.add(new CylinderGeometry(0.06, 0.06, top - 0.3, 6), pipe);
+    p.position.set(x, (top - 0.3) / 2, z);
+  }
+  // Roller door at ground level (照片北 20).
+  {
+    const a = a0 + (a1 - a0) * 0.42;
+    const [x, z] = at(north, a, out + 0.04);
+    ctx.box(x, z, north.yaw, 2.4, 2.6, 0.04, 0, ctx.mat(0x8a7a66, { roughness: 0.7 }));
+    for (let y = 0.15; y < 2.6; y += 0.18) ctx.box(x, z, north.yaw, 2.4, 0.03, 0.07, y, ctx.mat(0x6c5f50));
+  }
+}
+
+/**
+ * 北側地面（照片北 14–31）：花台外一條沿著牆彎的步道，接到東側步道，路邊矮柱燈；西北塔前一片紅磚前庭、兩階台階上到塔門，
+ * 門旁淺綠色玻璃板，前庭裡兩個矮牆圍起的草花池（照片北 28–31）。
+ */
+function addNorthGrounds(ctx: Ctx, north: Edge): void {
+  const pathM = ctx.mat(0xbdb9ae, { roughness: 0.95 });
+  const pole = ctx.mat(0x3b3e40, { roughness: 0.5, metalness: 0.4 });
+  const lamp = ctx.mat(0xfff1c8, { emissive: 0xffe2a0, emissiveIntensity: 0.6 });
+  const brickPave = ctx.mat(0x9a5a48, { roughness: 0.95 });
+  const lowWall = ctx.mat(0xc9b8a0, { roughness: 0.9 });
+  const grass = ctx.mat(0x6f8f42, { roughness: 0.95 });
+  const paving = ctx.mat(0xb3b0a8, { roughness: 0.95 });
+  const glassG = ctx.mat(0x8fb8a8, { roughness: 0.25, metalness: 0.1 });
+  const P = EAST.path;
+  // Path: from the north-west forecourt east to where the east path begins (len - 12).
+  const pts: Pt[] = [];
+  for (let a = TOWER.width - 1; a <= north.len - 12 + 0.01; a += 2) {
+    const k = (a - TOWER.width) / (north.len - 12 - TOWER.width);
+    pts.push(at(north, a, P + 0.5 * Math.sin(Math.min(1, Math.max(0, k)) * Math.PI * 3)));
+  }
+  pts.push(at(north, north.len - 12, P));
+  for (let i = 0; i + 1 < pts.length; i++) span(ctx, pts[i]!, pts[i + 1]!, EAST.pathW, 0.05, 0, pathM);
+  for (let i = 0; i < pts.length; i += 3) {
+    const p = pts[i]!, o = north.n;
+    const bx = p[0] - o[0] * (EAST.pathW / 2 + 0.3), bz = p[1] - o[1] * (EAST.pathW / 2 + 0.3);
+    const b = ctx.add(new CylinderGeometry(0.11, 0.12, 0.75, 10), pole);
+    b.position.set(bx, 0.375, bz);
+    const l = ctx.add(new CylinderGeometry(0.1, 0.1, 0.12, 10), lamp, false);
+    l.position.set(bx, 0.62, bz);
+  }
+  // Forecourt in front of the north-west tower.
+  {
+    const [x, z] = at(north, TOWER.width / 2, P / 2);
+    ctx.box(x, z, north.yaw, TOWER.width + 1.2, 0.04, P, 0, brickPave);
+    const tc = TOWER.width / 2;
+    for (let s = 0; s < 2; s++) {
+      const [sx, sz] = at(north, tc, 0.6 + (1 - s) * 0.35);
+      ctx.box(sx, sz, north.yaw, 3.2 - s * 0.4, 0.15 * (s + 1), 1.2 - s * 0.35, 0, paving, true);
+    }
+    const [gx, gz] = at(north, tc + 1.6, 0.5);
+    ctx.box(gx, gz, north.yaw, 1.1, 2.4, 0.04, 0.3, glassG);
+    for (const [c0, c1] of [[0.4, 2.6], [5.0, 7.2]] as const) {
+      const o0 = 2.3, o1 = 4.2;
+      const corners: Pt[] = [at(north, c0, o0), at(north, c1, o0), at(north, c1, o1), at(north, c0, o1)];
+      for (let i = 0; i < 4; i++) span(ctx, corners[i]!, corners[(i + 1) % 4]!, 0.22, 0.7, 0, lowWall, true);
+      const [px, pz] = at(north, (c0 + c1) / 2, (o0 + o1) / 2);
+      ctx.box(px, pz, north.yaw, c1 - c0 - 0.3, 0.55, o1 - o0 - 0.3, 0, grass);
+    }
   }
 }
 
@@ -1080,12 +1268,14 @@ export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: R
   const ctx = createContext(scene, physics, tracker);
   const e = edgesOf(ring);
   const brick = brickTexture(ctx), tile = tileTexture(ctx), granite = graniteTexture(ctx);
-  addSawtooth(ctx, e[1]!, MD_LEVELS * FLOOR);
+  addSawtooth(ctx, e[1]!, MD_LEVELS * FLOOR, TOWER.width, e[1]!.len - NORTH.endTrim); // 兩端塔樓上沒有（照片北 13、22）
   addTileWalls(ctx, ring, [e[2]!, e[3]!, e[4]!], tile);
   addDrum(ctx, e[5]!);
   addSouthArcade(ctx, e[5]!, isPit);
   addWestEntrance(ctx, ring, e[0]!, e[1]!, brick, granite);
   addNorthPlanter(ctx, e[1]!);
+  addNorthFacadeLife(ctx, e[1]!, brick);
+  addNorthGrounds(ctx, e[1]!);
   addTerracePlanters(ctx, ring, e[1]!, e[5]!);
   addEastArcade(ctx, e[3]!, e[4]!, granite);
   addEastTowerDetails(ctx, ring, e[3]!, e[4]!, granite, brick);
