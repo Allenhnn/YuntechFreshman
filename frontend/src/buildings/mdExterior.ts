@@ -581,9 +581,13 @@ function addWestEntrance(ctx: Ctx, ring: readonly number[], w: Edge, north: Edge
   }
 
   // Masses either side of the portal.
-  const pylonW = PYLON.width;
   for (const side of [-1, 1]) {
-    const c = mid + side * (outerW / 2 + pylonW / 2);
+    // Kept 1.2 m back from the face's ends: at the SW corner the face meets the chamfer (edge 6) and the pylon's
+    // batter and frame stuck out past it, seen from the south-east (使用者 2026-12-21).
+    const lo = Math.max(mid + side * (outerW / 2) + (side < 0 ? -PYLON.width : 0), 1.2);
+    const hi = Math.min(mid + side * (outerW / 2) + (side < 0 ? 0 : PYLON.width), w.len - 1.2);
+    const pylonW = hi - lo, c = (lo + hi) / 2;
+    if (pylonW < 1.5) continue;
     const ptop = roofAt(ring, ...at(w, c, -0.5));
     const g0 = at(w, c - pylonW / 2, PYLON.batter), g1 = at(w, c + pylonW / 2, PYLON.batter);
     const t0 = at(w, c - pylonW / 2, 0.02), t1 = at(w, c + pylonW / 2, 0.02);
@@ -809,7 +813,6 @@ function addNorthFacadeLife(ctx: Ctx, north: Edge, brick: CanvasTexture): void {
   const dark = ctx.mat(0x23292d, { roughness: 0.4 });
   const ac = ctx.mat(0xdcdcd6, { roughness: 0.6 });
   const fan = ctx.mat(0x6b6e70, { roughness: 0.5 });
-  const ivy = ctx.mat(0x466c34, { roughness: 0.95 });
   const pipe = ctx.mat(0xe4e4df, { roughness: 0.5 });
   const railM = ctx.mat(COLOUR.rail, { metalness: 0.3, roughness: 0.5 });
   const top = MD_LEVELS * FLOOR;
@@ -860,16 +863,6 @@ function addNorthFacadeLife(ctx: Ctx, north: Edge, brick: CanvasTexture): void {
         const [sx, sz] = at(north, a + 1.5, out + 0.15);
         ctx.box(sx, sz, north.yaw, 0.82, 0.58, 0.3, y, ac);
       }
-    }
-  }
-  // Ivy climbing up a few piers, ragged at the top.
-  for (const k of [0.12, 0.31, 0.47, 0.71, 0.9]) {
-    const a = a0 + (a1 - a0) * k;
-    const h = 7 + hash(k * 100) * 7;
-    for (let y = 0.9, i = 0; y < h; y += 1.1, i++) {
-      const w = 1.6 - (y / h) * 1.0 + hash(k * 50 + i) * 0.6;
-      const [x, z] = at(north, a + (hash(k + i) - 0.5) * 0.5, out + 0.05);
-      ctx.box(x, z, north.yaw, w, 1.15, 0.12, y, ivy);
     }
   }
   // Downpipes beside some piers.
@@ -947,10 +940,23 @@ function addTerracePlanters(ctx: Ctx, ring: readonly number[], north: Edge, sout
   const green = ctx.mat(COLOUR.leaves, { roughness: 0.9 });
   const { width, height, inset } = TERRACE_PLANTER;
   const run = (a: Pt, b: Pt, y: number, outward: Pt): void => {
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) - 1.0;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 3) return;
+    const u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    // Each end pulled in until the planter's corners are over this roof (a slanted end wall or a lower roof beside it
+    // left one hanging in the air at the east end: 使用者 2026-12-21).
+    const onRoof = (t: number): boolean => [0.05, inset + width + 0.1].every((o) => {
+      const x = a[0] + u[0] * t - outward[0] * o, z = a[1] + u[1] * t - outward[1] * o;
+      return inRing(ring, x, z) && roofAt(ring, x, z) >= y - 0.05;
+    });
+    let t0 = 0.5, t1 = L - 0.5;
+    while (t0 < t1 && !onRoof(t0)) t0 += 0.25;
+    while (t1 > t0 && !onRoof(t1)) t1 -= 0.25;
+    const len = t1 - t0;
     if (len < 2) return;
     const yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const x = (a[0] + b[0]) / 2 - outward[0] * (inset + width / 2), z = (a[1] + b[1]) / 2 - outward[1] * (inset + width / 2);
+    const tm = (t0 + t1) / 2;
+    const x = a[0] + u[0] * tm - outward[0] * (inset + width / 2), z = a[1] + u[1] * tm - outward[1] * (inset + width / 2);
     ctx.box(x, z, yaw, len, height, width, y, box);
     ctx.box(x, z, yaw, len - 0.1, 0.25, width - 0.12, y + height, green);
   };
@@ -1174,8 +1180,8 @@ function addProwDetails(ctx: Ctx, ring: readonly number[], prow: Edge): void {
     m.rotation.order = 'YXZ';
     m.rotation.x = -Math.atan(slope);
   }
-  const [gx, gz] = at(prow, prow.len / 2, 0.35);
-  ctx.box(gx, gz, prow.yaw, prow.len - 0.6, 0.5, 0.6, roof, green);
+  const [gx, gz] = at(prow, prow.len / 2, -0.7); // on the roof inside the edge, not hanging outside it (使用者 2026-12-21)
+  ctx.box(gx, gz, prow.yaw, prow.len - 3, 0.5, 0.6, roof, green);
 }
 
 /**
@@ -1329,11 +1335,13 @@ function addWestRamp(ctx: Ctx, w: Edge, granite: CanvasTexture): void {
   const wallM = ctx.mat(COLOUR.planter);
   const shrub = ctx.mat(0x6c9a3a, { roughness: 0.9 });
   const soil = ctx.mat(0x5d4a37, { roughness: 1 });
-  const { rampRun, rampIn, rampW, wall, rail } = WEST;
+  const { rampIn, rampW, wall, rail } = WEST;
   const outerW = PORTAL.width + 2 * PORTAL.splay;
   const top = STAIR.steps * STAIR.rise;
   const a1 = portalMid(w) - outerW / 2 - STAIR.spill; // the landing's south end: the ramp's top
-  const a0 = a1 - rampRun;
+  // The foot stays on the face: a full-length ramp ran past the SW corner and stuck out (使用者 2026-12-21).
+  const a0 = Math.max(a1 - WEST.rampRun, 0.4);
+  const rampRun = a1 - a0;
   const oMid = rampIn + rampW / 2;
   // Ramp surface as stepped colliders plus one sloped quad on top.
   const steps = 8;
@@ -1486,14 +1494,17 @@ function addWestForecourt(ctx: Ctx, w: Edge): void {
 const SOUTH = { stairW: 1.6, risers: 20, tread: 0.3, stairOut: 0.35, parapet: 1.0, lampEvery: 2, band: 0.7, lip: 0.5 };
 
 /** `e` with its normal made to point out of `ring` (the centroid test in edgesOf flips on short diagonals). */
-function faceOut(ring: readonly number[], e: Edge): Edge {
-  const [mx, mz] = at(e, e.len / 2, 0.3);
+function inRing(ring: readonly number[], x: number, z: number): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
     const xi = ring[i]!, zi = ring[i + 1]!, xj = ring[j]!, zj = ring[j + 1]!;
-    if ((zi > mz) !== (zj > mz) && mx < ((xj - xi) * (mz - zi)) / (zj - zi) + xi) inside = !inside;
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
-  return inside ? { ...e, n: [-e.n[0], -e.n[1]] } : e;
+  return inside;
+}
+
+function faceOut(ring: readonly number[], e: Edge): Edge {
+  return inRing(ring, ...at(e, e.len / 2, 0.3)) ? { ...e, n: [-e.n[0], -e.n[1]] } : e;
 }
 
 /** Along the south edge where the outdoor stair's centre line sits (the stair runs straight out, away from the building), on
