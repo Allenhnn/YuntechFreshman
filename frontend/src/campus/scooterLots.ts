@@ -1,4 +1,4 @@
-import { activityParking } from './activityComplex';
+import { activityParking, hallParking } from './activityComplex';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -36,6 +36,7 @@ export interface ScooterLot {
 }
 
 export const SCOOTER_LOTS: readonly ScooterLot[] = [
+  { name: '9 號停車場（表演廳）', ring: hallParking, kind:'car', centralAisle:true },
   { name: '10 號停車場（學生活動中心）', ring: activityParking, kind:'car', centralAisle:true },
   { name: '機車停車場（大門西側）', ring: [-252, -332, -27, -377, -20, -339, -246, -294] },
   { name: '機車停車場（大門東側）', ring: [64, -391, 293, -433, 300, -397, 71, -350] },

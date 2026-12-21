@@ -22,7 +22,7 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   ctx.fillRect(0, 0, 512, 256);
   for (let row = 0; row < 8; row++) {
     for (let col = -1; col < 8; col++) {
-      ctx.fillStyle = ['#a17360','#966b59','#ae806a','#9e7360'][Math.floor(random()*4)]!;
+      ctx.fillStyle = ['#ad7361','#a96e5e','#b87c68','#a46d59'][Math.floor(random()*4)]!;
       ctx.fillRect(col*64 + (row%2)*32, row*32, 62, 30);
     }
   }
@@ -30,7 +30,7 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   paving.colorSpace = SRGBColorSpace;
   paving.wrapS = paving.wrapT = RepeatWrapping;
   paving.repeat.set(21, 37);
-  const plaza = new Mesh(new PlaneGeometry(35.4, 48), new MeshStandardMaterial({ map: paving, color: 0xbba593, roughness: 1 }));
+  const plaza = new Mesh(new PlaneGeometry(35.4, 48), new MeshStandardMaterial({ map: paving, roughness: 1 }));
   plaza.rotation.x = -Math.PI/2;
   plaza.position.set(17.8, .079, 24);
   plaza.receiveShadow = true;

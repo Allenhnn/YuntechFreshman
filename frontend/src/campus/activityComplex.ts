@@ -24,7 +24,16 @@ function plot(x:number,z:number){
 // The front row sits two parking bays farther from the street than the original lot.
 export const lotFront=30;
 export const activityParking=[...plot(92,lotFront),...plot(92,-3),...plot(110,-3),...plot(110,lotFront)];
+export const hallParking=[...plot(-83,lotFront),...plot(-83,-4),...plot(-65,-4),...plot(-65,lotFront)];
+// Split the surveyed sidewalk only where the brick crossings and plaza replace it.
+export function approachWalks(points:readonly number[]):(readonly number[])[] {
+  const [x,z,ex,ez]=points;
+  if(points.length!==4 || Math.hypot(x!-2.17,z!-143.62)>.05 || Math.hypot(ex!-213.69,ez!-107.01)>.05)return [points];
+  const at=(u:number)=>plot(u,46.335+.00531*u);
+  return [[x!,z!,...at(104)], [...at(98),...at(35.5)], [...at(.1),...at(-70)], [...at(-78),ex!,ez!]];
+}
 export const activityPaths=[
+  [...plot(-89,28),...plot(-65,lotFront),...plot(-65,51),...plot(-89,51)],
   [...plot(97,lotFront),...plot(105,lotFront),...plot(105,51),...plot(97,51)],
   [...plot(18,41),...plot(118,41),...plot(118,44),...plot(18,44)],
 ];
@@ -638,24 +647,27 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     }
     for(let slat=0;slat<5;slat++) box(16.82,18.18,2.98,3.04,5.75+slat*.095,.047,steel);
   } else {
-    // Photos 40–44: the east return has a concrete flight against the
-    // solid auditorium wall, a projecting landing, and pale metal rails.
-    const count=22, tread=.33, rise=3.6/count, start=10;
-    for (let i=0; i<count; i++) {
-      const x=start+i*tread, y=(i+1)*rise;
-      box(x,x+tread,.05,2.85,0,y);
-      if (i%3===0) box(x,x+.06,2.75,2.82,y,1,metal);
+    // Parking 9 elevation replaces only the projecting external stair assembly.
+    // Use the plan axes to match the stepped corner and the setback roof storey.
+    const plan=frame(128.18,168.83,93.01,175.11);
+    const stone:Tint=[.42,.40,.35], trim:Tint=[.53,.51,.45], dark:Tint=[.04,.045,.04];
+    for(const [x,start,end,base,top,n] of [
+      [-59,-5,25,0,7.2,7],[-58,25,30,0,7.2,1],[-33,3,27,7.2,10.8,6],
+    ] as const){
+      const layer=(offset:number,depth:number,z:number,w:number,y:number,h:number,c:Tint)=>
+        section(solid,plan,x-offset-depth,x-offset,-z-w/2,-z+w/2,y,y,h,c);
+      layer(.11,.10,(start+end)/2,end-start,base,top-base,stone);
+      for(const y of base?[7.24,10.62]:[.08,3.54,6.86])
+        layer(.21,.13,(start+end)/2,end-start,y,.15,trim);
+      const pitch=(end-start-.96)/n,w=pitch-.55;
+      for(const y of base?[8.7]:[2.2,5.38])for(let i=0;i<n;i++){
+        const z=start+.48+pitch*(i+.5);
+        layer(.21,.06,z,w,y,.71,dark);
+        layer(.27,.025,z,w-.1,y+.045,.62,i%3===1?[.28,.28,.23]:[.07,.09,.085]);
+        for(const side of [-1,1])layer(.295,.03,z+side*w/6,.04,y,.71,dark);
+        layer(.21,.23,z,w+.14,y-.08,.08,trim);
+      }
     }
-    const end=start+count*tread;
-    // Reorient the frame so the rail slopes continuously along the flight.
-    const [sx,,sz]=at(start,0,0), [ex,,ez]=at(start,0,1);
-    const stairFrame=frame(sx,sz,ex,ez);
-    for (const h of [.52,1]) section(solid,stairFrame,2.75,2.82,-count*tread,0,3.6+h,h,.06,metal);
-    box(end,end+3.5,.02,2.85,3.32,.28);
-    box(end+.6,end+2.9,0,.10,3.6,2.35,steel);
-    box(end+1.72,end+1.79,.10,.14,3.6,2.35,metal);
-    for (const x of [end,end+1.7,end+3.44]) box(x,x+.06,2.75,2.82,3.6,1,metal);
-    for (const y of [4.12,4.6]) box(end,end+3.5,2.75,2.82,y,.06,metal);
-    box(end+3.44,end+3.5,.12,2.82,3.6,1,edge);
+    section(solid,plan,-59.2,-58,-25.21,-25.11,0,0,7.2,stone);
   }
 }

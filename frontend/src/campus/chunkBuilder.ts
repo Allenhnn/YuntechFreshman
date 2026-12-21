@@ -12,7 +12,7 @@ import {
   type MeshBuffers,
   type Ring,
 } from './campusTypes';
-import { activityPaths, ACTIVITY_COURT_RING, ACTIVITY_FORECOURT_RING, buildActivityComplex, PERFORMANCE_HALL, STUDENT_CENTRE } from './activityComplex';
+import { activityPaths, approachWalks, ACTIVITY_COURT_RING, ACTIVITY_FORECOURT_RING, buildActivityComplex, PERFORMANCE_HALL, STUDENT_CENTRE } from './activityComplex';
 import { addFacadeDetails } from './facadeDetails';
 import { DOOR_HEIGHT, DOOR_WIDTH, buildingEntrance, enterableShape, hasInterior, type Entrance } from './entrances';
 import { SHELL_WALL, buildingKind, generateInterior } from '../interiors/generateInterior';
@@ -665,7 +665,9 @@ export class ChunkBuilder {
     for (const f of this.fields.get(k) ?? []) if (pointInRing(...ringCentroid(f.outer), this.data.boundary)) addPolygon(fields, f.outer, [], Y_FIELD, 6, FIELD_COLORS[f.kind]);
     for (const { road, from, to } of this.roadSegs.get(k) ?? []) {
       const pts = road.points.slice(from * 2, to * 2 + 2);
-      if (road.kind === 'walkway') addRibbon(walks, pts, road.width, Y_WALK, 2);
+      if (road.kind === 'walkway') {
+        for(const run of approachWalks(pts)) addRibbon(walks, run, road.width, Y_WALK, 2);
+      }
       else if (road.paved) addRibbon(walks, trimEnds(pts, from === 0 ? PAVED_TRIM : 0, to === road.points.length / 2 - 1 ? PAVED_TRIM : 0), road.width, Y_ROAD, 2);
       else {
         addRibbon(roads, pts, road.width, Y_ROAD, 6);

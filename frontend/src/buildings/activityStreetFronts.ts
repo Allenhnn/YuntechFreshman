@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, type Group } from 'three';
+import { Shape, ShapeGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, type Group } from 'three';
 import type { CanvasTexture } from 'three';
 import { lotFront } from '../campus/activityComplex';
 import { healthCenter } from './healthCenterLayout';
@@ -165,6 +165,11 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     }
   }
 
+  for(const z of [-2,8,18,23]){
+    block(-59.32,.24,z-.55,.07,6.48,.07,trim);
+    block(-59.53,3.73,z,.54,.72,1.01,trim);
+    panel(.63,.63,-59.81,4.09,z,-Math.PI/2,fan);
+  }
   const brick=texture(512,512,c=>{
     c.fillStyle='#705f54';c.fillRect(0,0,512,512);
     for(let j=0;j<8;j++)for(let i=0;i<8;i++){
@@ -184,8 +189,10 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
   }
   // Keep the existing grey sidewalk at z≈47. Separate it from the inboard
   // brick path by a grass verge, including the numbered pillar at the crossing.
-  path(68,42.5,100,1.85,.081,-.00531);
-  path(101,46.05,6,5.2,.084);
+  // End at the plaza edge. The two brick crossings stop at the black road kerb.
+  path(76.75,42.55,82.5,1.85,.081,-.00531);
+  path(101,45.95,6,4.70,.084);
+  path(-74,46.21,8,8.50,.084);
   const drive=texture(384,1280,c=>{
     c.fillStyle='#767672';c.fillRect(0,0,384,1280);
     c.fillStyle='#f5f3e7';
@@ -193,24 +200,49 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     c.lineTo(209,670);c.lineTo(175,670);c.lineTo(175,481);
     c.lineTo(120,500);c.closePath();c.fill();
   });
-  const lane=new Mesh(new PlaneGeometry(6,50-lotFront),new MeshStandardMaterial({map:drive,roughness:.95}));
-  lane.rotation.x=-Math.PI/2;lane.position.set(101,.068,(lotFront+50)/2);lane.receiveShadow=true;root.add(lane);
-  for(const x of [97.94,104.06])block(x,0,(lotFront+41.7)/2,.12,.12,41.7-lotFront,trim);
-  const signX=96.9, signZ=44.75;
-  block(signX,0,signZ,.56,1.47,.34,trim);
-  const parking=texture(256,640,c=>{
-    c.fillStyle='#dedbcf';c.fillRect(0,0,256,640);
-    c.fillStyle='#175b98';c.fillRect(18,18,220,215);
-    c.textAlign='center';c.font='bold 193px sans-serif';c.fillStyle='white';c.fillText('P',128,202);
-    c.fillStyle='#49483e';c.font='bold 49px sans-serif';c.fillText('停車場',128,310);
-    c.font='36px sans-serif';c.fillText('Parking Lot',128,365);
-    c.font='bold 150px sans-serif';c.fillStyle='#b27719';c.fillText('10',128,546);
+  const asphalt=new MeshStandardMaterial({map:drive,roughness:.95});
+  for(const [x,end] of [[101,41.75],[-74,41.96]] as const){
+    const lane=new Mesh(new PlaneGeometry(6,end-lotFront),asphalt);
+    lane.rotation.x=-Math.PI/2;lane.position.set(x,.068,(lotFront+end)/2);
+    lane.receiveShadow=true;root.add(lane);
+    for(const side of [-1,1])block(x+side*3.06,0,(lotFront+end)/2,.12,.12,end-lotFront,trim);
+  }
+  // Narrow paved fork beside the grass island at lot 9.
+  // Curve out to the side road without crossing the parked cars. Shape Y is -plan Z.
+  const fork=(inset:number,color:number,y:number)=>{
+    const shape=new Shape();
+    shape.moveTo(-78+inset,-42).lineTo(-83.25+inset,-33.7)
+      .quadraticCurveTo(-84.6+inset,-31.5+inset,-89.3,-31.5+inset)
+      .lineTo(-89.3,-29-inset)
+      .quadraticCurveTo(-83.1-inset,-29-inset,-81.1-inset,-32.4)
+      .lineTo(-75.1-inset,-42).closePath();
+    const strip=new Mesh(new ShapeGeometry(shape),new MeshStandardMaterial({color,roughness:.95}));
+    strip.rotation.x=-Math.PI/2;strip.position.y=y;strip.receiveShadow=true;root.add(strip);
+  };
+  fork(0,trim,.063);
+  fork(.14,0x777976,.073);
+  const direction=texture(256,160,c=>{
+    c.fillStyle='#216db2';c.fillRect(0,0,256,160);c.fillStyle='#fff';
+    c.fillRect(26,62,128,36);c.beginPath();c.moveTo(148,24);c.lineTo(231,80);c.lineTo(148,136);c.fill();
   });
-  for(const side of [-1,1])panel(.535,1.36,signX,.755,signZ+side*.176,side>0?0:Math.PI,parking);
-  panel(.32,.84,signX+.286,.98,signZ,Math.PI/2,parking);
+  block(-78.6,0,40,.065,2.2,.065,trim);
+  panel(.74,.46,-78.6,2.13,40.04,0,direction);
+  for(const [signX,signZ,number] of [[96.9,44.75,'10'],[-69,44.1,'9']] as const){
+    block(signX,0,signZ,.56,1.47,.34,trim);
+    const parking=texture(256,640,c=>{
+      c.fillStyle='#dedbcf';c.fillRect(0,0,256,640);
+      c.fillStyle='#175b98';c.fillRect(18,18,220,215);
+      c.textAlign='center';c.font='bold 193px sans-serif';c.fillStyle='white';c.fillText('P',128,202);
+      c.fillStyle='#49483e';c.font='bold 49px sans-serif';c.fillText('停車場',128,310);
+      c.font='36px sans-serif';c.fillText('Parking Lot',128,365);
+      c.font='bold 150px sans-serif';c.fillStyle='#b27719';c.fillText(number,128,546);
+    });
+    for(const side of [-1,1])panel(.535,1.36,signX,.755,signZ+side*.176,side>0?0:Math.PI,parking);
+    panel(.32,.84,signX+.286,.98,signZ,Math.PI/2,parking);
+  }
   const globe=new SphereGeometry(.23,12,8);
   const light=new MeshStandardMaterial({color:0xffebc0,emissive:0xffbd62,emissiveIntensity:.68});
-  for(const [x,z] of [[34,40.5],[56,40.5],[76,40.5],[96,40.5],[91,7],[91,27],[111,27],[111,7]]){
+  for(const [x,z] of [[-84,26],[-64,26],[-84,5],[-64,5],[-68,40],[34,40.5],[56,40.5],[76,40.5],[96,40.5],[91,7],[91,27],[111,27],[111,7]]){
     block(x,0,z,.105,3.2,.105,frame);block(x,0,z,.22,.34,.22,frame);
     block(x,3.16,z,.28,.12,.28,frame);
     const bulb=new Mesh(globe,light);bulb.position.set(x,3.44,z);root.add(bulb);
