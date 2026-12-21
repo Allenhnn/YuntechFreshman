@@ -186,6 +186,19 @@ export async function logout(): Promise<void> {
   if (token) await request<void>('POST', '/auth/logout', { refresh_token: token }).catch(() => undefined);
 }
 
+export interface Report { kind: string; text: string; details: string; reply: boolean }
+/** 問題回報: the server mails it to the team. Needs no account; signed in, `reply` adds your Google address. */
+export async function sendReport(r: Report): Promise<void> {
+  if (hasStoredSession()) {
+    try {
+      return await authed<void>('POST', '/report', r);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 401) throw e; // the session ran out: send it without an account
+    }
+  }
+  return request<void>('POST', '/report', r);
+}
+
 export async function publicConfig(): Promise<{ google_client_id: string }> {
   return request('GET', '/auth/config');
 }

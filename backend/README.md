@@ -13,6 +13,17 @@ uv run python -m app.main       # API → http://127.0.0.1:8000（文件 /docs�
 設定放在 `backend/.env`（不進版控），例如 `GOOGLE_CLIENT_ID=...`、`JWT_SECRET_KEY=...`、`POSTGRES_PORT=5433`。
 沒設 `GOOGLE_CLIENT_ID` 時，前端只會顯示帳密登入和訪客登入。
 
+## 問題回報寄信
+
+遊戲暫停選單的「問題回報 → 直接送出」會呼叫 `POST /report`，由後端用 [Resend](https://resend.com) 寄到 `REPORT_TO`（預設 yuntechfreshman@gmail.com）。
+Render 免費方案擋 SMTP 連接埠，所以走 HTTPS API。設定一次即可：
+
+1. 用 **yuntechfreshman@gmail.com** 註冊 Resend（沒有自己的網域時，只能寄到註冊的信箱）。
+2. 建立一把 API key（權限選 Sending access）。
+3. Render → 服務 → Environment 加上 `RESEND_API_KEY`；本機測試則寫在 `backend/.env`。不要放進版控。
+
+沒設定時 `/report` 回 503，前端會請玩家改用 Gmail。每個 IP 每小時 20 封、全部一天 90 封。
+
 ## Docker
 
 ```bash

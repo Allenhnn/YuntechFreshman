@@ -21,8 +21,15 @@
 .report textarea.bad { border-color: #c0392b; }
 .report-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-soft); }
 .report-row .err { color: #c0392b; }
-.report .report-check { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
+.report-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--green-soft); text-align: left; cursor: pointer; }
+.report-switch b { display: block; font-weight: 400; font-size: 14px; }
+.report-switch small { font-size: 12px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.report-switch .switch { flex: none; }
+.report-switch:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .report pre { margin: 0; padding: 9px 12px; border-radius: 10px; background: #eef3ef; color: var(--ink-soft); font: inherit; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .report-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; flex: none; }
-.report-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
-.report-note b { font-weight: 400; color: var(--ink); user-select: text; }
+.report-note { flex: none; margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.report-note.bad { color: #c0392b; }
+.report-sent { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 8px; color: var(--green); text-align: center; }
+.report-sent h2 { margin: 0; color: var(--ink); }
+.report-sent p { margin: 0; font-size: 14px; color: var(--ink-soft); }
