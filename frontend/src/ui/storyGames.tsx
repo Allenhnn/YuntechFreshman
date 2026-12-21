@@ -3,7 +3,7 @@ import { EXAM, EXAM_PASS, EXAM_POINTS, PROFESSOR, ROOMMATE, ROOMMATE2, LUNCH_EAC
 import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
-import { examRoom, useExamHud } from '../game/examRoom';
+import { WRITE_MS, examRoom, useExamHud } from '../game/examRoom';
 import './exam3d.css';
 import { Hearts, Icon, type IconName } from './icons';
 import { useTopTimer } from './topTimer';
@@ -415,6 +415,8 @@ export function Exam(): ReactNode {
   const [ended, setEnded] = useState<null | 'done' | 'time' | 'caught'>(null);
   /** The answer just given, shown right or wrong for a moment before the next question. */
   const [reveal, setReveal] = useState<{ k: number; ok: boolean } | null>(null);
+  /** The option being written on the answer sheet; right or wrong shows once the letter stands there. */
+  const [pen, setPen] = useState<number | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   /** 3, 2, 1, 0 (開始！), then -1 = the exam is on (使用者：考試開始前倒數動畫). */
   const [count, setCount] = useState(3);
@@ -476,25 +478,30 @@ export function Exam(): ReactNode {
   useEffect(() => { examRoom.setAnswers(answers); }, [answers]);
   const q = EXAM[i];
   const answer = (k: number): void => {
-    if (ended || !q || reveal || phone > 0.3 || count >= 0) return;
+    if (ended || !q || reveal || pen !== null || phone > 0.3 || count >= 0) return;
     api.click();
     const ok = k === q.answer;
     const s = score + (ok ? EXAM_POINTS[q.level] : 0);
     setScore(s);
     if (ok) setRight((n) => n + 1);
     setAnswers((a) => a.map((v, j) => (j === i ? k : v)));
-    setReveal({ k, ok });
+    setPen(k);
+    examRoom.write(i, k);
+    window.setTimeout(() => { if (!over.current) setReveal({ k, ok }); }, WRITE_MS);
     window.setTimeout(() => {
       if (over.current) return;
+      setPen(null);
       setReveal(null);
       if (i + 1 < EXAM.length) setI(i + 1);
       else {
         end('done');
         if (s >= EXAM_PASS) successFx(s >= 90 ? `${s} 分！太強了` : `${s} 分 及格！`, { color: FX.goal, big: s >= 90 });
       }
-    }, 900);
+    }, WRITE_MS + 900);
   };
   useKeys((e) => {
+    // Esc let the mouse go (or closed 離開小遊戲): the next key of the exam takes it back.
+    if ((e.code === 'Space' || e.code.startsWith('Digit')) && count < 0 && !document.querySelector('.game-quit-ask')) examRoom.lockAgain();
     if (e.code === 'Space') { e.preventDefault(); if (!over.current && count < 0) examRoom.holdPhone(true); return; }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (k >= 0) answer(k);
@@ -502,6 +509,8 @@ export function Exam(): ReactNode {
     if (e.code === 'Space') { e.preventDefault(); examRoom.holdPhone(false); }
   });
   const answered = answers.filter((a) => a !== null).length;
+  // The score moves with the verdict, not while the answer is still being written.
+  const shownScore = pen !== null && !reveal && q && pen === q.answer ? score - EXAM_POINTS[q.level] : score;
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
   const live = !ended && count < 0;
   useTopTimer(live ? { label: '期中小考', left, total: EXAM_TIME, where: '時間到就自動交卷' } : null);
@@ -514,7 +523,7 @@ export function Exam(): ReactNode {
           <div className="ex-row">
             <span className="ex-hearts" aria-label={`剩 ${hearts} 滴血`}>{[0, 1, 2].map((k) => <i key={k} className={k < hearts ? 'on' : ''}><Icon name="heart" /></i>)}</span>
           </div>
-          <div className="ex-score">目前 {score} 分・{EXAM_PASS} 分及格</div>
+          <div className="ex-score">目前 {shownScore} 分・{EXAM_PASS} 分及格</div>
         </div>
       </section>
       {live && suspicion > 0.02 && (
@@ -522,18 +531,20 @@ export function Exam(): ReactNode {
       )}
       {flash && <div className="ex-caught"><div>{flash}</div></div>}
       {live && q && phone < 0.3 && (
-        <section className="ex-card ex-paper">
-          <aside className="ex-band"><span className="ex-tag">第 {i + 1} 題</span><b className="ex-num sm">{EXAM_POINTS[q.level]}</b><span className="ex-small">分・{lvl}</span></aside>
-          <div className="ex-body">
-            <div className="ex-q">{q.q}</div>
-            <div className="ex-opts">
-              {q.options.map((o, k) => (
-                <button key={k} className={`${found[i] && k === q.answer ? 'hint' : ''}${reveal && k === q.answer ? ' right' : ''}${reveal && !reveal.ok && k === reveal.k ? ' wrong' : ''}`} onClick={() => answer(k)}>
-                  <kbd>{k + 1}</kbd><span>{LETTERS[k]}. {o}</span>{found[i] && k === q.answer && <em>手機查到</em>}
-                </button>
-              ))}
-            </div>
-            {reveal && <div className={`ex-verdict ${reveal.ok ? 'ok' : 'bad'}`}>{reveal.ok ? `答對！+${EXAM_POINTS[q.level]} 分` : '答錯了…'}</div>}
+        <section className="ex-strip">
+          <div className="ex-q">
+            <span className="ex-no">{i + 1}/{EXAM.length}・{EXAM_POINTS[q.level]} 分・{lvl}</span>
+            <span className="ex-text">{q.q}</span>
+            {reveal && <span className={`ex-verdict ${reveal.ok ? 'ok' : 'bad'}`}>{reveal.ok ? `答對！+${EXAM_POINTS[q.level]} 分` : '答錯了…'}</span>}
+          </div>
+          <div className="ex-opts">
+            {q.options.map((o, k) => (
+              <button key={k} className={`${found[i] && k === q.answer ? 'hint' : ''}${pen === k ? ' pen' : ''}${reveal && k === q.answer ? ' right' : ''}${reveal && !reveal.ok && k === reveal.k ? ' wrong' : ''}`} onClick={() => answer(k)}>
+                <b>{k + 1}{pen === k && <svg viewBox="0 0 40 40" aria-hidden="true"><path pathLength={1} d="M27 6C16 1 5 8 4 19c-1 11 8 18 18 17 10-1 16-10 13-20C33 8 25 4 15 7" /></svg>}</b>
+                <span>{LETTERS[k]}. {o}</span>
+                {found[i] && k === q.answer && <em title="手機查到"><Icon name="phone" /></em>}
+              </button>
+            ))}
           </div>
         </section>
       )}

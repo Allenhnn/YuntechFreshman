@@ -158,7 +158,7 @@ export interface GameState {
   modal: Modal;
   mapMode: MapMode;
   lookMode: LookMode;
-  /** Playing, but the pointer is unlocked (e.g. modal closed with Esc): a click resumes mouse look. */
+  /** Playing, but the browser would not lock the pointer (e.g. right after Esc): the next key or click does. */
   needsRelock: boolean;
   menuHint: string;
 

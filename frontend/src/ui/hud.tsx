@@ -197,7 +197,7 @@ export function Hud(): ReactNode {
       </div>
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
-      {needsRelock && modal === 'none' && <div className="relock">點擊畫面以繼續控制視角</div>}
+      {needsRelock && modal === 'none' && <div className="relock">按任意遊戲鍵或點一下畫面，繼續控制視角</div>}
       <Toast />
     </div>
   );

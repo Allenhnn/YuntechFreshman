@@ -9,6 +9,7 @@ import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { useApi } from './api';
 import { useEscape } from './escape';
+import { examRoom } from '../game/examRoom';
 import { Icon, Rich, stripEmoji } from './icons';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
@@ -327,6 +328,12 @@ const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club'])
 function QuitGame(): ReactNode {
   const [ask, setAsk] = useState(false);
   useEscape(() => { setAsk((a) => !a); return true; });
+  // Closed again in the 3D exam: the mouse goes back to looking around (a key does it when the browser refuses here).
+  useEffect(() => {
+    if (ask) return;
+    const id = window.setTimeout(() => examRoom.lockAgain(), 120);
+    return () => window.clearTimeout(id);
+  }, [ask]);
   return (
     <>
       <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開 <kbd>Esc</kbd></button>
