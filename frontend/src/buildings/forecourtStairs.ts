@@ -1,6 +1,7 @@
 import { hallGlazing } from './lakesideEntrances';
 
 // Plan coordinates shared by the plaza cutouts, stair solids and E prompts.
+export const balconyFlight = { startZ:22.5, endZ:27.05, top:3.86, steps:17, left:1.25, right:3.52 };
 export const flight = { near:22.55, guardEnd:24.23, far:26.1, top:1.125, steps:5, tread:.46, rise:.165 };
 const {steps,tread,rise,top}=flight;
 

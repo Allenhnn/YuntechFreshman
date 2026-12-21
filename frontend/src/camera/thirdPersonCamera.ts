@@ -122,7 +122,8 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
         pivot, IDENTITY_ROT, dir, probe, 0, CAMERA.distance, false,
         RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, ignore, undefined, filter,
       );
-      const allowed = hit ? Math.max(CAMERA.minDistance, hit.time_of_impact) : CAMERA.distance;
+      // Never push the near plane past a close hit just to maintain an orbit radius.
+      const allowed = hit ? Math.max(.001, hit.time_of_impact - .01) : CAMERA.distance;
       distance = allowed < distance ? allowed : damp(distance, allowed, CAMERA.recoverSharpness, dt);
 
       place();

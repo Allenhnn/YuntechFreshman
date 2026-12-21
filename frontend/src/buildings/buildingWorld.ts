@@ -327,7 +327,11 @@ export function createHandBuiltBuilding(
       addColliders(lvl.part.colliders, colliders);
       const before = colliders.length;
       addColliders(lvl.furnitureColliders, colliders);
-      for (let i = before; i < colliders.length; i++) cameraTransparent.add(colliders[i]!.handle);
+      lvl.furnitureColliders.forEach(({ h }, i) => {
+        // The activity centre also stores corridor partitions in its custom fixture list.
+        const partition = src.id === 'activity-centre' && h[1] >= 1 && Math.min(h[0], h[2]) <= .15;
+        if (!partition) cameraTransparent.add(colliders[before + i]!.handle);
+      });
 
       // Door leaves: closed doors (stairs not yet open) and elevator doors.
       for (const d of lvl.doors) {

@@ -1,4 +1,4 @@
-import { flight as forecourt, forecourtStairs } from '../buildings/forecourtStairs';
+import { balconyFlight, flight as forecourt, forecourtStairs } from '../buildings/forecourtStairs';
 import { cooperativeEntrance } from '../buildings/cooperativeEntrance';
 import type { GeoBuilder } from './chunkBuilder';
 import type { CampusBuilding } from './campusTypes';
@@ -177,7 +177,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
         quad(solid,[bottom[i]!,bottom[j]!,top[j]!,top[i]!],c);
       }
     };
-    const platformY = forecourt.top, bottomZ = -22.5, leftTop = -25.4;
+    const platformY = forecourt.top, bottomZ = -balconyFlight.startZ, leftTop = -25.4;
     // The main approach spans 12.5..23.5. Reflect each entrance about its
     // centre, ordering face endpoints so the normals and collisions face out.
     for (const right of [false,true]) {
@@ -214,14 +214,15 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       box(1.12,1.25,leftFoot,leftTop,0,platformY,tile);
       // Return flight over the blue drums. Enter from the first-floor
       // platform, climb toward the plaza and turn left onto the balcony.
-      const landingZ=-27.05, balconyY=3.86, returnSteps=17;
+      const {top:balconyY,steps:returnSteps,left,right:outer}=balconyFlight;
+      const landingZ=-balconyFlight.endZ;
       const returnTread=(bottomZ-landingZ)/returnSteps, rise=(balconyY-platformY)/returnSteps;
       box(3.52,3.75,-28.2,bottomZ,0,7.65,tile);
       for(let i=0;i<returnSteps;i++) {
         const z=bottomZ-i*returnTread, top=platformY+(i+1)*rise;
-        box(1.25,3.52,z-returnTread,z,top-rise-.14,rise+.14,tile);
+        box(left,outer,z-returnTread,z,top-rise-.14,rise+.14,tile);
       }
-      slope(1.25,3.52,landingZ,bottomZ,balconyY-rise-.17,platformY-.17,.07,tile);
+      slope(left,outer,landingZ,bottomZ,balconyY-rise-.17,platformY-.17,.07,tile);
       for(const x of [1.27,3.44]) {
         slope(x,x+.055,landingZ,bottomZ,balconyY+.9,platformY+.9,.055,metal);
         for(let i=1;i<returnSteps;i+=4) {

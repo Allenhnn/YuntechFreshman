@@ -16,6 +16,7 @@ import { lakeStair, lakeStairEdge, lakeWing } from '../campus/activityComplex';
 import { cooperativeEntrance as coop, cooperativeStorefront as shop } from './cooperativeEntrance';
 import { hallGlazing, lakesideEntrances as lakeDoors } from './lakesideEntrances';
 import { bookshopExit } from './bookshopExit';
+import { stairClosures } from './stairClosures';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
 import type { ResourceTracker } from '../core/resources';
@@ -611,6 +612,15 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const sill=new Mesh(surface,sillFinish);
     sill.position.set(x,stairLevels[0]+h/2,z);sill.rotation.y=angle;root.add(sill);
   }
+  for(const {x,y,z,width,acrossX} of stairClosures){
+    for(const side of [-1,1]){
+      const offset=side*(width/2-.16);
+      const px=x+(acrossX?offset:0), pz=z+(acrossX?0:offset);
+      block(px,y,pz,.2,.055,.2,0x303338);
+      block(px,y+.055,pz,.063,1.08,.063,0x393b40);
+      block(px,y+1.135,pz,.076,.05,.076,0xffc520);
+    }
+  }
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -622,6 +632,22 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
     m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   };
+  const tape=texture(960,96,c=>{
+    c.fillStyle='#ffdf18';c.fillRect(0,0,960,96);
+    c.fillStyle='#c61c0c';c.textAlign='center';c.textBaseline='middle';
+    c.font='900 70px "Microsoft JhengHei", sans-serif';
+    c.fillText('施工危險　禁止進入',480,50);
+    for(const y of [0,84])for(let x=-12;x<960;x+=48){
+      c.beginPath();c.moveTo(x,y);c.lineTo(x+26,y);
+      c.lineTo(x+38,y+12);c.lineTo(x+12,y+12);c.fill();
+    }
+  });
+  for(const {x,y,z,width,acrossX} of stairClosures){
+    for(const side of [-1,1])for(const height of [.61,1.02]){
+      const yaw=acrossX?(side>0?0:Math.PI):side*Math.PI/2;
+      panel(width-.22,.18,x+(acrossX?0:side*.034),y+height,z+(acrossX?side*.034:0),yaw,tape);
+    }
+  }
   const placard=(title:string,bg:string,ink:string)=>texture(384,128,c=>{
     c.fillStyle=bg;c.fillRect(0,0,384,128);c.fillStyle=ink;c.textAlign='center';
     c.font='bold 86px sans-serif';c.fillText(title,192,94,354);

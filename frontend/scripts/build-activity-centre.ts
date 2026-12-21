@@ -13,6 +13,7 @@ import { healthCenter } from '../src/buildings/healthCenterLayout';
 import { ga107 } from '../src/buildings/ga107Layout';
 import { hallGlazing, lakesideEntrances as lakeDoors } from '../src/buildings/lakesideEntrances';
 import { bookshopExit } from '../src/buildings/bookshopExit';
+import { stairClosures } from '../src/buildings/stairClosures';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from '../src/buildings/bookshopStair';
 const levels = [['B1',stairLevels[0]],['1F',stairLevels[1]],['2F',stairLevels[2]],['3F',stairLevels[3]]] as const;
 // Plan X of the B1 side wall at world (54.7, 164.8), rounded to the floor grid.
@@ -272,6 +273,10 @@ for(const [index,[id,base]] of levels.entries()) {
     }
   }
   if(id==='1F') {
+    for(const {x,y,z,width,acrossX} of stairClosures){
+      // Extend below the tread and above jump height, clear of the next flight.
+      extras.colliders.push({c:[x,y-base+.94,z],h:[acrossX?width/2:.06,1.08,acrossX?.06:width/2]});
+    }
     // Fixtures sit against the bookshop wall, leaving the route beside the rail clear.
     for(const [x,width] of [[-4,2.8],[-9,2.4],[-14,2.4]]) {
       extras.colliders.push({c:[x,.48,18.45],h:[width/2,.48,.39]});

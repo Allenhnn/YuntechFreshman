@@ -43,8 +43,6 @@ export const CHARACTER = {
 
 export const CAMERA = {
   distance: 4.5,
-  /** Closest the spring arm may pull in (narrow corridors and offices); the character hides below HIDE_BELOW. */
-  minDistance: 0.3,
   hideCharacterBelow: 1.1,
   /** Orbit pivot height above the character's feet. */
   pivotHeight: 1.1,
