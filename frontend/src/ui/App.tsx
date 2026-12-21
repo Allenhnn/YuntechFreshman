@@ -16,6 +16,7 @@ import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
 import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
 import './ui.css';
+import './stickerHud.css';
 
 function App(): ReactNode {
   const phase = useGame((s) => s.phase);

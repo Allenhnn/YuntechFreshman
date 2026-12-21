@@ -67,21 +67,26 @@ function Hotbar(): ReactNode {
 function InventoryBar({ api }: { api: ReturnType<typeof useApi> }): ReactNode {
   const slots = useGame((s) => s.inventory);
   const selected = useGame((s) => s.hotbarIndex);
+  const held = slots[selected];
   return (
-    <div className="hotbar interactive">
-      {slots.slice(0, HOTBAR_SIZE).map((stack, i) => (
-        <button
-          key={i}
-          className={`slot${i === selected ? ' selected' : ''}`}
-          title={stack ? ITEMS[stack.id].name : '空'}
-          onClick={() => api.selectHotbar(i)}
-        >
-          <span className="num">{i + 1}</span>
-          {stack && <ItemIcon id={stack.id} />}
-          {stack && stack.count > 1 && <span className="count">{stack.count}</span>}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="hotbar interactive">
+        {slots.slice(0, HOTBAR_SIZE).map((stack, i) => (
+          <button
+            key={i}
+            className={`slot${i === selected ? ' selected' : ''}`}
+            title={stack ? ITEMS[stack.id].name : '空'}
+            onClick={() => api.selectHotbar(i)}
+          >
+            {stack ? <ItemIcon id={stack.id} /> : <i className="empty" />}
+            <span className="num">{i + 1}</span>
+            {stack && stack.count > 1 && <span className="count">{stack.count}</span>}
+          </button>
+        ))}
+      </div>
+      {/* For two seconds after the item in hand changes (a new key restarts the animation). */}
+      {held && <div className="hotbar-name" key={`${selected}:${held.id}`}>{ITEMS[held.id].name}</div>}
+    </>
   );
 }
 

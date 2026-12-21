@@ -47,7 +47,7 @@ docker compose --profile app down            # 停掉（資料 volume 保留）
 
 - 載入時讀 `GET /auth/config`，有存 refresh token 就呼叫 `GET /auth/me`（access token 過期會自動 `POST /auth/refresh`）。
 - 登入分頁：帳密 `POST /auth/login`；同一列是 Google 按鈕（`POST /auth/login/google`，第一次使用自動註冊並登入）和訪客（`POST /auth/guest`）。
-- 註冊分頁：使用者名稱 + 密碼 `POST /auth/register`，不需要 Google。
+- 註冊分頁：使用者名稱 + 密碼 `POST /auth/register`，不需要 Google。電子郵件選填（未驗證）；一個電子郵件只能有一個帳號，和 Google 登入或其他帳號重複時回 409，反過來用 Google 登入已被帳密帳號填過的信箱也會被拒絕。
 - 訪客在主選單按「註冊帳號」，會帶訪客 token 註冊，把同一個帳號升級並保留進度。
 - 設定 → 顯示名稱 / 使用者名稱：`PATCH /auth/me`。
 - 進度同步（`frontend/src/net/cloudSave.ts`）：登入時 `GET /save` 下載；之後每次本機存檔幾秒內 `PUT /save` 上傳，關頁時再送一次。

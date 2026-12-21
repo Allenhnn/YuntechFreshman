@@ -64,14 +64,14 @@ type Tab = 'login' | 'register';
 
 export function LoginScreen(): ReactNode {
   const ui = useApi();
-  const { busy, error, serverUp, upgrading, user } = useAuth((s) => s);
+  const { busy, error, emailTaken, serverUp, upgrading, user } = useAuth((s) => s);
   const [tab, setTab] = useState<Tab>(upgrading ? 'register' : 'login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [newName, setNewName] = useState('');
   const [newPass, setNewPass] = useState('');
   const [newPass2, setNewPass2] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
 
   const switchTab = (t: Tab): void => {
     ui.click();
@@ -88,10 +88,11 @@ export function LoginScreen(): ReactNode {
     e.preventDefault();
     if (!/^[A-Za-z0-9_]{3,20}$/.test(newName)) { auth.setError('使用者名稱需為 3–20 個英文、數字或底線'); return; }
     if (/^guest_/i.test(newName)) { auth.setError('使用者名稱不能以 guest_ 開頭'); return; }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { auth.setError('電子郵件格式不正確'); return; }
     if (newPass.length < 8) { auth.setError('密碼至少需要 8 個字元'); return; }
     if (newPass !== newPass2) { auth.setError('兩次輸入的密碼不一樣'); return; }
     ui.click();
-    void auth.register(newName, newPass, displayName.trim() || undefined);
+    void auth.register(newName, newPass, email.trim() || undefined);
   };
   const onGoogle = (token: string): void => { void auth.google(token); };
 
@@ -149,8 +150,8 @@ export function LoginScreen(): ReactNode {
                     <input value={newName} onChange={(e) => setNewName(e.currentTarget.value)} autoComplete="username" autoFocus maxLength={20} placeholder="3–20 個英文、數字或底線" />
                   </label>
                   <label>
-                    <span>顯示名稱（選填）</span>
-                    <input value={displayName} onChange={(e) => setDisplayName(e.currentTarget.value)} maxLength={64} placeholder="遊戲裡別人看到的名字" />
+                    <span>電子郵件（選填）</span>
+                    <input type="text" inputMode="email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} autoComplete="email" maxLength={255} placeholder="name@example.com" />
                   </label>
                   <div className="login-pair">
                     <label>
@@ -182,6 +183,15 @@ export function LoginScreen(): ReactNode {
           <p className="login-error" role="alert">{error}</p>
         </div>
       </section>
+      {emailTaken && (
+        <div className="login-taken" role="alertdialog" aria-modal="true" aria-labelledby="login-taken-title" onKeyDown={(e) => { if (e.key === 'Escape') auth.closeEmailTaken(); }}>
+          <div className="login-taken-card">
+            <h2 id="login-taken-title">這個電子郵件已經有帳號</h2>
+            <p>{emailTaken}。</p>
+            <button className="btn primary" autoFocus onClick={() => { ui.click(); auth.closeEmailTaken(); }}>知道了</button>
+          </div>
+        </div>
+      )}
       <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors</p>
     </div>
   );

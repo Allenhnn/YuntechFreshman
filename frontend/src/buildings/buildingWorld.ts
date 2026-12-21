@@ -437,6 +437,8 @@ export function createHandBuiltBuilding(
   const buildInterior = function* (it: LoadedInterior): Steps<void> {
     const { root, tracker, colliders, instanced, swings, mirrors } = it;
     const seeThrough = (c: RAPIER.Collider): void => { it.seeThrough.add(c); cameraTransparentHandles.add(c.handle); };
+    const whiteLeaf = tracker.material(new MeshStandardMaterial({ color: 0xf3f5f5, roughness: 0.6 }));
+    const steelHandle = tracker.material(new MeshStandardMaterial({ color: 0xb4b9bd, roughness: 0.3, metalness: 0.8 }));
     const frameMat = tracker.material(new MeshStandardMaterial({ color: 0x2b2f2c, roughness: 0.5, metalness: 0.3 }));
 
     const stairsGroup = new Group();
@@ -485,10 +487,11 @@ export function createHandBuiltBuilding(
             pivot.rotation.y = closed;
             // Nearly the wall's thickness, so the closed leaf sits flush in its lined reveal (使用者 2026-12-07).
             const leafH = DOOR_H - 0.02;
-            const depth = d.pair ? 0.02 : WALL_T - 0.04; // a pair is one thin sheet of glass in a slim frame
-            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, leafH, depth).translate(w / 2, leafH / 2, 0)), d.glazed ? imats.glass : imats.door);
-            leaf.castShadow = !d.pair;
-            const handle = new Mesh(tracker.geometry(new BoxGeometry(0.08, 0.12, d.pair ? 0.18 : WALL_T + 0.1).translate(w - 0.12, 1.0, 0)), frameMat);
+            const clear = d.leaf === 'glass';
+            const depth = d.pair || clear ? 0.02 : d.leaf ? 0.06 : WALL_T - 0.04; // a pair is one thin sheet of glass in a slim frame
+            const leaf = new Mesh(tracker.geometry(new BoxGeometry(w - 0.03, leafH, depth).translate(w / 2, leafH / 2, 0)), d.glazed || clear ? imats.glass : d.leaf ? whiteLeaf : imats.door);
+            leaf.castShadow = !d.pair && !clear;
+            const handle = new Mesh(tracker.geometry(clear ? new BoxGeometry(0.03, 1.1, 0.12).translate(w - 0.1, 1.15, 0) : new BoxGeometry(0.08, 0.12, d.pair || d.leaf ? 0.18 : WALL_T + 0.1).translate(w - 0.12, 1.0, 0)), clear ? steelHandle : frameMat);
             if (d.glazed) {
               for (const [x, y, width, height] of [[0.04, leafH / 2, 0.07, leafH], [w - 0.04, leafH / 2, 0.07, leafH],
                 [w / 2, 0.045, w, 0.09], [w / 2, leafH - 0.045, w, 0.09], [w / 2, 0.89, w, 0.065]]) {

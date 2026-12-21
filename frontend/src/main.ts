@@ -97,6 +97,7 @@ import { createDormCJunction, dormCJunctionClearings, dormCJunctionGround } from
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
+import { createMaOffice } from './buildings/maOffice';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
@@ -107,6 +108,7 @@ import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
 import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, MA_NORTH_SHIFT, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, shiftMgmt1North, trimMgmt3South, turnMgmtCollege } from './buildings/mgmtSite';
 import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLongtan, includeLongtanRoad, remapSplitTraced, sealBuildings, splitDormC, streetscapeFixes, widenCampusRoads, widenLawnRoads, widenCentralAxis } from './campus/campusFixes';
+import { createHumanitiesCorner, humanitiesCornerClearings, humanitiesCornerGround } from './campus/humanitiesCorner';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
 import { SCOOTER_LOTS, createScooterLots } from './campus/scooterLots';
@@ -124,6 +126,7 @@ import { FX, successFx } from './ui/fx';
 import { stripEmoji } from './ui/icons';
 import { outsideRing, safeTeleportTarget } from './game/teleport';
 import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
+import { createGroundSurface } from './game/groundSurface';
 import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
 import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
 import { INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
@@ -349,7 +352,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
@@ -499,7 +502,8 @@ async function boot(): Promise<void> {
   const dormYard = createDormYard(scene, physics, campus, sceneResources);
   const dormPaving = createDormPaving(scene, campus, sceneResources); // 宿舍區步道換成宿服中心前的鋪面
   const dormCJunction = createDormCJunction(scene, physics, sceneResources, env.materials.road); // C 東側路口（往橋／往 G）
-  const roadDrains = createRoadDrains(scene, campus, sceneResources, [...dormCJunctionGround(), ...bridgeGround()]); // 全校園馬路的側溝、格柵、緣石
+  const humanitiesCorner = createHumanitiesCorner(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 人科一館轉角（龍潭路口）
+  const roadDrains = createRoadDrains(scene, campus, sceneResources, [...dormCJunctionGround(), ...humanitiesCornerGround(), ...bridgeGround()]); // 全校園馬路的側溝、格柵、緣石
   const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
   const dormLawnPath = createDormLawnPath(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // C、G 之間的小徑與棕櫚
   const grassParking = createGrassParking(scene, physics, campus, sceneResources); // 管院外面小路兩側的植草磚停車格
@@ -509,6 +513,7 @@ async function boot(): Promise<void> {
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
   const ponds = createPonds(scene, physics, sceneResources, lakeBank);
   const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT), ma ? (x, y) => ma.planToWorld(x, y) : undefined) : null;
+  const maOffice = ma ? createMaOffice(scene, physics, sceneResources, ma) : null;
   const mbLobby = mb ? createMbLobby(scene, physics, sceneResources, mb) : null;
 
   // Sensor sliding doors: plan exits of the hand-built buildings, and the shell entrance of every
@@ -613,7 +618,7 @@ async function boot(): Promise<void> {
   addBoundaryZone(scene, campus, sceneResources, (x, z) => inGateZone(x, z) || onBlockWall(x, z) || staffGap(x, z));
   const blockWalls = createBlockWalls(scene, physics, campus, sceneResources);
   const scooterLots = createScooterLots(scene, physics, campus, sceneResources);
-  const longtanSidewalks = createLongtanSidewalks(scene, physics, campus, sceneResources);
+  const longtanSidewalks = createLongtanSidewalks(scene, physics, campus, sceneResources, humanitiesCornerGround());
   const streetscape = createStreetscape(scene, physics, campus, sceneResources, keepClear);
   const sensorGates = createSensorGates(scene, physics, sceneResources);
   // Navigation obstacles: every building (entered through its door) and the ponds.
@@ -682,7 +687,7 @@ async function boot(): Promise<void> {
   const maBikes = mgmtBikeSlots(ma);
   const bikes = createBikeSystem(scene, bikeStations, sceneResources, [...dormRideables(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
-  const traffic = createTraffic(scene, campus, sceneResources, inPit);
+  const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
   let raceMode = false;
   const applyAmbient = (a: GameState['ambient']): void => {
@@ -738,7 +743,6 @@ async function boot(): Promise<void> {
       if (name === '學生宿舍C') return { x: -15, z: 331 };
       return centreOf(name);
     },
-    route: (ax, az, bx, bz) => navGraph.route(ax, az, bx, bz),
     roadRoute: (ax, az, bx, bz) => roadGraph.route(ax, az, bx, bz),
     setClock: (m) => { clockSeconds = m - START_MINUTES; actions.setGameMinutes(m); },
     fade: (mid) => {
@@ -814,7 +818,6 @@ async function boot(): Promise<void> {
       if (gameStore.getState().modal === 'none') api.openModal('phone');
     },
     snapToRoad: (x, z, roadsOnly) => snapToRoad(x, z, roadsOnly),
-    walkSpeed: CHARACTER.walkSpeed,
   });
   const onSport = (kind: 'basketball' | 'volleyball' | 'soccer' | 'tennis', score: number): void => { if (kind !== 'tennis') storyEvents.sport(kind, score); };
   const onTrack = (t: number): void => storyEvents.track(t);
@@ -828,6 +831,23 @@ async function boot(): Promise<void> {
   let lastNight = -1;
   const storyFrame: StoryFrame = { x: 0, y: 0, z: 0, area: null, minutes: 0, riding: false, sprinting: false, playing: false, viewYaw: 0, seatedIn: null, seatedRoom: null, bed: null, lying: false, jumps: 0, modal: 'none' };
   const insideBuilding = createBuildingTest(campus);
+  // --- 腳步聲與騎車聲: a footfall each time a leg reaches the end of its swing (the same phase the legs are posed from).
+  const groundSurface = createGroundSurface(campus);
+  let lastFall = 0;
+  const footsteps = (riding: boolean): void => {
+    const foley = audio.foley;
+    if (!foley) return;
+    const live = gameStore.getState().phase === 'playing', speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
+    const cycling = live && riding && bikes.riddenKind === 'bike' && CharacterMotor.grounded[eid] === 1;
+    foley.bike(cycling ? speed : 0, (input.held() & MOVE_BITS) !== 0);
+    const fall = Math.floor((crouching ? crouchGait : AnimState.phase[eid]!) / Math.PI + 0.5) % 2; // which leg is in front (the phase wraps at a full turn)
+    if (fall === lastFall) return;
+    lastFall = fall;
+    if (!live || riding || seat || knock || inWater || speed < 0.5 || CharacterMotor.grounded[eid] !== 1) return;
+    const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+    const surface = y < -3 || navigator.indoors({ x, y, z }) ? 'indoor' : Math.abs(y) > 0.05 ? 'hard' : groundSurface(x, z);
+    foley.step(surface, crouching ? 'crouch' : speed > CHARACTER.walkSpeed + 0.8 ? 'run' : 'walk');
+  };
   const moveMods: MoveModifiers = { fly: false, noclip: false, speed: 1, bike: false, blocked: null };
   const joints = findMascotJoints(model.root);
   // The joints' rest transforms. Lying, sitting, riding and falling pose the joints by hand on top of the
@@ -1033,6 +1053,7 @@ async function boot(): Promise<void> {
   /** 學生宿舍C: into the flat's living room by its front door (the C3 curtain), or back out in front of the C3 lobby. */
   const dormUnitTravel = (entering: boolean): void => {
     if (!unit || !unitBuilding || !lobbyDoor || gameStore.getState().fading) return;
+    audio.foley?.door('swing', true);
     actions.setFading(true);
     window.setTimeout(() => {
       let x: number, y: number, z: number, facing: number;
@@ -1051,6 +1072,7 @@ async function boot(): Promise<void> {
       rig.snap(readFocus(), facing + Math.PI);
       actions.setFading(false);
       takeCheckpoint();
+      audio.foley?.door('swing', false);
       actions.toast(entering ? '回到宿舍了' : '離開宿舍');
     }, 350);
   };
@@ -1304,6 +1326,9 @@ async function boot(): Promise<void> {
     return null;
   };
 
+  /** A door opened or closed with E: its prompt already names what E does next. */
+  const doorSound = (door: { prompt: string }): void => audio.foley?.door('swing', door.prompt.includes('關門'));
+
   const handleCommand = (cmd: GameCommand): void => {
     switch (cmd.type) {
       case 'loadSave': {
@@ -1521,7 +1546,7 @@ async function boot(): Promise<void> {
           return;
         }
         if (target?.id.startsWith('mgmt-glass:')) { // 管理學院中央穿廊的玻璃門
-          if (mgmtEntrance.toggle(target.id)) audio.play('click');
+          if (mgmtEntrance.toggle(target.id)) doorSound(target);
           return;
         }
         if (target?.id.includes(':door:')) {
@@ -1530,7 +1555,7 @@ async function boot(): Promise<void> {
           if (refused) {
             actions.toast(refused);
             audio.play('close');
-          } else audio.play('click');
+          } else doorSound(target);
           return;
         }
         if (target?.id.startsWith('tool:')) {
@@ -1568,6 +1593,7 @@ async function boot(): Promise<void> {
           const d = unit.roomDoors[Number(index)];
           if (!d || gameStore.getState().fading) return;
           const entering = way === 'in';
+          audio.foley?.door('swing', true);
           actions.setFading(true);
           window.setTimeout(() => {
             const [x, z] = entering
@@ -1579,7 +1605,7 @@ async function boot(): Promise<void> {
             rig.snap(readFocus(), facing + Math.PI);
             actions.setFading(false);
             takeCheckpoint();
-            audio.play('click');
+            audio.foley?.door('swing', false);
           }, 300);
           return;
         }
@@ -1891,6 +1917,8 @@ async function boot(): Promise<void> {
     applySettings(gameStore.getState().settings); // DPR may change when moving between monitors
   };
   window.addEventListener('resize', onResize);
+  camera.aspect = window.innerWidth / window.innerHeight; // the window may have changed size while the campus loaded
+  camera.updateProjectionMatrix();
 
   const mouse = { dx: 0, dy: 0 };
   let accumulator = 0;
@@ -2034,8 +2062,10 @@ async function boot(): Promise<void> {
     if (playing && !streamAt && !ui.fading) updateNav(time, Transform.x[eid]!, Transform.z[eid]!);
     workOnRoute();
     navLine.update(dt, time);
-    if (autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!) && playing) audio.play('click', 0.4);
-    if (dormYard.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!, story.confined, story.refuseLeave) && playing) audio.play('click', 0.4);
+    const doorMoved = autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
+    if (doorMoved && playing) audio.foley?.door(doorMoved.kind, doorMoved.opening, doorMoved.opening ? 0.9 : 0.6);
+    const gateMoved = dormYard.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!, story.confined, story.refuseLeave);
+    if (gateMoved && playing) audio.foley?.door('gate', gateMoved === 'open', gateMoved === 'open' ? 0.9 : 0.6);
     if (playing && !ui.fading && !story.confined && inLobbyCurtain(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!)) dormUnitTravel(true);
     const gateEvent = sensorGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, ui.inventory.some((s) => s?.id === 'studentCard'));
     if (playing && gateEvent === 'opened') { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
@@ -2085,6 +2115,7 @@ async function boot(): Promise<void> {
       if (punchT >= PUNCH_TIME || knock || seat) punchT = -1;
       else if (joints) addPunch(joints, punchT / PUNCH_TIME);
     }
+    footsteps(bikes.ridden >= 0);
     coins.render(world, time);
     if (story.racing !== raceMode) {
       raceMode = story.racing;
@@ -2111,8 +2142,6 @@ async function boot(): Promise<void> {
         lastNight = night;
         streetscape.setNight(night);
         traffic.setNight(night);
-        // HUD pop-ups (the E prompt) switch to a light pill once it is dark, so they stand out.
-        document.body.classList.toggle('night', night > 0.5);
       }
     }
     {
@@ -2339,10 +2368,12 @@ async function boot(): Promise<void> {
     dormLawnPath.dispose();
     grassParking.dispose();
     dormCJunction.dispose();
+    humanitiesCorner.dispose();
     constructionFence.dispose();
     hilife?.dispose();
     ponds.dispose();
     mgmtCourtyard?.dispose();
+    maOffice?.dispose();
     mbLobby?.dispose();
     interiors.dispose();
     frameWork.finish();

@@ -206,6 +206,8 @@ export const CLUB_BOOTHS: readonly ClubBooth[] = [
 export const CLUB_NEED = 3;
 
 /** 期中小考: the pass mark (out of 100); below it you sit the quiz again. */
+/** Day 1: seconds to get from the dorm to your seat in MA214 before the roll call is over (使用者：2 分鐘). */
+export const CLASS_LIMIT = 120;
 export const EXAM_PASS = 60;
 
 /**
