@@ -582,10 +582,10 @@ function addWestEntrance(ctx: Ctx, ring: readonly number[], w: Edge, north: Edge
 
   // Masses either side of the portal.
   for (const side of [-1, 1]) {
-    // Kept 1.2 m back from the face's ends: at the SW corner the face meets the chamfer (edge 6) and the pylon's
-    // batter and frame stuck out past it, seen from the south-east (使用者 2026-12-21).
-    const lo = Math.max(mid + side * (outerW / 2) + (side < 0 ? -PYLON.width : 0), 1.2);
-    const hi = Math.min(mid + side * (outerW / 2) + (side < 0 ? 0 : PYLON.width), w.len - 1.2);
+    // Clipped to the face's ends; at the SW corner it reaches the chamfer, so the brick and granite run right to the corner
+    // instead of leaving a strip of plain wall there (使用者 2026-12-21).
+    const lo = Math.max(mid + side * (outerW / 2) + (side < 0 ? -PYLON.width : 0), 0);
+    const hi = Math.min(mid + side * (outerW / 2) + (side < 0 ? 0 : PYLON.width), w.len);
     const pylonW = hi - lo, c = (lo + hi) / 2;
     if (pylonW < 1.5) continue;
     const ptop = roofAt(ring, ...at(w, c, -0.5));
@@ -813,7 +813,7 @@ function addNorthFacadeLife(ctx: Ctx, north: Edge, brick: CanvasTexture): void {
   const dark = ctx.mat(0x23292d, { roughness: 0.4 });
   const ac = ctx.mat(0xdcdcd6, { roughness: 0.6 });
   const fan = ctx.mat(0x6b6e70, { roughness: 0.5 });
-  const pipe = ctx.mat(0xe4e4df, { roughness: 0.5 });
+  const pipe = ctx.mat(0x8f8d88, { roughness: 0.55 }); // the facade's grey
   const railM = ctx.mat(COLOUR.rail, { metalness: 0.3, roughness: 0.5 });
   const top = MD_LEVELS * FLOOR;
   const out = 0.46; // in front of the facade style's fins
@@ -865,11 +865,17 @@ function addNorthFacadeLife(ctx: Ctx, north: Edge, brick: CanvasTexture): void {
       }
     }
   }
-  // Downpipes beside some piers.
+  // Downpipes beside some piers: close to the wall, held by a bracket each floor, stopping under the roof edge (white pipes
+  // half a metre out read as loose wires from a distance).
   for (const k of [0.2, 0.55, 0.83]) {
-    const [x, z] = at(north, a0 + (a1 - a0) * k + 0.25, out + 0.1);
-    const p = ctx.add(new CylinderGeometry(0.06, 0.06, top - 0.3, 6), pipe);
-    p.position.set(x, (top - 0.3) / 2, z);
+    const a = a0 + (a1 - a0) * k + 0.25;
+    const [x, z] = at(north, a, 0.2);
+    const p = ctx.add(new CylinderGeometry(0.07, 0.07, top - 0.6, 6), pipe);
+    p.position.set(x, (top - 0.6) / 2, z);
+    for (let y = FLOOR - 0.4; y < top - 0.6; y += FLOOR) {
+      const [bx, bz] = at(north, a, 0.1);
+      ctx.box(bx, bz, north.yaw, 0.18, 0.06, 0.22, y, pipe);
+    }
   }
   // Roller door at ground level (照片北 20).
   {
@@ -1180,8 +1186,16 @@ function addProwDetails(ctx: Ctx, ring: readonly number[], prow: Edge): void {
     m.rotation.order = 'YXZ';
     m.rotation.x = -Math.atan(slope);
   }
-  const [gx, gz] = at(prow, prow.len / 2, -0.7); // on the roof inside the edge, not hanging outside it (使用者 2026-12-21)
-  ctx.box(gx, gz, prow.yaw, prow.len - 3, 0.5, 0.6, roof, green);
+  // On the roof inside the edge; each end pulled in until the strip's corners (plus 0.4 m) are inside the outline, so the
+  // north end no longer pokes out over the corner with the north wall (使用者 2026-12-21).
+  const ok = (t: number): boolean => [-0.3, -1.1].every((o) => [t - 0.4, t, t + 0.4].every((tt) => inRing(ring, ...at(prow, tt, o)) && roofAt(ring, ...at(prow, tt, o)) >= roof - 0.05));
+  let t0 = 0.3, t1 = prow.len - 0.3;
+  while (t0 < t1 && !ok(t0)) t0 += 0.2;
+  while (t1 > t0 && !ok(t1)) t1 -= 0.2;
+  if (t1 - t0 > 2) {
+    const [gx, gz] = at(prow, (t0 + t1) / 2, -0.7);
+    ctx.box(gx, gz, prow.yaw, t1 - t0, 0.5, 0.6, roof, green);
+  }
 }
 
 /**
@@ -1426,11 +1440,13 @@ function addWestGrooves(ctx: Ctx, w: Edge, north: Edge): void {
   const mid = portalMid(w);
   const ys = [1.05, 1.22, 1.39];
   for (const side of [-1, 1]) {
-    const c = mid + side * (outerW / 2 + PYLON.width / 2);
-    for (const y of ys) { // pylon front: battered, so set each groove at that height's offset
+    // Same span as the pylon (clipped to the face), so the grooves no longer run past the SW corner (使用者 2026-12-21).
+    const lo = Math.max(mid + side * (outerW / 2) + (side < 0 ? -PYLON.width : 0), 0);
+    const hi = Math.min(mid + side * (outerW / 2) + (side < 0 ? 0 : PYLON.width), w.len);
+    for (const y of hi - lo < 1.5 ? [] : ys) { // pylon front: battered, so set each groove at that height's offset
       const o = PYLON.batter * (1 - y / PYLON.plinth) + 0.015;
-      const [x, z] = at(w, c, o);
-      ctx.box(x, z, w.yaw, PYLON.width - 0.05, 0.05, 0.04, y, line);
+      const [x, z] = at(w, (lo + hi) / 2, o);
+      ctx.box(x, z, w.yaw, hi - lo - 0.05, 0.05, 0.04, y, line);
     }
     // Splayed walls: groove on the outer face of each triangle (inner glass corner → front corner).
     const inner = at(w, mid + side * (PORTAL.width / 2), 0), front = at(w, mid + side * (outerW / 2), PORTAL.depth);
@@ -1501,6 +1517,20 @@ function inRing(ring: readonly number[], x: number, z: number): boolean {
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
+}
+
+/** The short SW chamfer (edge 6) clad like the west entrance's pylon beside it: granite from the ground up, brick panels two
+ * storeys tall, so the corner does not show a strip of plain window wall next to the pylon (使用者 2026-12-21). */
+function addSouthWestChamfer(ctx: Ctx, ring: readonly number[], e: Edge, brick: CanvasTexture, granite: CanvasTexture): void {
+  const top = roofAt(ring, ...at(e, e.len / 2, -0.5));
+  const w = e.len - 0.1;
+  const [fx, fz] = at(e, e.len / 2, 0.06);
+  ctx.box(fx, fz, e.yaw, w, top, 0.12, 0, tiled(ctx, granite, w, top, 2.4, 1.2), true);
+  for (let y = PYLON.plinth + 0.6; y + 2 * FLOOR - 1.2 <= top - 0.4; y += 2 * FLOOR) {
+    const ph = 2 * FLOOR - 1.2, pw = w - 1.4;
+    const [bx, bz] = at(e, e.len / 2, 0.14);
+    ctx.box(bx, bz, e.yaw, pw, ph, 0.04, y, tiled(ctx, brick, pw, ph, 1.2, 0.6));
+  }
 }
 
 function faceOut(ring: readonly number[], e: Edge): Edge {
@@ -1772,6 +1802,7 @@ export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: R
   addSouthBands(ctx, ring, e[1]!, e[5]!, brick);
   addSouthLamps(ctx, e[5]!, bridge);
   addSouthWestPlanters(ctx, faceOut(ring, e[6]!));
+  addSouthWestChamfer(ctx, ring, faceOut(ring, e[6]!), brick, granite);
   addMbLinkArch(ctx, e[5]!, brick, granite);
   addWestEntrance(ctx, ring, e[0]!, e[1]!, brick, granite);
   addWestRamp(ctx, e[0]!, granite);
