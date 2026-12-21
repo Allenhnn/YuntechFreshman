@@ -261,22 +261,20 @@ export function createMaOffice(scene: Scene, physics: RAPIER.World, tracker: Res
   cabinets(19.62, 23.0, 0.98, 24.98, 25.39, 4, 'x');
   box(top, 19.61, 23.03, 0.98, 1.01, 24.95, 25.39);
   cabinets(33.95, 34.39, 2.05, 21.2, 24.8, 4, 'z');
-  // Desks (tables and chairs are in ma.json) in two groups, one out from each long wall with an aisle between: screens
-  // between the facing pairs, monitors, keyboards.
-  const desk = (x: number, z: number, side: 1 | -1): void => { // side: where the chair is, along x
-    box(black, x - side * 0.2 - 0.015, x - side * 0.2 + 0.015, 0.86, 1.19, z - 0.27, z + 0.27);
-    box(black, x - side * 0.23 - 0.015, x - side * 0.23 + 0.015, 0.76, 0.9, z - 0.02, z + 0.02);
-    box(black, x - side * 0.22 - 0.08, x - side * 0.22 + 0.08, 0.75, 0.765, z - 0.11, z + 0.11);
-    box(granite, x + side * 0.1 - 0.065, x + side * 0.1 + 0.065, 0.75, 0.77, z - 0.21, z + 0.21);
+  // Desks (tables and chairs are in ma.json) in two groups, one out from each long wall with an aisle between. Everyone sits
+  // facing the front door (使用者：椅子都是面向門口的), monitor and screen on that side of the desk.
+  const desk = (x: number, z: number): void => {
+    box(black, x - 0.215, x - 0.185, 0.86, 1.19, z - 0.27, z + 0.27);
+    box(black, x - 0.245, x - 0.215, 0.76, 0.9, z - 0.02, z + 0.02);
+    box(black, x - 0.3, x - 0.14, 0.75, 0.765, z - 0.11, z + 0.11);
+    box(granite, x + 0.035, x + 0.165, 0.75, 0.77, z - 0.21, z + 0.21);
   };
-  for (const x of [28.2, 31.2]) for (const z of [20.6, 24.4]) {
-    box(paint, x - 0.015, x + 0.015, 0.75, 1.15, z - 0.95, z + 0.95, true);
-    for (const s of [-1, 1] as const) {
-      desk(x + s * 0.35, z, s);
-      box(top, x + s * 0.35 - 0.15, x + s * 0.35 + 0.15, 0.75, 0.8, z + 0.5, z + 0.72); // papers
-    }
+  for (const x of [26.7, 28.3, 29.9, 31.5]) for (const z of [20.6, 24.4]) {
+    box(paint, x - 0.37, x - 0.34, 0.3, 1.1, z - 0.95, z + 0.95, true);
+    desk(x, z);
+    box(top, x - 0.15, x + 0.15, 0.75, 0.8, z + 0.5, z + 0.72); // papers
   }
-  for (const z of [20.18, 21.32]) desk(23.92, z, 1);
+  for (const z of [20.18, 21.32]) desk(23.92, z);
   // A potted plant in the waiting corner.
   box(white, 19.75, 20.1, 0, 0.4, 21.6, 21.95, true);
   for (let i = 0; i < 9; i++) { // long leaves leaning out of the pot
