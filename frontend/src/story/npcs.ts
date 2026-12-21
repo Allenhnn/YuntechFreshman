@@ -35,10 +35,14 @@ export interface NpcSpec {
 export interface Npcs {
   set(list: readonly NpcSpec[]): void;
   update(dt: number, time: number, px: number, pz: number): void;
+  /** Knocks over the nearest one within `reach` in front (they get up again); its name, or null. */
+  punch(x: number, y: number, z: number, dx: number, dz: number, reach: number): string | null;
   dispose(): void;
 }
 
 const LEG = 0.8;
+/** Seconds from being punched to standing again. */
+const FALL_TIME = 2.2;
 
 export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
   const torsoGeo = tracker.geometry(new CapsuleGeometry(0.17, 0.32, 3, 8).scale(1.1, 1, 0.7).translate(0, 0.3, 0));
@@ -82,7 +86,7 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
     return t;
   };
 
-  interface Live { root: Group; trunk: Group; armR: Mesh; armL: Mesh; tag: Sprite; spec: NpcSpec; yaw: number; seed: number }
+  interface Live { root: Group; trunk: Group; armR: Mesh; armL: Mesh; tag: Sprite; spec: NpcSpec; yaw: number; seed: number; fall: number }
   const live = new Map<string, Live>();
 
   const make = (s: NpcSpec): Live => {
@@ -109,8 +113,9 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
     root.add(trunk, tag);
     for (const m of [torso, head, hair, armL, armR]) m.castShadow = true;
     root.position.set(s.x, (s.y ?? 0) + 0.02, s.z);
+    root.rotation.order = 'YXZ'; // tipping over is relative to where they face
     scene.add(root);
-    return { root, trunk, armR, armL, tag, spec: s, yaw: Math.random() * Math.PI * 2, seed: Math.random() * 10 };
+    return { root, trunk, armR, armL, tag, spec: s, yaw: Math.random() * Math.PI * 2, seed: Math.random() * 10, fall: 0 };
   };
 
   return {
@@ -139,6 +144,16 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
           l.yaw += dy * Math.min(1, dt * 4);
         }
         l.root.rotation.y = l.yaw;
+        if (l.fall > 0) {
+          // Punched over: tips backwards, lies there, gets up (as the walkers in traffic.ts).
+          l.fall = Math.max(0, l.fall - dt);
+          const t = FALL_TIME - l.fall;
+          l.root.rotation.x = -(t < 0.3 ? t / 0.3 : l.fall < 0.4 ? l.fall / 0.4 : 1) * 1.45;
+          l.armR.rotation.z = 1.2;
+          l.armL.rotation.z = -1.2;
+          continue;
+        }
+        l.root.rotation.x = 0;
         const breathe = Math.sin(time * 2 + l.seed);
         l.trunk.scale.y = 1 + breathe * 0.012;
         // Wave when you come close.
@@ -147,6 +162,20 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
         l.armL.rotation.z = -0.08;
         l.tag.position.y = 2.15 + (l.spec.talk ? Math.abs(Math.sin(time * 3 + l.seed)) * 0.12 : 0);
       }
+    },
+    punch(x, y, z, dx, dz, reach) {
+      let best: Live | null = null, bestD = reach;
+      for (const l of live.values()) {
+        const ox = l.root.position.x - x, oz = l.root.position.z - z, dist = Math.hypot(ox, oz);
+        if (l.fall > 0 || dist > bestD || Math.abs(l.root.position.y - y) > 1.5) continue;
+        if (dist > 0.5 && (ox * dx + oz * dz) / dist < 0.35) continue; // behind or beside you
+        best = l;
+        bestD = dist;
+      }
+      if (!best) return null;
+      best.fall = FALL_TIME;
+      best.yaw = Math.atan2(x - best.root.position.x, z - best.root.position.z); // falls away from you
+      return best.spec.name;
     },
     dispose() {
       for (const l of live.values()) scene.remove(l.root);

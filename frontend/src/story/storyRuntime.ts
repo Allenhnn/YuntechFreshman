@@ -8,7 +8,7 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ABSENT_FINE, ACTIVITY, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { createBeacons, type Beacon } from './beacons';
@@ -168,6 +168,10 @@ export interface StoryRuntime {
   /** A click on a booth (raycast hit): plays its game when you stand close enough. */
   clickBooth(id: ClubId): void;
   /** New game: fresh story from Day 1. */
+  /** You hold the 稱號「強者」. */
+  readonly strong: boolean;
+  /** 強者: knocks over the story character in reach in front of (x, y, z), facing (dx, dz); its name, or null. */
+  punch(x: number, y: number, z: number, dx: number, dz: number, reach: number): string | null;
   restart(): void;
   // Admin (管理員模式).
   jump(day: number, step: number): void;
@@ -1579,6 +1583,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           if (lines) { pendingScene = 'tourFact' as SceneId; open({ kind: 'dialog', id: 'tourFact', lines: lines.map((text) => ({ who: '導覽小雲', text })) }); }
         }
       }
+      // 稱號「強者」: every achievement unlocked (after the last one's own scene and fanfare).
+      if (f.playing && st().achievementsOn && !prog().flags.strong && !st().scene && !st().unlockQueue.length
+        && Date.now() - (st().celebration?.at ?? 0) > 5000 && allAchieved(prog().achievements)) {
+        setFlags({ strong: true });
+        storyActions.celebrate(`獲得稱號「${STRONG_TITLE}」！`, '所有成就達成！現在可以按 F 出拳打人了');
+        toast(`👊 你是${STRONG_TITLE}！按 F 出拳（快捷欄選空格時，左鍵也可以）`);
+        d.sound('coin');
+      }
       lastNpcs = npcSpecs();
       // Story mode navigates by itself: once per step, toward its target (the race steers on its own).
       const cur = on() ? currentStep() : null;
@@ -2036,6 +2048,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const step = on() ? currentStep() : null, t = step?.course ? stepTarget(step) : null;
       return t && Math.hypot(t.x - x, t.z - z) < 40 ? step!.course! : null;
     },
+    get strong() { return !!prog().flags.strong; },
+    punch: (x, y, z, dx, dz, reach) => npcs.punch(x, y, z, dx, dz, reach),
     raceLeg(x, z) {
       const p = run?.points[run.next];
       return p && Math.hypot(p.x - x, p.z - z) < 1 ? run!.legs[run!.next] ?? null : null;

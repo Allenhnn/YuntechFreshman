@@ -336,6 +336,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'catFood', title: '吃貓飼料', icon: '🐟', desc: '把神秘人物給的貓飼料吃掉', secret: true },
 ];
 
+/** 稱號 for every achievement (使用者 2026-12-21)：強者可以出拳打人 (F, or left click with an empty hotbar slot). */
+export const STRONG_TITLE = '強者';
+/** Every achievement that can be reached is unlocked. */
+export const allAchieved = (got: Readonly<Record<string, number>>): boolean => ACHIEVEMENTS.every((a) => a.unavailable || got[a.id]);
+
 // ---------- Scene content ----------
 export interface Line {
   who: string;

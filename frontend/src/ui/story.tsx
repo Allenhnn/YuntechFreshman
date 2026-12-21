@@ -3,7 +3,7 @@ import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { actions, useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
+import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
 import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
@@ -302,6 +302,13 @@ export function QuestLog(): ReactNode {
           })}
           {tab === 'ach' && (
             <div className="ql-ach">
+              <div className={`ach-title${p.flags.strong ? ' got' : ''}`}>
+                <i><Icon name="fist" /></i>
+                <div>
+                  <b>稱號「{STRONG_TITLE}」</b>
+                  <span>{p.flags.strong ? '達成所有成就！按 F 出拳打人（快捷欄選空格時，左鍵也可以）' : `達成所有成就就能獲得，還可以出拳打人（${got}/${ACHIEVEMENTS.length}）`}</span>
+                </div>
+              </div>
               {ACHIEVEMENTS.map((a) => {
                 const at = p.achievements[a.id];
                 return (
@@ -1091,8 +1098,9 @@ export function StoryAdmin({ onJump, onComplete, onReset }: { onJump: (day: numb
           <button key={a.id} className={`chip${p.achievements[a.id] ? ' on' : ''}`} title="點一下解鎖 / 重設"
             onClick={() => storyActions.update((q) => {
               const achievements = { ...q.achievements };
-              if (achievements[a.id]) delete achievements[a.id]; else achievements[a.id] = Date.now();
-              return { ...q, achievements };
+              const off = !!achievements[a.id];
+              if (off) delete achievements[a.id]; else achievements[a.id] = Date.now();
+              return { ...q, achievements, flags: off ? { ...q.flags, strong: false } : q.flags }; // the 稱號 goes with them
             })}>
             <Rich t={a.icon} /> {a.title}
           </button>

@@ -119,7 +119,9 @@ import { createOutfitter } from './character/outfit';
 import { createItemModel, type ItemModel } from './items/itemModels';
 import { inspectView } from './items/inspectView';
 import { RACE_ROUTE } from './story/storyData';
-import { BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
+import { addPunch, BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
+import { FX, successFx } from './ui/fx';
+import { stripEmoji } from './ui/icons';
 import { outsideRing, safeTeleportTarget } from './game/teleport';
 import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
 import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
@@ -1054,6 +1056,28 @@ async function boot(): Promise<void> {
     actions.toast(k.speed > 4 ? '💥 被車撞飛了！' : '💥 撞到車，跌倒了！');
   };
 
+  // --- 稱號「強者」: a punch at whoever stands in front (F, or left click with an empty hotbar slot) ---------
+  const PUNCH_TIME = 0.45, PUNCH_REACH = 1.7;
+  /** Seconds into the punch, or -1. */
+  let punchT = -1;
+  const PUNCHED = ['好痛！強者饒命啊！', '救命！有人打人啦！', '欸！我又沒惹你！', '我的便當…！', '教官！這裡有人打人！'];
+  const throwPunch = (): void => {
+    const st = gameStore.getState();
+    if (!story.strong || punchT >= 0 || st.phase !== 'playing' || st.modal !== 'none' || st.mapMode !== 'mini') return;
+    if (seat || knock || inWater || crouching || bikes.ridden >= 0 || st.sport || st.race || st.countdown || raceMode || story.confined || storyStore.getState().scene) return;
+    punchT = 0;
+    const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+    const dx = -Math.sin(rig.yaw), dz = -Math.cos(rig.yaw); // where you look
+    Transform.rotY[eid] = Transform.prevRotY[eid] = Math.atan2(dx, dz);
+    audio.play('jump', 0.5);
+    const who = story.punch(x, y, z, dx, dz, PUNCH_REACH) ?? (Math.abs(y) < 1.5 && traffic.punch(x, z, dx, dz, PUNCH_REACH) ? '路人' : null);
+    if (!who) return;
+    audio.play('thud', 0.8);
+    audio.play('hit');
+    successFx('碰！', { color: FX.boost, calm: true });
+    actions.toast(`👊 ${stripEmoji(who)}：「${PUNCHED[Math.floor(Math.random() * PUNCHED.length)]!}」`);
+  };
+
   /** Story: wake up in a bed of `place` (a dorm); false until its interior has streamed in. */
   const putInBed = (place: string): boolean => {
     const px = Transform.x[eid]!, pz = Transform.z[eid]!;
@@ -1310,6 +1334,9 @@ async function boot(): Promise<void> {
         renderSyncSystem(world, 1);
         rig.snap(readFocus(), spawn.facing + Math.PI);
         story.restart();
+        return;
+      case 'punch':
+        throwPunch();
         return;
       case 'checkpoint': {
         bikes.dismount();
@@ -1745,7 +1772,8 @@ async function boot(): Promise<void> {
   const useHeld = (): void => {
     const st = gameStore.getState();
     if (st.phase === 'playing' && st.modal === 'none' && storyStore.getState().live.race) { storyEvents.raceSlot(0); return; }
-    if (st.phase !== 'playing' || st.modal !== 'none' || st.mapMode !== 'mini' || st.sport || !st.inventory[st.hotbarIndex]) return;
+    if (st.phase !== 'playing' || st.modal !== 'none' || st.mapMode !== 'mini' || st.sport) return;
+    if (!st.inventory[st.hotbarIndex]) { throwPunch(); return; }
     dispatch({ type: 'useItem', slot: st.hotbarIndex });
   };
   /** Clicking a 社團博覽會 booth (screen centre when the mouse is captured) plays its game. */
@@ -2016,6 +2044,11 @@ async function boot(): Promise<void> {
           ponds.splash(Transform.x[eid]!, Transform.z[eid]!);
         }
       }
+    }
+    if (punchT >= 0) {
+      punchT += dt;
+      if (punchT >= PUNCH_TIME || knock || seat) punchT = -1;
+      else if (joints) addPunch(joints, punchT / PUNCH_TIME);
     }
     coins.render(world, time);
     if (story.racing !== raceMode) {

@@ -11,6 +11,7 @@ import { storyEvents } from '../story/storyRuntime';
  * UI hotkeys (not gameplay actions, which go through input.ts at the fixed step):
  *   Tab  背包     P  手機     M  小地圖 ⇄ 全螢幕     1–5  快捷欄     E  互動（電梯）     G  導航開／關     Q  離開計時賽     X  結束導航
  *   Esc  關閉視窗；未鎖定滑鼠時暫停（鎖定時由 pointerlockchange 處理）；暫停中再按一下回到遊戲
+ *   F  出拳（稱號「強者」才有）
  *   Enter  對話框（可輸入 /指令，/help 列出）
  * 測試員模式（開發版 ` 開關，或在對話框輸入 /tester）：`  開關     F  飛行     N  穿牆     + / -  速度倍率
  */
@@ -51,7 +52,7 @@ export function installHotkeys(api: GameApi, lock: PointerLock): () => void {
   const onKeyDown = (e: KeyboardEvent): void => {
     const s = gameStore.getState();
     // Pause menu: Esc steps back out of 操作介紹 / 設定, then returns to the game.
-    if (s.phase === 'paused' && e.code === 'Escape' && !e.repeat) {
+    if (s.phase === 'paused' && e.code === 'Escape' && !e.repeat && !e.isComposing) {
       if (s.menuPanel !== 'root') actions.setMenuPanel('root');
       else api.resumeByEsc();
       return;
@@ -88,6 +89,9 @@ export function installHotkeys(api: GameApi, lock: PointerLock): () => void {
         return;
       case 'KeyX':
         if (s.nav && s.modal === 'none' && s.mapMode === 'mini') api.stopNav();
+        return;
+      case 'KeyF':
+        dispatch({ type: 'punch' }); // 強者 only
         return;
       case 'KeyQ':
         if (s.race) api.leaveRace();

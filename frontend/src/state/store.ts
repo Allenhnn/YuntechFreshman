@@ -15,7 +15,7 @@ import { clearProgress, loadProgress, notifySaveChanged, type SaveData } from '.
  *   modal:  none | inventory | phone        (only while playing; releases pointer lock)
  */
 export type GamePhase = 'loading' | 'menu' | 'playing' | 'paused';
-export type MenuPanel = 'root' | 'controls' | 'settings';
+export type MenuPanel = 'root' | 'controls' | 'settings' | 'report';
 export type Modal = 'none' | 'inventory' | 'phone' | 'elevator' | 'shop' | 'chat' | 'camera' | 'story' | 'quests' | 'inspect';
 export type PhonePage = 'home' | 'settings' | 'album' | 'chat' | 'rollcall';
 export type MapMode = 'mini' | 'full';

@@ -12,3 +12,17 @@
 .menu-card .story-admin { display: flex; flex-direction: column; gap: 10px; }
 .menu-card .story-admin .setting { grid-template-columns: auto minmax(0, 1fr); }
 .menu-card .story-admin .setting > span:last-child { display: none; }
+
+/* 問題回報 */
+.report { display: flex; flex-direction: column; gap: 12px; }
+.report label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.report textarea { box-sizing: border-box; width: 100%; min-height: 120px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
+.report textarea:focus { outline: none; border-color: var(--green); }
+.report textarea.bad { border-color: #c0392b; }
+.report-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-soft); }
+.report-row .err { color: #c0392b; }
+.report .report-check { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
+.report pre { margin: 0; padding: 9px 12px; border-radius: 10px; background: #eef3ef; color: var(--ink-soft); font: inherit; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; flex: none; }
+.report-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.report-note b { font-weight: 400; color: var(--ink); user-select: text; }

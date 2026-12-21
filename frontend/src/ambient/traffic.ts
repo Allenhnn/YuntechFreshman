@@ -42,6 +42,8 @@ export interface Traffic {
   robCyclist(x: number, z: number, r: number): { x: number; z: number; yaw: number } | null;
   /** A walker within `r` of (x, z) is knocked over; true when someone was hit. */
   hit(x: number, z: number, r: number): boolean;
+  /** 強者: the nearest walker within `reach` in front of (x, z), facing (dx, dz), is knocked over. */
+  punch(x: number, z: number, dx: number, dz: number, reach: number): boolean;
   /**
    * The player (circle radius `r` at x, z, moving at vx, vz) against walkers, cyclists, scooters and
    * cars: `push` moves the player out of anyone they overlap; `knock` is set when a moving vehicle
@@ -454,6 +456,21 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
         }
       }
       return false;
+    },
+    punch(x, z, dx, dz, reach) {
+      if (!enabled.people) return false;
+      let best: Agent | null = null, bestD = reach;
+      for (const a of agents) {
+        if (a.kind !== 'walker' || a.hidden || a.edge < 0 || a.fall > 0) continue;
+        const ox = a.x - x, oz = a.z - z, d = Math.hypot(ox, oz);
+        if (!(d <= bestD) || (d > 0.5 && (ox * dx + oz * dz) / d < 0.35)) continue;
+        best = a;
+        bestD = d;
+      }
+      if (!best) return false;
+      best.fall = 2.2;
+      best.speed = 2.4; // hurries off afterwards
+      return true;
     },
     collide(x, z, r, vx, vz) {
       let pushX = 0, pushZ = 0;

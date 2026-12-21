@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
+import { STRONG_TITLE } from '../story/storyData';
 import { HOTBAR_SIZE, ITEMS, type ItemId } from '../state/items';
 import { storyEvents } from '../story/storyRuntime';
 import { actions, useGame } from '../state/store';
@@ -10,6 +11,12 @@ import { FullMap, Minimap } from './minimap';
 import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
 import { useTopTimer } from './topTimer';
+
+/** The 稱號 you hold, beside the money. */
+function TitleTag(): ReactNode {
+  const strong = useStory((s) => !!s.progress.flags.strong);
+  return strong ? <div className="title-tag" title="達成所有成就的稱號"><Icon name="fist" /> {STRONG_TITLE}</div> : null;
+}
 
 function Coins(): ReactNode {
   const coins = useGame((s) => s.coins);
@@ -174,9 +181,11 @@ export function Hud(): ReactNode {
   const mapMode = useGame((s) => s.mapMode);
   const modal = useGame((s) => s.modal);
   const needsRelock = useGame((s) => s.needsRelock);
+  const strong = useStory((s) => !!s.progress.flags.strong);
   return (
     <div className="hud">
       <Coins />
+      <TitleTag />
       <TesterBadge />
       <SportPanel />
       <RaceHud />
@@ -194,6 +203,7 @@ export function Hud(): ReactNode {
         <span><kbd>M</kbd>地圖</span>
         <span><kbd>J</kbd>任務</span>
         <span><kbd>Enter</kbd>對話</span>
+        {strong && <span><kbd>F</kbd>出拳</span>}
       </div>
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
