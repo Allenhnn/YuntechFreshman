@@ -1,3 +1,4 @@
+import { drawRich } from '../ui/icons';
 import { addHealthLiftFront } from './healthLiftFront';
 import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, type CanvasTexture } from 'three';
 import { healthCenter as h } from './healthCenterLayout';
@@ -12,7 +13,7 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
   const sign=(x:number,y:number,z:number,w:number,height:number,text:string,bg:string,ink:string,yaw=west)=>{
     const pixels=Math.ceil(128*w/height);
     const map=texture(pixels,128,c=>{c.fillStyle=bg;c.fillRect(0,0,pixels,128);c.fillStyle=ink;
-      c.textAlign='center';c.font='bold 84px sans-serif';c.fillText(text,pixels/2,95,pixels*.93);});
+      c.textAlign='center';c.font='bold 84px sans-serif';drawRich(c,text,pixels/2,66,88,pixels*.93);});
     panel(x,y,z,w,height,yaw,new MeshStandardMaterial({map}));
   };
   const dark=0x353833,wood=0x76533c;

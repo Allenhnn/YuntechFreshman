@@ -1,3 +1,4 @@
+import { drawRich, richWidth } from '../ui/icons';
 import {
   CanvasTexture,
   CapsuleGeometry,
@@ -59,7 +60,7 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
     const g = c.getContext('2d');
     if (g) {
       g.font = '30px "Cubic 11", system-ui, "PingFang TC", sans-serif';
-      const w = Math.min(240, g.measureText(text).width + 28);
+      const w = Math.min(240, richWidth(g, text, 32) + 28);
       g.fillStyle = 'rgba(29, 51, 38, 0.82)';
       g.beginPath();
       g.roundRect(128 - w / 2, 78, w, 42, 21);
@@ -67,7 +68,7 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
       g.fillStyle = '#fffdf6';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(text, 128, 100);
+      drawRich(g, text, 128, 100, 32, 224);
       if (bubble) {
         g.fillStyle = '#f2c230';
         g.beginPath(); g.arc(128, 36, 30, 0, Math.PI * 2); g.fill();

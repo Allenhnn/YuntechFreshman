@@ -9,7 +9,7 @@ import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { useApi } from './api';
 import { useEscape } from './escape';
-import { Icon, Rich } from './icons';
+import { Icon, Rich, stripEmoji } from './icons';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
@@ -69,7 +69,7 @@ export function QuestTracker(): ReactNode {
                 {live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
               {live.stamina !== null && <div className="mq-stamina" title="體力"><i style={{ width: `${live.stamina * 100}%` }} className={live.note ? 'tired' : ''} /></div>}
-              {live.note && <div className="mq-note">{live.note}</div>}
+              {live.note && <div className="mq-note"><Rich t={live.note} /></div>}
             </>
           ) : (
             <>
@@ -94,7 +94,7 @@ export function TutorialCard(): ReactNode {
     <div className={`tutorial${tut.done ? ' done' : ''}`} key={tut.i}>
       <div className="tut-head"><b>新手教學</b><span>{tut.i + 1} / {TUTORIAL.length}</span></div>
       <div className="tut-keys">{cur.key.map((k) => <kbd key={k} className={k.length > 1 ? 'wide' : ''}>{k}</kbd>)}</div>
-      <p>{tut.done ? '✓ 很好！' : cur.text}</p>
+      <p>{tut.done ? <><Icon name="check" /> 很好！</> : cur.text}</p>
       <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{t.key.join(' ')}</li>)}</ol>
     </div>
   );
@@ -130,7 +130,7 @@ export function SneakMeter(): ReactNode {
   const pct = Math.round(sneak.risk * 100);
   return (
     <div className={`sneak-meter${pct > 60 ? ' hot' : ''}`}>
-      <div className="sneak-title">🤫 偷偷溜出教室・蹲著走到門外</div>
+      <div className="sneak-title"><Icon name="hush" /> 偷偷溜出教室・蹲著走到門外</div>
       <div className="sneak-bar"><i style={{ width: `${pct}%` }} /></div>
       <small>被發現風險 {pct}%・走動會增加，停下來比較安全</small>
     </div>
@@ -237,8 +237,8 @@ export function Celebration(): ReactNode {
         <i key={i} style={{ left: `${b.left}%`, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, background: b.color, width: b.w, height: b.w * 1.6, transform: `rotate(${b.rot}deg)` }} />
       ))}
       <div className="celebrate-card">
-        <b><Icon name="party" /> {c.title}</b>
-        {c.sub && <span>{c.sub}</span>}
+        <b><Icon name="party" /> {stripEmoji(c.title)}</b>
+        {c.sub && <span><Rich t={c.sub} /></span>}
       </div>
     </div>
   );
@@ -419,13 +419,13 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
       {line.phone && (
         <div className="vn-phone">
           <div className="vn-phone-bar"><b>{line.who}</b><small>剛剛</small></div>
-          <div className="vn-bubble">{text}</div>
+          <div className="vn-bubble"><Rich t={text} /></div>
         </div>
       )}
       <div className="vn-box">
         {(line.phone ? '手機' : line.who) && <div className={`vn-name${line.who === '你' ? ' me' : ''}`}>{line.phone ? '手機' : line.who}</div>}
-        <p className={`vn-text${line.who ? '' : ' narration'}`}>{line.phone ? `「${line.who}」傳來一則訊息。` : text}<span className={`vn-caret${full ? ' done' : ''}`} /></p>
-        <div className="vn-hint">{full ? (i + 1 < lines.length ? '點擊或按 Space 繼續 ▼' : '點擊或按 Space 開始 ▶') : ''}</div>
+        <p className={`vn-text${line.who ? '' : ' narration'}`}>{line.phone ? `「${line.who}」傳來一則訊息。` : <Rich t={text} />}<span className={`vn-caret${full ? ' done' : ''}`} /></p>
+        <div className="vn-hint">{full ? (i + 1 < lines.length ? '點擊或按 Space 繼續 ▼' : '點擊或按 Space 開始') : ''}</div>
       </div>
       <button className="vn-skip" onClick={(e) => { e.stopPropagation(); api.click(); finish(); }}>略過 ≫</button>
     </div>
@@ -787,7 +787,7 @@ function Mixer({ who }: { who: number }): ReactNode {
         <p className="mx-line">「<Rich t={line} />」</p>
         {done ? (
           <div className="mx-end">
-            <p>{matched ? `📱 和${m.name}交換了 LINE！之後可以在手機的聊天室找${m.name}聊天。` : aff >= 45 ? `好感度 ${aff}，還差一點點才聊得來（${MIXER_GOAL}）。` : `好感度只有 ${aff}，這次沒什麼火花…（聊得來要 ${MIXER_GOAL}）`}</p>
+            <p>{matched ? <><Icon name="phone" /> 和{m.name}交換了 LINE！之後可以在手機的聊天室找{m.name}聊天。</> : aff >= 45 ? `好感度 ${aff}，還差一點點才聊得來（${MIXER_GOAL}）。` : `好感度只有 ${aff}，這次沒什麼火花…（聊得來要 ${MIXER_GOAL}）`}</p>
             <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'mixer', who, aff })}>結束聊天</button>
           </div>
         ) : reply ? (
@@ -875,7 +875,7 @@ function StayAwake(): ReactNode {
             按住提神（或按住 Space）
           </button>
           <small className="awake-hint">把指針維持在綠色安全區：按住往右、放開往左；離開安全區太久或掉到最左邊就會睡著</small>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}>🤫 撐不住了…偷偷溜出教室（翹課，可能被郭教授發現）</button>
+          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 撐不住了…偷偷溜出教室（翹課，可能被郭教授發現）</button>
         </>
       ) : done ? (
         <>
@@ -886,7 +886,7 @@ function StayAwake(): ReactNode {
         <>
           <p className="story-text">Zzz…「這位同學！上課睡覺？」（被教授抓包）</p>
           <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'stayAwake', ok: false })}>重新挑戰這堂課</button>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}>🤫 不上了，偷偷溜出教室（翹課）</button>
+          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 不上了，偷偷溜出教室（翹課）</button>
         </>
       )}
     </div>

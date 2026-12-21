@@ -1,4 +1,6 @@
+import { drawIcon, iconOf } from '../ui/icons';
 import {
+  Color,
   BoxGeometry,
   CanvasTexture,
   CylinderGeometry,
@@ -277,9 +279,9 @@ function label(id: ItemId, bg: string): CanvasTexture {
   g.fillStyle = bg;
   g.fillRect(0, 0, 256, 256);
   g.textAlign = 'center';
-  g.font = '120px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
   g.textBaseline = 'middle';
-  g.fillText(def.icon, 128, 104);
+  const icon = iconOf(def.icon), { r, g: gr, b } = new Color(bg);
+  if (icon) drawIcon(g, icon, 128, 98, 128, r * 0.21 + gr * 0.72 + b * 0.07 > 0.3 ? '#1d3326' : '#ffffff', 2.2);
   g.fillStyle = 'rgba(255,255,255,0.88)'; g.fillRect(0, 186, 256, 58);
   g.fillStyle = '#1d3326'; g.font = "bold 30px 'PingFang TC', sans-serif";
   g.fillText(def.name, 128, 216, 240);

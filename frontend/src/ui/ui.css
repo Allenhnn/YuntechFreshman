@@ -882,6 +882,10 @@ kbd {
 
 /* ---------- Line icons (replace emoji) ---------- */
 svg.ico-line { vertical-align: -0.2em; flex: none; }
+.hearts { display: inline-flex; gap: 2px; vertical-align: -0.2em; color: #e5484d; }
+.hearts .full { fill: currentColor; }
+.hearts .lost { opacity: 0.45; }
+.speaker .hearts { color: #ffd9d9; }
 .np-icon { color: var(--np); }
 .np-icon svg { width: 16px; height: 16px; }
 .qt-icon svg, .qt-side-icon svg { width: 26px; height: 26px; }
@@ -1190,7 +1194,7 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .gt-line { position: absolute; left: 6px; right: 6px; top: calc(6px + 88% * (300px - 12px) / 300px); height: 4px; background: #fff; box-shadow: 0 0 8px #fff; pointer-events: none; }
 .bx-ring { position: relative; height: 230px; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #4a4f63, #23252f); overflow: hidden; transition: background 0.15s; }
 .bx-ring.danger { background: radial-gradient(circle at 50% 30%, #8a2b2b, #2f1717); }
-.bx-coach { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); font-size: 96px; }
+.bx-coach { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); font-size: 96px; color: #ffe9c9; }
 .bx-cue { position: absolute; top: 34px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; animation: bx-in 0.15s ease-out; }
 @keyframes bx-in { from { opacity: 0; } }
 .bx-cue span { font-size: 54px; }

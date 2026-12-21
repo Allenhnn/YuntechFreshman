@@ -70,7 +70,7 @@ function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack
             onChange={(e) => setName(e.currentTarget.value)}
           />
           <button type="button" className="btn dice" title="隨機產生一個名字" onClick={roll}>
-            <span key={spin} className="dice-face">🎲</span>
+            <span key={spin} className="dice-face"><Icon name="dice" /></span>
           </button>
         </div>
         <p className="name-note"><Icon name="lock" /> 名字只存在這台裝置，不會上傳或外流。骰子會挑台灣最常撞名的名字。</p>

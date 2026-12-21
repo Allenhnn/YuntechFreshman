@@ -22,6 +22,7 @@ body.exam-mode #ui-root > :not(.screen):not(.fade):not(.top-cd), body.exam-mode 
 .ex-row { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
 .ex-hearts i { font-style: normal; font-size: 24px; line-height: 1; color: #e2e8e3; margin-right: 3px; }
 .ex-hearts i.on { color: #e5484d; }
+.ex-hearts svg { fill: currentColor; }
 .ex-time { padding: 2px 10px; border-radius: 999px; background: var(--green-soft); color: #2c6e3f; font-size: 15px; }
 .ex-time.low { background: #fde4dc; color: #c0392b; }
 .ex-score { margin-top: 7px; font-size: 13px; color: var(--ink-soft); }

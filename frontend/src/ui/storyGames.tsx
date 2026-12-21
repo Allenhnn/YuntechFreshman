@@ -5,6 +5,7 @@ import { useApi } from './api';
 import { FX, successFx } from './fx';
 import { examRoom, useExamHud } from '../game/examRoom';
 import './exam3d.css';
+import { Hearts, Icon, type IconName } from './icons';
 import { useTopTimer } from './topTimer';
 
 /**
@@ -110,7 +111,7 @@ export function useKeys(fn: (e: KeyboardEvent) => void, up?: (e: KeyboardEvent) 
 
 // ---------- 學餐猜拳 ----------
 type Hand = 0 | 1 | 2;
-const HAND = ['✊', '✌️', '🖐'] as const;
+const HAND = ['fist', 'scissorsHand', 'palm'] as const satisfies readonly IconName[];
 const HAND_NAME = ['石頭', '剪刀', '布'] as const;
 const beats = (a: Hand, b: Hand): boolean => (a === 0 && b === 1) || (a === 1 && b === 2) || (a === 2 && b === 0);
 type Who = 'me' | 'kai' | 'fat';
@@ -186,7 +187,7 @@ export function Lunch(): ReactNode {
       setAppealWon(won);
       if (won) successFx('上訴成功！', { color: FX.goal, big: true });
       setPayer(won ? rival : 'me');
-      setMsg(won ? `上訴成功！改判 ${WHO_NAME[rival]} 請客 ⚖️` : '上訴駁回……還是你請 😭');
+      setMsg(won ? `上訴成功！改判 ${WHO_NAME[rival]} 請客` : '上訴駁回……還是你請');
       setPhase('done');
     }, 1500);
   };
@@ -202,7 +203,7 @@ export function Lunch(): ReactNode {
   const shown: Who[] = phase === 'appeal' || phase === 'appealReveal' ? ['me', rival] : ['me', 'kai', 'fat'];
   return (
     <div className={`rps${phase === 'intro' ? ' game-intro' : ''}`}>
-      <div className="speaker">🍱 學生餐廳・猜拳輸的人請客{phase !== 'intro' && phase !== 'done' ? `　第 ${round} 輪` : ''}</div>
+      <div className="speaker"><Icon name="bento" /> 學生餐廳・猜拳輸的人請客{phase !== 'intro' && phase !== 'done' ? `　第 ${round} 輪` : ''}</div>
       {phase === 'intro' ? (
         <>
           <p className="story-text">{ROOMMATE}：「位子佔好了！老規矩，猜拳輸的人請客，三個人一人 NT$ {LUNCH_EACH}。」<br />{ROOMMATE2}：「輸了可以上訴一次喔，公平吧？」</p>
@@ -215,7 +216,7 @@ export function Lunch(): ReactNode {
               <div key={w} className={`rps-seat${w === 'me' ? ' me' : ''}${alive.includes(w) || phase === 'appeal' || phase === 'appealReveal' ? '' : ' safe'}${payer === w && phase === 'done' ? ' payer' : ''}`}>
                 <b>{WHO_NAME[w]}</b>
                 <span className={`rps-hand${phase === 'reveal' || phase === 'appealReveal' ? ' show' : ''}`}>
-                  {(phase === 'reveal' || phase === 'appealReveal') && throws[w] !== undefined ? HAND[throws[w]!] : (alive.includes(w) || phase === 'appeal') ? '❔' : '😌'}
+                  {(phase === 'reveal' || phase === 'appealReveal') && throws[w] !== undefined ? <Icon name={HAND[throws[w]!]} /> : <Icon name={alive.includes(w) || phase === 'appeal' ? 'question' : 'faceSmile'} />}
                 </span>
                 <small>{payer === w && phase === 'done' ? '請客！' : alive.includes(w) || phase === 'appeal' || phase === 'appealReveal' ? '' : '安全'}</small>
               </div>
@@ -225,7 +226,7 @@ export function Lunch(): ReactNode {
           {(phase === 'pick' && alive.includes('me')) || phase === 'appeal' ? (
             <div className="rps-picks">
               {([0, 1, 2] as Hand[]).map((h) => (
-                <button key={h} className="btn rps-pick" onClick={() => pick(h)}><span>{HAND[h]}</span>{HAND_NAME[h]}<kbd>{h + 1}</kbd></button>
+                <button key={h} className="btn rps-pick" onClick={() => pick(h)}><span><Icon name={HAND[h]} /></span>{HAND_NAME[h]}<kbd>{h + 1}</kbd></button>
               ))}
             </div>
           ) : null}
@@ -234,14 +235,14 @@ export function Lunch(): ReactNode {
             <>
               <p className="story-text">你輸了……要請大家吃午餐（NT$ {LUNCH_EACH * 3}）。</p>
               <div className="rps-picks">
-                <button className="btn primary" onClick={() => { api.click(); setMsg(`上訴！和 ${WHO_NAME[rival]} 單挑一局，贏了就改判他請`); setPhase('appeal'); }}>⚖️ 上訴！（再猜一局）</button>
+                <button className="btn primary" onClick={() => { api.click(); setMsg(`上訴！和 ${WHO_NAME[rival]} 單挑一局，贏了就改判他請`); setPhase('appeal'); }}><Icon name="scales" /> 上訴！（再猜一局）</button>
                 <button className="btn" onClick={() => { api.click(); setPhase('done'); }}>認了，我請</button>
               </div>
             </>
           )}
           {phase === 'done' && payer && (
             <>
-              <p className="story-text">{payer === 'me' ? `結果：你請客，付 NT$ ${LUNCH_EACH * 3}。` : `結果：${WHO_NAME[payer]} 請客！你這餐免費 🎉`}</p>
+              <p className="story-text">{payer === 'me' ? `結果：你請客，付 NT$ ${LUNCH_EACH * 3}。` : `結果：${WHO_NAME[payer]} 請客！你這餐免費`}</p>
               <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'lunch', payer, appealWon })}>開動！</button>
             </>
           )}
@@ -359,10 +360,10 @@ export function Drums(): ReactNode {
   const done = phase === 'over';
   return (
     <div className="drums">
-      <div className="speaker">🥁 熱音社・打鼓挑戰　第 {Math.min(level, DRUM_LEVELS)}/{DRUM_LEVELS} 關　{'❤️'.repeat(Math.max(0, lives))}{'🤍'.repeat(3 - Math.max(0, lives))}</div>
+      <div className="speaker"><Icon name="drum" /> 熱音社・打鼓挑戰　第 {Math.min(level, DRUM_LEVELS)}/{DRUM_LEVELS} 關　<Hearts left={lives} /></div>
       <p className="story-text">
         {phase === 'ready' ? '社長：「我先打一段，你仔細聽節奏和位置，然後照著打一次！」'
-          : phase === 'demo' ? '🎧 仔細聽……'
+          : phase === 'demo' ? <><Icon name="headphones" /> 仔細聽……</>
           : phase === 'play' ? `換你了！照著節奏打（${hits.length}/${pat.notes.length}）`
           : phase === 'pass' ? '社長：「不錯喔！下一段會更快、更長。」'
           : phase === 'fail' ? `${why}……再聽一次！`
@@ -390,8 +391,8 @@ export function Drums(): ReactNode {
           </button>
         ))}
       </div>
-      {phase === 'ready' && <button className="btn primary" onClick={demo}>▶ 聽題目</button>}
-      {phase === 'fail' && <button className="btn primary" onClick={demo}>▶ 再聽一次</button>}
+      {phase === 'ready' && <button className="btn primary" onClick={demo}><Icon name="play" /> 聽題目</button>}
+      {phase === 'fail' && <button className="btn primary" onClick={demo}><Icon name="play" /> 再聽一次</button>}
       {phase === 'pass' && <button className="btn primary" onClick={() => { api.click(); next(); }}>下一關 ▸</button>}
       {done && <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'drums', level: Math.min(DRUM_LEVELS, cleared) })}>謝謝社長</button>}
       <small className="awake-hint">用 D F J K（或點鼓）打擊；先聽一遍，再用一樣的節奏、一樣的鼓打回去。越後面越快、越長。</small>
@@ -511,7 +512,7 @@ export function Exam(): ReactNode {
         <div className="ex-body">
           <div className="ex-title">MB109 物件導向・期中小考</div>
           <div className="ex-row">
-            <span className="ex-hearts" aria-label={`剩 ${hearts} 滴血`}>{[0, 1, 2].map((k) => <i key={k} className={k < hearts ? 'on' : ''}>♥</i>)}</span>
+            <span className="ex-hearts" aria-label={`剩 ${hearts} 滴血`}>{[0, 1, 2].map((k) => <i key={k} className={k < hearts ? 'on' : ''}><Icon name="heart" /></i>)}</span>
           </div>
           <div className="ex-score">目前 {score} 分・{EXAM_PASS} 分及格</div>
         </div>
@@ -550,7 +551,7 @@ export function Exam(): ReactNode {
       {count >= 0 && (
         <div className="ex-count">
           <section className="card ex-rules">
-            <div className="speaker">📝 MB109 期中小考</div>
+            <div className="speaker"><Icon name="clipboard" /> MB109 期中小考</div>
             <ul>
               <li>按 <kbd>1</kbd>–<kbd>4</kbd> 作答，共 {EXAM.length} 題，{EXAM_PASS} 分及格</li>
               <li>按住 <kbd>空白鍵</kbd> 在桌下用手機查答案</li>
@@ -562,10 +563,10 @@ export function Exam(): ReactNode {
       )}
       {ended && (
         <div className="exam3d-endwrap"><div className="exam3d-end card">
-          <div className="speaker">📝 MB109 小考・{ended === 'caught' ? '被抓到了' : '交卷'}</div>
+          <div className="speaker"><Icon name="clipboard" /> MB109 小考・{ended === 'caught' ? '被抓到了' : '交卷'}</div>
           <p className="story-text">
             {ended === 'caught' ? `${PROFESSOR}教授：「考試還一直滑手機？考卷收過來，下課到辦公室找我。」` : ended === 'time' ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
-            {ended !== 'caught' && <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? '✅ 及格！' : `❌ 不及格（${EXAM_PASS} 分及格），要重考`}</>}
+            {ended !== 'caught' && <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? <><Icon name="checkCircle" /> 及格！</> : <><Icon name="closeCircle" /> 不及格（{EXAM_PASS} 分及格），要重考</>}</>}
           </p>
           <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score: ended === 'caught' ? 0 : score, cheated: cheated.current, caught: ended === 'caught' })}>{ended === 'caught' ? '完了…' : score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
         </div></div>
@@ -670,7 +671,7 @@ export function Dance(): ReactNode {
   if (round < 0) {
     return (
       <div className="dance game-intro">
-        <div className="speaker">💃 熱舞社・鏡子前的方向鍵舞</div>
+        <div className="speaker"><Icon name="dance" /> 熱舞社・鏡子前的方向鍵舞</div>
         <p className="story-text">社員：「來跳一首！畫面上出現方向鍵就照著按，按完後在節拍跑到<b>黃色標記</b>時按 Space。按錯方向會從頭來喔！」</p>
         <IntroBtns label="開始跳舞" onStart={() => { audio(); begin(0); }} />
       </div>
@@ -679,7 +680,7 @@ export function Dance(): ReactNode {
   if (over) {
     return (
       <div className="dance">
-        <div className="speaker">💃 熱舞社・結算</div>
+        <div className="speaker"><Icon name="dance" /> 熱舞社・結算</div>
         <p className="story-text">分數 <b>{score}</b>　全對 Perfect {perfect}/{DANCE_ROUNDS} 輪<br />{score >= 2000 ? '社員：「跳得超好！要不要直接入社？」' : '社員：「多練幾次就會了，鏡子隨時都在！」'}</p>
         <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'dance', score, perfect })}>謝謝</button>
       </div>
@@ -687,7 +688,7 @@ export function Dance(): ReactNode {
   }
   return (
     <div className="dance">
-      <div className="speaker">💃 第 {round + 1}/{DANCE_ROUNDS} 段　分數 {score}　{combo > 1 ? `${combo} COMBO` : ''}</div>
+      <div className="speaker"><Icon name="dance" /> 第 {round + 1}/{DANCE_ROUNDS} 段　分數 {score}　{combo > 1 ? `${combo} COMBO` : ''}</div>
       <div key={shake} className={`dance-seq${shake ? ' shake' : ''}`}>
         {seq.map((a, k) => <span key={k} className={k < typed ? 'done' : ''}>{ARROWS[a]!.ch}</span>)}
       </div>

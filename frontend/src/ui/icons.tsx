@@ -103,6 +103,41 @@ export const ICONS = {
   burst: ['M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z'],
   accessible: [c(12, 5, 1.5), 'M12 8v6h5l2 6', 'M10 10h5', 'M8 14a5 5 0 1 0 7 6'],
   backspace: ['M9 5h11v14H9L3 12z', 'M12 9l5 6M17 9l-5 6'],
+  // Hands, sport and club icons.
+  fist: ['M5 11V9.5a2 2 0 0 1 4 0V8a2 2 0 0 1 4 0v.5a2 2 0 0 1 4 0V10a1.8 1.8 0 0 1 3 1.5V15a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6z', 'M9 9.5V12M13 8.5V12M17 10v2', 'M5 11.5h6.5a2 2 0 0 1 0 4H9.5'],
+  scissorsHand: ['M9.5 12L6.5 4.4a1.6 1.6 0 0 1 3-1.2L12 9.5l2.5-6.3a1.6 1.6 0 0 1 3 1.2L15 11', 'M9.5 12a2 2 0 0 0-3 1.7V16a5.5 5.5 0 0 0 5.5 5.5h1a5 5 0 0 0 5-5V13a1.8 1.8 0 0 0-3-1.4', 'M7 13.5h4a1.8 1.8 0 0 1 0 3.6h-1.5'],
+  palm: ['M7.5 13V6a1.4 1.4 0 0 1 2.8 0v5V3.9a1.4 1.4 0 0 1 2.8 0V11 4.9a1.4 1.4 0 0 1 2.8 0V12 7.4a1.4 1.4 0 0 1 2.8 0V15a6.5 6.5 0 0 1-6.5 6.5c-3 0-4.6-1.5-6-4L3.6 13.6a1.4 1.4 0 0 1 2.4-1.4L7.5 14'],
+  glove: ['M7 17V9a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v4a4 4 0 0 1-2 3.5V17z', 'M7 13H6a2.5 2.5 0 0 1 0-5h3a2.5 2.5 0 0 1 0 5', 'M7 17v4h10v-4'],
+  cards: ['M9 4.5l9.5 2.6-3.4 12.6-9.5-2.6z', 'M6.5 7.5L3 8.8l3 10', 'M12.7 9.2l2 3.4-3.4 1.6-1.4-3.6z'],
+  paddle: ['M14.5 14.5a6.5 6.5 0 1 0-6.2-10.9A6.5 6.5 0 0 0 5 12.3z', 'M5 12.3l9.5 2.2', 'M9.5 13.5L6 20.5a1.6 1.6 0 0 1-2.9-1.4L6.5 12.7', c(19.5, 18.5, 1.8)],
+  drum: ['M4 11c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z', 'M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6', 'M8 13.7v5.5M16 13.7v5.5', 'M10 8L4 3M14 8l6-5'],
+  dance: [c(13, 4.2, 2), 'M12.5 8.5l-1 5.5 4 3 .5 5', 'M11.5 14l-2 4-4.5 1.5', 'M12.5 8.5L8 9.5 5.5 6M12.5 8.5l4 2.5L20 8.5'],
+  scales: ['M12 3v18M7 21h10M5 6h14', 'M5 6l-3 8a3 3 0 0 0 6 0zM19 6l-3 8a3 3 0 0 0 6 0z'],
+  hush: [c(12, 12, 9), dot(8.5, 9), dot(15.5, 9), 'M10.8 19v-6.3a1.2 1.2 0 0 1 2.4 0V19', 'M8 15h2.8M13.2 15H16'],
+  headphones: ['M4 16v-3a8 8 0 0 1 16 0v3', 'M4 14h3.5v7H6a2 2 0 0 1-2-2zM20 14h-3.5v7H18a2 2 0 0 0 2-2z'],
+  megaphone: ['M4 10v4h4l9 5V5l-9 5z', 'M8 14l1.5 6h3L11 15.7', 'M20 9.5a4 4 0 0 1 0 5'],
+  tent: ['M12 7L3 13l1.5 7h15L21 13z', 'M12 7V3l4 1.5-4 1.5', 'M9.5 20l2.5-7 2.5 7', 'M3 13h18'],
+  dice: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', c(8, 8, 0.7), c(16, 8, 0.7), c(12, 12, 0.7), c(8, 16, 0.7), c(16, 16, 0.7)],
+  coach: [c(12, 7, 4), 'M8 6.5h9', 'M4 21a8 8 0 0 1 16 0', 'M9.5 14l2.5 4 2.5-4', dot(12, 20)],
+  gift: ['M4 10h16v11H4z', 'M3 7h18v3H3z', 'M12 7v14', 'M12 7C9 7 7 6 7 4.5S10 2.5 12 7c2-4.5 5-4 5-2.5S15 7 12 7z'],
+  coin: [c(12, 12, 9), 'M15 8.5a4 2.5 0 0 0-6 1c0 3 6 2 6 5a4 2.5 0 0 1-6 1', 'M12 5.5v13'],
+  tennis: [c(12, 12, 9), 'M5 6.5c4 2 4 9 0 11M19 6.5c-4 2-4 9 0 11'],
+  baseball: [c(12, 12, 9), 'M6 5.5c3 4 3 9 0 13M18 5.5c-3 4-3 9 0 13', 'M7 9.5l2.2-.7M7 14.5l2.2.7M17 9.5l-2.2-.7M17 14.5l-2.2.7'],
+  // Items.
+  iceCube: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'],
+  tissue: ['M3 11h18v9H3z', 'M8 11c0-3-2-4-1-7 2 1 3 0 5-1 0 2 2 3 4 3-1 2 0 3 0 5', 'M9 15h6'],
+  box: ['M4 5h16v14H4z', c(12, 12, 4), 'M4 8.5h2M4 12h2M4 15.5h2'],
+  sandwich: ['M3 11L12 4.5l9 6.5z', 'M3 14.5c1.5 1.6 3 1.6 4.5 0s3-1.6 4.5 0 3 1.6 4.5 0 3-1.6 4.5 0', 'M3 18h18v2.5H3z'],
+  waffle: [c(12, 12, 9), 'M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17'],
+  dumpling: ['M3 16c0-5 4-9 9-9s9 4 9 9c0 1.5-2 2.5-9 2.5S3 17.5 3 16z', 'M7 9l1.5 3.5M12 7v4M17 9l-1.5 3.5'],
+  chopsticks: ['M4 13h16a8 8 0 0 1-16 0z', 'M9 13L18 3M13 13l8-8'],
+  broom: ['M20 3l-8.5 8.5', 'M9 10l5 5-3 5.5c-3 .5-6-.5-8-2z', 'M6.5 19.5l2.5-4M10 20.7l1.5-3.2'],
+  mop: ['M12 2v10', 'M7 12h10v3H7z', 'M7 15l-2 6M10.3 15L9.5 21.5M13.7 15l.8 6.5M17 15l2 6'],
+  fish: ['M3 12c3-5 9-6.5 14-1l4-3.5v9L17 13c-5 5.5-11 4-14-1z', dot(7.5, 11.5), 'M11.5 9c1.3 2 1.3 4 0 6'],
+  key: [c(7.5, 15.5, 4), 'M10.5 12.5L20 3M16.5 6.5l3 3M13.5 9.5l2 2'],
+  gel: ['M8 7h8l1 12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z', 'M10 7V3h4v4', 'M13 10.5l-3 4h4l-3 4'],
+  banana: ['M6 4l2.5-1c.5 7 4 11.5 12 12.5L20 18c-9 2.5-15.5-4-14-14z', 'M8 9c1.5 4 4 6.5 8 8'],
+  boot: ['M7 3h8v9l4.5 2a2.5 2.5 0 0 1 1.5 2.3V18H7z', 'M7 18v3h14v-3', 'M11 7h4M11 10h4'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;
@@ -123,6 +158,11 @@ const EMOJI: Record<string, IconName> = {
   '⚽': 'soccer', '🎨': 'palette', '🎸': 'guitar', '💻': 'laptop', '📊': 'chart', '📅': 'calendar', '🐦': 'bird',
   '🦺': 'shield', '🦹': 'mask', '👍': 'thumbs', '🙏': 'pray', '💬': 'message', '📶': 'signal', '🔋': 'battery',
   '🎉': 'party', '🎓': 'grad', '🚪': 'door', '🧑': 'user', '👩': 'user', '🤝': 'handshake', '⚡': 'bolt', '❔': 'question',
+  '✊': 'fist', '👊': 'fist', '✌': 'scissorsHand', '🖐': 'palm', '✋': 'palm', '🥊': 'glove', '🃏': 'cards', '🏓': 'paddle', '🥁': 'drum',
+  '💃': 'dance', '🕺': 'dance', '⚖': 'scales', '🤫': 'hush', '🎧': 'headphones', '📣': 'megaphone', '🎪': 'tent', '🎲': 'dice', '🎁': 'gift',
+  '💰': 'coin', '💸': 'coin', '🎾': 'tennis', '⚾': 'baseball', '🥎': 'baseball', '😭': 'faceSad', '😌': 'faceSmile', '❓': 'question', '✔': 'check',
+  '🧊': 'iceCube', '🧻': 'tissue', '📦': 'box', '🥪': 'sandwich', '🧇': 'waffle', '🍝': 'bowl', '🥟': 'dumpling', '🥢': 'chopsticks',
+  '🧹': 'broom', '🧽': 'mop', '🐟': 'fish', '🔑': 'key', '🟢': 'gel', '🍌': 'banana', '🥾': 'boot',
   '💥': 'burst', '♿': 'accessible', '⌫': 'backspace',
 };
 
@@ -147,10 +187,18 @@ export function Icon({ name, size, className }: { name: IconName; size?: number;
   );
 }
 
+/** Lives left, as hearts: full ones filled, lost ones only outlined. */
+export function Hearts({ left, total = 3 }: { left: number; total?: number }): ReactNode {
+  return (
+    <span className="hearts" role="img" aria-label={`剩 ${Math.max(0, left)} 滴血`}>
+      {Array.from({ length: total }, (_, i) => <Icon key={i} name="heart" className={i < left ? 'full' : 'lost'} />)}
+    </span>
+  );
+}
+
 /** Text whose emoji are shown as line icons (an emoji with no icon is left out). */
 export function Rich({ t }: { t: string }): ReactNode {
-  if (!EMOJI_RE.test(t)) return t;
-  EMOJI_RE.lastIndex = 0;
+  if (t.search(EMOJI_RE) < 0) return t;
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of t.matchAll(EMOJI_RE)) {
@@ -183,5 +231,50 @@ export function drawIcon(g: CanvasRenderingContext2D, name: IconName, x: number,
   g.lineCap = 'round';
   g.lineJoin = 'round';
   for (const p of paths) g.stroke(p);
+  g.restore();
+}
+
+/** Puts text into a DOM element with its emoji as line icons (code outside React). */
+export function setRichText(el: HTMLElement, text: string): void {
+  el.textContent = '';
+  let last = 0;
+  for (const m of text.matchAll(EMOJI_RE)) {
+    el.append(text.slice(last, m.index));
+    el.insertAdjacentHTML('beforeend', iconHtml(m[0]));
+    last = m.index + m[0].length;
+  }
+  el.append(text.slice(last));
+}
+
+/** Width of a line of canvas text whose emoji are drawn as icons `size` px square (current font). */
+export function richWidth(g: CanvasRenderingContext2D, text: string, size: number): number {
+  let w = 0, last = 0;
+  for (const m of text.matchAll(EMOJI_RE)) {
+    w += g.measureText(text.slice(last, m.index)).width + (iconOf(m[0]) ? size : 0);
+    last = m.index + m[0].length;
+  }
+  return w + g.measureText(text.slice(last)).width;
+}
+
+/**
+ * Canvas text (signs, name tags) with its emoji as line icons, in the current font and fill colour, centred
+ * on `cx`; `y` is the middle of the line. Squeezed to `maxWidth` like fillText.
+ */
+export function drawRich(g: CanvasRenderingContext2D, text: string, cx: number, y: number, size: number, maxWidth = Infinity): void {
+  const w = richWidth(g, text, size), color = String(g.fillStyle);
+  g.save();
+  g.translate(cx, y);
+  g.scale(Math.min(1, maxWidth / w), 1);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  let x = -w / 2, last = 0;
+  const put = (t: string): void => { g.fillText(t, x, 0); x += g.measureText(t).width; };
+  for (const m of text.matchAll(EMOJI_RE)) {
+    put(text.slice(last, m.index));
+    const name = iconOf(m[0]);
+    if (name) { drawIcon(g, name, x + size / 2, 0, size, color, 2.4); x += size; }
+    last = m.index + m[0].length;
+  }
+  put(text.slice(last));
   g.restore();
 }

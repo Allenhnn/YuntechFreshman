@@ -3,6 +3,7 @@ import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
 import { audio, drum, IntroBtns, useKeys } from './storyGames';
+import { Hearts, Icon } from './icons';
 import { useTopTimer } from './topTimer';
 
 /**
@@ -108,7 +109,7 @@ export function Guitar(): ReactNode {
   if (phase === 'intro') {
     return (
       <div className="club-game guitar game-intro">
-        <div className="speaker">🎸 吉他社・刷弦節奏</div>
+        <div className="speaker"><Icon name="guitar" /> 吉他社・刷弦節奏</div>
         <p className="story-text">社長：「音符會沿著四條弦滑下來，碰到底下的白線時按對應的鍵（D F J K）刷下去。同時出現兩顆就一起按！命中七成以上就算過關。」</p>
         <IntroBtns label="開始彈奏" onStart={() => { audio(); t0.current = performance.now() / 1000; setPhase('play'); }} />
       </div>
@@ -117,7 +118,7 @@ export function Guitar(): ReactNode {
   if (phase === 'over') {
     return (
       <div className="club-game guitar">
-        <div className="speaker">🎸 吉他社・結算</div>
+        <div className="speaker"><Icon name="guitar" /> 吉他社・結算</div>
         <p className="story-text">分數 <b>{score}</b>　命中 {hits}/{notes.length}（{acc}%）　最高連擊 {st.current.best}<br />{win ? '社長：「節奏感很好！要不要來當我們的節奏吉他？」' : '社長：「手指還不太熟，多來社課練練！」'}</p>
         <button className="btn primary" onClick={() => finish('guitar', score, win)}>謝謝社長</button>
       </div>
@@ -126,7 +127,7 @@ export function Guitar(): ReactNode {
   const t = now();
   return (
     <div className="club-game guitar">
-      <div className="speaker">🎸 吉他社　分數 {score}　{combo > 1 ? `${combo} COMBO` : ''}</div>
+      <div className="speaker"><Icon name="guitar" /> 吉他社　分數 {score}　{combo > 1 ? `${combo} COMBO` : ''}</div>
       <div className="gt-neck">
         {STRINGS.map((s, k) => (
           <div key={k} className={`gt-string${lit === k ? ' lit' : ''}`} style={{ ['--c' as string]: s.color }}>
@@ -228,7 +229,7 @@ export function Boxing(): ReactNode {
   if (phase === 'intro') {
     return (
       <div className="club-game boxing game-intro">
-        <div className="speaker">🥊 拳擊社・打手靶</div>
+        <div className="speaker"><Icon name="glove" /> 拳擊社・打手靶</div>
         <p className="story-text">教練：「我舉哪邊的手靶你就打哪邊：← 左、→ 右、↑ 上勾拳。我揮拳過來時按 ↓ 閃開，被打中三次就結束！30 秒內拿到 {BOX_GOAL} 分過關。」</p>
         <IntroBtns label="戴上拳套" onStart={() => { audio(); st.current = { ...st.current, start: performance.now() / 1000, next: 1.2 }; setPhase('play'); }} />
       </div>
@@ -237,7 +238,7 @@ export function Boxing(): ReactNode {
   if (phase === 'over') {
     return (
       <div className="club-game boxing">
-        <div className="speaker">🥊 拳擊社・結算</div>
+        <div className="speaker"><Icon name="glove" /> 拳擊社・結算</div>
         <p className="story-text">分數 <b>{score}</b>（目標 {BOX_GOAL}）<br />{win ? '教練：「出拳又快又準！下禮拜來社課，我教你組合拳。」' : hearts <= 0 ? '教練：「防守要加強，眼睛別閉起來！」' : '教練：「還差一點，再快一點！」'}</p>
         <button className="btn primary" onClick={() => finish('boxing', score, win)}>謝謝教練</button>
       </div>
@@ -246,12 +247,12 @@ export function Boxing(): ReactNode {
   const pct = cue ? Math.max(0, 1 - (performance.now() / 1000 - st.current.start - cue.at) / cue.win) : 0;
   return (
     <div className="club-game boxing">
-      <div className="speaker">🥊 拳擊社　{score} 分　{combo > 1 ? `${combo} 連擊` : ''}<small>{'❤️'.repeat(Math.max(0, hearts))}{'🤍'.repeat(3 - Math.max(0, hearts))}</small></div>
+      <div className="speaker"><Icon name="glove" /> 拳擊社　{score} 分　{combo > 1 ? `${combo} 連擊` : ''}<small><Hearts left={hearts} /></small></div>
       <div className={`bx-ring${cue?.c === 'duck' ? ' danger' : ''}`}>
-        <div className="bx-coach">🧑‍🏫</div>
+        <div className="bx-coach"><Icon name="coach" /></div>
         {cue && (
           <div key={cue.id} className={`bx-cue ${cue.c}`}>
-            <span>{cue.c === 'duck' ? '👊' : '🥊'}</span>
+            <span><Icon name={cue.c === 'duck' ? 'fist' : 'glove'} /></span>
             <b>{CUE[cue.c].ch}</b>
             <em>{CUE[cue.c].text}</em>
             <i style={{ width: `${pct * 100}%` }} />
@@ -323,7 +324,7 @@ const BET = 20;
 type Street = 0 | 3 | 4 | 5;
 
 function CardView({ c, hidden }: { c?: Card; hidden?: boolean }): ReactNode {
-  if (!c || hidden) return <span className="pk-card back">🂠</span>;
+  if (!c || hidden) return <span className="pk-card back" />;
   return <span className={`pk-card${c.s === 1 || c.s === 2 ? ' red' : ''}`}>{RANK(c.r)}<small>{SUIT[c.s]}</small></span>;
 }
 
@@ -429,7 +430,7 @@ export function Poker(): ReactNode {
   if (phase === 'intro') {
     return (
       <div className="club-game poker game-intro">
-        <div className="speaker">🃏 德州撲克社・單挑社長</div>
+        <div className="speaker"><Icon name="cards" /> 德州撲克社・單挑社長</div>
         <p className="story-text">社長：「我們用籌碼玩，不賭錢。各 {START_CHIPS} 籌碼，打 {POKER_HANDS} 手。兩張手牌加五張公牌，湊出最大的五張。結束時籌碼比開始多就算你贏！」</p>
         <IntroBtns label="發牌" onStart={() => { deal(0, { me: START_CHIPS, ai: START_CHIPS }); }} />
       </div>
@@ -438,7 +439,7 @@ export function Poker(): ReactNode {
   if (phase === 'over') {
     return (
       <div className="club-game poker">
-        <div className="speaker">🃏 德州撲克社・結算</div>
+        <div className="speaker"><Icon name="cards" /> 德州撲克社・結算</div>
         <p className="story-text">你的籌碼 <b>{chips.me}</b>　社長 {chips.ai}<br />{win ? '社長：「讀牌讀得不錯！要不要來參加社內賽？」' : '社長：「機率和位置都很重要，下次再來挑戰！」'}</p>
         <button className="btn primary" onClick={() => finish('poker', chips.me, win)}>謝謝社長</button>
       </div>
@@ -447,7 +448,7 @@ export function Poker(): ReactNode {
   const mine = street > 0 ? evaluate([...cards.me, ...board]) : null;
   return (
     <div className="club-game poker">
-      <div className="speaker">🃏 第 {hand + 1}/{POKER_HANDS} 手　底池 {pot}<small>你 {chips.me}・社長 {chips.ai}</small></div>
+      <div className="speaker"><Icon name="cards" /> 第 {hand + 1}/{POKER_HANDS} 手　底池 {pot}<small>你 {chips.me}・社長 {chips.ai}</small></div>
       <div className="pk-table">
         <div className="pk-row"><span className="pk-who">社長</span>{cards.ai.map((c, i) => <CardView key={i} c={c} hidden={!show} />)}</div>
         <div className="pk-row board">{[0, 1, 2, 3, 4].map((i) => <CardView key={i} c={i < street ? cards.board[i] : undefined} hidden={i >= street} />)}</div>
@@ -555,7 +556,7 @@ export function PingPong(): ReactNode {
   if (phase === 'intro') {
     return (
       <div className="club-game pingpong game-intro">
-        <div className="speaker">🏓 桌球社・和社長對打</div>
+        <div className="speaker"><Icon name="paddle" /> 桌球社・和社長對打</div>
         <p className="story-text">社長：「你是下面的紅色球拍，用滑鼠或 ← → 移動。球打在拍子的邊邊會斜斜飛出去，越打越快。先拿 {PP_WIN} 分（領先 2 分）的人贏！」</p>
         <IntroBtns label="開打" onStart={() => { audio(); setScore({ me: 0, ai: 0 }); setPhase('play'); }} />
       </div>
@@ -564,7 +565,7 @@ export function PingPong(): ReactNode {
   if (phase === 'over') {
     return (
       <div className="club-game pingpong">
-        <div className="speaker">🏓 桌球社・結算</div>
+        <div className="speaker"><Icon name="paddle" /> 桌球社・結算</div>
         <p className="story-text">比分 <b>{score.me} : {score.ai}</b><br />{win ? '社長：「贏我了？！你一定要來校隊！」' : '社長：「反應不錯，再練練就能贏我了。」'}</p>
         <button className="btn primary" onClick={() => finish('pingpong', score.me * 100, win)}>謝謝社長</button>
       </div>
@@ -572,7 +573,7 @@ export function PingPong(): ReactNode {
   }
   return (
     <div className="club-game pingpong">
-      <div className="speaker">🏓 你 {score.me} : {score.ai} 社長</div>
+      <div className="speaker"><Icon name="paddle" /> 你 {score.me} : {score.ai} 社長</div>
       <canvas ref={cv} width={PP_W} height={PP_H} className="pp-canvas" />
       <small className="awake-hint">滑鼠左右移動，或按 ← →（A D）。</small>
     </div>

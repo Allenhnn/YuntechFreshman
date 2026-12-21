@@ -1,3 +1,4 @@
+import { drawIcon } from '../ui/icons';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -538,7 +539,8 @@ function drawPhone(r: Room): void {
   g.fillStyle = '#fff';
   g.font = 'bold 28px "Cubic 11", system-ui, sans-serif';
   g.textBaseline = 'middle';
-  g.fillText('雲搜 🔍', 18, 28);
+  g.fillText('雲搜', 18, 28);
+  drawIcon(g, 'search', 98, 27, 26, '#fff', 2.6);
   // Search box with the question typed in.
   g.fillStyle = '#fff';
   g.strokeStyle = '#2f6fd6';
@@ -565,7 +567,8 @@ function drawPhone(r: Room): void {
   } else {
     g.fillStyle = '#1f8f4a';
     g.font = 'bold 24px system-ui, "PingFang TC", sans-serif';
-    g.fillText('✔ 最佳解答', 22, 212);
+    g.fillText('最佳解答', 50, 212);
+    drawIcon(g, 'check', 34, 211, 24, '#1f8f4a', 3);
     g.fillStyle = '#fff';
     g.strokeStyle = '#3cb36a';
     g.beginPath(); g.roundRect(18, 236, W - 36, 150, 12); g.fill(); g.stroke();
