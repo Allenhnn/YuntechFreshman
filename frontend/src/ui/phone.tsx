@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions, useGame } from '../state/store';
 import { storyActions, useStory } from '../state/story';
 import { storyEvents } from '../story/storyRuntime';
-import { FRIEND, ROOMMATE } from '../story/storyData';
+import { FRIEND, ROOMMATE, ROOMMATE2 } from '../story/storyData';
+import { CONTACTS, FRIEND_AVATAR } from '../story/chatData';
 import { deletePhoto, listPhotos, type Photo } from '../state/album';
 import { useApi } from './api';
+import { useEscape } from './escape';
 import { SettingsPanel } from './menus';
 import { Icon, Rich } from './icons';
 
@@ -79,32 +81,37 @@ function Album(): ReactNode {
   );
 }
 
-const AVATAR: Record<string, string> = { [ROOMMATE]: '🧑🏻', [FRIEND]: '👩🏻' };
+const AVATAR: Record<string, string> = { [ROOMMATE]: '🧑🏻', [ROOMMATE2]: '👦🏻', [FRIEND]: '👩🏻', ...FRIEND_AVATAR };
 
 /** 聊天室: threads, then one thread with bubbles and the quick replies the story offers. */
 function Chat(): ReactNode {
   const api = useApi();
   const phone = useStory((s) => s.phone);
+  const friends = useStory((s) => s.progress.flags.friends) ?? [];
   const [open, setOpen] = useState<string | null>(phone.focus);
   const end = useRef<HTMLDivElement>(null);
-  const names = [...new Set([ROOMMATE, FRIEND, ...Object.keys(phone.threads)])];
+  const names = [...new Set([...CONTACTS, ...friends, ...Object.keys(phone.threads)])];
   useEffect(() => { if (phone.focus) { setOpen(phone.focus); storyActions.focusThread(null); } }, [phone.focus]);
+  useEscape(() => { if (!open) return false; setOpen(null); return true; }, 2); // Esc: thread → list
   useEffect(() => { if (open) storyActions.readThread(open); }, [open, phone.threads]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [open, phone.threads]);
   if (open) {
     const msgs = phone.threads[open] ?? [];
-    const replies = phone.replies[open] ?? [];
+    const story = phone.replies[open] ?? [];
+    const replies = story.length ? story : storyEvents.chatTopics(open);
+    const typing = storyEvents.chatTyping(open);
     return (
       <div className="chat-thread">
         <div className="chat-head"><button className="btn small" onClick={() => { api.click(); setOpen(null); }}>‹</button><b><Rich t={AVATAR[open] ?? '🙂'} /> {open}</b></div>
         <div className="chat-msgs">
           {!msgs.length && <div className="desc">還沒有訊息</div>}
           {msgs.map((m, i) => <div key={i} className={`bubble${m.me ? ' me' : ''}`}><Rich t={m.text} /></div>)}
+          {typing && <div className="bubble typing">輸入中…</div>}
           <div ref={end} />
         </div>
         <div className="chat-replies">
           {replies.length ? replies.map((r) => <button key={r.id} className="btn small" onClick={() => { api.click(); storyEvents.chat(open, r.id); }}><Rich t={r.text} /></button>)
-            : <span className="desc">（沒有可以回的話）</span>}
+            : <span className="desc">{typing ? '等對方回覆…' : '（沒有可以聊的話題）'}</span>}
         </div>
       </div>
     );
@@ -162,19 +169,28 @@ function Rollcall(): ReactNode {
   );
 }
 
-/** Newest phone message as a banner at the top of the screen for a few seconds. */
+/**
+ * Newest phone message as a banner at the top of the screen for a few seconds after it arrives.
+ * Shown once: remounting the HUD (closing a window) or opening the phone never brings it back.
+ */
+let noticeSeen = 0;
+const NOTICE_MS = 5000;
 export function PhoneNotice(): ReactNode {
   const api = useApi();
   const note = useStory((s) => s.phone.note);
   const phoneOpen = useGame((s) => s.modal === 'phone');
-  const [shown, setShown] = useState<number | null>(null);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (phoneOpen && note) noticeSeen = Math.max(noticeSeen, note.at); // read on the phone
+  }, [phoneOpen, note]);
   useEffect(() => {
     if (!note) return;
-    setShown(note.at);
-    const t = window.setTimeout(() => setShown(null), 5000);
+    const left = note.at + NOTICE_MS - Date.now();
+    if (left <= 0) return;
+    const t = window.setTimeout(() => { noticeSeen = Math.max(noticeSeen, note.at); redraw((n) => n + 1); }, left);
     return () => window.clearTimeout(t);
   }, [note]);
-  if (!note || shown !== note.at || phoneOpen) return null;
+  if (!note || phoneOpen || note.at <= noticeSeen || Date.now() - note.at > NOTICE_MS) return null;
   return (
     <button className="phone-notice interactive" key={note.at} onClick={() => { api.click(); actions.setPhonePage('chat'); api.toggleModal('phone'); }}>
       <i><Rich t={AVATAR[note.from] ?? '💬'} /></i>
@@ -189,6 +205,7 @@ export function PhoneDrawer(): ReactNode {
   const minutes = useGame((s) => s.gameMinutes);
   const page = useGame((s) => s.phonePage);
   const unread = useStory((s) => Object.values(s.phone.unread).reduce((a, b) => a + b, 0));
+  useEscape(() => { if (page === 'home') return false; actions.setPhonePage('home'); return true; }); // Esc: app → home
   const rcOpen = useStory((s) => !!s.phone.rollcall);
   const setPage = (p: typeof page): void => {
     api.click();

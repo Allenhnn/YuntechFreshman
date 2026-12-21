@@ -7,6 +7,9 @@ import { storyActions, useStory } from '../state/story';
 import { dispatch } from '../state/commands';
 import { StoryAdmin } from './story';
 import { Icon, Rich } from './icons';
+import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerName';
+import { ReportPanel } from './report';
+import './menuCard.css';
 
 export function Brand(): ReactNode {
   return (
@@ -39,6 +42,46 @@ export function LoadingScreen(): ReactNode {
   );
 }
 
+/** 取名字: what the player is called in the story (roll call, student card), with a dice for a name. */
+function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack: () => void }): ReactNode {
+  const api = useApi();
+  const [name, setName] = useState(() => nameStore.getState().name);
+  const [spin, setSpin] = useState(0);
+  const ok = name.trim().length > 0;
+  const roll = (): void => {
+    api.click();
+    setName((n) => randomName(n));
+    setSpin((k) => k + 1);
+  };
+  return (
+    <div className="screen">
+      <form
+        className="card name-card"
+        onSubmit={(e) => { e.preventDefault(); if (ok) onDone(name); }}
+      >
+        <Brand />
+        <h2>你叫什麼名字？</h2>
+        <p className="name-sub">在雲寶寶上學趣裡，教授點名、學生證上都會用這個名字。</p>
+        <div className="name-row">
+          <input
+            autoFocus
+            value={name}
+            maxLength={NAME_MAX}
+            placeholder="輸入名字"
+            onChange={(e) => setName(e.currentTarget.value)}
+          />
+          <button type="button" className="btn dice" title="隨機產生一個名字" onClick={roll}>
+            <span key={spin} className="dice-face"><Icon name="dice" /></span>
+          </button>
+        </div>
+        <p className="name-note"><Icon name="lock" /> 名字只存在這台裝置，不會上傳或外流。骰子會挑台灣最常撞名的名字。</p>
+        <button type="submit" className="btn primary" disabled={!ok}>就是這個名字，出發！</button>
+        <button type="button" className="btn back" onClick={onBack}>返回</button>
+      </form>
+    </div>
+  );
+}
+
 /** Shared by the main menu and the pause menu: root buttons, controls, settings. */
 export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   const api = useApi();
@@ -46,8 +89,15 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   const hint = useGame((s) => s.menuHint);
   const hasSave = useGame((s) => s.hasSave);
   const [confirmingNew, setConfirmingNew] = useState(false);
+  /** Asking for the player's name before a new game (or a save that has none yet). */
+  const [naming, setNaming] = useState<null | 'new' | 'continue'>(null);
   const account = useAuth((s) => s.status);
-  const open = (p: 'root' | 'controls' | 'settings'): void => {
+  const startNew = (): void => { api.click(); setConfirmingNew(false); setNaming('new'); };
+  const continueSave = (): void => {
+    if (nameStore.getState().name) api.continueGame();
+    else { api.click(); setNaming('continue'); }
+  };
+  const open = (p: 'root' | 'controls' | 'settings' | 'report'): void => {
     api.click();
     actions.setMenuPanel(p);
   };
@@ -55,9 +105,9 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   if (panel === 'controls') {
     return (
       <div className="screen">
-        <div className="card wide">
+        <div className="card wide menu-card">
           <h2>操作介紹</h2>
-          <ControlsTable />
+          <div className="menu-card-scroll"><ControlsTable /></div>
           <button className="btn back" onClick={() => open('root')}>返回</button>
         </div>
       </div>
@@ -66,12 +116,26 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   if (panel === 'settings') {
     return (
       <div className="screen">
-        <div className="card wide">
+        <div className="card wide menu-card">
           <h2>設定</h2>
-          <SettingsPanel />
+          <div className="menu-card-scroll"><SettingsPanel /></div>
           <button className="btn back" onClick={() => open('root')}>返回</button>
         </div>
       </div>
+    );
+  }
+  if (panel === 'report') return <ReportPanel onBack={() => open('root')} />;
+  if (!paused && naming) {
+    return (
+      <NameScreen
+        onBack={() => { api.click(); setNaming(null); }}
+        onDone={(name) => {
+          setPlayerName(name);
+          setNaming(null);
+          if (naming === 'new') api.startGame();
+          else api.continueGame();
+        }}
+      />
     );
   }
   if (!paused) {
@@ -85,15 +149,15 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
               <div className="confirm-box">
                 <p>確定要開始新遊戲嗎？目前的進度會被清除，無法復原。</p>
                 <div>
-                  <button className="btn primary" onClick={api.startGame}>清除進度並開始</button>
+                  <button className="btn primary" onClick={startNew}>清除進度並開始</button>
                   <button className="btn" onClick={() => setConfirmingNew(false)}>取消</button>
                 </div>
               </div>
             ) : (
               <>
                 {hasSave
-                  ? <MenuItem primary icon="▶" label="繼續遊戲" sub="回到上次離開的地方" onClick={api.continueGame} />
-                  : <MenuItem primary icon="▶" label="開始遊戲" sub="從宿舍區的道路出發" onClick={api.startGame} />}
+                  ? <MenuItem primary icon="▶" label="繼續遊戲" sub="回到上次離開的地方" onClick={continueSave} />
+                  : <MenuItem primary icon="▶" label="開始遊戲" sub="從宿舍區的道路出發" onClick={startNew} />}
                 {hasSave && <MenuItem icon="✦" label="新遊戲" sub="清除進度重新開始" onClick={() => { api.click(); setConfirmingNew(true); }} />}
                 <MenuItem icon="⌨" label="操作介紹" sub="移動、互動與快捷鍵" onClick={() => open('controls')} />
                 <MenuItem icon="⚙" label="設定" sub="畫質、音量、滑鼠" onClick={() => open('settings')} />
@@ -114,7 +178,9 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
         <h1 className="title">已暫停</h1>
         <div className="menu-buttons">
           <button className="btn primary" onClick={api.resume}>繼續遊戲</button>
+          <button className="btn" onClick={() => { dispatch({ type: 'checkpoint' }); api.resume(); }} title="卡住了？回到最近一次劇情進度或傳送的位置">回到上一個紀錄點</button>
           <button className="btn" onClick={() => open('controls')}>操作介紹</button>
+          <button className="btn" onClick={() => open('report')}>問題回報</button>
           <button className="btn" onClick={() => open('settings')}>設定</button>
           <button className="btn" onClick={api.quitToMenu}>回主選單</button>
         </div>
@@ -190,10 +256,12 @@ const CONTROLS: readonly [string, string][] = [
   ['滑鼠', '旋轉視角'],
   ['Space', '跳躍（按越久跳越高）'],
   ['Shift', '衝刺'],
+  ['Ctrl', '蹲下（按住；走得慢、比較不會被發現）'],
   ['Tab', '背包'],
   ['P', '手機'],
   ['M', '小地圖 / 全螢幕地圖'],
-  ['1 – 5', '選擇快捷欄'],
+  ['1 – 5 / 滾輪', '選擇快捷欄'],
+  ['F', '出拳（獲得稱號「強者」後）'],
   ['E', '互動（搭電梯、騎 / 下腳踏車）'],
   ['Enter', '對話框（輸入 /help 查看指令，/tester 切換管理員模式）'],
   ['Esc', '暫停 / 關閉視窗'],
@@ -224,13 +292,13 @@ export function SettingsPanel(): ReactNode {
   const s = useGame((st) => st.settings);
   const tester = useGame((st) => st.tester);
   const ambient = useGame((st) => st.ambient);
+  const lookMode = useGame((st) => st.lookMode);
   const storyOn = useStory((st) => st.enabled);
   const achievementsOn = useStory((st) => st.achievementsOn);
   const update = (patch: Partial<Settings>): void => api.updateSettings(patch);
   const pct = (v: number): string => `${Math.round(v * 100)}%`;
   return (
     <div className="settings">
-      <AccountSettings />
       <Slider label="畫面解析度" value={s.renderScale} {...SETTINGS_LIMITS.renderScale} format={pct} onChange={(v) => update({ renderScale: v })} />
       <div className="setting">
         <span>陰影品質</span>
@@ -251,6 +319,7 @@ export function SettingsPanel(): ReactNode {
       {TESTER_AVAILABLE && <Toggle label="管理員模式（開發版）" value={tester.enabled} onChange={(v) => actions.setTester({ enabled: v })} />}
       {TESTER_AVAILABLE && tester.enabled && (
         <div className="admin-group">
+          <Toggle label="脫離滑鼠（游標自由、按住左鍵拖曳轉視角）" value={lookMode === 'drag'} onChange={(v) => { actions.setNeedsRelock(false); actions.setLookMode(v ? 'drag' : 'pointerLock'); }} />
           <Toggle label="校園行人、腳踏車" value={ambient.people} onChange={(v) => actions.setAmbient({ people: v })} />
           <Toggle label="道路機車、汽車" value={ambient.vehicles} onChange={(v) => actions.setAmbient({ vehicles: v })} />
           <Toggle label="劇情（主線、支線）" value={storyOn} onChange={(v) => storyActions.setConfig({ enabled: v })} />
@@ -262,52 +331,6 @@ export function SettingsPanel(): ReactNode {
           />
         </div>
       )}
-    </div>
-  );
-}
-
-/** 設定 → 帳號: rename the display name (everyone) and the username (registered accounts). */
-function AccountSettings(): ReactNode {
-  const api = useApi();
-  const user = useAuth((s) => s.user);
-  const status = useAuth((s) => s.status);
-  const [name, setName] = useState(user?.display_name ?? '');
-  const [username, setUsername] = useState(user?.username ?? '');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  if (!user || status !== 'signedIn') return null;
-  const dirty = name.trim() !== user.display_name || (!user.is_guest && username.toLowerCase() !== user.username);
-  const save = async (): Promise<void> => {
-    if (!name.trim()) { setMsg({ ok: false, text: '顯示名稱不能空白' }); return; }
-    if (!user.is_guest && !/^[A-Za-z0-9_]{3,20}$/.test(username)) { setMsg({ ok: false, text: '使用者名稱需為 3–20 個英文、數字或底線' }); return; }
-    api.click();
-    setBusy(true);
-    const patch: { display_name?: string; username?: string } = {};
-    if (name.trim() !== user.display_name) patch.display_name = name.trim();
-    if (!user.is_guest && username.toLowerCase() !== user.username) patch.username = username;
-    const err = await auth.rename(patch);
-    setBusy(false);
-    setMsg(err ? { ok: false, text: err } : { ok: true, text: '已更新' });
-    if (!err) setUsername((u) => u.toLowerCase());
-  };
-  return (
-    <div className="account-settings">
-      <div className="setting">
-        <span>顯示名稱</span>
-        <input className="text-input" value={name} maxLength={64} onChange={(e) => { setName(e.currentTarget.value); setMsg(null); }} />
-        <span />
-      </div>
-      <div className="setting">
-        <span>使用者名稱</span>
-        {user.is_guest
-          ? <span className="muted">訪客帳號，註冊後才能設定</span>
-          : <input className="text-input" value={username} maxLength={20} onChange={(e) => { setUsername(e.currentTarget.value); setMsg(null); }} />}
-        <span />
-      </div>
-      <div className="account-save">
-        <span className={msg ? (msg.ok ? 'ok' : 'err') : ''}>{msg?.text ?? (user.has_password ? '' : user.is_guest ? '' : '此帳號用 Google 登入')}</span>
-        <button className="btn small primary" disabled={!dirty || busy} onClick={() => void save()}>{busy ? '儲存中…' : '儲存名稱'}</button>
-      </div>
     </div>
   );
 }
@@ -343,7 +366,7 @@ function Slider({ label, value, min, max, step, format, onChange, onCommit }: Sl
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }): ReactNode {
   return (
-    <div className="setting">
+    <div className="setting toggle">
       <span>{label}</span>
       <span>
         <button className={`switch${value ? ' on' : ''}`} role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} />

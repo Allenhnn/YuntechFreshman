@@ -8,7 +8,7 @@ import { iconHtml } from '../ui/icons';
  * frame (no React re-render).
  */
 export interface NavPointer {
-  update(camera: Camera, target: { x: number; z: number; name: string; color: string; icon: string } | null, px: number, pz: number, visible: boolean): void;
+  update(camera: Camera, target: { x: number; y?: number; z: number; name: string; color: string; icon: string; /** Metres to show, when not the straight line to the spot. */ dist?: number } | null, px: number, pz: number, visible: boolean): void;
   dispose(): void;
 }
 
@@ -22,17 +22,19 @@ export function createNavPointer(): NavPointer {
   const name = el.querySelector('b') as HTMLElement;
   const dist = el.querySelector('em') as HTMLElement;
   const v = new Vector3();
+  const dials = document.getElementsByClassName('top-cd dial'); // the countdown at the top centre (live list)
+  const DIAL_BOTTOM = 130, DIAL_REACH = 180; // px: kept clear below it, and to each side of the centre
   let lastName = '', lastColor = '';
   return {
     update(camera, target, px, pz, visible) {
-      if (!target || !visible || Math.hypot(target.x - px, target.z - pz) < 6) { el.style.display = 'none'; return; }
+      if (!target || !visible || Math.hypot(target.x - px, target.z - pz) < 2.5) { el.style.display = 'none'; return; }
       el.style.display = '';
       if (target.name !== lastName) { name.textContent = target.name; icon.innerHTML = iconHtml(target.icon); lastName = target.name; }
       if (target.color !== lastColor) { el.style.setProperty('--np', target.color); lastColor = target.color; }
-      const d = Math.hypot(target.x - px, target.z - pz);
+      const d = target.dist ?? Math.hypot(target.x - px, target.z - pz);
       dist.textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       const W = window.innerWidth, H = window.innerHeight;
-      v.set(target.x, 3.2, target.z).project(camera);
+      v.set(target.x, (target.y ?? 0) + (target.y ? 2.2 : 3.2), target.z).project(camera);
       const behind = v.z > 1;
       let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
       if (behind) { sx = W - sx; sy = H - sy; }
@@ -40,6 +42,7 @@ export function createNavPointer(): NavPointer {
       if (onScreen) {
         el.classList.remove('edge');
         arrow.style.transform = '';
+        if (dials.length && Math.abs(sx - W / 2) < DIAL_REACH) sy = Math.max(sy, DIAL_BOTTOM + el.offsetHeight);
         el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
         return;
       }
@@ -49,6 +52,7 @@ export function createNavPointer(): NavPointer {
       if (behind && Math.abs(dy) < 1) dy = 1;
       const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m - 50) / Math.max(1e-3, Math.abs(dy)));
       dx *= k; dy *= k;
+      if (dials.length && Math.abs(dx) < DIAL_REACH) dy = Math.max(dy, DIAL_BOTTOM + el.offsetHeight / 2 - cy);
       el.classList.add('edge');
       arrow.style.transform = `rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
       el.style.transform = `translate(${cx + dx}px, ${cy + dy}px) translate(-50%, -50%)`;

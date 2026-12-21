@@ -1,7 +1,9 @@
 import { StrictMode, type ReactNode } from 'react';
+import { InspectView } from './inspect';
 import { createRoot, type Root } from 'react-dom/client';
 import type { GameApi } from '../game/session';
 import { useGame } from '../state/store';
+import { useStory } from '../state/story';
 import { ApiContext } from './api';
 import { Hud } from './hud';
 import { InventoryModal } from './inventory';
@@ -12,30 +14,38 @@ import { PhoneDrawer } from './phone';
 import { ElevatorModal, Fade, InteractPrompt, ShopModal } from './elevator';
 import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
-import { AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown } from './story';
+import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
 import './ui.css';
+import './stickerHud.css';
 
 function App(): ReactNode {
   const phase = useGame((s) => s.phase);
   const modal = useGame((s) => s.modal);
   const account = useAuth((s) => s.status);
+  // A visual-novel scene or the wardrobe takes the whole screen: the HUD steps aside.
+  const vn = useStory((s) => s.scene?.kind === 'vn' || s.scene?.kind === 'wardrobe' || s.scene?.kind === 'mixer');
+  const hud = phase === 'playing' && !vn;
   return (
     <>
-      {phase === 'playing' && modal !== 'camera' && <Hud />}
+      {hud && modal !== 'camera' && <Hud />}
       {phase === 'playing' && modal === 'camera' && <CameraOverlay />}
       {phase === 'playing' && modal === 'inventory' && <InventoryModal />}
+      {phase === 'playing' && modal === 'inspect' && <InspectView />}
       {phase === 'playing' && modal === 'phone' && <PhoneDrawer />}
       {phase === 'playing' && modal === 'elevator' && <ElevatorModal />}
       {phase === 'playing' && modal === 'shop' && <ShopModal />}
       {phase === 'playing' && modal === 'chat' && <ChatBox />}
-      {phase === 'playing' && modal !== 'camera' && <QuestTracker />}
+      {hud && modal !== 'camera' && <QuestTracker />}
       {phase === 'playing' && modal === 'story' && <StoryModal />}
       {phase === 'playing' && modal === 'quests' && <QuestLog />}
       {phase === 'playing' && <AchievementPopup />}
       {phase === 'playing' && <Celebration />}
       {phase === 'playing' && <BigCountdown />}
-      {phase === 'playing' && modal !== 'camera' && <TopCountdown />}
-      {phase === 'playing' && <InteractPrompt />}
+      {phase === 'playing' && modal !== 'camera' && <TopCountdown hud={hud} />}
+      {hud && modal !== 'camera' && <TutorialCard />}
+      {hud && modal !== 'camera' && <LectureOverlay />}
+      {hud && <SneakMeter />}
+      {hud && <InteractPrompt />}
       <Fade />
       {phase === 'loading' && <LoadingScreen />}
       {phase === 'menu' && account === 'checking' && <LoadingScreen />}

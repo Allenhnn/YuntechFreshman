@@ -84,7 +84,7 @@ for(const [index,[id,base]] of levels.entries()) {
     room('B08',[75,4,87,25]);row(['B101','B102','B03'],40,72,19,27);
     // A1 washrooms fill the former service gap all the way to B101.
     space('A1 廁所前廊','corridor',[[36,19,40,21.8]],{group:'A1 washrooms'});
-    space('A1 男廁','toilet',[[34,19,36,25]],{code:'B10'});
+    space('A1 男廁','toilet',[[34,19,36,25]],{code:'B10',ceiling:2.4});
     space('A1 女廁','toilet',[[36,21.8,37.9,25]],{code:'B09'});
     space('A1 無障礙廁所','toilet',[[37.9,21.8,40,25]]);
     row(['B37','B40','B39'],-43,-33,-5,1);

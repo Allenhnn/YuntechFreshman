@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- 雲寶寶上學趣 mark: three petals (green, blue, yellow), round tops tapering towards the base. -->
+  <defs>
+    <path id="p" d="M0-24C8-24 11-11 11 0C11 12 6 24 0 24C-6 24-9 13-9 3C-9-10-7-24 0-24Z" />
+  </defs>
+  <g transform="translate(50 49) scale(1.18) translate(-50 -49)">
+  <use href="#p" fill="#41a152" transform="translate(23 52) rotate(-38) scale(0.82 0.86)" />
+  <use href="#p" fill="#3373d6" transform="translate(50 47) scale(0.95 1.07)" />
+  <use href="#p" fill="#fcb333" transform="translate(77 52) rotate(38) scale(0.82 0.86)" />
+  </g>
+</svg>

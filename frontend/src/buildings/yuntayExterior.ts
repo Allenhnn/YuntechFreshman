@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -182,6 +183,16 @@ export function yuntayTreeFree(): number[][] {
   ].map((ring) => ring.flatMap(([x, y]) => PLAN.toWorld(x, y)));
 }
 
+/** World points round everything built outside the walls (front walk with its lamps, A門 portal, pylon): the 施工圍籬 goes round them. */
+export function yuntayApron(): Pt[] {
+  const [x0, y0, x1, y1] = PORTAL_RECT, out = y1 + PORTAL.out, k = PYLON.w / 2 + 0.2;
+  return [
+    ...arcPts(ARC_T0, ARC_T1, WALK_END + LAMP.outset + 0.3, 14),
+    [x0, y0] as Pt, [x1, y0] as Pt, [x1, out] as Pt, [x0, out] as Pt,
+    [PYLON_X - k, PYLON_Y - k] as Pt, [PYLON_X + k, PYLON_Y - k] as Pt, [PYLON_X + k, PYLON_Y + k] as Pt, [PYLON_X - k, PYLON_Y + k] as Pt,
+  ].map(([x, y]) => PLAN.toWorld(x, y) as Pt);
+}
+
 // ---------------------------------------------------------------- context
 /** An axis-aligned box resting on `y0` (default ground), turned by `yaw` about its centre. */
 interface SolidBox {
@@ -194,6 +205,7 @@ interface SolidBox {
 }
 
 interface Ctx {
+  group: Group;
   tracker: ResourceTracker;
   /** A tracked mesh in the exterior's group; it receives shadows and casts them unless `cast` is false. */
   add(geo: BufferGeometry, mat: Material | Material[], cast?: boolean): Mesh;
@@ -245,6 +257,7 @@ function createContext(scene: Scene, physics: RAPIER.World, tracker: ResourceTra
   }, tracker);
 
   return {
+    group,
     tracker,
     add,
     put,
@@ -424,5 +437,6 @@ export function createYuntayExterior(scene: Scene, physics: RAPIER.World, tracke
   addColonnade(ctx);
   addPortal(ctx);
   addPylon(ctx);
+  mergeStatic(ctx.group, tracker);
   return { dispose: ctx.dispose };
 }

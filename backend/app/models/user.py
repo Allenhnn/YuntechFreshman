@@ -25,7 +25,7 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     # 登入用，一律存小寫；訪客為 guest_xxxxxxxx
     username: Mapped[str] = mapped_column(String(32), unique=True, index=True)
-    # 來自 Google，訪客為 NULL
+    # 來自 Google，或帳密註冊時自己填的（選填、未驗證）；訪客為 NULL
     email: Mapped[str | None] = mapped_column(String(255), unique=True)
     # argon2 雜湊，訪客為 NULL（不能用帳密登入）
     password_hash: Mapped[str | None] = mapped_column(String(255))

@@ -5,6 +5,7 @@ import { actions, gameStore, useGame } from '../state/store';
 import { gateSpot } from '../campus/mainGate';
 import { outsideRing } from '../game/teleport';
 import { UNLABELLED_NAMES } from '../campus/placeNames';
+import { stadiumRing, trackLayout } from '../playground/trackLayout';
 import { useApi } from './api';
 import { storyStore } from '../state/story';
 import { Icon, drawIcon, iconOf } from './icons';
@@ -59,11 +60,22 @@ function renderBaseMap(data: CampusData): BaseMap {
   g.fill();
 
   const fieldColors = { soccer: '#6faa55', court: '#4f8f84', track: '#c0664c', park: '#8fbf6e' } as const;
+  // The 田徑場 is drawn as its oval (apron, lanes, infield), not the OSM rectangle it was fitted to.
+  const stadium = trackLayout(data);
   for (const f of data.fields) {
+    if (stadium && f.outer === stadium.field) continue;
     g.fillStyle = fieldColors[f.kind];
     g.beginPath();
     ringPath(g, f.outer, toPx);
     g.fill();
+  }
+  if (stadium) {
+    for (const [r, col] of [[stadium.outerR + 4.5, '#5f7f6e'], [stadium.outerR, '#c0664c'], [stadium.innerR, '#6faa55']] as const) {
+      g.fillStyle = col;
+      g.beginPath();
+      ringPath(g, stadiumRing(stadium, r), toPx);
+      g.fill();
+    }
   }
 
   for (const w of data.water ?? []) {
@@ -277,7 +289,7 @@ const MAX_ZOOM = 14;
 const CLICK_SLOP = 5;
 /** Click distance (CSS px) that counts as hitting a pin. */
 const PIN_HIT_PX = 16;
-/** How far outside a building's wall a map teleport lands (m). */
+/** How far outside a building's wall a map destination (navigation goal) lies (m). */
 const DOORSTEP_M = 2.5;
 /** Zoom the full map opens at, centred on the player. */
 const OPEN_ZOOM = 3.5;
@@ -319,7 +331,7 @@ function centroidOf(r: Ring): [number, number] {
   return [x / n, z / n];
 }
 
-/** Where a scooter park's teleport / navigation lands: the clear strip along its first short side. */
+/** Where navigation to a scooter park ends: the clear strip along its first short side. */
 function lotCentre(r: Ring): { x: number; z: number } {
   const mx = (r[0]! + r[6]!) / 2, mz = (r[1]! + r[7]!) / 2;
   const dx = r[2]! - r[0]!, dz = r[3]! - r[1]!, len = Math.hypot(dx, dz) || 1;
@@ -377,6 +389,7 @@ export function FullMap(): ReactNode {
   const base = useBaseMap();
   const data = useGame((st) => st.mapData);
   const raceStart = useGame((st) => st.raceStart);
+  const stadium = useMemo(() => (data ? trackLayout(data) : null), [data]);
   const customSpawn = useGame((st) => st.customSpawn);
   const bikeStations = useGame((st) => st.bikeStations);
   const nav = useGame((st) => st.nav);
@@ -408,6 +421,7 @@ export function FullMap(): ReactNode {
       return { name: b.name!, kind: '建築', ring: b.outer, ...outsideRing(b.outer, cx, cz, DOORSTEP_M) };
     });
     if (raceStart) out.push({ name: '操場（跑道計時賽）', kind: '設施', ...raceStart });
+    for (const f of data.fields) if (f.name) { const [fx, fz] = centroidOf(f.outer); out.push({ name: f.name, kind: '設施', ring: f.outer, x: fx, z: fz }); }
     for (const lot of data.parking ?? []) out.push({ name: lot.name, kind: '停車場', ring: lot.ring, ...lotCentre(lot.ring) });
     out.push({ name: '大門', kind: '設施', ...gateSpot() });
     for (const st of bikeStations) out.push({ name: st.name, kind: '腳踏車站', x: st.x, z: st.z });
@@ -477,6 +491,21 @@ export function FullMap(): ReactNode {
       g.strokeText(b.name, x, y);
       g.fillStyle = '#3b2a20';
       g.fillText(b.name, x, y);
+    }
+
+    // Named fields (籃球場 / 排球場 / 棒球場), in green.
+    for (const f of data.fields) {
+      if (!f.name) continue;
+      const [x, y] = screen(...centroidOf(f.outer));
+      if (x < -50 || y < -20 || x > w + 50 || y > h + 20) continue;
+      const halfW = g.measureText(f.name).width / 2 + 3 * dpr, halfH = 8 * dpr;
+      if (placed.some((p) => Math.abs(p[0] - x) < p[2] + halfW && Math.abs(p[1] - y) < halfH * 2)) continue;
+      placed.push([x, y, halfW]);
+      g.lineWidth = 3 * dpr;
+      g.strokeStyle = 'rgba(255,255,255,0.85)';
+      g.strokeText(f.name, x, y);
+      g.fillStyle = '#1f6b3a';
+      g.fillText(f.name, x, y);
     }
 
     for (const st of bikeStations) drawPin(g, ...screen(st.x, st.z), 9 * dpr, '#0f8a8a', '車');
@@ -571,8 +600,13 @@ export function FullMap(): ReactNode {
     }
     const lot = data.parking?.find((l) => pointInRing(x, z, l.ring));
     if (lot) return { name: lot.name, kind: '停車場', ring: lot.ring, ...lotCentre(lot.ring) };
-    const field = raceStart ? data.fields.find((f) => f.kind === 'soccer' && pointInRing(x, z, f.outer)) : undefined;
-    if (raceStart && field) return { name: raceName, kind: '設施', ring: field.outer, ...raceStart };
+    // Named fields (籃球場 / 排球場 / 棒球場) before the 操場.
+    const named = data.fields.find((f) => f.name && pointInRing(x, z, f.outer));
+    if (named) { const [fx, fz] = centroidOf(named.outer); return { name: named.name!, kind: '設施', ring: named.outer, x: fx, z: fz }; }
+    if (raceStart && stadium) {
+      const oval = stadiumRing(stadium, stadium.outerR + 4.5);
+      if (pointInRing(x, z, oval)) return { name: raceName, kind: '設施', ring: oval, ...raceStart };
+    }
     return null;
   };
 
@@ -780,7 +814,6 @@ export function FullMap(): ReactNode {
               {menu.place && (nav?.name === menu.place.name
                 ? <button onClick={() => { api.stopNav(); setMenu(null); }}><Icon name="close" /> 結束導航</button>
                 : <button className="primary" onClick={() => { const p = menu.place!; api.navigateTo(p.x, p.z, p.name); setMenu(null); }}><Icon name="compass" /> 導航到這裡</button>)}
-              {menu.place && <button onClick={() => { const p = menu.place!; api.teleportTo(p.x, p.z, p.name); setMenu(null); }}><Icon name="rocket" /> 傳送到這裡</button>}
               {menu.place && <button onClick={() => { const p = menu.place!; actions.setCustomSpawn({ x: p.x, z: p.z, facing: telemetry.facing }); actions.toast(`重生點已設在 ${p.name}`); setMenu(null); }}><Icon name="home" /> 設為重生點</button>}
               {menu.onCustomSpawn && <button onClick={() => { actions.setCustomSpawn(null); setMenu(null); }}><Icon name="undo" /> 恢復預設重生點</button>}
               <button className="ghost" onClick={() => setMenu(null)}>取消</button>

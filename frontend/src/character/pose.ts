@@ -180,6 +180,26 @@ export function computeSwimPose(stroke: number, clock: number, moving: boolean, 
   return out;
 }
 
+/**
+ * Crouching (蹲下): knees bent and hips low, leaning forward, arms forward for balance; while
+ * moving, short duck-walk steps. `gait` advances with the distance walked.
+ */
+export function computeCrouchPose(gait: number, clock: number, moving: boolean, out: Pose): Pose {
+  const s = moving ? Math.sin(gait) : 0;
+  const b = Math.sin(clock * 1.4);
+  out.lean = 0.42;
+  out.legL = -1.05 + s * 0.35;
+  out.legR = -1.05 - s * 0.35;
+  out.armLX = -0.7 - s * 0.2;
+  out.armRX = -0.7 + s * 0.2;
+  out.armSpread = 0.3;
+  out.bob = -0.13 + Math.abs(s) * 0.015;
+  out.squash = 0.97 + b * 0.006;
+  out.headTilt = -0.15;
+  out.leaf0 = b * 0.05; out.leaf1 = b * 0.05 + 0.02; out.leaf2 = b * 0.05 - 0.02;
+  return out;
+}
+
 /** Sitting on a chair (feet at the floor under it, seat top 0.42 m): thighs forward, hands on the desk. */
 export function computeSitPose(clock: number, out: Pose, handUp = false): Pose {
   const b = Math.sin(clock * 1.6);
@@ -207,6 +227,38 @@ export function computeLiePose(clock: number, out: Pose): Pose {
   out.headTilt = 0;
   out.leaf0 = -0.3; out.leaf1 = -0.25; out.leaf2 = -0.35;
   return out;
+}
+
+/**
+ * Knocked down: tip over backwards (first 0.25 s), lie flat with limbs thrown out, then sit up and
+ * stand (last 0.6 s). `t` is the time since the hit, `total` how long it lasts.
+ */
+export function computeFallPose(t: number, total: number, out: Pose): Pose {
+  const down = Math.min(1, t / 0.25);
+  const up = Math.min(1, Math.max(0, (total - t) / 0.6));
+  const k = Math.min(down, up);
+  const ease = k * k * (3 - 2 * k);
+  out.lean = -1.45 * ease;
+  out.bob = -0.17 * ease;
+  out.legL = 0.35 * ease; out.legR = -0.25 * ease;
+  out.armLX = -1.4 * ease; out.armRX = -1.1 * ease;
+  out.armSpread = 0.35 + 0.6 * ease;
+  out.squash = 1;
+  out.headTilt = 0.25 * ease;
+  out.leaf0 = -0.5 * ease; out.leaf1 = -0.4 * ease; out.leaf2 = -0.6 * ease;
+  return out;
+}
+
+/** A right-hand punch on top of whatever pose the joints have; `k` 0..1 through it. */
+export function addPunch(j: PoseJoints, k: number): void {
+  // Drawn back, thrown forward, brought down again.
+  const back = k < 0.25 ? k / 0.25 : Math.max(0, 1 - (k - 0.25) / 0.12);
+  const out = k < 0.25 ? 0 : k < 0.45 ? (k - 0.25) / 0.2 : Math.max(0, 1 - (k - 0.45) / 0.55);
+  const e = out * out * (3 - 2 * out);
+  j.armR.rotation.x += (0.7 * back) + (-1.62 - j.armR.rotation.x) * e;
+  j.armR.rotation.z += (0.12 - j.armR.rotation.z) * e;
+  j.armL.rotation.x += 0.45 * e;
+  j.body.rotation.x += 0.2 * e - 0.08 * back;
 }
 
 export function applyPose(j: PoseJoints, p: Pose): void {

@@ -33,6 +33,29 @@ services:
       timeout: 3s
       retries: 10
 
+  # 後端 API（Dockerfile）。預設不啟動，本機開發照舊 uv run；要容器化一起跑：docker compose --profile app up -d --build
+  api:
+    build: .
+    image: yuntech-backend
+    container_name: yuntech-api
+    restart: unless-stopped
+    profiles: ["app"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:

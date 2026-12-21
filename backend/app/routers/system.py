@@ -13,7 +13,18 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 router = APIRouter(tags=["system"])
 
 
-@router.get("/health")
+@router.get("/ping", summary="保溫用：只確認程式還活著，不碰 Postgres / Redis")
+async def ping():
+    """給 cron / uptime 監控定時打，避免免費方案的服務閒置休眠。
+
+    故意不查資料庫：Neon 免費方案閒置 5 分鐘就會自動休眠省額度（100 CU-hours/月），
+    若保溫打的是會跑 SELECT 的 /health，資料庫就永遠睡不著，月額度大約 17 天就會用光。
+    要檢查資料庫和 Redis 連線請打 /health。
+    """
+    return {"ok": True}
+
+
+@router.get("/health", summary="檢查 Postgres / Redis 連線（會實際連線，不要拿來定時保溫）")
 async def health():
     async with engine.connect() as conn:
         db_ok = (await conn.execute(text("SELECT 1"))).scalar() == 1

@@ -1,6 +1,8 @@
+import { keepSeparate, mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
+  CylinderGeometry,
   ExtrudeGeometry,
   Group,
   IcosahedronGeometry,
@@ -20,9 +22,11 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
+import { markNavPassable } from '../game/navGrid';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
 import type { CampusData, Ring } from './campusTypes';
+import { dormBToA, dormCToD } from './customFacades';
 
 /**
  * Dorm area layout from the user's marked map (2026-11-20) and Street View:
@@ -31,7 +35,10 @@ import type { CampusData, Ring } from './campusTypes';
  *    open, a card reader, and red-and-grey pavers running through (Street View: 學生宿舍 gate).
  *    The wall ends are found at run time by probing from the marked centre to each wing's wall.
  *  - 腳踏車停放區 (blue lines): rows of parked bikes along the dorm roads and the south edge.
- *  - 腳踏車車棚 (blue boxes): open bike sheds with a green roof and two rows of bikes inside.
+ *  - 腳踏車車棚 (blue boxes): open bike sheds after the user's photos (2026-11-26): teal steel columns
+ *    and I-beams with exposed ribs under two corrugated roofs at different heights, an asphalt aisle
+ *    down the middle with two rows of bikes on each side, and at the entrance (north end) a yellow
+ *    hatched 禁止停車 box, a two-step granite threshold between washed-pebble curbs (the shrub beds were taken out: 使用者 2026-11-30).
  * Marks were read off the minimap (4.5975 px / m) and converted to campus metres.
  */
 interface GateMark {
@@ -45,25 +52,85 @@ interface GateMark {
    * pale-blue gate, and the approach on the courtyard side (see C_FRONT).
    */
   portal?: boolean;
+  /** 學生宿舍C 前門 only: its courtyard approach (walk, plaza by the east wing, platform; see C_FRONT). */
+  approach?: boolean;
+  /**
+   * 學生宿舍C 後門 (使用者照片 2026-11-24, same gate as 前門): a red fire-main pipe along the foot of the wall on the
+   * outside, and a plain concrete footpath through the gate.
+   */
+  firePipe?: boolean;
+  /**
+   * 學生宿舍C C1–C2 之間（使用者照片 2026-11-24）：同一款門樓，但門是白色方格鐵門、打不開——固定在開口裡，一直擋著，
+   * 沒有感應、不會開。
+   */
+  locked?: boolean;
   /**
    * Fixed wall ends (campus metres) instead of probing the nearest wings. 學生宿舍C 前門 stays where it was
    * before 學生宿舍C 東翼 moved 1.6 m east (campusFixes.ts splitDormC) — 使用者：改回原本的位置; the wall now
    * meets that wing's south wall about 1.6 m short of its corner.
    */
   ends?: readonly [readonly [number, number], readonly [number, number]];
+  /** The gate's centre moved this many metres from the wall's middle toward the second end (`ends[1]`). */
+  shift?: number;
+  /** 學生宿舍D's mirrored copy of a 學生宿舍C gate (its approach uses D_FRONT). */
+  site?: 'D';
+  /**
+   * 學生宿舍B B 圍牆（使用者照片 2026-11-25）：same lattice walls, but no gatehouse — two cream piers hold a wide pale-blue
+   * barred double gate, fixed shut (`portal` must be set too).
+   */
+  barred?: boolean;
+  /**
+   * 使用者 2026-12-03：C 棟大門要刷自己的學生證才進得去。從外面走近不會自己開，要在讀卡機前按 E 刷卡（main.ts
+   * 看快捷欄選的是不是自己的學生證）；從中庭那側出去照樣靠近就開。
+   */
+  card?: boolean;
+  /** 使用者 2026-12-03：D 棟的門不用能開——同一個淡藍色門，但永遠關著、一直擋著。 */
+  shut?: boolean;
 }
 
+const BASE_GATES: readonly GateMark[] = [
+  // 使用者平面圖（C 區，2026-11-24）：C2–C3 之間的圍牆沿兩棟的外側邊線——從 C3 西翼西南角往外 2.2 m，筆直接到 C2
+  // 西北角（不是從兩棟中間穿過）；門在中間。ends: C3 end, C2 end.
+  // 使用者照片（2026-11-24）：門的樣式跟前門一樣（奶油色門樓、花磚牆、淡藍色門），牆腳外側一條紅色消防水管、門外水泥步道。
+  // `a` on the courtyard side (east), so the gate swings in and the pipe runs outside.
+  { name: '學生宿舍C 後門', a: [-30.9, 333.8], b: [-54.6, 337.3], portal: true, firePipe: true, card: true, ends: [[-44.47, 323.98], [-41.0, 347.1]] },
+  { name: '學生宿舍C 前門', a: [1.8, 327.5], b: [27.9, 319.9], portal: true, approach: true, card: true, ends: [[10.92, 327.66], [8.57, 319.27]] },
+  // 使用者照片（2026-11-24）：C1–C2 之間不是素面牆，是同款門樓＋花磚牆，門打不開。ends: C2 corner, C1 wall (the old
+  // CLOSED_GAPS segment); `a` on the courtyard side (north).
+  // 使用者 C2 背面照（2026-11-24）：牆從 C2 樓梯間（凸出 1.6 m，dormCFacade.ts C2.tower）正面的東角接到 C1 西面；門樓靠 C1，
+  // C1 那側只剩窄窄一段、C2 那側約 2.4 m。
+  { name: '學生宿舍C C1–C2 側門', a: [-1.67, 347.6], b: [-0.43, 357.6], portal: true, locked: true, ends: [[-4.24, 354.6], [2.69, 354.5]], shift: 0.9 },
+  // 學生宿舍B（使用者一樓平面圖紅線＋照片，2026-11-25）：三道 L 形圍牆，門在較長那段，短的那段是 WALL_STUBS。
+  // A（西邊，B2–B3，腳踏車停車場旁）：同款門樓、藍色門會開。B（東南，B1–B2）：沒有門樓，兩根奶油色墩夾一樘藍色鐵柵雙開門（固定）。
+  // C（東北，B1–B3，照片糊，推算）：跟 A 同款。`a` 在中庭那側。
+  { name: '學生宿舍B A 門', a: [55.0, 314.5], b: [48.8, 315.7], portal: true, ends: [[52.7, 319.3], [51.1, 310.96]] },
+  { name: '學生宿舍B B 門', a: [104.4, 331.5], b: [105.0, 337.6], portal: true, barred: true, ends: [[108.24, 334.18], [101.07, 334.99]] },
+  { name: '學生宿舍B C 門', a: [111.2, 303.7], b: [117.4, 302.6], portal: true, ends: [[115.15, 307.91], [113.47, 298.45]] },
+  // 學生宿舍A：使用者（2026-11-25）跟 B 一樣——前門、後門、A1–A2 之間的牆換成 B 那三道圍牆轉過去（見下面 DORM_GATES）。
+  // 學生宿舍E.F（使用者一樓平面圖 2026-11-26）：E、F 兩翼之間各一道圍牆（平面圖連接兩棟的兩條線），門開在牆跟中間那條步道交叉的
+  // 地方——從牆的中點往 E 那頭偏 1.8 m。ends: F 翼角、E 翼角；`a` 在中庭那側。
+  { name: '學生宿舍E.F 前門', a: [69.66, 393.25], b: [64.85, 394.2], ends: [[68.65, 401.56], [66.62, 389.48]], shift: 1.84 },
+  { name: '學生宿舍E.F 後門', a: [99.81, 387.32], b: [104.62, 386.37], ends: [[103.65, 394.68], [101.77, 382.56]], shift: 1.83 },
+];
+
+/** A C-area point on its mirrored D copy (customFacades.ts `dormCToD`). */
+const toD = (p: readonly [number, number]): [number, number] => dormCToD(p[0], p[1]);
+/**
+ * 學生宿舍D（使用者 2026-11-24：整個 C 區的配置複製到 D 區）：C 的後門、前門、C1–C2 側門鏡射過去，取代 D 原本的兩道感應門和
+ * D1–D2 之間的素面牆；同一款門樓、花磚牆，前門的步道／廣場／平台（D_FRONT）、後門的消防水管、側門打不開，都一樣。
+ */
+const toA = (p: readonly [number, number]): [number, number] => dormBToA(p[0], p[1]);
 export const DORM_GATES: readonly GateMark[] = [
-  { name: '學生宿舍C 後門', a: [-52.0, 341.5], b: [-28.1, 331.7] },
-  { name: '學生宿舍C 前門', a: [1.8, 327.5], b: [27.9, 319.9], portal: true, ends: [[10.92, 327.66], [8.57, 319.27]] },
-  { name: '學生宿舍B 前門', a: [38.3, 319.9], b: [62.2, 313.4] },
-  { name: '學生宿舍B 後門', a: [92.7, 311.2], b: [117.7, 303.6] },
-  { name: '學生宿舍A 前門', a: [143.8, 296.0], b: [164.5, 289.5] },
-  { name: '學生宿舍A 後門', a: [211.2, 286.2], b: [231.9, 279.6] },
-  { name: '學生宿舍D 後門', a: [-36.7, 412.3], b: [-12.8, 406.9] },
-  { name: '學生宿舍D 前門', a: [6.8, 403.7], b: [32.9, 397.2] },
-  { name: '學生宿舍E.F 前門', a: [54.6, 397.2], b: [80.7, 388.5] },
-  { name: '學生宿舍E.F 後門', a: [97.0, 388.3], b: [118.7, 380.6] },
+  ...BASE_GATES,
+  // 學生宿舍A（使用者 2026-11-25：跟 B 一樣）：B 區三道圍牆的門鏡射過去。
+  ...BASE_GATES.filter((g) => g.name.startsWith('學生宿舍B')).map((g): GateMark => ({
+    ...g, name: g.name.replace('學生宿舍B', '學生宿舍A'), a: toA(g.a), b: toA(g.b),
+    ...(g.ends ? { ends: [toA(g.ends[0]), toA(g.ends[1])] as const } : {}),
+  })),
+  ...BASE_GATES.filter((g) => g.name.startsWith('學生宿舍C')).map((g): GateMark => ({
+    ...g, name: g.name.replace(/C/g, 'D'), a: toD(g.a), b: toD(g.b), site: 'D', card: false, shut: true, // 刷卡只有 C 棟；D 棟的門都不開
+    ...(g.ends ? { ends: [toD(g.ends[0]), toD(g.ends[1])] as const } : {}),
+  })),
 ];
 
 /**
@@ -72,27 +139,68 @@ export const DORM_GATES: readonly GateMark[] = [
  * wall (OSM building ids of the two wings; the wall follows the shortest segment between them).
  */
 const CLOSED_GAPS: readonly [number, number][] = [
-  [234786931, 234786932], // 學生宿舍A1 – A2
-  [234786934, 234786935], // 學生宿舍B1 – B2
-  [296668592, 296668595], // 學生宿舍C (west wing – east wing, toward the C/D courtyard)
-  [296668593, 296668594], // 學生宿舍D (west wing – east wing, toward the C/D courtyard)
+];
+
+/**
+ * Short plain wall pieces (two ends, campus metres) that don't close a gap between wings on their own:
+ * 學生宿舍C 後門's wall leaves C3's west wing a little outside its corner (使用者平面圖) — this stub joins them.
+ */
+const WALL_STUBS: readonly (readonly [readonly [number, number], readonly [number, number]])[] = [
+  [[-42.3, 323.6], [-44.47, 323.98]],
+  [toD([-42.3, 323.6]), toD([-44.47, 323.98])], // 學生宿舍D 的同一段
+];
+/**
+ * 學生宿舍B 三道 L 形圍牆的短段（平面圖紅線）。使用者：不要全白——跟門那段同一款：奶油色牆、灰色牆基與壓頂、1～2 片紅花磚。
+ */
+const LATTICE_STUBS: readonly (readonly [readonly [number, number], readonly [number, number]])[] = [
+  [[51.1, 310.96], [53.5, 310.27]],
+  [[101.07, 334.99], [99.96, 329.4]],
+  [[113.47, 298.45], [107.95, 299.94]],
+  // 學生宿舍A 的同三段（B 轉過去）。
+  [toA([51.1, 310.96]), toA([53.5, 310.27])],
+  [toA([101.07, 334.99]), toA([99.96, 329.4])],
+  [toA([113.47, 298.45]), toA([107.95, 299.94])],
 ];
 
 /** Bike parking rows (polylines). */
 const BIKE_ROWS: readonly (readonly number[])[] = [
-  [30.3, 330.8, 32.9, 349.3],
-  [41.6, 327.1, 45.3, 346.5],
-  [49.2, 369.9, 53.6, 385.6],
-  [56.8, 406.5, 59.0, 413.9],
+  // (使用者 2026-11-26: the two rows either side of the walk between 學生宿舍C 東翼 and B are gone.)
+  // 學生宿舍E.F 施工中（constructionFence.ts）：E 西翼外側、E–F 西側那兩排在圍籬裡，拿掉。
   [-18.6, 442.2, 1.4, 438.5, 25.3, 436.3],
   [66.6, 432.6, 97.1, 427.6, 131.9, 421.7],
 ];
 
-/** Bike sheds: four corners each. */
+/**
+ * Bike sheds: four corners each. The first short side (corners 0–1) is the entrance end (hatch, steps,
+ * sign); the C-side pair start at their south side so the entrance faces 學生宿舍C 門口 (使用者 2026-11-30).
+ */
 const SHEDS: readonly Ring[] = [
-  [9.0, 293.8, 23.1, 292.3, 24.4, 311.7, 11.4, 313.4],
-  [27.0, 411.7, 39.4, 409.5, 44.4, 431.3, 32.5, 433.5],
+  // 學生宿舍C 東側：使用者 2026-11-30 俯視圖標線，整個往南平移 5.5 m（原本 z 292.3–313.4）。
+  [24.4, 317.2, 11.4, 318.9, 9.0, 299.3, 23.1, 297.8],
+  // 對面（步道東側、學生宿舍B 西翼前）複製一個一樣的。使用者：西邊壓到中間人行道 → 照藍線往東貼 B 西翼、往北 2 m
+  // （同一個車棚平移 +26.0, −7.7，屋簷不碰 B 外牆）。
+  [50.4, 309.5, 37.4, 311.2, 35.0, 291.6, 49.1, 290.1],
+  // 學生宿舍D 東側（使用者 2026-11-30 地圖藍框）：C 旁那個鏡射過去（dormCToD）再往東 1.8 m 離開 D 外牆，取代原本那個；入口朝 D 門口那頭。
+  [40.6, 402.1, 27.8, 404.8, 32.0, 424.1, 45.8, 420.9],
+  // 學生宿舍B3 東端、B1 北邊（使用者 2026-11-30 地圖藍框）：同一個車棚，順著 B 區的斜角，入口在南端。
+  // 使用者：壓到「學生宿舍B1腳踏車站」(126.9, 283.1) → 往西 7 m、往北 2 m，東邊讓開車站，西邊離 B3 約 3 m，南邊不壓 B3 圍牆。
+  [124.3, 296.1, 111.4, 298.5, 107.7, 279.3, 120.6, 276.9],
+  // 學生宿舍A1／A3 西邊（使用者 2026-11-30 地圖藍框）：同上，順著 A 區的斜角，入口在南端。
+  [159.6, 287.0, 146.7, 289.4, 143.2, 270.2, 156.1, 267.8],
+  // 學生宿舍A3 東端、東邊馬路旁（使用者 2026-12-02 地圖紅框）：A3 東牆到馬路只剩約 12 m，寬縮成 9 m（每邊一排車），
+  // 長度不變、順著 A 區斜角，入口在南端。
+  [231.3, 276.8, 222.4, 278.5, 218.7, 259.2, 227.6, 257.5],
 ];
+
+/** Shed layout across the width (local z): aisle half-width, the bike rows' centres, the column lines. */
+const SHED = { aisle: 1.25, entry: 3.3, step: 0.62, colStep: 4.6 };
+// Narrow sheds (A3 東端 9 m) only fit one row per side, centred in the bay.
+const shedRows = (W: number): number[] => (W < 11 ? [(SHED.aisle + W / 2) / 2] : [SHED.aisle + 0.95, W / 2 - 1.2]);
+const shedColumnsZ = (W: number): number[] => [-W / 2 + 0.35, -SHED.aisle, SHED.aisle, W / 2 - 0.35];
+const shedColumnsX = (L: number): number[] => {
+  const n = Math.max(2, Math.round((L - 0.8) / SHED.colStep) + 1);
+  return Array.from({ length: n }, (_, i) => -L / 2 + 0.4 + (i * (L - 0.8)) / (n - 1));
+};
 
 /** Shed frame: centre, long-axis unit vector, length and width (long axis between the short sides). */
 function shedFrame(s: Ring): { cx: number; cz: number; lx: number; lz: number; L: number; W: number } {
@@ -103,7 +211,7 @@ function shedFrame(s: Ring): { cx: number; cz: number; lx: number; lz: number; L
 
 /**
  * Every bike in the dorm parking rows and sheds — all rideable (the bike system draws and rides them)
- * — plus the dorm scooter by the road next to the new-player start (faster than a bike).
+ * — plus the scooter (faster than a bike), parked in the bays beside the 警衛室 by 技職大樓.
  * Seeded, so the same bikes stand in the same places every visit.
  */
 export function dormRideables(): { x: number; z: number; yaw: number; kind: 'bike' | 'scooter' }[] {
@@ -115,20 +223,30 @@ export function dormRideables(): { x: number; z: number; yaw: number; kind: 'bik
     for (let t = 0.4; t < len - 0.3; t += step) {
       if (rnd() < 0.12) continue; // the odd empty slot
       // Bike axis (+Z local) across the row; yaw maps +Z onto (sin, cos).
-      out.push({ x: ax + ux * t, z: az + uz * t, yaw: Math.atan2(-uz, ux) + Math.PI / 2 + facing + (rnd() - 0.5) * 0.25, kind: 'bike' });
+      // All parallel, square to the row (使用者：腳踏車請平行排列).
+      out.push({ x: ax + ux * t, z: az + uz * t, yaw: Math.atan2(-uz, ux) + Math.PI / 2 + facing, kind: 'bike' });
     }
   };
   for (const r of BIKE_ROWS) for (let i = 0; i + 3 < r.length; i += 2) row(r[i]!, r[i + 1]!, r[i + 2]!, r[i + 3]!, 0.75, 0);
   for (const sh of SHEDS) {
     const f = shedFrame(sh);
     const toWorld = (a: number, b: number): [number, number] => [f.cx + f.lx * a - f.lz * b, f.cz + f.lz * a + f.lx * b];
-    for (const side of [-1, 1]) {
-      const [ax, az] = toWorld(-f.L / 2 + 0.5, side * (f.W / 2 - 1.3));
-      const [bx, bz] = toWorld(f.L / 2 - 0.5, side * (f.W / 2 - 1.3));
-      row(ax, az, bx, bz, 0.7, side > 0 ? Math.PI : 0);
+    // Entrance at the ring's first short side (local −x): the hatch keeps the first metres clear.
+    const cols = shedColumnsX(f.L);
+    // 使用者 2026-12-05：每座車棚移除一半的腳踏車 — every other slot along each row stays empty.
+    for (const side of [-1, 1]) for (const zr of shedRows(f.W)) {
+      let slot = 0;
+      for (let a = -f.L / 2 + SHED.entry + 0.3; a < f.L / 2 - 0.4; a += SHED.step) {
+        if (rnd() < 0.08 || cols.some((c) => Math.abs(c - a) < 0.35)) continue;
+        if (slot++ % 2) continue;
+        const [x, z] = toWorld(a, side * zr);
+        // 使用者 2026-11-30：橫跨車棚寬度（轉 90°），再轉 180° → 車尾朝中間走道、車頭朝外（local +z 的世界方向是 (−lz, lx)）。
+        out.push({ x, z, yaw: Math.atan2(-f.lz, f.lx) + (side > 0 ? 0 : Math.PI), kind: 'bike' });
+      }
     }
   }
-  out.push({ x: 27.4, z: 314.6, yaw: 0, kind: 'scooter' });
+  // 使用者：摩托車移至警衛室旁 — on the open side of 「機車停車格（警衛室旁）」's fence, just north of the 警衛室 (技職大樓).
+  out.push({ x: -103.4, z: -45.2, yaw: 0, kind: 'scooter' });
   return out;
 }
 
@@ -144,9 +262,19 @@ const C_FRONT = {
   walk: { from: -7, to: 30, half: 2.0 }, // through the gate (replaces the shared gate pavers)
   plaza: [[10.7, 327.7], [11.4, 331.9], [7.2, 338.2], [2.6, 338.9], [-7.1, 337.5], [-9.0, 330.8], [9.8, 325.5]] as const,
   faces: [[10.9, 327.7], [11.6, 331.9], [7.3, 338.4]] as const,
-  platform: { start: 0.25, end: 4.5, depth: 2.2, top: 0.45, rise: 0.15, tread: 0.35, steps: 3 },
+  // 使用者 C1 照片（2026-11-24）：台階在陽台塔正前方，整個斜面那麼寬；大廳玻璃（shop，沿斜面從轉角量起）在塔下。
+  platform: { start: 0.25, end: 7.0, depth: 2.2, top: 0.45, rise: 0.15, tread: 0.35, steps: 3 },
+  shop: [1.95, 5.85] as const,
   lamp: [5.0, 321.4] as const,
   shrub: [2.7, 322.4] as const,
+};
+/** 學生宿舍D 前門's courtyard side: C_FRONT mirrored onto D (the walk and platform sizes are the same). */
+const D_FRONT: typeof C_FRONT = {
+  ...C_FRONT,
+  plaza: C_FRONT.plaza.map(toD) as unknown as typeof C_FRONT.plaza,
+  faces: C_FRONT.faces.map(toD) as unknown as typeof C_FRONT.faces,
+  lamp: toD(C_FRONT.lamp) as unknown as typeof C_FRONT.lamp,
+  shrub: toD(C_FRONT.shrub) as unknown as typeof C_FRONT.shrub,
 };
 
 /** 學生宿舍C 前門's gatehouse (close-up photo): opening, block width / height / depth, lintel underside, lattice panel and pier widths. */
@@ -169,9 +297,16 @@ export function dormYardClearings(): Ring[] {
     out.push([cx - 13, cz - 13, cx + 13, cz - 13, cx + 13, cz + 13, cx - 13, cz + 13]);
   }
   for (const r of BIKE_ROWS) for (let i = 0; i + 3 < r.length; i += 2) out.push(band(r[i]!, r[i + 1]!, r[i + 2]!, r[i + 3]!, 1.4));
-  out.push(...SHEDS.map((s) => s.slice()));
+  // Sheds plus a 3 m margin: the walkway trees beside them would push their crowns through the roof (使用者 2026-11-30).
+  for (const sh of SHEDS) {
+    const f = shedFrame(sh), a = f.L / 2 + 3, b = f.W / 2 + 3;
+    const p = (u: number, v: number): [number, number] => [f.cx + f.lx * u - f.lz * v, f.cz + f.lz * u + f.lx * v];
+    out.push([...p(-a, -b), ...p(a, -b), ...p(a, b), ...p(-a, b)]);
+  }
   // 學生宿舍C 前門 approach: the walk (gate → courtyard) and the plaza by the east wing.
   out.push(band(9.7, 323.5, -19.2, 331.6, 3.5), C_FRONT.plaza.flatMap(([x, z]) => [x, z]));
+  // … and its mirrored copy at 學生宿舍D.
+  out.push(band(...toD([9.7, 323.5]), ...toD([-19.2, 331.6]), 3.5), D_FRONT.plaza.flatMap(([x, z]) => [x, z]));
   return out;
 }
 
@@ -201,8 +336,17 @@ const GATE_SPEED = 2.2; // m/s of leaf travel
 const SWING = Math.PI * 0.48;
 
 export interface DormYard {
-  /** Per frame (sensor gates); returns true on the frame a gate starts to open (for a sound). */
-  update(dt: number, px: number, py: number, pz: number): boolean;
+  /** Footprints (rectangles) of every solid piece — walls, gate posts, sheds — for route planning. */
+  readonly blockers: number[][];
+  /**
+   * Per frame (sensor gates); returns true on the frame a gate starts to open (for a sound). `lock`: no gate
+   * opens (新手教學), and `refused` is called while you stand at one that would have.
+   */
+  update(dt: number, px: number, py: number, pz: number, lock?: boolean, refused?: () => void): 'open' | 'close' | null;
+  /** Card readers on the outside of the card gates (`dormYard:card:<gate index>`), for 「按 E 刷學生證」. */
+  readonly interactables: { id: string; prompt: string; x: number; y: number; z: number; radius: number }[];
+  /** A good swipe at card gate `index`: it opens while you stay near, and locks again once you have gone. */
+  unlock(index: number): void;
   dispose(): void;
 }
 
@@ -221,8 +365,10 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
   const sensorRed = mat(0xc62828, { emissive: 0xff3030, emissiveIntensity: 0.9 });
   const sensorGreen = mat(0x2e7d32, { emissive: 0x30ff60, emissiveIntensity: 0.9 });
   /** `swing` (swing gates) sets the leaves for 0..1 open; sliding gates move `leaf` by `travel` instead. */
-  interface SensorGate { x: number; z: number; leaf: Mesh; light: Mesh; block: RAPIER.Collider; open: number; target: number; travel: number; swing: ((t: number) => void) | null }
+  /** `card`: opens from outside only after `unlock` (inX/inZ: unit normal toward the courtyard, from the gate centre cx/cz). */
+  interface SensorGate { x: number; z: number; leaf: Mesh; light: Mesh; block: RAPIER.Collider; open: number; target: number; travel: number; swing: ((t: number) => void) | null; shut?: boolean; card?: { cx: number; cz: number; inX: number; inZ: number; unlocked: boolean } }
   const gates: SensorGate[] = [];
+  const readers: DormYard['interactables'] = [];
   const pavers = tracker.material(new MeshStandardMaterial({
     map: canvas(tracker, 128, 128, (g) => {
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
@@ -233,8 +379,13 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     }),
     roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
   }));
+  const blockers: number[][] = [];
   const solid = (x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number): void => {
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+    // Ground rectangle (local x along yaw's x axis, z along its z axis), counter-clockwise.
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    const corner = (a: number, b: number): [number, number] => [x + a * c + b * sn, z - a * sn + b * c];
+    if (hy > 0.4) blockers.push([...corner(-hx, -hz), ...corner(hx, -hz), ...corner(hx, hz), ...corner(-hx, hz)]);
     colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })));
   };
   const dorms = campus.buildings.filter((b) => b.name?.startsWith('學生宿舍'));
@@ -260,6 +411,9 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
   }));
   const cream = mat(0xeee6d0, { roughness: 0.95 });
   const plinth = mat(0x8d8b85, { roughness: 0.9 });
+  const firePipeRed = mat(0xc0322b, { roughness: 0.45, metalness: 0.2 });
+  const kickGreen = mat(0x3f7f4a, { roughness: 0.7 });
+  const footpath = mat(0xa8a69f, { roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   const paleBlue = mat(0xa9d2e3, { metalness: 0.3, roughness: 0.5 });
   const dome = tracker.geometry(new SphereGeometry(0.15, 14, 10).scale(1, 1, 0.6));
   const brass = mat(0xc9a24d, { metalness: 0.6, roughness: 0.35, emissive: 0x6b5220, emissiveIntensity: 0.4 });
@@ -337,16 +491,19 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     root.add(mesh);
   };
   /** 學生宿舍C 前門, courtyard side: the walk, the plaza, the entrance platform, lamppost and shrub. */
-  const cFrontApproach = (cx: number, cz: number, mx: number, mz: number): void => {
-    const { walk, platform: P } = C_FRONT;
+  const cFrontApproach = (FR: typeof C_FRONT, cx: number, cz: number, mx: number, mz: number): void => {
+    const { walk, platform: P } = FR;
     const lx = -mz, lz = mx; // across the walk
     const at = (t: number, l: number): [number, number] => [cx + mx * t + lx * l, cz + mz * t + lz * l];
     // UVs across (u) and along (v) the walk so the red bands run crosswise.
-    decal([at(walk.from, -walk.half), at(walk.to, -walk.half), at(walk.to, walk.half), at(walk.from, walk.half)], 0.036, walkPavers,
-      (x, z) => [(x - cx) * lx + (z - cz) * lz, (x - cx) * mx + (z - cz) * mz]);
-    decal(C_FRONT.plaza, 0.03, plazaPavers);
+    // 使用者 2026-12-03：C 區中庭改鋪宿服鋪面（dormPaving.ts C_COURT），原本這條斜步道和深紅磚廣場拿掉、改草地；D 照舊。
+    if (FR !== C_FRONT) {
+      decal([at(walk.from, -walk.half), at(walk.to, -walk.half), at(walk.to, walk.half), at(walk.from, walk.half)], 0.036, walkPavers,
+        (x, z) => [(x - cx) * lx + (z - cz) * lz, (x - cx) * mx + (z - cz) * mz]);
+      decal(FR.plaza, 0.03, plazaPavers);
+    }
     // Entrance platform along the two faces, three steps round the free sides (outline offset by d).
-    const [f0, f1, f2] = C_FRONT.faces;
+    const [f0, f1, f2] = FR.faces;
     const unit = (a: readonly [number, number], b: readonly [number, number]): [number, number] => {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
@@ -373,16 +530,14 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       prism([a, f1, m, [a[0] + o1[0] * d, a[1] + o1[1] * d]], 0, top, concrete);
       prism([f1, b, [b[0] + o2[0] * d, b[1] + o2[1] * d], m], 0, top, concrete);
     }
-    // Glass doors on the gate-side face, a shopfront on the long face.
-    const face1 = Math.hypot(f1[0] - f0[0], f1[1] - f0[1]);
-    panel(f0, d1, o1, face1 / 2 - 1.3, face1 / 2 + 1.3, P.top, P.top + 2.7, 0, 0.08, frameGrey);
-    panel(f0, d1, o1, face1 / 2 - 1.2, face1 / 2 + 1.2, P.top + 0.05, P.top + 2.6, 0.08, 0.02, glass);
-    panel(f0, d1, o1, face1 / 2 - 0.03, face1 / 2 + 0.03, P.top + 0.05, P.top + 2.6, 0.1, 0.03, frameGrey);
-    panel(f1, d2, o2, 0.5, P.end - 0.3, P.top, P.top + 2.9, 0, 0.08, frameGrey);
-    panel(f1, d2, o2, 0.6, P.end - 0.4, P.top + 0.4, P.top + 2.8, 0.08, 0.02, glass);
-    for (let s = 0.6; s <= P.end - 0.4 + 1e-6; s += (P.end - 1.0) / 3) panel(f1, d2, o2, s - 0.03, s + 0.03, P.top + 0.4, P.top + 2.8, 0.1, 0.03, frameGrey);
+    // The lobby glass on the long face, under C1's balcony tower. 使用者正面照（2026-11-24）：門旁那面（gate side）是素面牆，沒有玻璃門。
+    const [sh0, sh1] = FR.shop;
+    panel(f1, d2, o2, sh0 - 0.1, sh1 + 0.1, P.top, P.top + 2.9, 0, 0.08, frameGrey);
+    panel(f1, d2, o2, sh0, sh1, P.top + 0.4, P.top + 2.8, 0.08, 0.02, glass);
+    for (let s = sh0; s <= sh1 + 1e-6; s += (sh1 - sh0) / 4) panel(f1, d2, o2, s - 0.03, s + 0.03, P.top + 0.4, P.top + 2.8, 0.1, 0.03, frameGrey);
+    panel(f1, d2, o2, sh0, sh1, P.top, P.top + 0.4, 0.08, 0.03, kickGreen); // green kick plate (照片)
     // Black lamppost with a box head, and a shrub, on the grass strip by the north wing.
-    const [lpx, lpz] = C_FRONT.lamp;
+    const [lpx, lpz] = FR.lamp;
     const post = new Mesh(tracker.geometry(merged([box(0.12, 3.6, 0.12, 0, 1.8, 0), box(0.34, 0.42, 0.34, 0, 3.75, 0), box(0.3, 0.3, 0.3, 0, 0.15, 0)])), black);
     post.position.set(lpx, 0, lpz);
     post.castShadow = true;
@@ -391,7 +546,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     head.position.set(lpx, 0, lpz);
     root.add(head);
     solid(lpx, 1.8, lpz, 0.1, 1.8, 0.1, 0);
-    const [shx, shz] = C_FRONT.shrub;
+    const [shx, shz] = FR.shrub;
     const bush = new Mesh(tracker.geometry(merged([new IcosahedronGeometry(0.55, 0).scale(1.2, 0.85, 1).translate(0, 0.5, 0), new IcosahedronGeometry(0.4, 0).translate(0.45, 0.75, 0.2)])), leafGreen);
     bush.position.set(shx, 0, shz);
     bush.castShadow = true;
@@ -423,7 +578,8 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     }
     return best;
   };
-  // Plain walls closing the third gap of each three-wing group.
+  // Plain walls closing the third gap of each three-wing group, and the stubs.
+  const plainWalls: { d: number; p: [number, number]; q: [number, number] }[] = [];
   for (const [ia, ib] of CLOSED_GAPS) {
     const A = dorms.find((b) => b.id === ia), B = dorms.find((b) => b.id === ib);
     if (!A || !B) continue;
@@ -433,7 +589,10 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
       if (!best || d < best.d) best = { d, p, q };
     }
-    if (!best || best.d < 0.4 || best.d > 25) continue;
+    if (best && best.d >= 0.4 && best.d <= 25) plainWalls.push(best);
+  }
+  for (const [p, q] of WALL_STUBS) plainWalls.push({ d: Math.hypot(q[0] - p[0], q[1] - p[1]), p: [p[0], p[1]], q: [q[0], q[1]] });
+  for (const best of plainWalls) {
     const ux = (best.q[0] - best.p[0]) / best.d, uz = (best.q[1] - best.p[1]) / best.d;
     const cx = (best.p[0] + best.q[0]) / 2, cz = (best.p[1] + best.q[1]) / 2;
     const yaw = Math.atan2(-uz, ux);
@@ -456,6 +615,27 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     solid(cx, WALL_H / 2, cz, w / 2, WALL_H / 2, WALL_T / 2 + 0.05, yaw);
   }
 
+  // 學生宿舍B 圍牆短段: the gate walls' style (cream wall, grey plinth and coping) with one or two red lattice panels.
+  for (const [p, q] of LATTICE_STUBS) {
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / d, uz = (q[1] - p[1]) / d;
+    const cx = (p[0] + q[0]) / 2, cz = (p[1] + q[1]) / 2, yaw = Math.atan2(-uz, ux), w = d + 0.1;
+    const grp = new Group();
+    grp.position.set(cx, 0, cz);
+    grp.rotation.y = yaw;
+    root.add(grp);
+    const put = (geo: BufferGeometry, m: MeshStandardMaterial): void => {
+      const mesh = new Mesh(tracker.geometry(geo), m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      grp.add(mesh);
+    };
+    put(box(w, WALL_H, WALL_T, 0, WALL_H / 2, 0), cream);
+    put(box(w, 0.2, WALL_T + 0.06, 0, 0.1, 0), plinth);
+    put(box(w + 0.04, 0.13, WALL_T + 0.18, 0, WALL_H + 0.065, 0), plinth);
+    const PP = PORTAL.panel, n = w >= 3.6 ? 2 : 1;
+    for (let k = 0; k < n; k++) put(box(PP, 1.8, WALL_T + 0.03, n === 1 ? 0 : (k === 0 ? -1 : 1) * w / 4, 1.1, 0), lattice);
+    solid(cx, WALL_H / 2, cz, w / 2, WALL_H / 2, WALL_T / 2 + 0.05, yaw);
+  }
+
   for (const g of DORM_GATES) {
     const mx = (g.a[0] + g.b[0]) / 2, mz = (g.a[1] + g.b[1]) / 2;
     const br = g.ends ? { p: [g.ends[0][0], g.ends[0][1]] as [number, number], q: [g.ends[1][0], g.ends[1][1]] as [number, number] } : bridge(mx, mz);
@@ -463,8 +643,9 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     const span = Math.hypot(br.q[0] - br.p[0], br.q[1] - br.p[1]);
     if (span < GATE_W + 1.5) continue;
     const ux = (br.q[0] - br.p[0]) / span, uz = (br.q[1] - br.p[1]) / span;
-    const cx = (br.p[0] + br.q[0]) / 2, cz = (br.p[1] + br.q[1]) / 2;
-    const left = span / 2 - 0.05, right = span / 2 - 0.05;
+    const sh = g.shift ?? 0;
+    const cx = (br.p[0] + br.q[0]) / 2 + ux * sh, cz = (br.p[1] + br.q[1]) / 2 + uz * sh;
+    const left = span / 2 + sh - 0.05, right = span / 2 - sh - 0.05;
     const yaw = Math.atan2(-uz, ux); // local +x along the wall
     const grp = new Group();
     grp.position.set(cx, 0, cz);
@@ -521,7 +702,9 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       // the walls with a door-sized opening, a brass dome lamp either side of it on both faces, a grey
       // light box above the opening and a small card reader; a pale-blue gate in the opening.
       const { open: GO, width: PW, height: PH, depth: PD, lintel: PL, panel: PP, pier: PR } = PORTAL;
-      for (const [s0, s1, dir] of [[-left, -PW / 2, -1], [PW / 2, right, 1]] as const) {
+      /** Half-width of what stands in the gap: the gatehouse, or (barred) the gate between its two piers. */
+      const BO = 3.0, BP = 0.5, inner = g.barred ? BO / 2 + BP : PW / 2;
+      for (const [s0, s1, dir] of [[-left, -inner, -1], [inner, right, 1]] as const) {
         const w = s1 - s0;
         if (w < 0.3) continue;
         const mid = (s0 + s1) / 2;
@@ -535,11 +718,32 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         const n = Math.max(1, Math.floor((avail + PIER_MIN) / (PP + PIER_MIN)));
         const pier = n > 1 ? Math.min(PR, (avail - n * PP) / (n - 1)) : 0;
         for (let k = 0; k < n; k++) {
-          const near = PW / 2 + 0.05 + k * (PP + pier), far = near + PP;
+          const near = inner + 0.05 + k * (PP + pier), far = near + PP;
           add(box(PP, 1.8, WALL_T + 0.03, dir * (near + far) / 2, 1.1, 0), lattice);
         }
         const [wx, wz] = world(mid, 0);
         solid(wx, WALL_H / 2, wz, w / 2, WALL_H / 2, WALL_T / 2 + 0.05, yaw);
+      }
+      if (g.barred) {
+        // Two cream piers with a grey cap, and a pale-blue barred double gate fixed between them (照片).
+        for (const s of [-1, 1]) {
+          add(box(BP, WALL_H + 0.35, BP, s * (BO / 2 + BP / 2), (WALL_H + 0.35) / 2, 0), cream);
+          add(box(BP + 0.08, 0.12, BP + 0.08, s * (BO / 2 + BP / 2), WALL_H + 0.41, 0), plinth);
+          const [px, pz] = world(s * (BO / 2 + BP / 2), 0);
+          solid(px, (WALL_H + 0.35) / 2, pz, BP / 2, (WALL_H + 0.35) / 2, BP / 2, yaw);
+        }
+        const LW2 = BO / 2 - 0.04, bars: BufferGeometry[] = [];
+        for (const s of [-1, 1]) {
+          const c = s * (LW2 / 2 + 0.02);
+          for (const y of [0.12, 0.95, 1.95]) bars.push(box(LW2, 0.05, 0.05, c, y, 0));
+          for (const x of [c - LW2 / 2 + 0.03, c + LW2 / 2 - 0.03]) bars.push(box(0.05, 1.9, 0.05, x, 1.05, 0));
+          for (let k = 1; k < 10; k++) bars.push(box(0.025, 1.8, 0.025, c - LW2 / 2 + (LW2 * k) / 10, 1.05, 0));
+        }
+        bars.push(box(0.1, 0.2, 0.06, 0, 1.0, 0.04));
+        add(merged(bars), mat(0x3d8fd6, { metalness: 0.3, roughness: 0.45 })); // bright blue (照片)
+        const [lx, lz] = world(0, 0);
+        solid(lx, 1.05, lz, BO / 2, 1.05, 0.12, yaw);
+        continue;
       }
       const sideW = (PW - GO) / 2;
       for (const s of [-1, 1]) {
@@ -559,9 +763,22 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         add(box(0.55, 0.3, 0.1, 0.75, PH - 0.5, face * (PD / 2 + 0.05)), lightBox);
         add(box(0.16, 0.24, 0.08, GO / 2 + 0.2, PL - 0.15, face * (PD / 2 + 0.04)), lightBox);
       }
-      // Pale-blue gate (user, 2026-11-22: it swings open like a pair of doors, not sideways): two leaves
-      // hinged at the jambs, a plated left leaf and a barred right leaf, swinging into the courtyard.
-      // Each leaf is built in its hinge's frame, running from the hinge (x = 0) toward the middle.
+      if (g.locked) {
+        // White square-grid iron gate fixed in the opening (照片：打不開): frame, bars both ways, always blocking.
+        const bars: BufferGeometry[] = [
+          box(GO - 0.1, 0.06, 0.06, 0, 0.1, 0), box(GO - 0.1, 0.06, 0.06, 0, 2.1, 0),
+          box(0.06, 2.06, 0.06, -GO / 2 + 0.08, 1.1, 0), box(0.06, 2.06, 0.06, GO / 2 - 0.08, 1.1, 0), box(0.05, 2.0, 0.05, 0, 1.1, 0),
+        ];
+        for (let x = -GO / 2 + 0.25; x < GO / 2 - 0.15; x += 0.17) bars.push(box(0.025, 1.95, 0.025, x, 1.1, 0));
+        for (let y = 0.3; y < 2.05; y += 0.17) bars.push(box(GO - 0.16, 0.025, 0.025, 0, y, 0));
+        add(merged(bars), white);
+        const [lx, lz] = world(0, 0);
+        solid(lx, 1.1, lz, GO / 2, 1.1, 0.12, yaw);
+        continue;
+      }
+      // Pale-blue gate: a plated left leaf (the door) and a barred right half, hinged at the jambs. 使用者（2026-11-24）：
+      // 只有門那一扇會開闔，藍色柵欄那一半是固定的——only the left leaf swings into the courtyard; the barred half stays
+      // shut and always blocks. Each leaf is built in its hinge's frame, running from the hinge (x = 0) toward the middle.
       const LW = GO / 2 - 0.06; // leaf width: a hinge gap at the jamb and a meeting gap in the middle
       const frame = (dirX: 1 | -1): BufferGeometry[] => [
         box(LW, 0.05, 0.05, dirX * LW / 2, 0.1, 0), box(LW, 0.05, 0.05, dirX * LW / 2, 1.95, 0),
@@ -573,7 +790,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       const inward = (g.a[0] - cx) * -uz + (g.a[1] - cz) * ux > 0 ? 1 : -1; // courtyard side (local +z = inward)
       const hinge = GO / 2 - 0.04;
       const leaves: { pivot: Group; sign: number }[] = [];
-      for (const [hx, parts, sign] of [[-hinge, leftParts, -inward], [hinge, rightParts, inward]] as const) {
+      for (const [hx, parts, sign, moves] of [[-hinge, leftParts, -inward, true], [hinge, rightParts, inward, false]] as const) {
         const pivot = new Group();
         pivot.position.set(hx, 0, 0);
         grp.add(pivot);
@@ -582,20 +799,47 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         pivot.add(m);
         // Hinge pins on the jamb.
         for (const y of [0.35, 1.7]) add(box(0.06, 0.12, 0.06, hx + Math.sign(hx) * 0.01, y, 0), paleBlue);
-        leaves.push({ pivot, sign });
+        if (moves) leaves.push({ pivot: keepSeparate(pivot), sign });
       }
+      // The fixed barred half always blocks.
+      const [fx, fz] = world(GO / 4, 0);
+      solid(fx, 1.0, fz, GO / 4, 1.0, 0.12, yaw);
       swing = (t) => { for (const l of leaves) l.pivot.rotation.y = l.sign * t * SWING; };
+      if (g.firePipe) {
+        // Red fire-main pipe along the wall foot on the outside, on small grey saddles, either side of the gatehouse.
+        const pz = -inward * (WALL_T / 2 + 0.12);
+        for (const [s0, s1] of [[-left, -PW / 2], [PW / 2, right]] as const) {
+          const w = s1 - s0;
+          if (w < 0.3) continue;
+          add(new CylinderGeometry(0.075, 0.075, w, 12).rotateZ(Math.PI / 2).translate((s0 + s1) / 2, 0.3, pz), firePipeRed);
+          for (let x = s0 + 0.4; x < s1 - 0.2; x += 2.2) add(box(0.12, 0.22, 0.2, x, 0.11, pz), plinth);
+        }
+        // Plain concrete footpath through the gate: out across the grass, and a short way in.
+        const walk = new Mesh(tracker.geometry(new PlaneGeometry(1.4, 12).rotateX(-Math.PI / 2).translate(0, 0.04, -inward * 4.2)), footpath);
+        walk.receiveShadow = true;
+        grp.add(walk);
+      }
       // `leaf` stays as the sliding-leaf handle for the shared code below; the swing replaces the slide.
       leaf = new Mesh();
       light = add(box(0.12, 0.12, 0.05, -GO / 2 - 0.2, PL - 0.15, PD / 2 + 0.03), sensorRed);
     }
     leaf.position.set(0, 0, leafZ);
-    const [gx, gz] = world(0, leafZ);
-    const block = physics.createCollider(RAPIER.ColliderDesc.cuboid(GW / 2, 1.0, 0.12).setTranslation(gx, 1.0, gz)
+    // The portal gate's block covers only its swinging door (the left half); the barred half has its own solid.
+    const [gx, gz] = world(g.portal ? -GW / 4 : 0, leafZ);
+    const block = physics.createCollider(RAPIER.ColliderDesc.cuboid(g.portal ? GW / 4 : GW / 2, 1.0, 0.12).setTranslation(gx, 1.0, gz)
       .setRotation((() => { const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw); return { x: q.x, y: q.y, z: q.z, w: q.w }; })()));
     colliders.push(block);
+    if (!g.shut && !g.locked) markNavPassable(block);
     // Swing leaves travel about a quarter circle at their tips.
-    gates.push({ x: cx, z: cz, leaf, light, block, open: 0, target: 0, travel: swing ? (GW / 2) * SWING : GW + 0.55, swing });
+    let card: SensorGate['card'];
+    if (g.card) {
+      const nx = -uz, nz = ux, sgn = (g.a[0] - cx) * nx + (g.a[1] - cz) * nz > 0 ? 1 : -1; // local +z → courtyard?
+      card = { cx, cz, inX: nx * sgn, inZ: nz * sgn, unlocked: false };
+      // The reader by the door leaf, on the street face of the gatehouse; E within reach of the doorway in front of it.
+      const [rx, rz] = world(-GW / 4, -sgn * (PORTAL.depth / 2 + 0.6));
+      readers.push({ id: `dormYard:card:${gates.length}`, prompt: '按 E 刷學生證', x: rx, y: 0, z: rz, radius: 2.4 });
+    }
+    gates.push({ x: g.portal ? world(-GW / 4, 0)[0] : cx, z: g.portal ? world(-GW / 4, 0)[1] : cz, leaf, light, block, open: 0, target: 0, travel: swing ? (GW / 2) * SWING : GW + 0.55, swing, ...(card ? { card } : {}), ...(g.shut ? { shut: true } : {}) });
     // Pavers through the gate (both sides); the portal gate's walk runs through instead.
     if (!g.portal) {
       const path = new Mesh(tracker.geometry(new PlaneGeometry(GATE_W - 0.4, 14).rotateX(-Math.PI / 2).translate(0, 0.035, 0)), pavers);
@@ -603,47 +847,148 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
       path.receiveShadow = true;
       grp.add(path);
     }
-    if (g.portal) {
+    if (g.approach) {
       // Way into the courtyard: the side of the wall the mark's start lies on.
       const nx = -uz, nz = ux, inward = (g.a[0] - cx) * nx + (g.a[1] - cz) * nz > 0 ? 1 : -1;
-      cFrontApproach(cx, cz, inward * nx, inward * nz);
+      cFrontApproach(g.site === 'D' ? D_FRONT : C_FRONT, cx, cz, inward * nx, inward * nz);
     }
   }
 
-  // --- Sheds --------------------------------------------------------------------------------------
-  const roofMat = mat(0x5f9a78, { roughness: 0.4, transparent: true, opacity: 0.88 });
+  // --- Sheds (teal steel, after the user's photos) ------------------------------------------------
+  const teal = mat(0x56c2b2, { roughness: 0.6, metalness: 0.15 });
+  const tealDark = mat(0x3f9d90, { roughness: 0.6, metalness: 0.15 });
+  const sheet = tracker.material(new MeshStandardMaterial({
+    map: canvas(tracker, 64, 64, (g) => {
+      for (let x = 0; x < 64; x++) { const v = 150 + Math.round(40 * Math.sin((x / 64) * Math.PI * 8)); g.fillStyle = `rgb(${v},${v + 4},${v + 6})`; g.fillRect(x, 0, 1, 64); }
+    }),
+    roughness: 0.55, metalness: 0.3,
+  }));
+  sheet.map!.repeat.set(60, 1); // corrugation every ~35 cm along the shed
+  const asphalt = mat(0x55585a, { roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const paint = mat(0xe8e6dc, { roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 });
+  const granite = mat(0xc9c7c1, { roughness: 0.85 });
+  const pebble = tracker.material(new MeshStandardMaterial({
+    map: canvas(tracker, 64, 64, (g) => {
+      g.fillStyle = '#8d8a83'; g.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 700; i++) { g.fillStyle = ['#5f5c57', '#b7b3aa', '#746f68', '#d6d2c8'][i % 4]!; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); }
+    }),
+    roughness: 0.95,
+  }));
+  const tube = mat(0xffffff, { emissive: 0xf2fff8, emissiveIntensity: 1.2 });
+  const hatch = tracker.material(new MeshStandardMaterial({
+    map: (() => {
+      const t = canvas(tracker, 512, 384, (g) => {
+        g.clearRect(0, 0, 512, 384);
+        g.strokeStyle = '#e8b52a'; g.lineWidth = 12; g.lineJoin = 'round';
+        g.strokeRect(14, 14, 484, 356);
+        // Zigzags along the long sides, diagonal hatching at the ends.
+        for (const y of [70, 314]) {
+          g.beginPath();
+          for (let i = 0; i <= 8; i++) g.lineTo(110 + i * 36.5, y + (i % 2 ? (y < 192 ? -40 : 40) : 0));
+          g.stroke();
+        }
+        for (const x0 of [14, 410]) {
+          for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x0, 14 + k * 90); g.lineTo(x0 + 88, 104 + k * 90); g.stroke(); g.beginPath(); g.moveTo(x0 + 88, 14 + k * 90); g.lineTo(x0, 104 + k * 90); g.stroke(); }
+        }
+        g.fillStyle = '#e8b52a'; g.textAlign = 'center';
+        g.font = 'bold 58px "PingFang TC","Noto Sans TC",sans-serif';
+        g.fillText('禁 止 停 車', 256, 182);
+        g.font = 'bold 50px sans-serif';
+        g.fillText('NO PARKING', 256, 250);
+      });
+      t.wrapS = t.wrapT = 1001; // ClampToEdgeWrapping
+      return t;
+    })(),
+    transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -12,
+  }));
+  const signMat = tracker.material(new MeshStandardMaterial({
+    map: canvas(tracker, 256, 96, (g) => {
+      g.fillStyle = '#7a2a28'; g.fillRect(0, 0, 256, 96);
+      g.strokeStyle = '#f1e7da'; g.lineWidth = 4; g.strokeRect(6, 6, 244, 84);
+      g.fillStyle = '#f6efe4'; g.textAlign = 'center';
+      g.font = 'bold 34px "PingFang TC","Noto Sans TC",sans-serif'; g.fillText('腳踏車停車場', 128, 50);
+      g.font = '18px sans-serif'; g.fillText('Bicycle parking area', 128, 78);
+    }),
+    roughness: 0.6,
+  }));
   for (const s of SHEDS) {
     const { cx, cz, lx, lz, L, W: Wd } = shedFrame(s);
+    const yaw = Math.atan2(-lz, lx);
     const grp = new Group();
     grp.position.set(cx, 0, cz);
-    grp.rotation.y = Math.atan2(-lz, lx); // local +x = long axis
+    grp.rotation.y = yaw; // local +x = long axis, entrance at −x (corners 0–1)
     root.add(grp);
-    const posts: BufferGeometry[] = [];
-    const nPost = Math.max(2, Math.round(L / 4) + 1);
-    for (let i = 0; i < nPost; i++) for (const side of [-1, 1]) {
-      const px = -L / 2 + (i * L) / (nPost - 1);
-      posts.push(box(0.12, 2.6, 0.12, px, 1.3, side * (Wd / 2 - 0.2)));
+    const toW = (a: number, b: number): [number, number] => [cx + lx * a - lz * b, cz + lz * a + lx * b];
+    const addM = (parts: BufferGeometry[], m: MeshStandardMaterial, shadow = true): void => {
+      const mesh = new Mesh(tracker.geometry(merged(parts)), m);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      grp.add(mesh);
+    };
+    const X0 = -L / 2, xs = shedColumnsX(L), zs = shedColumnsZ(Wd);
+    // Two roofs: the west half higher than the east half (the photo's step), whichever end the entrance is at.
+    const plusZWest = -lz < 0; // local +z points along world (−lz, lx)
+    const halves = [{ z0: -Wd / 2, z1: 0, h: plusZWest ? 2.75 : 3.1 }, { z0: 0, z1: Wd / 2, h: plusZWest ? 3.1 : 2.75 }];
+    const tealParts: BufferGeometry[] = [], darkParts: BufferGeometry[] = [], sheetParts: BufferGeometry[] = [], tubes: BufferGeometry[] = [];
+    for (const z of zs) {
+      const h = (z < 0 ? halves[0]! : halves[1]!).h;
+      for (const x of xs) {
+        tealParts.push(box(0.4, h, 0.4, x, h / 2, z));
+        const [wx, wz] = toW(x, z);
+        solid(wx, h / 2, wz, 0.2, h / 2, 0.2, yaw);
+      }
+      tealParts.push(box(L + 0.8, 0.42, 0.26, 0, h + 0.21, z)); // main I-beam along the shed
     }
-    posts.push(box(L, 0.1, 0.1, 0, 2.6, Wd / 2 - 0.2), box(L, 0.1, 0.1, 0, 2.6, -Wd / 2 + 0.2));
-    const frame = new Mesh(tracker.geometry(merged(posts)), iron);
-    frame.castShadow = true;
-    grp.add(frame);
-    const roof = new Mesh(tracker.geometry(box(L + 0.6, 0.06, Wd + 0.4, 0, 2.72, 0)), roofMat);
-    roof.rotation.x = 0.05;
-    roof.castShadow = true;
-    grp.add(roof);
-    const slab = new Mesh(tracker.geometry(new PlaneGeometry(L, Wd).rotateX(-Math.PI / 2).translate(0, 0.03, 0)), mat(0xa9a59d, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
-    slab.receiveShadow = true;
-    grp.add(slab);
+    for (const hf of halves) {
+      const w = hf.z1 - hf.z0, zc = (hf.z0 + hf.z1) / 2;
+      for (const x of xs) darkParts.push(box(0.24, 0.34, w + 0.6, x, hf.h + 0.17, zc)); // cross girders
+      for (let x = -L / 2 - 0.3; x <= L / 2 + 0.3; x += 1.05) tealParts.push(box(0.12, 0.3, w + 1.1, x, hf.h + 0.57, zc)); // ribs
+      sheetParts.push(box(L + 1.0, 0.04, w + 1.2, 0, hf.h + 0.74, zc));
+      for (let x = -L / 2 + 2; x < L / 2 - 1; x += 4.6) tubes.push(box(1.2, 0.05, 0.08, x, hf.h - 0.02, zc));
+    }
+    addM(tealParts, teal);
+    addM(darkParts, tealDark);
+    addM(sheetParts, sheet);
+    addM(tubes, tube, false);
+    // Floor: asphalt with the aisle lines; the hatched box at the entrance.
+    const floor = new Mesh(tracker.geometry(new PlaneGeometry(L, Wd).rotateX(-Math.PI / 2).translate(0, 0.03, 0)), asphalt);
+    floor.receiveShadow = true;
+    grp.add(floor);
+    const lines: BufferGeometry[] = [];
+    for (const zl of [-SHED.aisle, SHED.aisle]) lines.push(new PlaneGeometry(L - SHED.entry, 0.1).rotateX(-Math.PI / 2).translate(SHED.entry / 2, 0.035, zl));
+    addM(lines, paint, false);
+    const hb = new Mesh(tracker.geometry(new PlaneGeometry(3.9, 2.9).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(X0 + 1.85, 0.04, 0)), hatch);
+    grp.add(hb);
+    // Threshold: two granite steps between washed-pebble curbs, at the outer edge of the entrance.
+    addM([box(0.4, 0.12, 3.2, X0 + 0.2, 0.06, 0), box(0.4, 0.06, 3.2, X0 + 0.6, 0.03, 0)], granite);
+    for (const side of [-1, 1]) {
+      addM([box(0.9, 0.36, 0.7, X0 + 0.45, 0.18, side * 1.95)], pebble);
+      const [wx, wz] = toW(X0 + 0.45, side * 1.95);
+      solid(wx, 0.18, wz, 0.45, 0.18, 0.35, yaw);
+    }
+    // 「腳踏車停車場」 sign hanging off the front girder.
+    const sign = new Mesh(tracker.geometry(new PlaneGeometry(1.4, 0.52).rotateY(-Math.PI / 2).translate(X0 - 0.02 + 0.4 - 0.15, 2.3, -Wd / 4)), signMat);
+    grp.add(sign);
   }
 
+  for (const g of gates) { keepSeparate(g.leaf); keepSeparate(g.light); }
+  mergeStatic(root, tracker);
   return {
-    update(dt, px, py, pz) {
-      let started = false;
+    blockers,
+    update(dt, px, py, pz, lock = false, refused) {
+      let event: 'open' | 'close' | null = null;
       for (const g of gates) {
         const d = Math.hypot(px - g.x, pz - g.z);
-        const want = py < 1.5 && d < OPEN_R ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
-        if (want === 1 && g.target === 0) started = true;
+        // Card gate: from the street it opens only after a swipe (and locks again once you have gone); from the
+        // courtyard it opens as you come, like the others.
+        const c = g.card;
+        if (c && (d > CLOSE_R || py >= 1.5)) c.unlocked = false;
+        const usable = !g.shut && (!c || c.unlocked || (px - c.cx) * c.inX + (pz - c.cz) * c.inZ > 0.3);
+        const allowed = usable && !lock;
+        if (lock && usable && py < 1.5 && d < 3) refused?.();
+        const want = lock ? 0 : py < 1.5 && d < OPEN_R && allowed ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
+        if (want === 1 && g.target === 0) event = 'open';
+        else if (want === 0 && g.target === 1 && d < CLOSE_R + 4) event ??= 'close'; // not when you were taken elsewhere
         g.target = want;
         if (g.open === g.target) continue;
         g.open = g.target > g.open ? Math.min(1, g.open + (dt * GATE_SPEED) / g.travel) : Math.max(0, g.open - (dt * GATE_SPEED) / g.travel);
@@ -653,7 +998,12 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         // Passable once it is mostly open; blocks again as soon as it starts closing over the gap.
         g.block.setEnabled(g.open < 0.6);
       }
-      return started;
+      return event;
+    },
+    interactables: readers,
+    unlock(index) {
+      const c = gates[index]?.card;
+      if (c) c.unlocked = true;
     },
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

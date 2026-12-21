@@ -6,9 +6,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
-  Quaternion,
   SRGBColorSpace,
-  Vector3,
   type BufferGeometry,
   type Scene,
 } from 'three';
@@ -19,18 +17,20 @@ import type { CampusData } from '../campus/campusTypes';
 import { GeoBuilder } from '../campus/chunkBuilder';
 import { toGeometry } from '../campus/campusWorld';
 import { actions, gameStore } from '../state/store';
+import { FX, successFx } from '../ui/fx';
+import { TRACK, trackLayout } from './trackLayout';
 
 /**
  * The sports ground east of 司令台: pitch, running track, grandstand steps, flagpole, and the
  * track time-trial mini-game. Everything is laid out in a local frame on the OSM field:
  * +a along the long axis, +b across it, away from 司令台; the home straight is at b = -R.
  */
-const MARGIN = 1;
-const LANE_WIDTH = 5;
-const LANES = 4;
+/** Whole track width (all lanes) and lane count: see trackLayout.ts. */
+const LANE_WIDTH = TRACK.lanes * TRACK.laneWidth;
+const LANES = TRACK.lanes;
 const COUNTDOWN = 3;
 const GATES = 4;
-const GATE_REACH = 4.5;
+const GATE_REACH = LANE_WIDTH / 2 + 1; // any lane counts
 const START_REACH = 3.5;
 /** Beyond the track edge by this much (m) for this long (s) ends the run. */
 const OFF_TRACK_MARGIN = 3;
@@ -128,38 +128,13 @@ function banner(text: string, sub: string, bg: string, tracker: ResourceTracker)
 
 export function createPlayground(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): Playground | null {
   const stand = campus.buildings.find((b) => b.name === '司令台');
-  const standX = stand ? stand.outer.filter((_, i) => i % 2 === 0).reduce((a, v) => a + v, 0) / (stand.outer.length / 2) : 0;
-  const field = campus.fields
-    .filter((f) => f.kind === 'soccer')
-    .sort((p, q) => Math.abs(p.outer[0]! - standX) - Math.abs(q.outer[0]! - standX))[0];
-  if (!field || field.outer.length !== 8) return null;
-
-  // --- Field frame ---------------------------------------------------------------------------
-  const o = field.outer;
-  const cx = (o[0]! + o[2]! + o[4]! + o[6]!) / 4, cz = (o[1]! + o[3]! + o[5]! + o[7]!) / 4;
-  const edge = (i: number): [number, number, number] => {
-    const j = (i + 1) % 4;
-    const dx = o[j * 2]! - o[i * 2]!, dz = o[j * 2 + 1]! - o[i * 2 + 1]!;
-    return [dx, dz, Math.hypot(dx, dz)];
-  };
-  const long = edge(0)[2] >= edge(1)[2] ? edge(0) : edge(1);
-  const short = edge(0)[2] >= edge(1)[2] ? edge(1) : edge(0);
-  let ax = long[0] / long[2], az = long[1] / long[2];
-  let theta = Math.atan2(-az, ax);
-  // Group rotation maps local +x to (ax, az) and local +z to (sin θ, cos θ); keep +b away from 司令台.
-  if (stand && Math.sin(theta) * (standX - cx) > 0) {
-    ax = -ax;
-    az = -az;
-    theta = Math.atan2(-az, ax);
-  }
-  const bx = Math.sin(theta), bz = Math.cos(theta);
-  const toWorld = (a: number, b: number): [number, number] => [cx + a * ax + b * bx, cz + a * az + b * bz];
-  const toLocal = (x: number, z: number): [number, number] => [(x - cx) * ax + (z - cz) * az, (x - cx) * bx + (z - cz) * bz];
-
-  const outerR = short[2] / 2 - MARGIN;
-  const S = Math.max(0, long[2] - 2 * outerR - 2 * MARGIN);
-  const innerR = outerR - LANE_WIDTH;
-  const R = outerR - LANE_WIDTH / 2; // the racing line
+  // --- Track frame (trackLayout.ts: bigger than the OSM field, 8 lanes) ---------------------------
+  const layout = trackLayout(campus);
+  if (!layout) return null;
+  const { cx, cz, ax, az, theta, toWorld, toLocal, S, innerR, outerR } = layout;
+  const R = outerR - LANE_WIDTH / 2; // the racing line: the middle of the track
+  /** Pitch half-length / half-width: 94 × 60 m, its corners inside the inner kerb. */
+  const HL = 47, HW = 30;
   const lap = 2 * S + 2 * Math.PI * R;
 
   const root = new Group();
@@ -183,8 +158,8 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
   for (let k = 0; k < 10; k++) {
     // Mown stripes across the pitch.
     if (k % 2) continue;
-    const w = 75 / 10;
-    quad(grass, -37.5 + k * w, -22, -37.5 + (k + 1) * w, 22, 0.055);
+    const w = (2 * HL) / 10;
+    quad(grass, -HL + k * w, -HW, -HL + (k + 1) * w, HW, 0.055);
   }
   addFlat(grass, 0x4f8a3c, 5);
 
@@ -204,24 +179,61 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
     quad(white, a0 - L, b0 - L, a0 + L, b1 + L, 0.07);
     quad(white, a1 - L, b0 - L, a1 + L, b1 + L, 0.07);
   };
-  const HL = 37.5, HW = 22;
   rect(-HL, -HW, HL, HW);
   quad(white, -L, -HW, L, HW, 0.07);
   for (const s of [-1, 1]) {
-    rect(Math.min(s * HL, s * (HL - 14)), -14, Math.max(s * HL, s * (HL - 14)), 14);
-    rect(Math.min(s * HL, s * (HL - 5)), -7, Math.max(s * HL, s * (HL - 5)), 7);
+    rect(Math.min(s * HL, s * (HL - 16.5)), -20.16, Math.max(s * HL, s * (HL - 16.5)), 20.16); // penalty area
+    rect(Math.min(s * HL, s * (HL - 5.5)), -9.16, Math.max(s * HL, s * (HL - 5.5)), 9.16); // goal area
   }
   const CIRCLE = 48;
   for (let i = 0; i < CIRCLE; i++) {
     const t0 = (i / CIRCLE) * Math.PI * 2, t1 = ((i + 1) / CIRCLE) * Math.PI * 2;
     const v = (r: number, t: number): number => white.vertex(Math.cos(t) * r, 0.07, Math.sin(t) * r, 0, 1, 0, 0, 0);
-    const p = v(6.8, t0), q = v(7, t0), r = v(7, t1), s = v(6.8, t1);
+    const p = v(9.0, t0), q = v(9.15, t0), r = v(9.15, t1), s = v(9.0, t1);
     white.triUp(p, q, r);
     white.triUp(p, r, s);
   }
   // Start / finish line across the home straight.
   quad(white, -0.2, -outerR, 0.2, -innerR, 0.072);
+  // Staggered 200 m starts round the east bend (photos 6881–6886: short white lines across each lane,
+  // further round the bend lane by lane), and a 100 m line across the back straight's far end.
+  const lw = TRACK.laneWidth;
+  const arcQuad = (t: number, r0: number, r1: number, half: number): void => {
+    const v = (r: number, tt: number): number => white.vertex(S / 2 + r * Math.sin(tt), 0.072, -r * Math.cos(tt), 0, 1, 0, 0, 0);
+    const p = v(r0, t - half / r0), q = v(r1, t - half / r1), r2 = v(r1, t + half / r1), w = v(r0, t + half / r0);
+    white.triUp(p, q, r2);
+    white.triUp(p, r2, w);
+  };
+  for (let k = 1; k < LANES; k++) {
+    const rIn = innerR + k * lw, rc = rIn + lw / 2;
+    arcQuad((Math.PI * k * lw) / rc, rIn + 0.08, rIn + lw - 0.08, 0.06);
+  }
+  quad(white, -S / 2 + 0.3, innerR, -S / 2 + 0.6, outerR, 0.072);
+  // Relay exchange zone marks: small chevrons either side of the finish line in every lane.
+  for (let k = 0; k < LANES; k++) {
+    const b = -(innerR + (k + 0.5) * lw);
+    for (const a of [-10, 10]) quad(white, a - 0.05, b - 0.45, a + 0.05, b + 0.45, 0.072);
+  }
   addFlat(white, 0xf6f4ee, 7);
+  // Lane numbers painted just behind the finish line.
+  for (let k = 0; k < LANES; k++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = '#f6f4ee';
+      g.font = 'bold 52px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(k + 1), 32, 36);
+    }
+    const tex = tracker.texture(new CanvasTexture(c));
+    const num = new Mesh(
+      tracker.geometry(new PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(-1.6, 0.075, -(innerR + (k + 0.5) * lw))),
+      tracker.material(new MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 })),
+    );
+    root.add(num);
+  }
 
   // --- Goals, start gantry, moving checkpoint gate --------------------------------------------
   const paint = tracker.material(new MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.5 }));
@@ -233,6 +245,20 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
   const goals = new Mesh(tracker.geometry(mergeGeometries(goalParts)!), paint);
   goals.castShadow = true;
   root.add(goals);
+  // A stack of hurdles on the infield by the back straight (photos 6884 / 6886): white bars on grey frames.
+  {
+    const frame = tracker.material(new MeshStandardMaterial({ color: 0x8c9196, roughness: 0.5, metalness: 0.5 }));
+    const parts: BufferGeometry[] = [], bars: BufferGeometry[] = [];
+    for (let k = 0; k < 6; k++) {
+      const a = -S / 2 + 6 + k * 0.35, b = innerR - 4;
+      for (const side of [-0.55, 0.55]) {
+        parts.push(box(0.04, 0.76, 0.04, a, 0.38, b + side));
+        parts.push(box(0.7, 0.04, 0.04, a - 0.3, 0.02, b + side));
+      }
+      bars.push(box(0.05, 0.12, 1.2, a, 0.8, b));
+    }
+    root.add(new Mesh(tracker.geometry(mergeGeometries(parts)!), frame), new Mesh(tracker.geometry(mergeGeometries(bars)!), paint));
+  }
   const net = new Mesh(tracker.geometry(mergeGeometries([-1, 1].map((s) => new PlaneGeometry(7.3, 2.4).rotateY(Math.PI / 2).translate(s * (HL + 1), 1.2, 0)))!), tracker.material(new MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, side: DoubleSide, depthWrite: false })));
   root.add(net);
 
@@ -277,27 +303,9 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
     const dx = r[j * 2]! - r[best * 2]!, dz = r[j * 2 + 1]! - r[best * 2 + 1]!, len = Math.hypot(dx, dz);
     const ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
     const mx = (r[best * 2]! + r[j * 2]!) / 2, mz = (r[best * 2 + 1]! + r[j * 2 + 1]!) / 2;
-    const yaw = Math.atan2(nx, nz); // local +z points away from the wall
-    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
-    const STEPS = 4, RISE = 0.3, TREAD = 0.75, WIDTH = Math.min(len - 6, 26);
-    const parts: BufferGeometry[] = [];
-    for (let i = 0; i < STEPS; i++) {
-      const depth = (STEPS - i) * TREAD, h = RISE;
-      parts.push(box(WIDTH, h, depth, 0, RISE * i + h / 2, depth / 2));
-      const wx = mx + nx * (depth / 2), wz = mz + nz * (depth / 2);
-      colliders.push(tracker.collider(physics.createCollider(
-        RAPIER.ColliderDesc.cuboid(WIDTH / 2, RISE * (i + 1) / 2, depth / 2).setTranslation(wx, RISE * (i + 1) / 2, wz).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
-      )));
-    }
-    const steps = new Mesh(tracker.geometry(mergeGeometries(parts)!), tracker.material(new MeshStandardMaterial({ color: 0xc9c5ba, roughness: 0.9 })));
-    steps.position.set(mx, 0, mz);
-    steps.rotation.y = yaw;
-    steps.castShadow = true;
-    steps.receiveShadow = true;
-    scene.add(steps);
-
+    // The seating itself is part of 司令台's model (campus/reviewStand.ts).
     const pole = new Mesh(tracker.geometry(new BoxGeometry(0.12, 11, 0.12)), paint);
-    const px = mx + nx * 6, pz = mz + nz * 6;
+    const px = mx + nx * 6 + ux * (len / 2 - 3), pz = mz + nz * 6 + uz * (len / 2 - 3); // clear of the middle stair
     pole.position.set(px, 5.5, pz);
     pole.castShadow = true;
     scene.add(pole);
@@ -409,6 +417,7 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
       if (Math.hypot(a - target.a, b - target.b) < GATE_REACH) {
         if (run.next < GATES) {
           run.next++;
+          successFx('', { color: FX.score, calm: true });
           placeGate(run.next);
           publish(run);
           return 0;
@@ -423,6 +432,7 @@ export function createPlayground(scene: Scene, physics: RAPIER.World, campus: Ca
         const best = gameStore.getState().raceBest;
         const record = best === null || t < best;
         if (record) actions.setRaceBest(t);
+        successFx(record ? '新紀錄！' : '完賽！', { color: FX.goal, big: true });
         const vs = t < RIVAL_TIME ? `🏆 贏過阿凱（${RIVAL_TIME.toFixed(1)} 秒）！` : `😣 輸給阿凱（${RIVAL_TIME.toFixed(1)} 秒）`;
         actions.toast(`${record ? `🏅 新紀錄 ${t.toFixed(2)} 秒！` : `完賽 ${t.toFixed(2)} 秒`}${vs}　NT$ +${FINISH_REWARD + (record ? RECORD_REWARD : 0)}`);
         return FINISH_REWARD + (record ? RECORD_REWARD : 0);

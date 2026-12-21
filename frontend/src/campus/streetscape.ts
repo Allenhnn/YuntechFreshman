@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   AdditiveBlending,
   MeshBasicMaterial,
@@ -574,7 +575,7 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
   // --- Bollards where a footpath meets a campus road (Street View: grey concrete posts). ---------
   const bollards: Spot[] = [];
   for (const w of walks) {
-    if (w.width < 2 || w.sidewalk || isCentralAxis(w)) continue;
+    if (w.width < 2 || w.sidewalk || w.noBollards || isCentralAxis(w)) continue;
     const p = w.points, n = p.length / 2;
     for (const [e, f] of [[0, 1], [n - 1, n - 2]] as const) {
       const ex = p[e * 2]!, ez = p[e * 2 + 1]!, fx = p[f * 2]!, fz = p[f * 2 + 1]!;
@@ -700,6 +701,7 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
     g.add(sign);
     g.name = 'streetscape';
     scene.add(g);
+    mergeStatic(g, tracker);
     meshes.push(g);
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.rotation.y);
     // Colliders: back wall and the two side panels (open to the road), the sign pole.
@@ -785,11 +787,12 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
     }
     g.name = 'streetscape';
     scene.add(g);
+    mergeStatic(g, tracker);
     meshes.push(g);
   }
 
   // --- 管理學院 frontage (user photos): raised planter by 管理二館, kerbed path between the two
-  // buildings with a pillar sign at its mouth, bikes parked along 管理一館. ------------------------
+  // buildings with a pillar sign at its mouth. ------------------------
   {
     const f = mgmtFrontage();
     const concrete = mat(0xa8a69f, { roughness: 0.9 });
@@ -813,9 +816,13 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
       const t = (x - f.ax) / f.ux;
       return [f.ax + f.ux * t + f.nx * o, f.az + f.uz * t + f.nz * o];
     };
-    // Raised planter in front of 管理二館: x −173.5 … −210, 1.65–5.15 m north of the path centre.
-    {
-      const x0 = -173.5, x1 = -210, o0 = 1.65, o1 = 5.15;
+    // Raised planter in front of 管理二館: x −173.5 … −210, 1.65–5.15 m north of the path centre — in two pieces with a
+    // gap in front of 1F's east exit (the double door in the recess, world x ≈ −183.3 … −186.5), so you can walk out
+    // (使用者 2026-12-06：出去的地方被花圃擋住了). A paved strip runs from the recess across the gap to the footpath.
+    const GAP: [number, number] = [-182.0, -187.8];
+    // 西邊那段（GAP[1] … −210）拿掉，那裡改蓋車棚（使用者 2026-12-10：幫我把花圃刪掉，只刪框裡的）。
+    for (const [x0, x1] of [[-173.5, GAP[0]]] as const) {
+      const o0 = 1.65, o1 = 5.15;
       const L = Math.abs((x1 - x0) / f.ux), D = o1 - o0, H = 0.5;
       const [cx, cz] = at((x0 + x1) / 2, (o0 + o1) / 2);
       for (const side of [-1, 1]) {
@@ -828,44 +835,31 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
       }
       add(new BoxGeometry(L - 0.4, 0.04, D - 0.4).translate(0, H - 0.08, 0), mat(0x6f8f45, { roughness: 1 }), cx, 0, cz, walkYaw, [L / 2, H / 2, D / 2]);
     }
-    // Kerbs along both edges of the path between the buildings, and the pillar sign at its mouth.
     {
-      const [px0, pz0, px1, pz1] = MGMT_PATH.points;
-      const len = Math.hypot(px1 - px0, pz1 - pz0), ux = (px1 - px0) / len, uz = (pz1 - pz0) / len;
-      const yaw = Math.atan2(-uz, ux);
-      for (const side of [-1, 1]) {
-        const o = side * (MGMT_PATH.width / 2 + 0.1);
-        add(new BoxGeometry(len, 0.18, 0.2).translate(0, 0.09, 0), concrete, (px0 + px1) / 2 - uz * o, 0, (pz0 + pz1) / 2 + ux * o, yaw);
-      }
+      const L = Math.abs((GAP[1] - GAP[0]) / f.ux) - 0.24, o0 = 0.9, o1 = 7.9; // reaches the recess after 管院轉正 moved it ~1.6 m north
+      const [cx, cz] = at((GAP[0] + GAP[1]) / 2, (o0 + o1) / 2);
+      const paver = new Mesh(tracker.geometry(new BoxGeometry(L, 0.05, o1 - o0).translate(0, 0.025, 0)), mat(0xb9b8b1, { roughness: 0.9 }));
+      paver.position.set(cx, 0, cz);
+      paver.rotation.y = walkYaw;
+      paver.receiveShadow = true;
+      paver.renderOrder = 1;
+      paver.name = 'streetscape';
+      scene.add(paver);
+      meshes.push(paver);
+    }
+    // The pillar sign at the mouth of the path between the buildings (its kerbs went with the paved path,
+    // 使用者 2026-12-05：移除這條步道).
+    {
+      const [px0, pz0] = MGMT_PATH.points;
       const sign = tracker.material(new MeshStandardMaterial({ map: tracker.texture(mgmtSign()), roughness: 0.6 }));
-      const sx = px0 - 1.9, sz = pz0 - 1.2; // west of the path mouth
+      // Off to the side by 管理一館's planter (使用者 2026-12-19 圖四：牌子不該長在路中間), clear of the way down under the sky bridge.
+      const sx = px0 + 6.72, sz = pz0 - 2.49;
       add(new BoxGeometry(0.34, 1.6, 0.12).translate(0, 0.8, 0), mat(0xf4f3ef), sx, 0, sz, 0, [0.17, 0.8, 0.06]);
       const face = new Mesh(tracker.geometry(new PlaneGeometry(0.32, 1.5)), sign);
       face.position.set(sx, 0.82, sz + 0.061); // facing the road (+z)
       face.name = 'streetscape';
       scene.add(face);
       meshes.push(face);
-    }
-    // Bikes along 管理一館, nose to the building, where there is room for them.
-    {
-      const ichi = campus.buildings.find((b) => b.name === '管理一館');
-      const bikeGeo = mergeGeometries([
-        new TorusGeometry(0.31, 0.025, 6, 16).rotateY(Math.PI / 2).translate(0, 0.33, -0.52),
-        new TorusGeometry(0.31, 0.025, 6, 16).rotateY(Math.PI / 2).translate(0, 0.33, 0.52),
-        new BoxGeometry(0.04, 0.04, 0.85).rotateX(-0.25).translate(0, 0.55, 0),
-        new BoxGeometry(0.04, 0.55, 0.04).rotateX(0.3).translate(0, 0.55, 0.32),
-        new BoxGeometry(0.04, 0.45, 0.04).rotateX(-0.2).translate(0, 0.55, -0.38),
-        new BoxGeometry(0.12, 0.04, 0.24).translate(0, 0.84, 0.36),
-        new BoxGeometry(0.5, 0.03, 0.03).translate(0, 0.86, -0.46),
-      ])!;
-      const bikes: Spot[] = [];
-      for (let x = -164.5; x <= -142; x += 0.75) {
-        const [bx, bz] = at(x, 1.25 + 1.05);
-        if (ichi && (pointInRing(bx, bz, ichi.outer) || pointInRing(bx + f.nx * 1.0, bz + f.nz * 1.0, ichi.outer))) continue;
-        bikes.push({ x: bx, z: bz, yaw: walkYaw }); // local +z (the bike's length) points north, at the building
-      }
-      const tints = [0x2b2e33, 0x8a1f24, 0x2c4f7a, 0xd8d6cf, 0x3c6a3f];
-      tints.forEach((c, k) => instance(bikeGeo, mat(c, { metalness: 0.4 }), bikes.filter((_, i) => i % tints.length === k)));
     }
   }
 

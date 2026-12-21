@@ -1,0 +1,55 @@
+/* The bottom of the HUD as stickers (使用者 2026-12-21 選的樣式): each hotbar slot, key hint and the E prompt is
+   a solid white tile of its own, a little crooked. The same by day and by night (使用者：晚上不要更動顏色). */
+:root {
+  --st-tile: #ffffff; --st-edge: #ffffff; --st-text: var(--ink); --st-dash: #c3d2c8;
+  --st-num: #e4f2e8; --st-on: #f2c230; --st-on-text: #4a3300;
+}
+.hotbar .slot { transition: transform 0.15s; }
+
+/* ---------- Hotbar ---------- */
+.hotbar { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 11px; }
+.hotbar .slot { background: var(--st-tile); border: 2px solid var(--st-edge); border-radius: 16px; box-shadow: 0 3px 8px rgba(10, 30, 25, 0.28); }
+.hotbar .slot:nth-child(odd) { transform: rotate(-2deg); }
+.hotbar .slot:nth-child(even) { transform: rotate(2deg); }
+.hotbar .slot:hover { transform: translateY(-3px); }
+.hotbar .slot.selected { z-index: 1; border: 3px solid var(--st-on); transform: translateY(-10px) rotate(-5deg) scale(1.16); }
+.hotbar .slot .num {
+  top: auto; left: 50%; bottom: -11px; transform: translateX(-50%); box-sizing: border-box; width: 19px; height: 19px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; border: 2px solid var(--st-edge); background: var(--st-num); color: var(--st-text); font-weight: 400;
+}
+.hotbar .slot.selected .num { background: var(--st-on); border-color: var(--st-on); color: var(--st-on-text); }
+.hotbar .slot .count { top: -8px; right: -8px; bottom: auto; padding: 1px 6px; border-radius: 10px; border: 2px solid var(--st-edge); background: #d8432f; color: #fff; font-weight: 400; line-height: 1.2; }
+.hotbar .empty { width: 24px; height: 24px; box-sizing: border-box; border: 3px dashed var(--st-dash); border-radius: 50%; }
+.hotbar-name {
+  position: absolute; bottom: 95px; left: 50%; transform: translateX(-50%) rotate(-2deg); padding: 3px 12px; border-radius: 12px;
+  background: var(--st-on); color: var(--st-on-text); font-size: 13px; line-height: 1.25; white-space: nowrap; pointer-events: none;
+  animation: hotbar-name 2s ease-out forwards;
+}
+@keyframes hotbar-name { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* ---------- Key hints ---------- */
+.key-hints { position: absolute; bottom: 16px; left: 16px; display: flex; flex-wrap: wrap-reverse; gap: 7px; max-width: calc(50vw - 215px); }
+.key-hints span {
+  display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border: 2px solid var(--st-edge); border-radius: 15px;
+  background: var(--st-tile); color: var(--st-text); font-size: 12px; box-shadow: 0 2px 6px rgba(10, 30, 25, 0.22); transform: rotate(-2deg);
+}
+.key-hints span:nth-child(even) { transform: rotate(2deg); }
+.key-hints kbd, .interact-prompt kbd { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; margin: 0; border: 0; color: #fff; font-family: inherit; }
+.key-hints kbd { min-width: 21px; height: 20px; padding: 0 6px; border-radius: 10px; background: #1f6b3a; font-size: 11px; }
+.key-hints span:nth-child(2) kbd { background: #2c6fd6; }
+.key-hints span:nth-child(3) kbd { background: #c9452c; }
+.key-hints span:nth-child(4) kbd { background: #a06706; }
+.key-hints span:nth-child(5) kbd { background: #7a4fc0; }
+.key-hints span:nth-child(6) kbd { background: #b5306b; }
+
+/* ---------- The E prompt ---------- */
+.interact-prompt {
+  position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%) rotate(1.5deg); display: flex; align-items: center; gap: 9px;
+  padding: 3px 16px 3px 4px; border: 2px solid var(--st-edge); border-radius: 20px; background: var(--st-tile); font-family: inherit; font-size: 15px;
+  box-shadow: 0 3px 10px rgba(10, 30, 25, 0.28); animation: fade-in 0.15s ease; cursor: pointer; pointer-events: auto; white-space: nowrap;
+}
+#ui-root button.interact-prompt { color: var(--st-text); }
+.interact-prompt kbd { width: 29px; height: 29px; padding: 0; border-radius: 50%; background: #d8432f; font-size: 15px; }
+
+@media (max-width: 720px) { .key-hints { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hotbar .slot { transition: none; } }

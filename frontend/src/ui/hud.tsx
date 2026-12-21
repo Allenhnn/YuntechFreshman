@@ -1,11 +1,22 @@
 import { useEffect, type ReactNode } from 'react';
-import { HOTBAR_SIZE, ITEMS } from '../state/items';
+import { ItemIcon } from './itemIcon';
+import { useStory } from '../state/story';
+import { STRONG_TITLE } from '../story/storyData';
+import { HOTBAR_SIZE, ITEMS, type ItemId } from '../state/items';
+import { storyEvents } from '../story/storyRuntime';
 import { actions, useGame } from '../state/store';
 import { ChatLog } from './chat';
 import { useApi } from './api';
 import { FullMap, Minimap } from './minimap';
 import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
+import { useTopTimer } from './topTimer';
+
+/** The 稱號 you hold, beside the money. */
+function TitleTag(): ReactNode {
+  const strong = useStory((s) => !!s.progress.flags.strong);
+  return strong ? <div className="title-tag" title="達成所有成就的稱號"><Icon name="fist" /> {STRONG_TITLE}</div> : null;
+}
 
 function Coins(): ReactNode {
   const coins = useGame((s) => s.coins);
@@ -18,42 +29,85 @@ function Coins(): ReactNode {
   );
 }
 
+/**
+ * 路跑: the hotbar gives way to two item slots (top left of the bottom bar) and your place in the
+ * field, big, at the bottom right. 1 / 2 or left click (slot 1) uses an item.
+ */
+function StoryRaceHud({ race }: { race: { place: number; field: number; slots: ItemId[]; lap: string } }): ReactNode {
+  const suffix = race.place === 1 ? 'st' : race.place === 2 ? 'nd' : race.place === 3 ? 'rd' : 'th';
+  return (
+    <>
+      <div className="rc-slots">
+        {[0, 1].map((i) => {
+          const id = race.slots[i];
+          return (
+            <button key={i} className={`rc-slot${i === 0 ? ' first' : ''}${id ? ' full' : ''}`} onClick={() => storyEvents.raceSlot(i)} title={id ? ITEMS[id].name : '空'}>
+              <span className="rc-key">{i + 1}</span>
+              {id ? <ItemIcon id={id} /> : <span className="rc-empty">?</span>}
+              {id && <small>{ITEMS[id].name}</small>}
+            </button>
+          );
+        })}
+      </div>
+      <div className={`rc-place p${Math.min(race.place, 4)}`}>
+        <b>{race.place}</b><sup>{suffix}</sup>
+        <small>/ {race.field}　{race.lap}</small>
+      </div>
+    </>
+  );
+}
+
 function Hotbar(): ReactNode {
   const api = useApi();
+  const race = useStory((s) => s.live.race);
+  if (race) return <StoryRaceHud race={race} />;
+  return <InventoryBar api={api} />;
+}
+
+function InventoryBar({ api }: { api: ReturnType<typeof useApi> }): ReactNode {
   const slots = useGame((s) => s.inventory);
   const selected = useGame((s) => s.hotbarIndex);
+  const held = slots[selected];
   return (
-    <div className="hotbar interactive">
-      {slots.slice(0, HOTBAR_SIZE).map((stack, i) => (
-        <button
-          key={i}
-          className={`slot${i === selected ? ' selected' : ''}`}
-          title={stack ? ITEMS[stack.id].name : '空'}
-          onClick={() => api.selectHotbar(i)}
-        >
-          <span className="num">{i + 1}</span>
-          {stack && <Rich t={ITEMS[stack.id].icon} />}
-          {stack && stack.count > 1 && <span className="count">{stack.count}</span>}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="hotbar interactive">
+        {slots.slice(0, HOTBAR_SIZE).map((stack, i) => (
+          <button
+            key={i}
+            className={`slot${i === selected ? ' selected' : ''}`}
+            title={stack ? ITEMS[stack.id].name : '空'}
+            onClick={() => api.selectHotbar(i)}
+          >
+            {stack ? <ItemIcon id={stack.id} /> : <i className="empty" />}
+            <span className="num">{i + 1}</span>
+            {stack && stack.count > 1 && <span className="count">{stack.count}</span>}
+          </button>
+        ))}
+      </div>
+      {/* For two seconds after the item in hand changes (a new key restarts the animation). */}
+      {held && <div className="hotbar-name" key={`${selected}:${held.id}`}>{ITEMS[held.id].name}</div>}
+    </>
   );
 }
 
 function Toast(): ReactNode {
   const toast = useGame((s) => s.toast);
+  // The story countdown sits at the top centre too: messages go just below it.
+  const countdown = useStory((s) => !!s.live.countdown);
   useEffect(() => {
     if (!toast) return;
     const id = window.setTimeout(() => actions.clearToast(toast.id), 2600);
     return () => window.clearTimeout(id);
   }, [toast]);
-  return toast ? <div key={toast.id} className="toast"><Rich t={toast.text} /></div> : null;
+  return toast ? <div key={toast.id} className={`toast${countdown ? ' below-cd' : ''}`}><Rich t={toast.text} /></div> : null;
 }
 
 function RaceHud(): ReactNode {
   const api = useApi();
   const race = useGame((s) => s.race);
   const best = useGame((s) => s.raceBest);
+  // The clock: a stopwatch at the top centre (how long this lap is taking), the bar the gates passed.
+  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽', left: race.time, total: 0, up: true, progress: race.gates ? race.gate / race.gates : 0, where: race.rival ? `阿凱 ${race.rival.toFixed(1)} 秒` : '跑完一圈' } : null);
   if (!race) return null;
   const leave = <button className="race-leave interactive" onClick={api.leaveRace}><Icon name="close" /> 離開計時賽 <kbd>Q</kbd></button>;
   if (race.phase === 'countdown') {
@@ -66,31 +120,9 @@ function RaceHud(): ReactNode {
   }
   return (
     <div className="race-hud">
-      <b>{race.time.toFixed(1)}</b> 秒
       <span>檢查點 {race.gate}/{race.gates}</span>
       <span>{race.testing ? '不計成績' : `最佳 ${best === null ? '—' : best.toFixed(2)}`}</span>
-      {race.rival && <span>對手 阿凱 {race.rival.toFixed(1)} 秒</span>}
       {leave}
-    </div>
-  );
-}
-
-/** Navigation bar under the top edge: goal, distance left, walking time, end button. */
-function NavBar(): ReactNode {
-  const api = useApi();
-  const nav = useGame((s) => s.nav);
-  const racing = useGame((s) => s.race !== null);
-  if (!nav) return null;
-  const m = Math.round(nav.remaining);
-  const secs = Math.max(1, Math.round(nav.remaining / 3.5));
-  const eta = secs < 60 ? `${secs} 秒` : `${Math.floor(secs / 60)} 分 ${secs % 60} 秒`;
-  return (
-    <div className={`nav-bar${racing ? ' lower' : ''}`}>
-      <span className="nav-icon"><Icon name="compass" size={22} /></span>
-      <span className="nav-goal">{nav.name}</span>
-      <span className="nav-dist">{m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`}</span>
-      <span className="nav-eta">步行約 {eta}</span>
-      <button className="nav-stop interactive" onClick={api.stopNav}>結束 <kbd>X</kbd></button>
     </div>
   );
 }
@@ -126,13 +158,14 @@ function TesterBadge(): ReactNode {
 }
 
 function SportPanel(): ReactNode {
+  const api = useApi();
   const s = useGame((st) => st.sport);
   if (!s) return null;
   return (
     <>
     {s.fp && <div className="crosshair"><i /><b /></div>}
     <div className={`sport-hud${s.fp ? ' big' : ''}`}>
-      <div className="sport-head"><b><Rich t={s.title} /></b><span className="sport-score">{s.score}</span></div>
+      <div className="sport-head"><b><Rich t={s.title} /></b><span className="sport-score">{s.score}</span><button className="race-leave interactive" onClick={api.leaveSport}><Icon name="close" /> 離開 <kbd>Q</kbd></button></div>
       {s.vs && <div className="sport-vs"><span>你 <b>{s.vs.you}</b></span><i>VS</i><span><b>{s.vs.them}</b> {s.vs.name}</span></div>}
       <div className="sport-info">{s.info}　最佳 {s.best}</div>
       {s.charge !== null && (
@@ -153,15 +186,16 @@ export function Hud(): ReactNode {
   const mapMode = useGame((s) => s.mapMode);
   const modal = useGame((s) => s.modal);
   const needsRelock = useGame((s) => s.needsRelock);
+  const strong = useStory((s) => !!s.progress.flags.strong);
   return (
     <div className="hud">
       <Coins />
+      <TitleTag />
       <TesterBadge />
       <SportPanel />
       <RaceHud />
       <AreaBannerView />
       <PhoneNotice />
-      <NavBar />
       {mapMode === 'mini' && <Minimap />}
       {mapMode === 'mini' && <div className="osm-credit">© OpenStreetMap contributors</div>}
       <Hotbar />
@@ -174,10 +208,11 @@ export function Hud(): ReactNode {
         <span><kbd>M</kbd>地圖</span>
         <span><kbd>J</kbd>任務</span>
         <span><kbd>Enter</kbd>對話</span>
+        {strong && <span><kbd>F</kbd>出拳</span>}
       </div>
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
-      {needsRelock && modal === 'none' && <div className="relock">點擊畫面以繼續控制視角</div>}
+      {needsRelock && modal === 'none' && <div className="relock">按任意遊戲鍵或點一下畫面，繼續控制視角</div>}
       <Toast />
     </div>
   );

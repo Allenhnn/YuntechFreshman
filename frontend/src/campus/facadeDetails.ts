@@ -37,8 +37,9 @@ interface WallFrame {
   len: number;
 }
 
-/** Box in wall space: [a0, a1] along, [o0, o1] outward, [y0, y1] up. */
-function wallBox(g: GeoBuilder, w: WallFrame, a0: number, a1: number, o0: number, o1: number, y0: number, y1: number, c: RGB): void {
+/** Box in wall space: [a0, a1] along, [o0, o1] outward, [y0, y1] up. A box standing on the wall (o0 = 0) gets no back face: it
+ * lay in the wall's own plane and flickered through the facade (使用者 2026-12-17 破圖). */
+function wallBox(g: GeoBuilder, w: WallFrame, a0: number, a1: number, o0: number, o1: number, y0: number, y1: number, c: RGB, back = o0 !== 0): void {
   if (a1 - a0 < 1e-3 || o1 - o0 < 1e-3 || y1 - y0 < 1e-3) return;
   const P = (a: number, o: number): [number, number] => [w.px + w.dx * a + w.nx * o, w.pz + w.dz * a + w.nz * o];
   // Emits a quad facing (nx, ny, nz): the winding is flipped if needed so it is CCW from that side.
@@ -54,7 +55,7 @@ function wallBox(g: GeoBuilder, w: WallFrame, a0: number, a1: number, o0: number
   };
   const [ax, az] = P(a0, o0), [bx, bz] = P(a1, o0), [cx, cz] = P(a1, o1), [dx, dz] = P(a0, o1);
   quad([[dx, y0, dz], [cx, y0, cz], [cx, y1, cz], [dx, y1, dz]], w.nx, 0, w.nz); // front (outward)
-  quad([[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]], -w.nx, 0, -w.nz); // back (toward the wall)
+  if (back) quad([[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]], -w.nx, 0, -w.nz); // back (toward the wall)
   quad([[ax, y0, az], [ax, y1, az], [dx, y1, dz], [dx, y0, dz]], -w.dx, 0, -w.dz); // start side
   quad([[bx, y0, bz], [bx, y1, bz], [cx, y1, cz], [cx, y0, cz]], w.dx, 0, w.dz); // end side
   quad([[ax, y1, az], [bx, y1, bz], [cx, y1, cz], [dx, y1, dz]], 0, 1, 0); // top
@@ -65,7 +66,7 @@ function wallBox(g: GeoBuilder, w: WallFrame, a0: number, a1: number, o0: number
 function roofBox(g: GeoBuilder, x: number, z: number, hx: number, hz: number, y0: number, h: number, yaw: number, c: RGB): void {
   const dx = Math.cos(yaw), dz = Math.sin(yaw);
   const w: WallFrame = { px: x - dx * hx + dz * hz, pz: z - dz * hx - dx * hz, dx, dz, nx: -dz, nz: dx, len: hx * 2 };
-  wallBox(g, w, 0, hx * 2, 0, hz * 2, y0, y0 + h, c);
+  wallBox(g, w, 0, hx * 2, 0, hz * 2, y0, y0 + h, c, true);
 }
 
 function pointInRing(x: number, z: number, r: Ring): boolean {
@@ -139,7 +140,7 @@ export function addFacadeDetails(
     if (style.columns) {
       for (let k = 0; k <= bays; k++) {
         const a = k * bw;
-        if (doors.some((d) => d.edge === i && Math.abs(a - d.along) < DOOR_WIDTH / 2 + COLUMN_W)) continue; // keep doorways clear
+        if (doors.some((d) => d.edge === i && Math.abs(a - d.along) < (d.width ?? DOOR_WIDTH) / 2 + COLUMN_W)) continue; // keep doorways clear
         wallBox(g, w, Math.max(0, a - COLUMN_W / 2), Math.min(w.len, a + COLUMN_W / 2), 0, COLUMN_D, 0, b.height, colors.trim);
       }
     }
@@ -177,7 +178,7 @@ export function addFacadeDetails(
   });
 
   // Canopy over the entrance (or, for buildings without an interior, the wall facing the nearest road).
-  const entrance = doors[0] ?? (style.canopy ? buildingEntrance(b, roads, skipEdges) : null);
+  const entrance = doors[0] ?? (style.canopy && !b.doorless ? buildingEntrance(b, roads, skipEdges) : null);
   if (style.canopy && entrance) {
     const w = ws[entrance.edge];
     if (w && w.len >= 6) {

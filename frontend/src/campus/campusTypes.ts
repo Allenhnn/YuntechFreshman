@@ -18,6 +18,8 @@ export interface CampusBuilding {
   replacedBy?: string;
   /** Closed to visitors: exterior unchanged (doors drawn shut), no interior, no way in. */
   sealed?: boolean;
+  /** With `sealed`: not even shut doors or an entrance canopy on the outside (使用者：這棟沒有門). */
+  doorless?: boolean;
 }
 
 export type RoadKind = 'major' | 'minor' | 'service' | 'walkway';
@@ -27,6 +29,8 @@ export interface CampusRoad {
   width: number;
   points: number[]; // flat polyline [x0, z0, x1, z1, ...]
   name?: string;
+  /** 路邊停車格 (white bays, 2.5 × 6 m) along this kerb: +1/−1 along roadMarkings' +off normal. Drawn even when `plain`. */
+  parkingSide?: 1 | -1;
   /** Divided road: width (m) of the planted median down the middle; each carriageway runs one way. */
   median?: number;
   /** 龍潭路 west of the 技職大樓 junction: no centre line, yellow no-parking kerb on the north (campus) side, box junctions. */
@@ -37,6 +41,8 @@ export interface CampusRoad {
   slowAt?: number[];
   /** Kerb line colour on a campus road; red (no stopping) unless the dorm roads' yellow (Street View). */
   kerb?: 'yellow' | 'none';
+  /** Footpath: no concrete posts where it meets a road (streetscape.ts). */
+  noBollards?: boolean;
   /** No markings at all (narrow residential lane). */
   plain?: boolean;
   /** A lane surfaced with pavers instead of asphalt, no markings (dorm area, Street View). */
@@ -45,6 +51,10 @@ export interface CampusRoad {
   brick?: 'red';
   /** A footpath generated along a road's kerb (not from OSM). */
   sidewalk?: boolean;
+  /** Its end runs on into the next road: the asphalt is drawn 0.7 m further, over the wedge their bend would leave open. */
+  runsOn?: boolean;
+  /** Surface not drawn by the chunks: a hand-laid paving (dormPaving.ts) covers it. Still a road for the map and routing. */
+  hidden?: boolean;
 }
 
 export type FieldKind = 'soccer' | 'court' | 'track' | 'park';
@@ -52,6 +62,8 @@ export type FieldKind = 'soccer' | 'court' | 'track' | 'park';
 export interface CampusField {
   kind: FieldKind;
   outer: Ring;
+  /** Shown on the map and in its search (set at load time, e.g. 籃球場 / 排球場 / 棒球場). */
+  name?: string;
 }
 
 export interface CampusData {
@@ -105,8 +117,8 @@ export interface ChunkBuild {
   marks: MeshBuffers | null;
   /** Classroom window panes cut into teaching-building walls (transparent; solid for collision). */
   glass: MeshBuffers | null;
-  /** Tree instances: [x, z, scale, rotation, colourShift] per tree. */
-  trees: Float32Array<ArrayBuffer>;
+  /** Tree instances, ready to upload: a 4 × 4 matrix and a canopy colour per tree; null without trees. */
+  trees: { matrices: Float32Array<ArrayBuffer>; colors: Float32Array<ArrayBuffer> } | null;
   /** Static collision for building walls + roofs (B2: trees, cars and kerbs are not collidable). */
   collider: { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } | null;
 }

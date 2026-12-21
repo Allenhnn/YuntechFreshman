@@ -11,6 +11,9 @@ export interface CameraFocus {
   /** Increments on every landing; a change triggers the dip. */
   landingSeq: number;
   landingSpeed: number;
+  /** How far the character's body sits above `y` (lying on a bed `y` is dropped 0.6 m into the mattress);
+   *  the ceiling probe starts from the body so it never begins inside the bed. */
+  bodyLift?: number;
 }
 
 export interface ThirdPersonCamera {
@@ -24,6 +27,8 @@ export interface ThirdPersonCamera {
   readonly firstPerson: boolean;
   setFirstPerson(on: boolean): void;
   rotate(dxPixels: number, dyPixels: number): void;
+  /** Ease toward this yaw (and pitch) — scripted views such as the wardrobe. */
+  aim(yaw: number, pitch?: number): void;
   update(dt: number, focus: CameraFocus, ignore: RAPIER.Collider | undefined, filter?: (collider: RAPIER.Collider) => boolean): void;
   /** Jump straight to the target state (spawn / teleport), optionally with a new yaw. */
   snap(focus: CameraFocus, yaw?: number): void;
@@ -47,7 +52,29 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
   let fp = false;
   const pivot = new Vector3();
   const probe = new RAPIER.Ball(CAMERA.probeRadius);
+  /** Lying in a loft bed there is only ~0.65 m between mattress and ceiling slab: a smaller probe (still past the
+   *  near plane's corners) fits, so the arm can reach out over the room instead of staying pinned at minDistance. */
+  const LYING_PROBE = 0.15;
+  const lyingProbe = new RAPIER.Ball(LYING_PROBE);
+  /** Lying: keep the arm about level so it stays under the slab and looks across at the bed. */
+  const LYING_PITCH_MAX = 0.06;
   const dir = { x: 0, y: 0, z: 0 };
+  let lastIgnore: RAPIER.Collider | undefined;
+  let lastFilter: ((collider: RAPIER.Collider) => boolean) | undefined;
+  const upRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
+  /** Pivot height above the feet, kept under a low ceiling (lying in a loft bed under the dorm ceiling):
+   *  above it the spring arm starts outside the room and the view breaks up. */
+  const pivotHeightAt = (focus: CameraFocus): number => {
+    const lift = focus.bodyLift ?? 0;
+    const from = 0.2 + lift, want = CAMERA.pivotHeight, margin = CAMERA.probeRadius + 0.02;
+    if (from >= want) return want;
+    upRay.origin = { x: focus.x, y: focus.y + from, z: focus.z };
+    const hit = physics.castRay(upRay, want - from + margin, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, lastIgnore, undefined, lastFilter);
+    if (!hit) return want;
+    // Lying (the body is `lift` above y): halfway between the body and the slab, where the small probe fits.
+    if (lift > 0) return Math.min(want, (lift + from + hit.timeOfImpact) / 2);
+    return Math.max(from, Math.min(want, from + hit.timeOfImpact - margin));
+  };
 
   const place = (): void => {
     const cp = Math.cos(pitch);
@@ -86,15 +113,21 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
       targetYaw -= dx * CAMERA.sensitivity;
       targetPitch = clamp(targetPitch + dy * CAMERA.sensitivity, fp ? -1.1 : CAMERA.pitchMin, fp ? 1.0 : CAMERA.pitchMax);
     },
+    aim(newYaw, newPitch) {
+      targetYaw = newYaw;
+      if (newPitch !== undefined) targetPitch = clamp(newPitch, CAMERA.pitchMin, CAMERA.pitchMax);
+    },
     snap(focus, newYaw) {
       if (newYaw !== undefined) targetYaw = newYaw;
       yaw = targetYaw;
       pitch = targetPitch;
-      pivot.set(focus.x, focus.y + CAMERA.pivotHeight, focus.z);
+      pivot.set(focus.x, focus.y + pivotHeightAt(focus), focus.z);
       lastLandingSeq = focus.landingSeq;
       place();
     },
     update(dt, focus, ignore, filter) {
+      lastIgnore = ignore;
+      lastFilter = filter;
       yaw = dampAngle(yaw, targetYaw, CAMERA.rotationSharpness, dt);
       pitch = damp(pitch, targetPitch, CAMERA.rotationSharpness, dt);
 
@@ -108,18 +141,22 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
 
       pivot.x = damp(pivot.x, focus.x, CAMERA.followSharpnessXZ, dt);
       pivot.z = damp(pivot.z, focus.z, CAMERA.followSharpnessXZ, dt);
-      pivot.y = damp(pivot.y, focus.y + CAMERA.pivotHeight, CAMERA.followSharpnessY, dt);
+      const ph = pivotHeightAt(focus);
+      pivot.y = damp(pivot.y, focus.y + ph, CAMERA.followSharpnessY, dt);
+      if (ph < CAMERA.pivotHeight) pivot.y = Math.min(pivot.y, focus.y + ph); // never rise through the ceiling
       const pivotY = pivot.y;
       pivot.y += dip;
 
       if (fp) { place(); pivot.y = pivotY; return; }
+      const lying = (focus.bodyLift ?? 0) > 0;
+      if (lying && pitch > LYING_PITCH_MAX) pitch = LYING_PITCH_MAX;
       // Spring arm collision.
       const cp = Math.cos(pitch);
       dir.x = Math.sin(yaw) * cp;
       dir.y = Math.sin(pitch);
       dir.z = Math.cos(yaw) * cp;
       const hit = physics.castShape(
-        pivot, IDENTITY_ROT, dir, probe, 0, CAMERA.distance, false,
+        pivot, IDENTITY_ROT, dir, lying ? lyingProbe : probe, 0, CAMERA.distance, false,
         RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, ignore, undefined, filter,
       );
       // Never push the near plane past a close hit just to maintain an orbit radius.

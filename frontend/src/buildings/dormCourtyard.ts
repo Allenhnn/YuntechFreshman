@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -450,6 +451,7 @@ export function createDormCourtyard(scene: Scene, physics: RAPIER.World, tracker
 
   for (const [m, list] of boxes) add(mergeGeometries(list) ?? list[0]!, m);
 
+  mergeStatic(g, tracker);
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

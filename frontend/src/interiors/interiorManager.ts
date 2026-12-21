@@ -41,7 +41,10 @@ function candidate(key: string, name: string, buildings: readonly CampusBuilding
 export interface InteriorManager {
   /** Generated buildings currently loaded (for interactions, camera filters, level visibility). */
   readonly active: readonly HandBuiltBuilding[];
-  update(px: number, py: number, pz: number): void;
+  /** Goes up whenever `active` changes. */
+  readonly revision: number;
+  /** `alt`: a second spot that also keeps an interior loaded (see HandBuiltBuilding.update). */
+  update(px: number, py: number, pz: number, alt?: { x: number; y: number; z: number } | null): void;
   dispose(): void;
 }
 
@@ -79,7 +82,9 @@ export function createInteriorManager(
   let lastPoll = -Infinity;
   let disposed = false;
 
+  let revision = 0;
   const syncActive = (): void => {
+    revision++;
     active.length = 0;
     active.push(...loaded.values());
   };
@@ -108,8 +113,9 @@ export function createInteriorManager(
 
   return {
     active,
-    update(px, py, pz) {
-      for (const b of active) b.update(px, py, pz);
+    get revision() { return revision; },
+    update(px, py, pz, alt) {
+      for (const b of active) b.update(px, py, pz, alt);
       const now = performance.now();
       if (now - lastPoll < POLL_MS) return;
       lastPoll = now;
@@ -117,7 +123,7 @@ export function createInteriorManager(
       let next: Candidate | null = null;
       let nextD = Infinity;
       for (const c of candidates) {
-        const d = Math.max(0, Math.hypot(px - c.cx, pz - c.cz) - c.radius);
+        const d = Math.max(0, Math.min(Math.hypot(px - c.cx, pz - c.cz), alt ? Math.hypot(alt.x - c.cx, alt.z - c.cz) : Infinity) - c.radius);
         const have = loaded.get(c.key);
         if (have && d > UNLOAD) {
           have.dispose();

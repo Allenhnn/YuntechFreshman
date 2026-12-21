@@ -394,15 +394,16 @@ function addWalls(
     const here = height > DOOR_HEIGHT + 0.2 ? doors.filter((d) => d.edge === i).sort((a, b) => a.along - b.along) : [];
     let from = 0;
     for (const d of here) {
-      const d0 = Math.max(from, d.along - DOOR_WIDTH / 2), d1 = Math.min(len, d.along + DOOR_WIDTH / 2);
+      const w = d.width ?? DOOR_WIDTH, dh = Math.min(height - 0.2, d.height ?? DOOR_HEIGHT);
+      const d0 = Math.max(from, d.along - w / 2), d1 = Math.min(len, d.along + w / 2);
       if (d1 - d0 < 0.5) continue;
       piece(from, d0, WALL_BASE, height);
-      piece(d0, d1, DOOR_HEIGHT, height); // lintel over the entrance
+      piece(d0, d1, dh, height); // lintel over the entrance
       piece(from, d0, 0, height, inner);
-      piece(d0, d1, DOOR_HEIGHT, height, inner);
-      reveal(d0, 0, d0, DOOR_HEIGHT);
-      reveal(d1, 0, d1, DOOR_HEIGHT);
-      reveal(d0, DOOR_HEIGHT, d1, DOOR_HEIGHT);
+      piece(d0, d1, dh, height, inner);
+      reveal(d0, 0, d0, dh);
+      reveal(d1, 0, d1, dh);
+      reveal(d0, dh, d1, dh);
       from = d1;
     }
     piece(from, len, WALL_BASE, height);
@@ -632,7 +633,7 @@ export class ChunkBuilder {
       // Plan-traced buildings open where the plans have exits; others get one entrance facing the road.
       const fallback = hasInterior(b) ? buildingEntrance(b, this.data.roads, photoEdges) : null;
       // Sealed buildings keep their doors on the outside (canopy, frame) but shut: no gap in the wall.
-      const shut = b.sealed
+      const shut = b.sealed && !b.doorless
         ? this.entrances[String(b.id)]?.filter((d) => !photoEdges.has(d.edge)) ?? (enterableShape(b) ? [buildingEntrance(b, this.data.roads, photoEdges)].filter((e): e is Entrance => !!e) : [])
         : [];
       const doors = b.sealed ? [] : this.entrances[String(b.id)]?.filter((d) => !photoEdges.has(d.edge)) ?? (fallback ? [fallback] : []);
@@ -646,7 +647,12 @@ export class ChunkBuilder {
       const openings = CUSTOM_FACADE_OPENINGS[b.id];
       if (openings?.length) {
         cuts = new Map(cuts ?? []);
-        for (const o of openings) cuts.set(o.edge, [...(cuts.get(o.edge) ?? []), { a0: o.a0, a1: o.a1, y0: o.y0, y1: o.y1, open: true }]);
+        const r = b.outer, n = r.length / 2;
+        for (const o of openings) {
+          const j = (o.edge + 1) % n, len = Math.hypot(r[j * 2]! - r[o.edge * 2]!, r[j * 2 + 1]! - r[o.edge * 2 + 1]!);
+          const [a0, a1] = o.fromEnd ? [len - o.a1, len - o.a0] : [o.a0, o.a1];
+          cuts.set(o.edge, [...(cuts.get(o.edge) ?? []), { a0, a1, y0: o.y0, y1: o.y1, open: true }]);
+        }
       }
       addWalls(facade, b.outer, b.height, floors, style, shots && photoOut ? { edges: shots.edges, out: photoOut } : undefined, doors,
         // Party walls only open up for one traced plan running through the pieces; generated interiors are
@@ -664,12 +670,17 @@ export class ChunkBuilder {
     }
     for (const f of this.fields.get(k) ?? []) if (pointInRing(...ringCentroid(f.outer), this.data.boundary)) addPolygon(fields, f.outer, [], Y_FIELD, 6, FIELD_COLORS[f.kind]);
     for (const { road, from, to } of this.roadSegs.get(k) ?? []) {
+      if (road.hidden) continue;
       const pts = road.points.slice(from * 2, to * 2 + 2);
       if (road.kind === 'walkway') {
         for(const run of approachWalks(pts)) addRibbon(walks, run, road.width, Y_WALK, 2);
       }
       else if (road.paved) addRibbon(walks, trimEnds(pts, from === 0 ? PAVED_TRIM : 0, to === road.points.length / 2 - 1 ? PAVED_TRIM : 0), road.width, Y_ROAD, 2);
       else {
+        if (road.runsOn && to === road.points.length / 2 - 1) {
+          const n = pts.length, dx = pts[n - 2]! - pts[n - 4]!, dz = pts[n - 1]! - pts[n - 3]!, l = Math.hypot(dx, dz) || 1;
+          pts.push(pts[n - 2]! + (dx / l) * 0.7, pts[n - 1]! + (dz / l) * 0.7);
+        }
         addRibbon(roads, pts, road.width, Y_ROAD, 6);
         this.marker.emit(marks, road, from, to);
       }
@@ -702,7 +713,7 @@ export class ChunkBuilder {
       fields: fields.build(),
       glass: glass.build(),
       marks: marks.build(),
-      trees: this.scatterTrees(cx, cz),
+      trees: treeInstances(this.scatterTrees(cx, cz)),
       collider,
     };
   }
@@ -920,9 +931,26 @@ export class ChunkBuilder {
 /** Spacing of the street-tree rows along campus roads (m). */
 const CAMPUS_TREE_STEP = 8.5;
 
+/** [x, z, scale, rotation, colourShift] per tree → instance matrices and canopy colours (done here, off the main thread). */
+function treeInstances(t: Float32Array): ChunkBuild['trees'] {
+  const n = t.length / 5;
+  if (!n) return null;
+  const matrices = new Float32Array(n * 16), colors = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const o = i * 5, m = i * 16, s = t[o + 2]!, cos = Math.cos(t[o + 3]!) * s, sin = Math.sin(t[o + 3]!) * s, shift = t[o + 4]!;
+    // Column-major: scaled, turned about y, standing at (x, 0, z).
+    matrices[m] = cos; matrices[m + 2] = -sin;
+    matrices[m + 5] = s;
+    matrices[m + 8] = sin; matrices[m + 10] = cos;
+    matrices[m + 12] = t[o]!; matrices[m + 14] = t[o + 1]!; matrices[m + 15] = 1;
+    colors[i * 3] = 0.16 + shift * 0.08; colors[i * 3 + 1] = 0.3 + shift * 0.12; colors[i * 3 + 2] = 0.1 + shift * 0.05;
+  }
+  return { matrices, colors };
+}
+
 /** All transferable buffers of a build, for zero-copy postMessage. */
 export function transferablesOf(b: ChunkBuild): ArrayBuffer[] {
-  const out: ArrayBuffer[] = [b.trees.buffer];
+  const out: ArrayBuffer[] = b.trees ? [b.trees.matrices.buffer, b.trees.colors.buffer] : [];
   for (const m of [b.facade, b.roof, b.details, b.roads, b.walkways, b.fields, b.glass, b.marks, ...b.photoWalls.map((p) => p.mesh)]) {
     if (!m) continue;
     out.push(m.position.buffer, m.normal.buffer, m.uv.buffer, m.index.buffer);

@@ -10,8 +10,8 @@ import {
   Group,
   HemisphereLight,
   IcosahedronGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   SRGBColorSpace,
@@ -76,7 +76,9 @@ export interface CampusWorld {
   /** Streams chunks around the player; call every frame. */
   update(x: number, z: number): void;
   /** Resolves once every chunk within the load radius of (x, z) is built. */
-  loadAround(x: number, z: number, onProgress?: (fraction: number) => void): Promise<void>;
+/** Collision meshes of the chunks loaded now (shells, steps, terraces), for navigation. */
+  groundMeshes(): { key: string; vertices: Float32Array; indices: Uint32Array }[];
+    loadAround(x: number, z: number, onProgress?: (fraction: number) => void): Promise<void>;
   followShadow(x: number, z: number): void;
   setShadowQuality(quality: ShadowQuality): void;
   /** Day/night: sky, sun or moon, ambient light, fog, lit windows. Returns night 0 (day) … 1 (night). */
@@ -314,6 +316,8 @@ export function createCampusWorld(
   const chunks = new Map<string, ChunkRecord>();
   const queue: { cx: number; cz: number; d: number }[] = [];
   let inFlight = 0;
+  /** Finished builds waiting to be put into the scene. */
+  const built: { rec: ChunkRecord; build: ChunkBuild }[] = [];
   let disposed = false;
   const rangeX = [chunkOf(minX), chunkOf(maxX)] as const;
   const rangeZ = [chunkOf(minZ), chunkOf(maxZ)] as const;
@@ -337,11 +341,7 @@ export function createCampusWorld(
         .then((build) => {
           inFlight--;
           if (disposed) return;
-          if (rec.cancelled) {
-            chunks.delete(chunkKey(job.cx, job.cz));
-          } else {
-            applyBuild(rec, build);
-          }
+          built.push({ rec, build });
           pump();
         })
         .catch((err: unknown) => {
@@ -378,25 +378,14 @@ export function createCampusWorld(
     add(b.glass, mats.glass, false);
     add(b.marks, mats.marking, false);
 
-    const treeCount = b.trees.length / 5;
-    if (treeCount > 0) {
-      const trunks = new InstancedMesh(trunkGeo, mats.trunk, treeCount);
-      const canopies = new InstancedMesh(canopyGeo, mats.canopy, treeCount);
-      const m = new Matrix4();
-      const q = new Quaternion();
-      const p = new Vector3();
-      const s = new Vector3();
-      const c = new Color();
-      const up = new Vector3(0, 1, 0);
-      for (let i = 0; i < treeCount; i++) {
-        const o = i * 5;
-        q.setFromAxisAngle(up, b.trees[o + 3]!);
-        m.compose(p.set(b.trees[o]!, 0, b.trees[o + 1]!), q, s.setScalar(b.trees[o + 2]!));
-        trunks.setMatrixAt(i, m);
-        canopies.setMatrixAt(i, m);
-        const shift = b.trees[o + 4]!;
-        canopies.setColorAt(i, c.setRGB(0.16 + shift * 0.08, 0.3 + shift * 0.12, 0.1 + shift * 0.05));
-      }
+    if (b.trees) {
+      const count = b.trees.matrices.length / 16;
+      const matrices = new InstancedBufferAttribute(b.trees.matrices, 16); // one buffer for both: they stand in the same places
+      const trunks = new InstancedMesh(trunkGeo, mats.trunk, 0);
+      const canopies = new InstancedMesh(canopyGeo, mats.canopy, 0);
+      trunks.count = canopies.count = count;
+      trunks.instanceMatrix = canopies.instanceMatrix = matrices;
+      canopies.instanceColor = new InstancedBufferAttribute(b.trees.colors, 3);
       for (const mesh of [trunks, canopies]) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -427,7 +416,19 @@ export function createCampusWorld(
     }
   };
 
-  const update = (x: number, z: number): void => {
+  /** Puts finished chunks into the scene: one per frame, so several arriving together don't share a frame; `all` behind a loading screen. */
+  const applyBuilt = (all: boolean): void => {
+    while (built.length) {
+      const { rec, build } = built.shift()!;
+      if (rec.cancelled) { chunks.delete(chunkKey(rec.cx, rec.cz)); continue; }
+      applyBuild(rec, build);
+      if (!all) return;
+    }
+  };
+
+  const update = (x: number, z: number, all = false): void => {
+    applyBuilt(all);
+    let collided = false;
     for (let cx = Math.max(rangeX[0], chunkOf(x - LOAD_RADIUS)); cx <= Math.min(rangeX[1], chunkOf(x + LOAD_RADIUS)); cx++) {
       for (let cz = Math.max(rangeZ[0], chunkOf(z - LOAD_RADIUS)); cz <= Math.min(rangeZ[1], chunkOf(z + LOAD_RADIUS)); cz++) {
         const d = rectDist(cx, cz, x, z);
@@ -462,7 +463,9 @@ export function createCampusWorld(
         rec.trees.trunks.visible = !rec.treesFar;
       }
       if (rec.state !== 'ready' || !rec.colliderData) continue;
-      if (!rec.collider && d < PHYSICS_RADIUS) {
+      // One collision mesh per frame as well, but never wait for the ground you are on.
+      if (!rec.collider && d < PHYSICS_RADIUS && (all || !collided || d < 15)) {
+        collided = true;
         rec.collider = physics.createCollider(RAPIER.ColliderDesc.trimesh(rec.colliderData.vertices, rec.colliderData.indices));
       } else if (rec.collider && d > PHYSICS_RELEASE) {
         dropCollider(rec);
@@ -485,13 +488,14 @@ export function createCampusWorld(
       if (insideCampus(x, z) && b.d >= margin) return { x, z };
       return { x: b.px + b.nx * margin, z: b.pz + b.nz * margin };
     },
-    update,
+    update: (x, z) => update(x, z),
+    groundMeshes: () => [...chunks].flatMap(([key, rec]) => (rec.state === 'ready' && rec.colliderData ? [{ key, vertices: rec.colliderData.vertices, indices: rec.colliderData.indices }] : [])),
     loadAround(x, z, onProgress) {
-      update(x, z);
+      update(x, z, true);
       const total = Math.max(1, [...chunks.values()].length);
       return new Promise((resolve) => {
         const check = (): void => {
-          update(x, z);
+          update(x, z, true);
           const loading = [...chunks.values()].filter((c) => c.state !== 'ready').length;
           onProgress?.(1 - loading / total);
           if (loading === 0) resolve();
