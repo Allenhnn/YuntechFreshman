@@ -187,6 +187,8 @@ export async function logout(): Promise<void> {
 }
 
 export interface Report { kind: string; text: string; details: string; reply: boolean }
+/** Whether 「直接送出」 works right now (not when the mail quota is used up), and why not. */
+export const reportStatus = (): Promise<{ available: boolean; message: string }> => request('GET', '/report');
 /** 問題回報: the server mails it to the team. Needs no account; signed in, `reply` adds your Google address. */
 export async function sendReport(r: Report): Promise<void> {
   if (hasStoredSession()) {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApi } from './api';
 import { Icon } from './icons';
-import { OfflineError, sendReport } from '../net/authApi';
+import { ApiError, OfflineError, reportStatus, sendReport } from '../net/authApi';
 import { errorText, useAuth } from '../state/auth';
 import { gameStore } from '../state/store';
 import { storyStore } from '../state/story';
@@ -51,6 +51,10 @@ export function ReportPanel({ onBack }: { onBack: () => void }): ReactNode {
   const [reply, setReply] = useState(draft.reply);
   const [empty, setEmpty] = useState(false);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  /** Why the server cannot mail reports now (quota used up, not set up), or null. */
+  const [closed, setClosed] = useState<string | null>(null);
+  /** The notice about that has been read: only Gmail is offered from here on. */
+  const [gmailOnly, setGmailOnly] = useState(false);
   /** Still waiting after a few seconds: the server was asleep. */
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState('');
@@ -62,6 +66,13 @@ export function ReportPanel({ onBack }: { onBack: () => void }): ReactNode {
     const id = window.setTimeout(() => setSlow(true), 5000);
     return () => window.clearTimeout(id);
   }, [state]);
+
+  useEffect(() => {
+    let here = true;
+    // No answer (offline, an older server): the form stays, and sending says what is wrong.
+    reportStatus().then((s) => { if (here && s && !s.available) setClosed(s.message); }).catch(() => undefined);
+    return () => { here = false; };
+  }, []);
 
   const ready = (): boolean => {
     api.click();
@@ -79,6 +90,7 @@ export function ReportPanel({ onBack }: { onBack: () => void }): ReactNode {
       setState('sent');
     } catch (e) {
       setState('idle');
+      if (e instanceof ApiError && e.status === 503) { setClosed(e.message); setGmailOnly(false); return; }
       setError(e instanceof OfflineError ? '現在連不上伺服器，請改用 Gmail 寄出' : errorText(e));
     }
   };
@@ -110,6 +122,25 @@ export function ReportPanel({ onBack }: { onBack: () => void }): ReactNode {
       </div>
     );
   }
+  if (closed && !gmailOnly) {
+    const written = !!text.trim();
+    return (
+      <div className="screen">
+        <div className="card wide menu-card">
+          <div className="report-sent closed">
+            <Icon name="ban" size={56} />
+            <h2>目前不支援直接送出</h2>
+            <p>{closed}<br />還是可以用你的 Gmail 寄給我們{written ? '，剛剛寫的內容都還在，會一起帶過去。' : '。'}</p>
+          </div>
+          <div className="report-btns">
+            <button className="btn primary" onClick={() => { if (written) gmail(); else api.click(); setGmailOnly(true); }}>{written ? '用 Gmail 寄出' : '改用 Gmail 回報'}</button>
+            {written && <button className="btn" onClick={() => { api.click(); setGmailOnly(true); }}>修改內容</button>}
+            <button className="btn" onClick={onBack}>返回</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="screen">
       <div className="card wide menu-card">
@@ -131,14 +162,14 @@ export function ReportPanel({ onBack }: { onBack: () => void }): ReactNode {
           <div className="report-row"><span className="err">{empty ? '先寫一下遇到的問題' : ''}</span><span>{text.length}/{TEXT_MAX}</span></div>
           <SwitchRow on={info} label="附上遊戲狀態" sub="方便找問題，不含名字和帳號" onChange={(v) => { draft.info = v; setInfo(v); }} />
           {info && <pre>{details}</pre>}
-          {mine && <SwitchRow on={reply} label="附上我的信箱，方便回覆" sub={mine} onChange={(v) => { draft.reply = v; setReply(v); }} />}
+          {mine && !closed && <SwitchRow on={reply} label="附上我的信箱，方便回覆" sub={mine} onChange={(v) => { draft.reply = v; setReply(v); }} />}
         </div>
         {(error || state === 'sending') && (
           <p className={`report-note${error ? ' bad' : ''}`} role="status">{error || (slow ? '送出中…伺服器剛醒來，可能要等一分鐘左右' : '送出中…')}</p>
         )}
         <div className="report-btns">
-          <button className="btn primary" disabled={state === 'sending'} onClick={() => void send()}>{state === 'sending' ? '送出中…' : '直接送出'}</button>
-          <button className="btn" disabled={state === 'sending'} onClick={gmail}>用 Gmail 寄出</button>
+          {!closed && <button className="btn primary" disabled={state === 'sending'} onClick={() => void send()}>{state === 'sending' ? '送出中…' : '直接送出'}</button>}
+          <button className={closed ? 'btn primary' : 'btn'} disabled={state === 'sending'} onClick={gmail}>用 Gmail 寄出</button>
           <button className="btn" onClick={onBack}>返回</button>
         </div>
       </div>

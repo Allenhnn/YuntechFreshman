@@ -33,3 +33,5 @@
 .report-sent { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 8px; color: var(--green); text-align: center; }
 .report-sent h2 { margin: 0; color: var(--ink); }
 .report-sent p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.report-sent.closed { color: #d07a1c; }
+.report-sent.closed p { line-height: 1.6; }

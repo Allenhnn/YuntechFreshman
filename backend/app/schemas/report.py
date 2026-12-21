@@ -37,3 +37,8 @@ class ReportIn(BaseModel):
     @classmethod
     def _details(cls, v: str) -> str:
         return _clean(v)
+
+
+class ReportStatus(BaseModel):
+    available: bool
+    message: str  # 不能送時給玩家看的原因

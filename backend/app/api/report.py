@@ -4,11 +4,16 @@ from redis.asyncio import Redis
 from app.api.deps import get_client_info, get_optional_user
 from app.db.redis import get_redis
 from app.models import User
-from app.schemas.report import ReportIn
+from app.schemas.report import ReportIn, ReportStatus
 from app.services.auth import ClientInfo
-from app.services.report import send_report
+from app.services.report import report_status, send_report
 
 router = APIRouter(prefix="/report", tags=["report"])
+
+
+@router.get("", response_model=ReportStatus, summary="現在能不能直接送出（額度用完或沒設定時不行）")
+async def get_report_status(redis: Redis = Depends(get_redis)):
+    return await report_status(redis)
 
 
 @router.post("", status_code=status.HTTP_204_NO_CONTENT, summary="問題回報：寄到團隊信箱（不登入也可以）")

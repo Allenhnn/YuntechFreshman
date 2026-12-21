@@ -22,7 +22,7 @@ Render 免費方案擋 SMTP 連接埠，所以走 HTTPS API。設定一次即可
 2. 建立一把 API key（權限選 Sending access）。
 3. Render → 服務 → Environment 加上 `RESEND_API_KEY`；本機測試則寫在 `backend/.env`。不要放進版控。
 
-沒設定時 `/report` 回 503，前端會請玩家改用 Gmail。每個 IP 每小時 20 封、全部一天 90 封。
+沒設定 key 或 Resend 額度用完時，`GET /report` 回 `available: false`、`POST /report` 回 503，遊戲會換成「目前不支援直接送出」的畫面，請玩家改用 Gmail。每個 IP 每小時 20 封、全部一天 90 封。
 
 ## Docker
 
