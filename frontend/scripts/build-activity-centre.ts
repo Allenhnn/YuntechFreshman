@@ -536,9 +536,11 @@ for(const [index,[id,base]] of levels.entries()) {
   // The street elevations have individually framed bays. Keep the auditorium
   // entrance solid behind the fixed glass doors, with no exit portal or sensor.
   if(id!=='B1'){
-    if(id!=='3F') (f.blankWalls??=[]).push({a:[88,0],b:[88,25]},{a:[86,25],b:[86,29]});
-    const fronts = id==='3F' ? [[42,55.4,30.1],[38,68,26],[-33,0,27]] as const
-      : [[-58,-6,30],[42,55.4,30],[55.3,86,29]] as const;
+    const returns = id==='3F' ? [[68,2,26],[42.1,26,30.1],[55.3,26,30.1]] as const
+      : [[88,0,25],[86,25,29],[55.3,29,30]] as const;
+    for(const [x,z0,z1] of returns) (f.blankWalls??=[]).push({a:[x,z0],b:[x,z1]});
+    const fronts = id==='3F' ? [[42,55.4,30.1],[38,68,26],[-33,0,27],[36,68,2]] as const
+      : [[-58,-6,30],[42,55.4,30],[55.3,86,29],[86,88,25]] as const;
     for(const [x0,x1,z] of fronts){
       (f.blankWalls??=[]).push({a:[x0,z],b:[x1,z]});
     }

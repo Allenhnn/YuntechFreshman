@@ -1,5 +1,6 @@
 import { Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, type Group } from 'three';
 import type { CanvasTexture } from 'three';
+import { lotFront } from '../campus/activityComplex';
 import { healthCenter } from './healthCenterLayout';
 
 type Block = (x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void;
@@ -137,6 +138,33 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     for(const dz of [-.35,.35])block(88.5,3.65,z+dz,.72,.08,.06,shadow);
   }
 
+  // Close the short return between the two parking walls and the upper setbacks.
+  wall(86,88,25,0,7.2);
+  for(const [x,z0,z1,y0,y1,side] of [
+    [55.3,29,30,0,7.2,1],[55.3,26,30.1,7.2,10.8,1],[42.1,26,30.1,7.2,10.8,-1],
+  ] as const){
+    block(x+side*.16,y0,(z0+z1)/2,.12,y1-y0,z1-z0,stone);
+    block(x+side*.21,y1-.14,(z0+z1)/2,.24,.14,z1-z0,trim);
+  }
+  // Both exposed sides of the roof storey carry recessed ribbon windows.
+  for(const end of [true,false]){
+    const span=end?24:32, count=end?6:8;
+    const course=(offset:number,y:number,depth:number,w:number,h:number,d:number,color:number)=>{
+      if(end)block(68+depth,y,2+offset,d,h,w,color);
+      else block(36+offset,y,2-depth,w,h,d,color);
+    };
+    course(span/2,7.2,.16,span,3.6,.10,stone);
+    for(const y of [7.24,10.60])course(span/2,y,.24,span+.22,.15,.24,trim);
+    for(let i=0;i<count;i++){
+      const mid=2+4*i;
+      course(mid,8.65,.24,3.22,.94,.08,frame);
+      course(mid,8.72,.29,3.08,.8,.04,i%3===1?0x96968b:0x636d69);
+      for(const dx of [-.90,.90])course(mid+dx,8.69,.32,.045,.88,.04,frame);
+      course(mid,8.55,.33,3.4,.10,.34,trim);
+      course(mid,9.59,.32,3.4,.12,.32,shadow);
+    }
+  }
+
   const brick=texture(512,512,c=>{
     c.fillStyle='#705f54';c.fillRect(0,0,512,512);
     for(let j=0;j<8;j++)for(let i=0;i<8;i++){
@@ -154,20 +182,22 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     m.rotation.order='YXZ';m.rotation.set(-Math.PI/2,angle,0);
     m.position.set(x,y,z);m.receiveShadow=true;root.add(m);
   }
-  // Follow the surveyed sidewalk slope up to its junction with the side road.
-  path(68.8,46.70,101.6,2.54,.074,-.00531);
-  path(40,40.3,2.36,10.4,.076);
-  path(62.5,39.0,2.4,13.05,.076);
-  path(18,38.65,3.4,15.5,.076);
-  const drive=texture(256,768,c=>{
-    c.fillStyle='#747570';c.fillRect(0,0,256,768);
-    c.fillStyle='#f0eee3';c.fillRect(120,230,16,130);
-    c.beginPath();c.moveTo(128,134);c.lineTo(90,247);c.lineTo(166,247);c.fill();
+  // Keep the existing grey sidewalk at z≈47. Separate it from the inboard
+  // brick path by a grass verge, including the numbered pillar at the crossing.
+  path(68,42.5,100,1.85,.081,-.00531);
+  path(101,46.05,6,5.2,.084);
+  const drive=texture(384,1280,c=>{
+    c.fillStyle='#767672';c.fillRect(0,0,384,1280);
+    c.fillStyle='#f5f3e7';
+    c.beginPath();c.moveTo(192,356);c.lineTo(264,500);c.lineTo(209,481);
+    c.lineTo(209,670);c.lineTo(175,670);c.lineTo(175,481);
+    c.lineTo(120,500);c.closePath();c.fill();
   });
-  const lane=new Mesh(new PlaneGeometry(6,15),new MeshStandardMaterial({map:drive,roughness:.95}));
-  lane.rotation.x=-Math.PI/2;lane.position.set(101,.044,42.5);lane.receiveShadow=true;root.add(lane);
-  for(const x of [97.94,104.06])block(x,0,40.2,.12,.13,10.4,trim);
-  block(96.8,0,48.82,.59,1.65,.24,trim);
+  const lane=new Mesh(new PlaneGeometry(6,50-lotFront),new MeshStandardMaterial({map:drive,roughness:.95}));
+  lane.rotation.x=-Math.PI/2;lane.position.set(101,.068,(lotFront+50)/2);lane.receiveShadow=true;root.add(lane);
+  for(const x of [97.94,104.06])block(x,0,(lotFront+41.7)/2,.12,.12,41.7-lotFront,trim);
+  const signX=96.9, signZ=44.75;
+  block(signX,0,signZ,.56,1.47,.34,trim);
   const parking=texture(256,640,c=>{
     c.fillStyle='#dedbcf';c.fillRect(0,0,256,640);
     c.fillStyle='#175b98';c.fillRect(18,18,220,215);
@@ -176,10 +206,11 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     c.font='36px sans-serif';c.fillText('Parking Lot',128,365);
     c.font='bold 150px sans-serif';c.fillStyle='#b27719';c.fillText('10',128,546);
   });
-  for(const side of [-1,1])panel(.56,1.49,96.8,.86,48.95+(side-1)*.13,side>0?0:Math.PI,parking);
+  for(const side of [-1,1])panel(.535,1.36,signX,.755,signZ+side*.176,side>0?0:Math.PI,parking);
+  panel(.32,.84,signX+.286,.98,signZ,Math.PI/2,parking);
   const globe=new SphereGeometry(.23,12,8);
   const light=new MeshStandardMaterial({color:0xffebc0,emissive:0xffbd62,emissiveIntensity:.68});
-  for(const [x,z] of [[32,44],[51,44],[74,44],[94,44],[91,7],[91,27],[111,27],[111,7]]){
+  for(const [x,z] of [[34,40.5],[56,40.5],[76,40.5],[96,40.5],[91,7],[91,27],[111,27],[111,7]]){
     block(x,0,z,.105,3.2,.105,frame);block(x,0,z,.22,.34,.22,frame);
     block(x,3.16,z,.28,.12,.28,frame);
     const bulb=new Mesh(globe,light);bulb.position.set(x,3.44,z);root.add(bulb);
