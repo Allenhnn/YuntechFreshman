@@ -511,6 +511,10 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   const pCeil = new Mesh(tracker.geometry(new PlaneGeometry(PX1 - PX0, PY1 - PY0).rotateX(Math.PI / 2)), mat({ map: slatTex, roughness: 0.7 }));
   pCeil.position.set((PX0 + PX1) / 2, 3.27, (PY0 + PY1) / 2);
   g.add(pCeil);
+  // Fascia along both open sides between the slat ceiling (3.27 m) and the 2F bridge's floor (3.6 m): the slot between
+  // them showed the sky from beside the passage (使用者 2026-12-21：上方空橋的地方破圖).
+  const fasciaM = mat({ color: 0xc9c7c1, roughness: 0.8 });
+  for (const x of [PX0, PX1]) box(fasciaM, x - 0.14, x + 0.14, 3.2, 3.62, PY0 - 0.1, PY1);
   // Pier cladding: brown mosaic, three dark bands at shoulder height.
   const mosaicTex = canvasTex(tracker, 64, 256, (c) => {
     c.fillStyle = '#7b6a5c';
@@ -526,8 +530,14 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   });
   const mosaic = mat({ map: mosaicTex, roughness: 0.75 });
   const pierGeo = tracker.geometry(new BoxGeometry(0.82, 3.27, 0.82));
-  const PIERS = [-11.25, -6.75, -2.25, 2.25, 6.75, 11.25].map((d) => MID + d); // 4.5 m bays, one centred on MID
-  for (const [x, ys] of [[PX0, PIERS], [PX1, PIERS]] as [number, number[]][]) {
+  // The court-side row (街景 2024-07，使用者 2026-12-21 圈的五根): the two piers carrying the screen's banners, then one
+  // more to the south and two to the north at narrower 2.4 m bays; none further out. ma.json's 1F x 41 openings match.
+  // 2026-12-21 later: the south one stands at the ramp's head where its low wall meets the steps, the far north one where
+  // the steps end at the north landing (使用者截圖紅框).
+  // North: the corner pier, and one between it and the (widened) screen with equal clear gaps either side (街景); the south
+  // mirrors it (使用者 2026-12-21). 45.18 = (48.45 + screen edge MID + 3.0) / 2.
+  const PIERS_W = [2 * MID - 48.86, 2 * MID - 45.18, 45.18, 48.86];
+  for (const [x, ys] of [[PX0, PIERS_W], [PX1, PIERS_W]] as [number, number[]][]) { // the entrance row matches the court row across the passage (使用者 2026-12-21)
     for (const y of ys) {
       const p = new Mesh(pierGeo, mosaic);
       p.position.set(x, 3.27 / 2, y);
@@ -536,44 +546,78 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     }
   }
   // The screen wall fills the middle bay of the passage's west face, flush with its piers (使用者 2026-12-04).
-  const SY = MID, SW = 1.84, SXc = PX1; // centre, half-width
-  box(curb, SXc - 0.5, SXc + 0.5, 0, 0.85, SY - SW, SY + SW);
-  box(hedge, SXc - 0.38, SXc + 0.38, 0.85, 1.15, SY - SW + 0.5, SY + SW - 0.5);
+  const SY = MID, SW = 5.87, SXc = PX1; // centre, half-width: right out to the faces of the piers either side (2MID−45.18, 45.18) (使用者 2026-12-21：延伸到兩邊的柱子)
+  // As in 街景 (使用者 2026-12-21：中間框框再調整、紅色是布條掛在柱子上): a low granite wall, above it a rust-brown
+  // perforated screen in a thin frame right up under the ceiling, pier to pier; the red banners hang on the piers.
+  const BASE = 1.0, SCR_TOP = 3.2, HW = 0.2;
+  box(mat({ color: 0xb4b2ac, roughness: 0.85 }), SXc - HW, SXc + HW, 0, BASE, SY - SW, SY + SW);
+  box(mat({ color: 0x55514c, roughness: 0.8 }), SXc - HW - 0.005, SXc + HW + 0.005, BASE - 0.05, BASE, SY - SW, SY + SW);
+  const rust = mat({ color: 0x7a4a33, roughness: 0.7, metalness: 0.3 });
+  box(rust, SXc - 0.06, SXc + 0.06, BASE, BASE + 0.08, SY - SW, SY + SW);
+  box(rust, SXc - 0.06, SXc + 0.06, SCR_TOP - 0.08, SCR_TOP, SY - SW, SY + SW);
+  for (const s of [-1, 1]) box(rust, SXc - 0.06, SXc + 0.06, BASE, SCR_TOP, SY + s * SW - (s > 0 ? 0.08 : 0), SY + s * SW + (s < 0 ? 0.08 : 0));
   const latticeTex = canvasTex(tracker, 128, 128, (c) => {
-    c.clearRect(0, 0, 128, 128);
-    c.strokeStyle = '#5a524c';
-    c.lineWidth = 11;
-    for (let k = -128; k < 256; k += 32) {
-      c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 128, 128); c.stroke();
-      c.beginPath(); c.moveTo(k + 128, 0); c.lineTo(k, 128); c.stroke();
+    c.fillStyle = '#7a4a33';
+    c.fillRect(0, 0, 128, 128);
+    c.globalCompositeOperation = 'destination-out';
+    for (let r = 0; r < 6; r++) for (let k = 0; k < 7; k++) { // round holes on a staggered grid, ~10 cm across
+      const x = k * 128 / 6 + (r % 2 ? 64 / 6 : 0), y = r * 128 / 6 + 64 / 6;
+      c.beginPath(); c.arc(x % 128, y, 8, 0, Math.PI * 2); c.fill();
     }
   });
   latticeTex.wrapS = latticeTex.wrapT = RepeatWrapping;
-  latticeTex.repeat.set((SW * 2 - 1.2) / 1.2, 2.1 / 1.2); // 30 cm diamonds
-  const lattice = new Mesh(tracker.geometry(new PlaneGeometry(SW * 2 - 1.2, 2.1)), mat({ map: latticeTex, alphaTest: 0.3, side: 2, roughness: 0.6, metalness: 0.4 }));
-  lattice.position.set(SXc, 0.85 + 1.05, SY);
+  const LW = SW * 2 - 0.16, LH = SCR_TOP - BASE - 0.16;
+  latticeTex.repeat.set(LW / 0.6, LH / 0.6);
+  const lattice = new Mesh(tracker.geometry(new PlaneGeometry(LW, LH)), mat({ map: latticeTex, alphaTest: 0.4, side: 2, roughness: 0.6, metalness: 0.3 }));
+  lattice.position.set(SXc, (BASE + SCR_TOP) / 2, SY);
   lattice.rotation.y = Math.PI / 2;
   g.add(lattice);
-  const frameM = mat({ color: 0xdedbd4, roughness: 0.6 });
-  box(frameM, SXc - 0.06, SXc + 0.06, 2.95, 3.05, SY - SW + 0.6, SY + SW - 0.6); // top rail
-  const red = mat({ color: 0xb8322a, roughness: 0.7 });
-  for (const s of [-1, 1]) box(red, SXc - 0.12, SXc + 0.12, 0.85, 3.27, SY + s * (SW - 0.3) - 0.3, SY + s * (SW - 0.3) + 0.3);
-  solid(SXc, 1.6, SY, 0.5, 1.6, SW);
-  // The emblem: a blue disc ringed in white with a gold centre, on the east face of the lattice.
-  const emblemTex = canvasTex(tracker, 128, 128, (c) => {
-    c.fillStyle = '#f4f2ea'; c.beginPath(); c.arc(64, 64, 63, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#2f5fb3'; c.beginPath(); c.arc(64, 64, 54, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#f2c33a'; c.beginPath(); c.arc(64, 64, 26, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#f4f2ea'; c.lineWidth = 3; c.beginPath(); c.arc(64, 64, 40, 0, Math.PI * 2); c.stroke();
+  solid(SXc, 1.6, SY, HW, 1.6, SW);
+  // The banners: red, white lettering down them, from the ceiling to about shoulder height on the piers' passage faces.
+  const bannerTex = (text: string): CanvasTexture => canvasTex(tracker, 64, 256, (c) => {
+    c.fillStyle = '#c0352b'; c.fillRect(0, 0, 64, 256);
+    c.strokeStyle = '#f3e6d8'; c.lineWidth = 2; c.strokeRect(4, 4, 56, 248);
+    c.fillStyle = '#ffffff'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    [...text].forEach((ch, i, all) => c.fillText(ch, 32, 128 + (i - (all.length - 1) / 2) * 38));
   });
-  const emblem = new Mesh(tracker.geometry(new CylinderGeometry(0.62, 0.62, 0.06, 40).rotateZ(Math.PI / 2)),
+  for (const [y, text] of [[SY - SW - 0.41, '雲林科大'], [SY + SW + 0.41, '管理學院']] as const) {
+    const b = new Mesh(tracker.geometry(new PlaneGeometry(0.64, 1.8)), mat({ map: bannerTex(text), roughness: 0.8 }));
+    b.position.set(PX1 - 0.41 - 0.012, SCR_TOP - 0.95, y);
+    b.rotation.y = -Math.PI / 2;
+    b.userData.keepSeparate = true;
+    g.add(b);
+  }
+  // The emblem: a ring of coloured segments round a gold centre, on the passage face of the screen, and the motto under it.
+  const emblemTex = canvasTex(tracker, 256, 256, (c) => {
+    const cols = ['#2f5fb3', '#3f8f6a', '#5a4fa0', '#2f7fb0', '#4a9a5a', '#3b4fa8'];
+    c.fillStyle = '#f4f2ea'; c.beginPath(); c.arc(128, 128, 127, 0, Math.PI * 2); c.fill();
+    cols.forEach((col, i) => {
+      c.fillStyle = col; c.beginPath(); c.moveTo(128, 128);
+      c.arc(128, 128, 118, (i / 6) * Math.PI * 2 - Math.PI / 2 + 0.02, ((i + 1) / 6) * Math.PI * 2 - Math.PI / 2 - 0.02); c.closePath(); c.fill();
+    });
+    c.fillStyle = '#f4f2ea'; c.beginPath(); c.arc(128, 128, 66, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#e9b93a'; c.beginPath(); c.arc(128, 128, 58, 0, Math.PI * 2); c.fill();
+  });
+  const emblem = new Mesh(tracker.geometry(new CylinderGeometry(0.72, 0.72, 0.05, 48).rotateZ(Math.PI / 2)),
     [mat({ color: 0xe8e6df }), mat({ map: emblemTex, roughness: 0.5 }), mat({ map: emblemTex, roughness: 0.5 })]);
-  emblem.position.set(SXc - 0.08, 2.05, SY);
+  emblem.position.set(SXc - 0.07, 2.3, SY);
+  emblem.userData.keepSeparate = true;
   g.add(emblem);
+  const mottoTex = canvasTex(tracker, 512, 64, (c) => {
+    c.clearRect(0, 0, 512, 64);
+    c.font = 'bold 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 6; c.strokeStyle = '#f4f2ea'; c.strokeText('管理學院核心價值', 256, 34);
+    c.fillStyle = '#3f7f45'; c.fillText('管理學院核心價值', 256, 34);
+  });
+  const motto = new Mesh(tracker.geometry(new PlaneGeometry(2.6, 0.32)), mat({ map: mottoTex, transparent: true, alphaTest: 0.1, roughness: 0.6 }));
+  motto.position.set(SXc - 0.07, 1.35, SY);
+  motto.rotation.y = -Math.PI / 2;
+  motto.userData.keepSeparate = true;
+  g.add(motto);
   // Behind (門口背面): a big half-round planter of ferns against the passage's west face in front of the screen, the
   // steps down to the court either side of it, a small round stone ring set in it (照片 212544、212610、212510、使用者 2026-12-18).
   {
-    const A = 3.2, Bh = 2.7, rimTop = COURT_LOW + 0.85, cx = PX1, cy = SY; // semi-axes: out into the court, along the face
+    const A = 3.2, Bh = SW, rimTop = COURT_LOW + 0.85, cx = PX1, cy = SY; // semi-axes: out into the court, along the face — as wide as the screen, pier to pier (街景，使用者 2026-12-21)
     const rimM = mat({ color: 0xc4c0b7, roughness: 0.85 });
     // Rim: an open half-cylinder squashed into a half-ellipse bulging west (+X).
     const rim = new Mesh(tracker.geometry(new CylinderGeometry(Bh, Bh, rimTop - COURT_LOW, 40, 1, true, 0, Math.PI).scale(A / Bh, 1, 1).translate(cx, (COURT_LOW + rimTop) / 2, cy)), mat({ color: 0xc4c0b7, roughness: 0.85, side: 2 }));
@@ -611,10 +655,10 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const N = 9, T = 0.3, rise = (0.06 - COURT_LOW) / N, ya = 28.05, yb = northY(41); // the ramp takes the south end
     const nose = mat({ color: 0xd8b84a, roughness: 0.8 }), stoneStep = mat({ color: 0xd9d8d3, roughness: 0.75 });
     // The riser from the 穿廊's floor (0.08) down to the top tread: the ground's green edge showed there (使用者 2026-12-19).
-    for (const [y0, y1] of [[ya, MID - 2.7], [MID + 2.7, Math.min(yb, 49.6)]] as const) box(stoneStep, PX1 - 0.25, PX1, COURT_LOW, 0.07, y0, y1);
+    for (const [y0, y1] of [[ya, MID - SW], [MID + SW, Math.min(yb, 49.6)]] as const) box(stoneStep, PX1 - 0.25, PX1, COURT_LOW, 0.07, y0, y1);
     for (let k = 0; k < N - 1; k++) {
       const x0 = PX1 + k * T, h = 0.06 - (k + 1) * rise;
-      for (const [y0, y1] of [[ya, MID - 2.7], [MID + 2.7, Math.min(yb, 49.6)]] as const) { // either side of the fern planter
+      for (const [y0, y1] of [[ya, MID - SW], [MID + SW, Math.min(yb, 49.6)]] as const) { // either side of the fern planter
         box(stoneStep, x0, x0 + T, COURT_LOW, h, y0, y1);
         box(nose, x0, x0 + 0.06, h - 0.01, h + 0.004, y0, y1);
         solid(x0 + T / 2, (COURT_LOW + h) / 2, (y0 + y1) / 2, T / 2, (h - COURT_LOW) / 2, (y1 - y0) / 2);
@@ -1313,8 +1357,9 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     ma.interactables.push(it);
     doors.push({ pivots, colliders: leafColliders, open: false, t: 0, it });
   };
-  // South: across the 穿廊, opening north (+Y = +v) into the open stretch.
-  glassDoor('mgmt-glass:1', 'x', PY0 - 0.15, PX0, PX1, 0.95, 1);
+  // South: across the 穿廊, opening north (+Y = +v). In line with MA113's south wall (plan Y 19) facing the terrace
+  // (使用者 2026-12-21：移到跟右邊那間教室靠我的那一面牆同一個水平面), no longer at the open stretch's end (Y 24.35).
+  glassDoor('mgmt-glass:1', 'x', 19, PX0, PX1, 0.95, 1);
   // The whole opening on the 穿廊's east side where the stair-B lobby and the south corridor both leave it (plan
   // X 34.5, Y 53–58.75 before MA_NORTH_SHIFT), sealed wall to wall (使用者: 全封門), opening out into the 穿廊 (+X = −v).
   glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 53 + MA_NORTH_SHIFT, 58.75 + MA_NORTH_SHIFT, 0.9, -1);

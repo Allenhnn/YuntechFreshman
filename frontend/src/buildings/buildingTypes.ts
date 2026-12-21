@@ -42,6 +42,8 @@ export interface Space {
   legendArea?: number;
   /** Plain walls all round: no clerestory glass toward corridors (store and tool rooms). */
   solidWalls?: boolean;
+  /** panelHall only between these plan Y (no bench): 管一 1F 中央穿廊玻璃門到柱廊那段，照 2F 同位置做。 */
+  panelSpan?: [number, number];
   /** A stairwell walked through (Stair.walk), below the top storey: no roof plane at the top of this storey, so the flights below show
    *  from the floor above (管一樓梯 B). */
   openShaft?: boolean;

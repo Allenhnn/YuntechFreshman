@@ -350,3 +350,19 @@
 | 管二 3F 外牆對齊 4F（使用者） | 3F MB302–MB318 西緣 x 50.6 → 48.7（4F shell 西緣） | `mb.json` |
 | 管院貓咪位置（使用者截圖） | placeOf 管院貓咪 改成固定點 (-108.94, -138.84)：北環路中心線 t 119.3、往北 5.56 m，草地中央 | `main.ts` |
 | 合併 yunxiang-and-md（使用者） | mgmtCourtyard.ts 用 yunxiang 版＋mergeStatic；walk east 高架步道（往管一）刪除，雲鄉步道東端加矮牆＋鋼扶手；main.ts keepClear 保留 main 的 dormLawnPathClearings、court 改用 yunxiangFree | `mgmtCourtyard.ts`、`main.ts` |
+| 管一大門口兩根柱子（使用者街景照） | plan (34.5, 52.65)、(41, 52.65) 加 0.72 m 方柱：0–0.9 m 洗石子柱腳、上段淺灰馬賽克、約 1.25／1.4 m 兩道深色線，蓋住原本的牆角 | `mgmtFeatures.ts` |
+| 管一穿廊玻璃門位置（使用者截圖） | mgmt-glass:1 從 PY0−0.15（24.35）改到 y 19，對齊 MA113 南牆 | `mgmtEntrance.ts` |
+| 管一穿廊牆角與天花縫（使用者截圖） | 1F x 41 開口起點 24.8→24.62、x 34.5 開口起點 25.3→25.12（不留 30 cm 牆段、也不和 MA114 牆角重疊閃爍）；mgmtEntrance 板條天花兩側加 3.2–3.62 m 橫梁 | `ma.json`、`mgmtEntrance.ts` |
+| 管一 1F 穿廊面板牆（使用者截圖對照 2F） | 1F spine furnish panelHall＋panelSpan [19,25]（不放長凳）；blankWalls 加 x 34.5 y 19–25、x 41 y 19–24.5 | `ma.json`、`furniture.ts`、`buildingTypes.ts` |
+| 管一 1F 穿廊面板牆端（使用者） | mgmtFeatures 加兩個淡灰（0xc9d6dc）方塊包住 MA113、MA114 側牆的牆角端面：x 34.36–34.645 y 24.98–25.3、x 40.855–41.14 y 24.48–24.8 | `mgmtFeatures.ts` |
+| 管一穿廊中庭側柱子（使用者街景） | mgmtEntrance PIERS_W = MID + [-4.65,-2.25,2.25,4.65,7.05]（x 41 那排），ma.json 1F x 41 的 open 開口改成配合新柱位（柱寬 0.6 m 留牆） | `mgmtEntrance.ts`、`ma.json` |
+| 管一穿廊中庭側兩根柱子移位（使用者） | PIERS_W 改 [27.88, MID−2.25, MID+2.25, MID+4.65, 49.6]；ma.json 1F x 41 open 開口跟著改 | `mgmtEntrance.ts`、`ma.json` |
+| 管一穿廊中庭側刪一根柱子（使用者） | PIERS_W 拿掉 MID+4.65，ma.json 1F x 41 開口合併 | `mgmtEntrance.ts`、`ma.json` |
+| 管一穿廊最北柱子挪到平台轉角（使用者） | PIERS_W 49.6→48.86（擋牆塊 BY0=48.45 + 半柱寬），ma.json 1F x 41 開口跟著改 | `mgmtEntrance.ts`、`ma.json` |
+| 管一穿廊屏牆右側柱子等距（使用者街景） | PIERS_W 的 MID+2.25 改 44.6（屏牆邊 40.74 到 48.45 平台角柱面兩段淨距相等），ma.json 1F x 41 開口跟著改 | `mgmtEntrance.ts`、`ma.json` |
+| 管一穿廊中庭側南半邊鏡射北半邊（使用者街景） | PIERS_W = [2MID−48.86, 2MID−44.6, 44.6, 48.86] = [28.94, 33.2, 44.6, 48.86]，ma.json 1F x 41 開口跟著改 | `mgmtEntrance.ts`、`ma.json` |
+| 管一穿廊屏牆加寬（使用者街景） | mgmtEntrance SW 1.84→3.0；PIERS_W 改 [28.94, 32.62, 45.18, 48.86]（等距），ma.json 1F x 41 開口跟著改 | `mgmtEntrance.ts`、`ma.json` |
+| 管一穿廊屏牆延伸到兩側柱子（使用者） | mgmtEntrance SW 3.0→5.87（到 32.62／45.18 兩根柱面） | `mgmtEntrance.ts` |
+| 管一穿廊屏牆重建模（使用者街景） | mgmtEntrance 屏牆段重寫：石材底 1.0 m、沖孔板 1.0–3.2 m、布條在柱面（PX1−0.42）、新校徽與標語，三者 keepSeparate 避免被 static merge 吃掉 | `mgmtEntrance.ts` |
+| 管一穿廊大門側柱子對齊中庭側（使用者） | mgmtEntrance PX0 那排改用 PIERS_W（拿掉舊的 4.5 m 等距 PIERS），ma.json 1F x 34.5 開口跟著改 | `mgmtEntrance.ts`、`ma.json` |
+| 管一屏牆後花圃加寬、階梯讓位（使用者街景） | mgmtEntrance 花圃 Bh 2.7→SW；中庭階梯與立面改成 [ya, MID−SW]、[MID+SW, 49.6] | `mgmtEntrance.ts` |

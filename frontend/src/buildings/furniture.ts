@@ -422,7 +422,7 @@ function hallBench(ctx: Ctx, r: Rect): void {
  * white skirting, three notice frames on each (wooden bars top and bottom, an acrylic sheet, a poster), and a plain
  * wooden bench out by the open parapet on the x1 side.
  */
-function panelHall(ctx: Ctx, r: Rect, plan: FloorPlan): void {
+function panelHall(ctx: Ctx, r: Rect, plan: FloorPlan, bench = true): void {
   const [x0, y0, x1, y1] = r;
   const put = (kind: FurnitureKind, cx: number, cy: number, sx: number, sy: number, y: number, h: number, collide = false): void => {
     ctx.items.push({ kind, x: cx, y: ctx.base + y, z: cy, ry: 0, sx, sy: h, sz: sy, tint: 0 });
@@ -456,6 +456,7 @@ function panelHall(ctx: Ctx, r: Rect, plan: FloorPlan): void {
     }
   }
   // Wooden bench by the parapet on the x1 side, just past the panelled wall.
+  if (!bench) return;
   const by = roomEnd(x1) + 1.8, bx = x1 - WALL_T / 2 - 0.35;
   put('teakbox', bx, by, 0.42, 1.3, 0.4, 0.05, true);
   for (const s of [-1, 1]) put('teakbox', bx, by + s * 0.55, 0.38, 0.06, 0, 0.4);
@@ -765,7 +766,7 @@ export function layoutFurniture(plan: FloorPlan, grid: FloorGrid, base: number, 
         case 'conference': conference(ctx, r, door); break;
         case 'lounge': lounge(ctx, r, plan.openings); break;
         case 'hallBench': hallBench(ctx, r); break;
-        case 'panelHall': panelHall(ctx, r, plan); break;
+        case 'panelHall': panelHall(ctx, s.panelSpan ? [r[0], s.panelSpan[0], r[2], s.panelSpan[1]] : r, plan, !s.panelSpan); break;
         case 'exhibit': plinths(ctx, r); break;
         case 'dorm': dormRoom(ctx, r, door, false); break;
         case 'dormLoft': dormRoom(ctx, r, door, true); break;
