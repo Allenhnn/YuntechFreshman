@@ -9,11 +9,12 @@ export interface Foley {
   /** One footfall. */
   step(surface: Surface, how: 'walk' | 'run' | 'crouch'): void;
   door(kind: DoorKind, opening: boolean, volume?: number): void;
-  /** Per frame: the bike under you (speed in m/s, 0 = none): tyres on the road, chain, freewheel ticking when you coast. */
-  bike(speed: number, pedalling: boolean, dt: number): void;
+  /** Per frame: the bike under you (speed in m/s, 0 = none): the chain while you pedal, the freewheel while you coast. */
+  bike(speed: number, pedalling: boolean): void;
 }
 
-const WHEEL_TURN = 2.1; // m per turn of the wheel
+const CHAIN_LINKS = 22; // clicks per turn of the pedals
+const CHAIN_TURNS = 3; // turns in the loop, so it does not repeat every second
 const vary = (v: number, by = 0.12): number => v * (1 + (Math.random() * 2 - 1) * by);
 
 export function createFoley(ctx: AudioContext, out: AudioNode): Foley {
@@ -51,36 +52,63 @@ export function createFoley(ctx: AudioContext, out: AudioNode): Foley {
     o.stop(t + dur + 0.02);
   };
 
-  // Tyres on the road: one running loop, silent while you are not riding.
-  let roll: { f: BiquadFilterNode; g: GainNode } | null = null;
-  let tick = 0;
-  const rolling = (): { f: BiquadFilterNode; g: GainNode } => {
-    if (roll) return roll;
+  /** A loop of small metal clicks, `count` of them over `secs`; `loud(i)` weighs each one. */
+  const clicks = (count: number, secs: number, partials: readonly number[], decay: number, loud: (i: number) => number): AudioBuffer => {
+    const rate = ctx.sampleRate, len = Math.round(secs * rate), buf = ctx.createBuffer(1, len, rate), d = buf.getChannelData(0);
+    for (let i = 0; i < count; i++) {
+      const at = Math.round(((i + Math.random() * 0.16) / count) * len), g = loud(i), fall = vary(decay, 0.25) * rate;
+      const tones = partials.map((f) => (vary(f, 0.05) * 2 * Math.PI) / rate);
+      for (let k = 0; k < fall * 6; k++) {
+        const fade = Math.exp(-k / fall) * Math.min(1, k / 12);
+        let v = (Math.random() * 2 - 1) * 0.5 * Math.exp(-k / (fall * 0.35));
+        for (let n = 0; n < tones.length; n++) v += Math.sin(tones[n]! * k) / (n + 1.4);
+        d[(at + k) % len]! += v * fade * g;
+      }
+    }
+    return buf;
+  };
+
+  // The bike: running loops, silent while you are not riding.
+  interface Loop { src: AudioBufferSourceNode; g: GainNode }
+  let ride: { chain: Loop; wheel: Loop; tyre: Loop } | null = null;
+  const loop = (buffer: AudioBuffer, type: BiquadFilterType, freq: number): Loop => {
     const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = noise;
+    src.buffer = buffer;
     src.loop = true;
-    f.type = 'bandpass';
+    f.type = type;
+    f.frequency.value = freq;
     f.Q.value = 0.6;
     g.gain.value = 0;
     src.connect(f).connect(g).connect(out);
     src.start();
-    return (roll = { f, g });
+    return { src, g };
   };
+  const riding = (): NonNullable<typeof ride> => (ride ??= {
+    // Links running onto the chainring: each push of a pedal pulls the chain tighter, and one stiff link knocks every turn.
+    chain: loop(clicks(CHAIN_LINKS * CHAIN_TURNS, CHAIN_TURNS, [2350, 3900, 5600], 0.007, (i) => {
+      const link = i % CHAIN_LINKS;
+      return link === 5 ? 1.25 : vary(0.62 + 0.3 * Math.sin((link / CHAIN_LINKS) * 4 * Math.PI), 0.25);
+    }), 'highpass', 1100),
+    // The pawls of the freewheel: lighter, higher and even.
+    wheel: loop(clicks(36, 2, [4300, 6700], 0.004, () => vary(0.8, 0.1)), 'highpass', 2200),
+    tyre: loop(noise, 'bandpass', 520),
+  });
+  const ease = (p: AudioParam, to: number): void => { p.setTargetAtTime(to, ctx.currentTime, 0.07); };
 
   return {
     step(surface, how) {
-      const v = vary(how === 'run' ? 1.4 : how === 'crouch' ? 0.35 : 1, 0.18), run = how === 'run';
+      // Light rubber soles: mostly the brush of the shoe, hardly any thump (使用者：太重了，放輕一點).
+      const v = vary(how === 'run' ? 2.2 : how === 'crouch' ? 0.7 : 1.75, 0.18), run = how === 'run';
       if (surface === 'grass') {
-        hiss('lowpass', vary(1100), 0.5, 0.2 * v, run ? 0.09 : 0.12);
-        hiss('bandpass', vary(3600), 0.7, 0.05 * v, 0.1, 0.015);
-        tone('sine', vary(95), 55, 0.12 * v, 0.07);
+        hiss('lowpass', vary(1300), 0.5, 0.075 * v, run ? 0.09 : 0.12, 0, 900, 0.012);
+        hiss('bandpass', vary(3600), 0.7, 0.026 * v, 0.1, 0.015);
         return;
       }
-      const f = surface === 'indoor' ? 1500 : 2100;
-      tone('sine', vary(run ? 140 : 120), 58, 0.2 * v, 0.07); // heel
-      hiss('bandpass', vary(f), 0.9, 0.24 * v, run ? 0.045 : 0.055);
-      if (surface === 'indoor') tone('triangle', vary(430), 300, 0.045 * v, 0.05); // the floor rings a little
-      if (!run) hiss('bandpass', vary(f * 1.25), 1, 0.09 * v, 0.04, vary(0.055)); // then the toes
+      const f = surface === 'indoor' ? 1500 : 2000;
+      tone('sine', vary(run ? 165 : 150), 90, 0.03 * v, 0.05); // heel
+      hiss('bandpass', vary(f), 0.8, 0.085 * v, run ? 0.05 : 0.06, 0, f * 0.8, 0.008);
+      if (surface === 'indoor') tone('triangle', vary(430), 320, 0.01 * v, 0.045); // the floor rings a little
+      if (!run) hiss('bandpass', vary(f * 1.25), 0.9, 0.035 * v, 0.045, vary(0.055), f, 0.008); // then the toes
     },
     door(kind, opening, volume = 1) {
       const v = volume;
@@ -111,19 +139,17 @@ export function createFoley(ctx: AudioContext, out: AudioNode): Foley {
         click(0.31, 0.14);
       }
     },
-    bike(speed, pedalling, dt) {
+    bike(speed, pedalling) {
       if (speed < 0.3) {
-        if (roll) roll.g.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+        if (ride) for (const l of [ride.chain, ride.wheel, ride.tyre]) ease(l.g.gain, 0);
         return;
       }
-      const r = rolling();
-      r.g.gain.setTargetAtTime(Math.min(0.1, 0.014 + speed * 0.0062), ctx.currentTime, 0.1);
-      r.f.frequency.setTargetAtTime(380 + speed * 62, ctx.currentTime, 0.1);
-      // Freewheel pawls while you coast, the chain while you pedal: so many clicks per turn of the wheel.
-      tick += (speed / WHEEL_TURN) * (pedalling ? 5 : 13) * dt;
-      let n = Math.min(3, Math.floor(tick));
-      tick -= Math.floor(tick);
-      while (n-- > 0) hiss('highpass', vary(pedalling ? 3000 : 4600), 1.2, pedalling ? 0.045 : 0.11, 0.012, Math.random() * 0.012);
+      const r = riding(), pace = Math.min(1, speed / 16);
+      ease(r.chain.g.gain, pedalling ? 0.09 + 0.04 * pace : 0);
+      ease(r.chain.src.playbackRate, 0.65 + 0.6 * pace);
+      ease(r.wheel.g.gain, pedalling ? 0 : 0.09);
+      ease(r.wheel.src.playbackRate, 0.45 + 0.75 * pace);
+      ease(r.tyre.g.gain, 0.012 * pace);
     },
   };
 }

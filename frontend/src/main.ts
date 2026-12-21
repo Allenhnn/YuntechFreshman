@@ -798,12 +798,12 @@ async function boot(): Promise<void> {
   // --- 腳步聲與騎車聲: a footfall each time a leg reaches the end of its swing (the same phase the legs are posed from).
   const groundSurface = createGroundSurface(campus);
   let lastFall = 0;
-  const footsteps = (riding: boolean, dt: number): void => {
+  const footsteps = (riding: boolean): void => {
     const foley = audio.foley;
     if (!foley) return;
     const live = gameStore.getState().phase === 'playing', speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
     const cycling = live && riding && bikes.riddenKind === 'bike' && CharacterMotor.grounded[eid] === 1;
-    foley.bike(cycling ? speed : 0, (input.held() & MOVE_BITS) !== 0, dt);
+    foley.bike(cycling ? speed : 0, (input.held() & MOVE_BITS) !== 0);
     const fall = Math.floor((crouching ? crouchGait : AnimState.phase[eid]!) / Math.PI + 0.5) % 2; // which leg is in front (the phase wraps at a full turn)
     if (fall === lastFall) return;
     lastFall = fall;
@@ -2078,7 +2078,7 @@ async function boot(): Promise<void> {
       if (punchT >= PUNCH_TIME || knock || seat) punchT = -1;
       else if (joints) addPunch(joints, punchT / PUNCH_TIME);
     }
-    footsteps(bikes.ridden >= 0, dt);
+    footsteps(bikes.ridden >= 0);
     coins.render(world, time);
     if (story.racing !== raceMode) {
       raceMode = story.racing;
