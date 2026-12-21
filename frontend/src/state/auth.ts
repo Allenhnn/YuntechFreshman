@@ -22,6 +22,8 @@ export interface AuthState {
   googleClientId: string;
   busy: boolean;
   error: string;
+  /** Why the e-mail address was refused (it already has an account): shown as a dialog over the login card. */
+  emailTaken: string;
   /** Login screen opened from a guest's menu to register (upgrade) instead of sign in. */
   upgrading: boolean;
 }
@@ -33,6 +35,7 @@ export const authStore = createStore<AuthState>()(() => ({
   googleClientId: '',
   busy: false,
   error: '',
+  emailTaken: '',
   upgrading: false,
 }));
 
@@ -48,13 +51,14 @@ export const errorText = (e: unknown): string =>
 
 /** Signs in with `task`, then brings the account's saved progress into this browser. */
 async function run(task: () => Promise<AuthUser>): Promise<boolean> {
-  set({ busy: true, error: '' });
+  set({ busy: true, error: '', emailTaken: '' });
   try {
     const user = await task();
     await cloud.pull(user);
     set({ status: 'signedIn', user, busy: false, serverUp: true, upgrading: false });
     return true;
   } catch (e) {
+    if (api.emailTaken(e)) { set({ busy: false, emailTaken: errorText(e) }); return false; }
     set({ busy: false, error: errorText(e), serverUp: !(e instanceof api.OfflineError) });
     return false;
   }
@@ -89,8 +93,8 @@ export const auth = {
   /** Google sign-in; a first-time Google account is registered and signed in. While upgrading, it upgrades the guest. */
   google: (idToken: string) => run(() => api.loginGoogle(idToken, authStore.getState().upgrading)),
   /** Username + password registration; while upgrading, the guest becomes this account. */
-  register: (username: string, password: string, displayName?: string) =>
-    run(() => api.register(username, password, displayName, authStore.getState().upgrading)),
+  register: (username: string, password: string, email?: string) =>
+    run(() => api.register(username, password, email, authStore.getState().upgrading)),
   async logout(): Promise<void> {
     await cloud.detach();
     await api.logout();
@@ -118,6 +122,9 @@ export const auth = {
   },
   backToLogin(): void {
     set({ status: 'signedOut', error: '' });
+  },
+  closeEmailTaken(): void {
+    set({ emailTaken: '' });
   },
   setError(error: string): void {
     set({ error });

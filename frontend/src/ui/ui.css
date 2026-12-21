@@ -165,6 +165,11 @@
 .login-note { margin: 6px 0 0; font-size: 12px; text-align: center; color: var(--ink-soft); }
 .login-error { min-height: 20px; margin: 12px 0 0; font-size: 13px; line-height: 1.5; text-align: center; color: #c0562b; }
 .login-upgrade-head p, .login-offline p { margin: 0 0 18px; font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
+.login-taken { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: rgba(12, 30, 20, 0.5); }
+.login-taken-card { width: min(400px, 100%); padding: 26px 28px 22px; border-radius: 20px; background: #fffdf8; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); text-align: center; }
+.login-taken-card h2 { margin: 0 0 10px; font-size: 20px; font-weight: 400; color: var(--ink); }
+.login-taken-card p { margin: 0 0 20px; font-size: 14px; line-height: 1.7; color: var(--ink-soft); }
+.login-taken-card .btn { width: 100%; padding: 12px; font-size: 16px; }
 .login-offline { display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 760px) {
   .login-card { grid-template-columns: 1fr; }
