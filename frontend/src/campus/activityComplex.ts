@@ -196,6 +196,27 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       }
       if(stairRamps) section(stairRamps,at,a,b,lip-7*tread,lip,-.055,platformY-.055,.065,approach);
     }
+    // Fixed returns of the recessed theatre lobby and the A6 entrance piers.
+    if(stairRamps){
+      for(const [a,b] of [[-58,-51.45],[-40.55,-29]])
+        section(stairRamps,at,a,b,-31.19,-30,0,0,3.59,concrete);
+      for(const side of [-1,1]){
+        const x=healthCenter.exitX+side*2.64;
+        section(stairRamps,at,x-.18,x+.18,-30.165,-29,platformY,platformY,5.28,concrete);
+      }
+    }
+    const stainless:Tint=[.52,.52,.48];
+    for(const [x,z,offset,tread] of [[-46,31.2,5.21,.45],[healthCenter.exitX,healthCenter.exitZ+1.1,2.31,.34]]){
+      for(const side of [-1,1]){
+        const a=x+side*offset;
+        for(const h of [.53,.89])
+          section(solid,at,a-.027,a+.027,-z-7*tread,-z,h,platformY+h,.052,stainless);
+        for(const i of [0,3,7]){
+          const y=platformY*(1-i/7);
+          box(a-.026,a+.026,-z-i*tread-.026,-z-i*tread+.026,y,.93,stainless);
+        }
+      }
+    }
     // The main approach spans 12.5..23.5. Reflect each entrance about its
     // centre, ordering face endpoints so the normals and collisions face out.
     for (const right of [false,true]) {

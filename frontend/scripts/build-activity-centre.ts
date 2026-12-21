@@ -533,7 +533,15 @@ for(const [index,[id,base]] of levels.entries()) {
   if(id==='2F'||id==='3F') for(const y of [2.5,5,17,20]) {
     open('h',y,18,35.8,'open','Gallery');
   }
-  if(id==='1F') open('h',30,-46,2.4,'exit','表演廳');
+  // The street elevations have individually framed bays. Keep the auditorium
+  // entrance solid behind the fixed glass doors, with no exit portal or sensor.
+  if(id!=='B1'){
+    const fronts = id==='3F' ? [[42,55.4,30.1],[38,68,26],[-33,0,27]] as const
+      : [[-58,-6,30],[42,55.4,30],[55.3,86,29]] as const;
+    for(const [x0,x1,z] of fronts){
+      (f.blankWalls??=[]).push({a:[x0,z],b:[x1,z]});
+    }
+  }
   source.floors[id]=f;source.directory.push({level:id,items:f.spaces.flatMap(s=>s.code?[s.code]:[])});
 }
 const path='assets-src/floorplans/活動中心/activity-centre.source.json';

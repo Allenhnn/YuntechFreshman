@@ -1,3 +1,4 @@
+import { addStreetFronts } from './activityStreetFronts';
 import { paintBasementWall } from './basementFinishes';
 import { flight as forecourt, forecourtStairs } from './forecourtStairs';
 import { addHallGlazing } from './hallGlazing';
@@ -621,6 +622,11 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
       block(px,y+1.135,pz,.076,.05,.076,0xffc520);
     }
   }
+  const panel=(w:number,h:number,x:number,y:number,z:number,yaw:number,map:CanvasTexture)=>{
+    const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
+    m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
+  };
+  addStreetFronts(block,texture,panel);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{
@@ -628,10 +634,6 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     temp.quaternion.setFromUnitVectors(axis,direction.normalize());temp.updateMatrix();batch.setMatrixAt(i,temp.matrix);
     batch.setColorAt(i,new Color(color));
   }); root.add(batch);
-  const panel=(w:number,h:number,x:number,y:number,z:number,yaw:number,map:CanvasTexture)=>{
-    const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
-    m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
-  };
   const tape=texture(960,96,c=>{
     c.fillStyle='#ffdf18';c.fillRect(0,0,960,96);
     c.fillStyle='#c61c0c';c.textAlign='center';c.textBaseline='middle';
