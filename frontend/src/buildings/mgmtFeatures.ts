@@ -645,6 +645,56 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
     }
   }
 
+  // --- 管一大門口：中央穿廊兩側、跟 1F 走廊交界的兩根柱子（使用者 2026-12-21 街景照）。 -------------------------------
+  // The wall stubs at plan y 52.5–52.8 on x 34.5 and x 41 showed the facade texture (dark window over brick); the photo
+  // has square piers in light grey mosaic over a granite plinth, two dark grooves at shoulder height.
+  if (ma) {
+    const g = planGroup(scene, ma, 'MA entrance corner piers');
+    groups.push(g);
+    const tex = canvas(64, 256, (c) => {
+      c.fillStyle = '#a9a6a0'; c.fillRect(0, 0, 64, 256);
+      let k = 11;
+      const r = (): number => ((k = (k * 16807) % 2147483647) / 2147483647);
+      for (let y = 0; y < 256; y += 4) for (let x = 0; x < 64; x += 4) {
+        c.fillStyle = `hsl(${30 + r() * 20},${4 + r() * 6}%,${58 + r() * 16}%)`;
+        c.fillRect(x, y, 3, 3);
+      }
+      c.fillStyle = '#4a4a4c';
+      for (const y of [203, 219]) c.fillRect(0, y, 64, 3); // two grooves at about 1.4 m and 1.25 m above the floor
+    }, tracker);
+    const mosaic = tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    const granite = tracker.material(new MeshStandardMaterial({
+      map: canvas(64, 64, (c) => {
+        c.fillStyle = '#b9b6b0'; c.fillRect(0, 0, 64, 64);
+        let k = 5;
+        const r = (): number => ((k = (k * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < 700; i++) { const v = 120 + r() * 110; c.fillStyle = `rgb(${v},${v - 2},${v - 6})`; c.fillRect(r() * 64, r() * 64, 1.5, 1.5); }
+      }, tracker), roughness: 0.85,
+    }));
+    const S = 0.72, PLINTH = 0.9, TOPH = 3.3;
+    for (const x of [34.5, 41]) {
+      const y = 52.65;
+      const base = new Mesh(tracker.geometry(new BoxGeometry(S + 0.04, PLINTH, S + 0.04).translate(x, PLINTH / 2, y)), granite);
+      const shaft = new Mesh(tracker.geometry(new BoxGeometry(S, TOPH - PLINTH, S).translate(x, PLINTH + (TOPH - PLINTH) / 2, y)), mosaic);
+      for (const m of [base, shaft]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+      solidAt(ma, x, TOPH / 2, y, S / 2 + 0.02, TOPH / 2, S / 2 + 0.02);
+    }
+  }
+
+  // --- 管一 1F 中央穿廊：面板牆兩端的牆厚端面（使用者 2026-12-21：這兩條多出來的直接消掉）。 The side walls of MA113
+  // (x 34.5) and MA114 (x 41) end at the rooms' north faces; their 20 cm end faces showed white paint over a mosaic
+  // dado between the new panel cladding and the facade. Clad them in the same pale panel so the panelling wraps the corner.
+  if (ma) {
+    const g = planGroup(scene, ma, 'MA spine panel corners');
+    groups.push(g);
+    const panel = tracker.material(new MeshStandardMaterial({ color: 0xc9d6dc, roughness: 0.55 }));
+    for (const [x0, x1, y0, y1] of [[34.36, 34.645, 24.98, 25.3], [40.855, 41.14, 24.48, 24.8]] as const) {
+      const m = new Mesh(tracker.geometry(new BoxGeometry(x1 - x0, 3.3, y1 - y0).translate((x0 + x1) / 2, 1.65, (y0 + y1) / 2)), panel);
+      m.receiveShadow = true;
+      g.add(m);
+    }
+  }
+
   for (const g of groups) mergeStatic(g, tracker);
   return {
     dispose() {
