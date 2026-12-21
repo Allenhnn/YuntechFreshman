@@ -78,6 +78,7 @@ import { createMgmtPathSteps } from './buildings/mgmtPathSteps';
 import { MA_SHED_DEPTH, MA_SHED_SITES, createMgmtEntrance, entranceTreeFree, mgmtBikeSlots } from './buildings/mgmtEntrance';
 import { createBikeSheds, shedBikes } from './buildings/bikeSheds';
 import { addActivityCorner } from './buildings/activityCorner';
+import { addHealingGarden } from './buildings/healingGarden';
 import { addActivityAtrium } from './buildings/activityAtrium';
 import { addActivityEntrance } from './buildings/activityEntrance';
 import { createYuntayExterior, yuntayTreeFree } from './buildings/yuntayExterior';
@@ -287,7 +288,8 @@ async function boot(): Promise<void> {
   const librarySrc = await loadBuildingSource(LIBRARY_URL);
   const handBuiltSrcs = await Promise.all(HAND_BUILT_URLS.map((url) => loadBuildingSource(url)));
   // 管理學院中庭: the sunken garden cuts the ground open; no trees anywhere in the courtyard.
-  const lakeBank=activityLakeBank(handBuiltSrcs.find(s=>s.id==='activity-centre')!);
+  const activityPlan=handBuiltSrcs.find(s=>s.id==='activity-centre')!;
+  const lakeBank=activityLakeBank(activityPlan);
   const mbSrc = handBuiltSrcs.find((s) => s.id === 'mb');
   const maSrc = handBuiltSrcs.find((s) => s.id === 'ma');
   const court = mbSrc ? courtPit(mbSrc, maSrc) : null; // 雲鄉、圓劇場、下沉穿廊、雕像中庭與護城河一起挖開
@@ -453,6 +455,7 @@ async function boot(): Promise<void> {
     return createToolProps(scene, sceneResources, spots, buckets);
   })();
   addActivityEntrance(scene, sceneResources);
+  addHealingGarden(scene,physics,sceneResources,activityPlan,lakeBank);
   const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   if(activity){
     for(const {start,end,dir,bottom,doorX,exit} of forecourtStairs){

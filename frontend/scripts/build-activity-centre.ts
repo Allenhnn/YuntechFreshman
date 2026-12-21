@@ -528,7 +528,10 @@ for(const [index,[id,base]] of levels.entries()) {
       extras.colliders.push({c:[x,coop.height/2,coop.z],h:[sideWidth/2,coop.height/2,.04]});
     }
   }
-  if(id==='B1') open('h',pondCourt[1],(pondCourt[0]+pondCourt[2])/2,pondCourt[2]-pondCourt[0],'open','湖岸草地');
+  if(id==='B1'){
+    open('h',pondCourt[1],(pondCourt[0]+pondCourt[2])/2,pondCourt[2]-pondCourt[0],'open','湖岸草地');
+    open('v',pondCourt[2],(pondCourt[1]-8)/2,-8-pondCourt[1],'open','療心園斜坡');
+  }
   if(id==='3F') open('v',36,13,1.4,'door','303');
   if(id==='2F'||id==='3F') for(const y of [2.5,5,17,20]) {
     open('h',y,18,35.8,'open','Gallery');
@@ -536,6 +539,16 @@ for(const [index,[id,base]] of levels.entries()) {
   // The street elevations have individually framed bays. Keep the auditorium
   // entrance solid behind the fixed glass doors, with no exit portal or sensor.
   if(id!=='B1'){
+    // Framed lake bays replace the default continuous window band.
+    const lakeFaces=id==='3F' ? [[-33,0,3]] :
+      [[40,75,-8],[75,88,0],[-59,-55,-5],[-55,-40,-10],[-40,id==='2F'?-22:-16,-15]];
+    for(const [a,b,z] of lakeFaces) (f.blankWalls??=[]).push({a:[a,z],b:[b,z]});
+    if(id!=='3F'){
+      for(const [x,a,b] of [[40,-8,0],[75,-8,0],[-55,-10,-5],[-40,-15,-10],
+        id==='2F'?[-22,-15,-6]:[-16,-15,-10]]){
+        (f.blankWalls??=[]).push({a:[x,a],b:[x,b]});
+      }
+    }
     const returns = id==='3F' ? [[-33,3,27],[68,2,26],[42.1,26,30.1],[55.3,26,30.1]] as const
       : [[-59,-5,25],[-58,25,30],[88,0,25],[86,25,29],[55.3,29,30]] as const;
     for(const [x,z0,z1] of returns) (f.blankWalls??=[]).push({a:[x,z0],b:[x,z1]});

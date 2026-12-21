@@ -194,8 +194,9 @@ export function activityLakeBank(src: BuildingSource) {
     pos.push(x,y,bankEdge(x),x,y,northZ(x));grassRing.push(x,bankEdge(x));
     if(i)indices.push(i-2,i-1,i,i,i-1,i+1);
   }
-  // Join the tapered ends to the surrounding campus ground.
-  for(const [outer,inner] of [[start,left[0]],[end,right[0]]]){
+  // Close the east end. The west end meets the garden ramp below.
+  {
+    const outer=end, inner=right[0];
     const i=pos.length/3;
     pos.push(outer,0,northZ(outer),inner,0,bankEdge(inner),inner,floorY,bankEdge(inner));
     indices.push(i,i+1,i+2);
@@ -226,11 +227,21 @@ export function activityLakeBank(src: BuildingSource) {
     if(!next || outline.length>2*neighbors.size)throw new Error('Disconnected activity-centre basement outline');
     previous=key;current=next;
   }
-  const hole=[...ring.slice(0,first),start,northZ(start),...outline,end,northZ(end),...ring.slice(last)];
+  // Replace the west retaining face with a continuous grassy slope. Both
+  // the terrain cut and ground filter must follow its upper edge.
+  const foot=xf.toPlan(outline[2]!,outline[3]!);
+  const crest:[number,number]=[start,northZ(start)];
+  const upper=xf.toWorld(xf.toPlan(...crest)[0],foot[1]);
+  const ramp=[...left,...crest,...upper,outline[2]!,outline[3]!];
+  const offset=pos.length/3;
+  pos.push(left[0],floorY,left[1],crest[0],0,crest[1],upper[0],0,upper[1],outline[2]!,floorY,outline[3]!);
+  indices.push(offset,offset+2,offset+1,offset,offset+3,offset+2);
+  const hole=[...ring.slice(0,first),...crest,...upper,...outline.slice(4),end,northZ(end),...ring.slice(last)];
   const shore=cuts.filter(x=>x>=left[0] && x<=right[0]).map(x=>[x,northZ(x)] as const);
   const pavingEdge=shore.map(([x,z])=>xf.toPlan(x,z-1.45));
   const [stageX,stageZ]=xf.toWorld(17.5,-21.8);
-  return {bridgeX,bridgeZ,yaw,bridgeLength,deckY,farRing,farPos,farIdx,shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,grassRing)||inRing(x,z,farRing)};
+  const gardenRamp={footX:c,crestX:xf.toPlan(...crest)[0],railStart:xf.toPlan(left[0],northZ(left[0])-.65)};
+  return {gardenRamp,bridgeX,bridgeZ,yaw,bridgeLength,deckY,farRing,farPos,farIdx,shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,ramp)||inRing(x,z,grassRing)||inRing(x,z,farRing)};
 }
 type LakeBank=ReturnType<typeof activityLakeBank>;
 /** 雲夢湖 is sunk to the activity centre's lakeside plaza; east of it the narrow arm climbs in a gentle

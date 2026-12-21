@@ -11,26 +11,26 @@ type Panel = (w:number,h:number,x:number,y:number,z:number,yaw:number,map:Canvas
 export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Panel){
   const stone=0xada99f, trim=0xc0bdb2, shadow=0x68665e, frame=0x312f2a;
   const floor=healthCenter.floor;
-  function wall(a:number,b:number,z:number,base:number,top:number){
-    block((a+b)/2,base,z+.14,b-a,top-base,.07,stone);
-    block((a+b)/2,top-.12,z+.225,b-a,.12,.18,trim);
+  function wall(a:number,b:number,z:number,base:number,top:number,draw:Block=block){
+    draw((a+b)/2,base,z+.14,b-a,top-base,.07,stone);
+    draw((a+b)/2,top-.12,z+.225,b-a,.12,.18,trim);
   }
-  function bays(a:number,b:number,z:number,y:number,count:number,h:number,deep=false){
+  function bays(a:number,b:number,z:number,y:number,count:number,h:number,deep=false,draw:Block=block){
     const pitch=(b-a)/count, w=pitch-.54;
     for(let i=0;i<count;i++){
       const x=a+pitch*(i+.5);
-      block(x,y,z+.21,w,h,.06,frame);
+      draw(x,y,z+.21,w,h,.06,frame);
       const shade=deep?0x393932:[0x777b74,0x9a9991,0x858880][i%3]!;
-      block(x,y+.06,z+.25,w-.12,h-.12,.025,shade);
-      block(x,y+h-.32,z+.275,w,.055,.04,frame);
+      draw(x,y+.06,z+.25,w-.12,h-.12,.025,shade);
+      draw(x,y+h-.32,z+.275,w,.055,.04,frame);
       if(deep){
-        for(const dy of [.18,.44])block(x,y+dy,z+.42,w,.045,.045,0x938f80);
+        for(const dy of [.18,.44])draw(x,y+dy,z+.42,w,.045,.045,0x938f80);
       }else{
-        for(const sign of [-1,1])block(x+sign*w*.29,y,z+.275,.045,h,.04,frame);
+        for(const sign of [-1,1])draw(x+sign*w*.29,y,z+.275,.045,h,.04,frame);
       }
-      block(x,y-.10,z+.31,w+.16,.10,.35,trim);
-      block(x,y+h,z+.35,w+.18,.16,.43,shadow);
-      for(const sign of [-1,1])block(x+sign*(w/2+.065),y-.1,z+.33,.13,h+.26,.34,stone);
+      draw(x,y-.10,z+.31,w+.16,.10,.35,trim);
+      draw(x,y+h,z+.35,w+.18,.16,.43,shadow);
+      for(const sign of [-1,1])draw(x+sign*(w/2+.065),y-.1,z+.33,.13,h+.26,.34,stone);
     }
   }
 
@@ -111,6 +111,54 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     const z=29, y=3.58;
     block(x,y,z+.46,1,.65,.49,trim);
     panel(.61,.61,x-.13,y+.325,z+.715,0,fan);
+  }
+
+  // Mirror the street masonry across the plan X axis for the lake elevations.
+  const reverse:Block=(x,y,z,w,h,d,color)=>block(x,y,-z,w,h,d,color);
+  function lakeBays(a:number,b:number,z:number,count:number,top=7.2){
+    wall(a,b,-z,0,top,reverse);
+    bays(a+.18,b-.18,-z,1.76,count,1.28,false,reverse);
+    if(top>3.6) bays(a+.18,b-.18,-z,4.46,count,1.53,false,reverse);
+    block((a+b)/2,3.43,z-.24,b-a,.17,.32,trim);
+    for(let i=0;i<=count;i+=2){
+      const x=a+.18+(b-a-.36)*i/count;
+      block(x,.04,z-.27,.27,top-.04,.37,stone);
+      if(top>3.6) block(x,top-.14,z+.42,.29,.37,1.66,trim);
+    }
+  }
+  lakeBays(40,75,-8,10);
+  lakeBays(75,88,0,4);
+  lakeBays(-55,-40,-10,4);
+  lakeBays(-40,-22,-15,6);
+  lakeBays(-22,-16,-15,2,3.6);
+  lakeBays(-59,-55,-5,1);
+  wall(-33,0,-3,7.2,10.8,reverse);
+  bays(-32.8,-.2,-3,8.23,10,1.29,false,reverse);
+  // The setbacks turn towards the parking lots and the central atrium.
+  for(const [x,start,end,side,base,top] of [
+    [75,-8,0,1,0,7.2],[40,-8,0,-1,0,7.2],
+    [-55,-10,-5,-1,0,7.2],[-40,-15,-10,-1,0,7.2],
+    [-22,-15,-6,1,3.6,7.2],[-16,-15,-10,1,0,3.6],
+  ] as const){
+    const mid=(start+end)/2;
+    block(x+side*.14,base,mid,.09,top-base,end-start,stone);
+    block(x+side*.23,top-.14,mid,.28,.14,end-start,trim);
+    for(const y of [1.86,4.65]){
+      if(y<base||y>top)continue;
+      for(const offset of [-1,1]){
+        const z=mid+offset*(end-start)/4,w=(end-start)/2-.64;
+        block(x+side*.23,y,z,.08,1.12,w,frame);
+        block(x+side*.28,y+.06,z,.03,1,w-.12,0x556360);
+        block(x+side*.31,y,z,.04,1.1,.045,frame);
+        block(x+side*.31,y-.09,z,.32,.09,w+.13,trim);
+      }
+    }
+  }
+  for(const x of [43,54,68,80,-51,-36]){
+    const z=x>75?0:x>0?-8:x< -40?-10:-15;
+    block(x,3.55,z-.47,1,.64,.48,trim);
+    panel(.59,.59,x+.13,3.87,z-.72,Math.PI,fan);
+    for(const dx of [-.34,.34])block(x+dx,3.47,z-.42,.07,.08,.65,shadow);
   }
 
   // Parking elevation faces +X. Long solid panels separate the clerestory strips.

@@ -33,6 +33,8 @@ export function approachWalks(points:readonly number[]):(readonly number[])[] {
   return [[x!,z!,...at(104)], [...at(98),...at(35.5)], [...at(.1),...at(-83)], [...at(-91),ex!,ez!]];
 }
 export const activityPaths=[
+  [...plot(63,-8),...plot(75,-8),...plot(75,-1),...plot(91,-1),...plot(91,-4),
+    ...plot(111,-4),...plot(111,-17),...plot(63,-16)],
   [...plot(-65,30),...plot(-35,30),...plot(-35,45),...plot(-65,45)],
   [...plot(-86,-4),...plot(-83,-4),...plot(-83,30),...plot(-86,30)],
   [...plot(-91,28),...plot(-65,lotFront),...plot(-65,51),...plot(-91,51)],
