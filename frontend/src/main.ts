@@ -648,7 +648,7 @@ async function boot(): Promise<void> {
   const maBikes = mgmtBikeSlots(ma);
   const bikes = createBikeSystem(scene, bikeStations, sceneResources, [...dormRideables(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
-  const traffic = createTraffic(scene, campus, sceneResources, inPit);
+  const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
   let raceMode = false;
   const applyAmbient = (a: GameState['ambient']): void => {

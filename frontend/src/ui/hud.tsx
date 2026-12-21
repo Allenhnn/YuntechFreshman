@@ -84,7 +84,8 @@ function InventoryBar({ api }: { api: ReturnType<typeof useApi> }): ReactNode {
           </button>
         ))}
       </div>
-      {held && <div className="hotbar-name">{ITEMS[held.id].name}</div>}
+      {/* For two seconds after the item in hand changes (a new key restarts the animation). */}
+      {held && <div className="hotbar-name" key={`${selected}:${held.id}`}>{ITEMS[held.id].name}</div>}
     </>
   );
 }

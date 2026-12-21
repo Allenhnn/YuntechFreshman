@@ -23,7 +23,9 @@
 .hotbar-name {
   position: absolute; bottom: 95px; left: 50%; transform: translateX(-50%) rotate(-2deg); padding: 3px 12px; border-radius: 12px;
   background: var(--st-on); color: var(--st-on-text); font-size: 13px; line-height: 1.25; white-space: nowrap; pointer-events: none;
+  animation: hotbar-name 2s ease-out forwards;
 }
+@keyframes hotbar-name { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 
 /* ---------- Key hints ---------- */
 .key-hints { position: absolute; bottom: 16px; left: 16px; display: flex; flex-wrap: wrap-reverse; gap: 7px; max-width: calc(50vw - 215px); }
