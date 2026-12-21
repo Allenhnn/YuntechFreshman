@@ -97,6 +97,7 @@ import { createDormCJunction, dormCJunctionClearings, dormCJunctionGround } from
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
+import { createMaOffice } from './buildings/maOffice';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
@@ -479,6 +480,7 @@ async function boot(): Promise<void> {
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
   const ponds = createPonds(scene, physics, sceneResources, lakeBank);
   const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT)) : null;
+  const maOffice = ma ? createMaOffice(scene, physics, sceneResources, ma) : null;
   const mbLobby = mb ? createMbLobby(scene, physics, sceneResources, mb) : null;
 
   // Sensor sliding doors: plan exits of the hand-built buildings, and the shell entrance of every
@@ -2336,6 +2338,7 @@ async function boot(): Promise<void> {
     hilife?.dispose();
     ponds.dispose();
     mgmtCourtyard?.dispose();
+    maOffice?.dispose();
     mbLobby?.dispose();
     interiors.dispose();
     frameWork.finish();

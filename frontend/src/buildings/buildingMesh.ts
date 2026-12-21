@@ -57,6 +57,8 @@ export interface DoorPanel {
   /** swing: two leaves meeting in the middle, thin single glass (管一 2F 資管系辦前的雙開玻璃門). */
   pair?: boolean;
   doubleLeaf?: boolean;
+  /** swing: finish of the leaf (Opening.leaf) instead of the building's usual door. */
+  leaf?: 'white' | 'glass';
 }
 
 export interface PlateSpot {
@@ -412,7 +414,7 @@ function buildModelledFloor(
     if (kind === 'door' && (isRoom(A) || isRoom(B))) {
       const aIn = A?.kind === 'room' || (isRoom(A) && B?.kind !== 'room'); // a real room wins over a walled corridor
       const room = aIn ? A! : B!;
-      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, doubleLeaf: room.doubleLeaf, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
+      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, doubleLeaf: room.doubleLeaf, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(p.leaf ? { leaf: p.leaf } : {}), ...(room.name.includes('實驗室') ? { locked: true } : {}) });
     }
 
     // Walls stop under a mezzanine floor that passes over them (checked per ~1 m so partial overlaps split).
