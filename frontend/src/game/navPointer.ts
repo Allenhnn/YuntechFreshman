@@ -22,6 +22,8 @@ export function createNavPointer(): NavPointer {
   const name = el.querySelector('b') as HTMLElement;
   const dist = el.querySelector('em') as HTMLElement;
   const v = new Vector3();
+  const dials = document.getElementsByClassName('top-cd dial'); // the countdown at the top centre (live list)
+  const DIAL_BOTTOM = 130, DIAL_REACH = 180; // px: kept clear below it, and to each side of the centre
   let lastName = '', lastColor = '';
   return {
     update(camera, target, px, pz, visible) {
@@ -40,6 +42,7 @@ export function createNavPointer(): NavPointer {
       if (onScreen) {
         el.classList.remove('edge');
         arrow.style.transform = '';
+        if (dials.length && Math.abs(sx - W / 2) < DIAL_REACH) sy = Math.max(sy, DIAL_BOTTOM + el.offsetHeight);
         el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
         return;
       }
@@ -49,6 +52,7 @@ export function createNavPointer(): NavPointer {
       if (behind && Math.abs(dy) < 1) dy = 1;
       const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m - 50) / Math.max(1e-3, Math.abs(dy)));
       dx *= k; dy *= k;
+      if (dials.length && Math.abs(dx) < DIAL_REACH) dy = Math.max(dy, DIAL_BOTTOM + el.offsetHeight / 2 - cy);
       el.classList.add('edge');
       arrow.style.transform = `rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
       el.style.transform = `translate(${cx + dx}px, ${cy + dy}px) translate(-50%, -50%)`;

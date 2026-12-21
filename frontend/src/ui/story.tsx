@@ -139,7 +139,8 @@ export function SneakMeter(): ReactNode {
 
 /**
  * Every countdown in the game, at the top centre: a game's own timer (topTimer.ts) first, else the
- * story's roll call. Label, mm:ss (short timers in tenths), a shrinking bar that turns red.
+ * story's roll call. A round dial with
+ * mm:ss (short timers in tenths) and a shrinking ring that turns red; the races' stopwatch is a slim pill.
  */
 export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
   const story = useStory((s) => s.live.countdown);
@@ -148,7 +149,7 @@ export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
   // A game's own timer shows over full-screen scenes too (the 聯誼 chat); the roll call only with the HUD.
   const cd = live ?? (story && hud && modal !== 'story' ? story : null);
   if (!cd) return null;
-  // A stopwatch (the races) counts up and its bar is how far along you are; never red.
+  // A stopwatch (the races) counts up and its ring is how far along you are; never red.
   const up = 'up' in cd && !!cd.up;
   const left = Math.max(0, cd.left);
   const frac = up ? Math.max(0, Math.min(1, ('progress' in cd ? cd.progress : 0) ?? 0)) : cd.total ? Math.max(0, Math.min(1, left / cd.total)) : 0;
@@ -156,14 +157,27 @@ export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
   const whole = up ? Math.floor(left) : Math.ceil(left - 1e-6);
   const short = cd.total <= 10 && !up;
   const mm = String(Math.floor(whole / 60)).padStart(2, '0'), ss = String(whole % 60).padStart(2, '0');
+  const ring = (r: number, w: number): ReactNode => (
+    <svg className="top-cd-ring" viewBox="0 0 100 100" aria-hidden="true" fill="none" strokeWidth={w}>
+      <circle className="track" cx="50" cy="50" r={r} />
+      <circle className="fill" cx="50" cy="50" r={r} pathLength={100} strokeDasharray={`${frac * 100} 100`} transform="rotate(-90 50 50)" />
+    </svg>
+  );
+  const label = `${cd.label} ${whole} 秒${cd.where ? `，${cd.where}` : ''}`;
+  if (up) return (
+    <div className="top-cd pill live" role="timer" aria-label={label}>
+      {ring(41, 18)}
+      <div className="top-cd-time">{mm}<i>:</i>{ss}<small>.{Math.floor((left % 1) * 10)}</small></div>
+      <div className="top-cd-info"><b>{cd.label}</b>{cd.where}</div>
+    </div>
+  );
   return (
-    <div className={`top-cd${urgent ? ' urgent' : ''}${live ? ' live' : ''}`} role="timer" aria-label={`${cd.label} ${whole} 秒`}>
-      <div className="top-cd-icon"><Icon name="clock" size={26} /></div>
-      <div className="top-cd-body">
-        <div className="top-cd-label">{cd.label}<small>{cd.where}</small></div>
-        <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}{up && <small>.{Math.floor((left % 1) * 10)}</small>}</>}</div>
-        <div className="top-cd-bar"><i style={{ width: `${frac * 100}%` }} /></div>
+    <div className={`top-cd dial${urgent ? ' urgent' : ''}${live ? ' live' : ''}`} role="timer" aria-label={label}>
+      <div className="top-cd-face">
+        {ring(42, 9)}
+        <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}</>}</div>
       </div>
+      <div className="top-cd-name">{cd.label}</div>
     </div>
   );
 }

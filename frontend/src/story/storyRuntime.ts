@@ -1951,7 +1951,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const classTimer = cls.phase === 'timed' && step!.cond.t === 'class';
       // The race clock: a stopwatch at the top centre (how long you have run), the bar the checkpoints passed.
       if (run && run.started) {
-        topTimer.set({ label: '校園路跑・計時中', left: run.t, total: 0, up: true, progress: run.next / run.points.length, where: `檢查點 ${run.next + 1}/${run.points.length}` });
+        topTimer.set({ label: '校園路跑', left: run.t, total: 0, up: true, progress: run.next / run.points.length, where: `檢查點 ${run.next + 1}/${run.points.length}` });
       }
       const timer = null;
       storyActions.setLive({

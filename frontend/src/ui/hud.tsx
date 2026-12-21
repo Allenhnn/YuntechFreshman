@@ -95,7 +95,7 @@ function RaceHud(): ReactNode {
   const race = useGame((s) => s.race);
   const best = useGame((s) => s.raceBest);
   // The clock: a stopwatch at the top centre (how long this lap is taking), the bar the gates passed.
-  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽・計時中', left: race.time, total: 0, up: true, progress: race.gates ? race.gate / race.gates : 0, where: race.rival ? `阿凱 ${race.rival.toFixed(1)} 秒` : '跑完一圈' } : null);
+  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽', left: race.time, total: 0, up: true, progress: race.gates ? race.gate / race.gates : 0, where: race.rival ? `阿凱 ${race.rival.toFixed(1)} 秒` : '跑完一圈' } : null);
   if (!race) return null;
   const leave = <button className="race-leave interactive" onClick={api.leaveRace}><Icon name="close" /> 離開計時賽 <kbd>Q</kbd></button>;
   if (race.phase === 'countdown') {
