@@ -29,6 +29,7 @@ export interface GameApi {
   /** Quits the ball game in progress (Q). */
   leaveSport(): void;
   flipCamera(): void;
+  setCameraZoom(zoom: number): void;
   cameraLook(dx: number, dy: number): void;
   /** Opens the phone on its album. */
   openAlbum(): void;
@@ -249,6 +250,11 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     flipCamera() {
       actions.setCameraSelfie(!get().cameraSelfie);
       audio.play('click', 0.6);
+    },
+    setCameraZoom(zoom) {
+      if (get().cameraZoom === zoom) return;
+      actions.setCameraZoom(zoom);
+      audio.play('click', 0.5);
     },
     cameraLook(dx, dy) {
       if (get().modal === 'camera') dispatch({ type: 'cameraLook', dx, dy });

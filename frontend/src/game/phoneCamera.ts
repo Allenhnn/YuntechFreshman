@@ -34,8 +34,8 @@ export interface PhoneCamera {
   /** Character facing for this frame (rotY). */
   readonly facing: number;
   /** Places the main camera at the eyes, renders the viewfinder; the character is hidden from the main view. */
-  frame(feet: Vector3, model: Object3D, selfie: boolean): void;
-  capture(feet: Vector3, model: Object3D, selfie: boolean): Promise<Blob | null>;
+  frame(feet: Vector3, model: Object3D, selfie: boolean, zoom: number): void;
+  capture(feet: Vector3, model: Object3D, selfie: boolean, zoom: number): Promise<Blob | null>;
 }
 
 const VIEW_W = 360, VIEW_H = 640;
@@ -45,11 +45,15 @@ const PHONE = { x: 0, y: -0.035, z: -0.33, w: 0.12, h: 0.21 };
 /** How far in front of the eyes the selfie lens sits (an arm's length). */
 const SELFIE_REACH = 1.15;
 const LOOK_SPEED = 0.004;
+/** Vertical field of view at ×1 (degrees). */
+const LENS_FOV = 68;
+/** The mascot's hand hangs this far below the shoulder joint (mascot.ts). */
+const HAND_REACH = 0.28;
 
 export function createPhoneCamera(scene: Scene, renderer: WebGLRenderer, view: PerspectiveCamera, tracker: ResourceTracker): PhoneCamera {
   let yaw = 0, pitch = 0;
   let eyeHeight = 0;
-  const lens = new PerspectiveCamera(68, VIEW_W / VIEW_H, 0.05, 2000);
+  const lens = new PerspectiveCamera(LENS_FOV, VIEW_W / VIEW_H, 0.05, 2000);
   const rt = new WebGLRenderTarget(VIEW_W, VIEW_H);
   rt.texture.colorSpace = SRGBColorSpace;
   const shot = new WebGLRenderTarget(SHOT_W, SHOT_H);
@@ -147,13 +151,51 @@ export function createPhoneCamera(scene: Scene, renderer: WebGLRenderer, view: P
       lens.quaternion.copy(view.quaternion);
     }
   };
+  /** ×0.5 / ×1 / ×2: a wider or longer lens, turning slower the closer it looks. */
+  let magnify = 1;
+  const setZoom = (zoom: number): void => {
+    if (zoom === magnify) return;
+    magnify = zoom;
+    lens.fov = (Math.atan(Math.tan((LENS_FOV * Math.PI) / 360) / zoom) * 360) / Math.PI;
+    lens.updateProjectionMatrix();
+  };
+
+  /**
+   * Selfie: the left arm reaches out to the phone, i.e. past the bottom corner of the picture (使用者：自拍時手沒有舉著手機).
+   * The mascot's arms are short, so the arm is stretched to get there; returns what puts it back.
+   */
+  const shoulder = new Vector3(), grip = new Vector3(), side = new Vector3(), aim = new Vector3(), size = new Vector3();
+  const down = new Vector3(0, -1, 0), parentQ = new Quaternion();
+  const reachOut = (model: Object3D): (() => void) => {
+    const arm = model.getObjectByName('armL');
+    if (!arm?.parent) return () => undefined;
+    const q0 = arm.quaternion.clone(), s0 = arm.scale.clone();
+    model.updateWorldMatrix(true, true);
+    arm.getWorldPosition(shoulder);
+    arm.parent.getWorldQuaternion(parentQ).invert();
+    arm.parent.getWorldScale(size);
+    side.set(1, 0, 0).applyQuaternion(lens.quaternion); // the picture's right, where the character's left arm is
+    grip.copy(lens.position).addScaledVector(side, 0.17).addScaledVector(up, -0.13);
+    aim.copy(grip).sub(shoulder);
+    const len = aim.length();
+    arm.quaternion.setFromUnitVectors(down, aim.normalize().applyQuaternion(parentQ));
+    arm.scale.set(s0.x * 0.62, len / (HAND_REACH * size.y), s0.z * 0.62); // slimmer: it comes close to the lens
+    arm.updateMatrixWorld(true);
+    return () => {
+      arm.quaternion.copy(q0);
+      arm.scale.copy(s0);
+      arm.updateMatrixWorld(true);
+    };
+  };
   const renderLens = (target: WebGLRenderTarget, model: Object3D, selfie: boolean): void => {
     hold.visible = false;
     model.visible = selfie; // the rear lens sits at the eyes, inside the head
+    const putBack = selfie ? reachOut(model) : null;
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.render(scene, lens);
     renderer.setRenderTarget(prev);
+    putBack?.();
     hold.visible = true;
     model.visible = false;
   };
@@ -168,17 +210,20 @@ export function createPhoneCamera(scene: Scene, renderer: WebGLRenderer, view: P
       hold.visible = false;
     },
     look(dx, dy) {
-      yaw -= dx * LOOK_SPEED;
-      pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * LOOK_SPEED));
+      const k = LOOK_SPEED / Math.max(1, magnify);
+      yaw -= dx * k;
+      pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * k));
     },
     get facing() {
       return yaw;
     },
-    frame(feet, model, selfie) {
+    frame(feet, model, selfie, zoom) {
+      setZoom(zoom);
       place(feet, model, selfie);
       renderLens(rt, model, selfie);
     },
-    async capture(feet, model, selfie) {
+    async capture(feet, model, selfie, zoom) {
+      setZoom(zoom);
       place(feet, model, selfie);
       q.copy(lens.quaternion);
       lens.aspect = SHOT_W / SHOT_H;

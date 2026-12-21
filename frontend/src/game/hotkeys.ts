@@ -111,7 +111,7 @@ export function installHotkeys(api: GameApi, lock: PointerLock): () => void {
         else if (!lock.isLocked()) api.pause();
         return;
     }
-    if (e.code.startsWith('Digit') && s.modal !== 'story') { // story games use the number keys
+    if (e.code.startsWith('Digit') && s.modal !== 'story' && s.modal !== 'camera') { // story games and the phone camera use the number keys
       const n = Number(e.code.slice(5));
       // 路跑: 1 and 2 use the two race item slots.
       if (storyStore.getState().live.race) { if (s.modal === 'none' && (n === 1 || n === 2)) storyEvents.raceSlot(n - 1); return; }

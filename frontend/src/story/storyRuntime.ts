@@ -15,6 +15,7 @@ import { createBeacons, type Beacon } from './beacons';
 import { B1_FLOOR, BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
 import { createNpcs, type NpcSpec } from './npcs';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
+import { gateGuardSpot } from '../campus/mainGate';
 import { FX, successFx } from '../ui/fx';
 import { topTimer } from '../ui/topTimer';
 import { pathAhead } from '../game/navGraph';
@@ -848,6 +849,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     guard: { shirt: 0x37474f, pants: 0x1f1f24, hair: 0x1c1a19, hat: 0x263238 },
   };
   const near = (p: { x: number; z: number } | null, dx: number, dz: number): { x: number; z: number } | null => (p ? { x: p.x + dx, z: p.z + dz } : null);
+  /** The two 警衛室: at the main gate, and by 管理學院 across 龍潭路 (on the paving beside it). */
+  const GUARD_SPOTS = [gateGuardSpot(), { x: -113.2, z: -54 }];
   const npcSpecs = (): NpcSpec[] => {
     const out: NpcSpec[] = [];
     const add = (key: string, name: string, p: { x: number; z: number } | null, look: NpcSpec['look'], talk = false): void => {
@@ -896,14 +899,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (d.hilife) out.push({ key: 'clerk', name: '萊爾富店員', ...d.hilife.clerk, look: LOOKS.clerk });
     if (side('lostFound')?.state === 'active' && actions.hasItem('lostCard')) {
       add('desk', '服務台人員', insidePoint('行政大樓'), LOOKS.staff, true);
-      add('guard', '警衛伯伯', insidePoint('警衛室'), LOOKS.guard, true);
+      // Outside, where you can walk up to them (使用者：警衛伯伯無法進去完成支線 — the main gate's hut is solid and he stood in it).
+      GUARD_SPOTS.forEach((p, i) => add(`guard${i}`, '警衛伯伯', p, LOOKS.guard, true));
     }
     return out;
   };
   /** Characters each conversation needs you to walk up to (scenes not listed happen at the place). */
   const SCENE_NPCS: Partial<Record<SceneId, string[]>> = {
     nurse: ['nurse'], roommateD2: ['roommate'], bibD3: ['roommate'], summary: ['roommate'], assembly: ['principal'],
-    mixer: ['mx1', 'mx2', 'mx3'], clubFair: ['cl1', 'cl2', 'cl3'], lostFound: ['desk', 'guard'],
+    mixer: ['mx1', 'mx2', 'mx3'], clubFair: ['cl1', 'cl2', 'cl3'], lostFound: ['desk', 'guard0', 'guard1'],
     lunch: ['roommate', 'roommate2'], returnUsb: ['roommate'], drums: ['band'],
   };
   // 三位神秘人物 (and the 熱音社 drum kit while its step is on): animals and props.
@@ -1031,7 +1035,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (photo?.state === 'active') for (const n of PHOTO_SPOTS) if (!photo.done.includes(n)) add(`photo:${n}`, d.placeOf(n), '📸', 0x2c6fd6);
     if (side('lostFound')?.state === 'active' && actions.hasItem('lostCard')) {
       add('lost1', d.placeOf('行政大樓'), '🪪', 0x4fc3f7);
-      add('lost2', d.placeOf('警衛室'), '🪪', 0x4fc3f7);
+      GUARD_SPOTS.forEach((p, i) => add(`lost${i + 2}`, p, '🪪', 0x4fc3f7));
     }
     const bike = side('bikeReturn');
     if (bike?.state === 'active') { const t = d.bikeStations.find((b) => b.name === bike.target); if (t) add('bike', t, '🚲', 0xd8553a); }
@@ -1975,7 +1979,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** At the 萊爾富 counter (in front of it, on the ground floor). */
   const atCounter = (f: StoryFrame): boolean => !!d.hilife && Math.abs(f.y-d.hilife.counter.y)<1.4 && Math.hypot(d.hilife.counter.x - f.x, d.hilife.counter.z - f.z) < 2.2;
   const lostFoundReady = (f: StoryFrame): boolean =>
-    side('lostFound')?.state === 'active' && actions.hasItem('lostCard') && closeTo('lostFound', f);
+    on() && side('lostFound')?.state === 'active' && actions.hasItem('lostCard') && closeTo('lostFound', f);
   const prompt = (f: StoryFrame): string | null => {
     const step = on() ? currentStep() : null;
     if (lostFoundReady(f)) return '按 E 把撿到的學生證交出去';
