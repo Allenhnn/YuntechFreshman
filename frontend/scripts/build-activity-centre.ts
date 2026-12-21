@@ -164,9 +164,6 @@ for(const [index,[id,base]] of levels.entries()) {
     }
   }
   if(id==='1F') {
-    // Broad entrance flight at the auditorium lobby, seen from the north.
-    for(let i=0;i<7;i++) box(-46,33.8-i*.45,-base,11,(i+1)*base/7,.45);
-    box(-46,30.55,-base,11,base,1.3);
     box(-46,31.2,2.5,13,.32,2.8,'stage');
   }
   const concreteBox=(x:number,z:number,y:number,w:number,h:number,d:number)=>
@@ -191,9 +188,6 @@ for(const [index,[id,base]] of levels.entries()) {
     for(const side of [-1,1]) extras.colliders.push({
       c:[x+side*(slidingWidth+sideWidth)/2,1.2,z+.06],h:[sideWidth/2,1.2,.04]
     });
-    // Level threshold and descending exterior steps to campus grade.
-    concreteBox(-26,30.56,-base,6,base,1.12);
-    for(let i=0;i<7;i++) concreteBox(-26,31.12+(i+.5)*.34,-base,6,base*(7-i)/8,.34);
     // The restroom foyer is the blind end of the gallery behind the stairs.
     space('洗手間前廊','corridor',[[-29,4,-22.2,6.7]],{group:'hall'});
     space('男廁','toilet',[[-29,1,-26.8,4]]);
@@ -409,8 +403,6 @@ for(const [index,[id,base]] of levels.entries()) {
       open('h',exitZ,(a+b)/2,Math.abs(b-a),'open','');
       extras.colliders.push({c:[(a+b)/2,1.18,exitZ],h:[Math.abs(b-a)/2,1.18,.055]});
     }
-    concreteBox(exitX,exitZ+.55,-base,4.9,base,1.10);
-    for(let i=0;i<7;i++)concreteBox(exitX,exitZ+1.10+(i+.5)*.34,-base,4.9,base*(7-i)/8,.34);
     extras.colliders.push({c:[scaleX,.045,scaleZ],h:[.29,.045,.26]});
     extras.colliders.push({c:[64.20,.88,25.62],h:[.54,.88,.54]});
     for(const x of [44.4,51.6]){
@@ -541,7 +533,7 @@ for(const [index,[id,base]] of levels.entries()) {
   if(id==='2F'||id==='3F') for(const y of [2.5,5,17,20]) {
     open('h',y,18,35.8,'open','Gallery');
   }
-  if(id==='1F') {open('h',30,-46,2.4,'exit','表演廳');open('h',29,70,2.4,'exit','活動中心');}
+  if(id==='1F') open('h',30,-46,2.4,'exit','表演廳');
   source.floors[id]=f;source.directory.push({level:id,items:f.spaces.flatMap(s=>s.code?[s.code]:[])});
 }
 const path='assets-src/floorplans/活動中心/activity-centre.source.json';

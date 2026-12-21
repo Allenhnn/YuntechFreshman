@@ -1,3 +1,5 @@
+import { bookshopExit } from '../buildings/bookshopExit';
+import { healthCenter } from '../buildings/healthCenterLayout';
 import { balconyFlight, flight as forecourt, forecourtStairs } from '../buildings/forecourtStairs';
 import { cooperativeEntrance } from '../buildings/cooperativeEntrance';
 import type { GeoBuilder } from './chunkBuilder';
@@ -178,6 +180,22 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       }
     };
     const platformY = forecourt.top, bottomZ = -balconyFlight.startZ, leftTop = -25.4;
+    // Street entrances belong to the exterior, including when 1F furniture is culled.
+    // Campus depth runs opposite to plan Z. Descend seven treads from each landing.
+    const approach:Tint=[.68,.68,.65];
+    for(const [x,z,width,landing,tread] of [
+      [healthCenter.exitX,healthCenter.exitZ,4.9,1.10,.34],
+      [bookshopExit.x,bookshopExit.z,6,1.12,.34],
+      [-46,30,11,1.20,.45],
+    ] as const){
+      const a=x-width/2, b=x+width/2, lip=-z-landing;
+      box(a,b,lip,-z,0,platformY,approach);
+      for(let i=0;i<7;i++){
+        const end=lip-i*tread;
+        box(a,b,end-tread,end,0,platformY*(7-i)/8,approach);
+      }
+      if(stairRamps) section(stairRamps,at,a,b,lip-7*tread,lip,-.055,platformY-.055,.065,approach);
+    }
     // The main approach spans 12.5..23.5. Reflect each entrance about its
     // centre, ordering face endpoints so the normals and collisions face out.
     for (const right of [false,true]) {
@@ -347,6 +365,26 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       box(divider-.025,divider+.025,head+i*tread,head+i*tread+.05,
         platformY+(turnY-platformY)*i/steps+.61,.15,metal);
     }
+    // Wrap the exposed edge above the lower run, leaving the upper flight open.
+    // The narrow covered walk returns along the classroom wall toward the lake.
+    const outer=rightX+.10, endZ=turnZ+shoulder, wallX=37.3;
+    const mint:Tint=[.37,.56,.45], plaster:Tint=[.69,.67,.61];
+    box(rightX,wallX,head,endZ,platformY-.23,.23);
+    box(wallX-.16,wallX,-1.66,endZ,platformY,3.6-platformY,plaster);
+    box(outer,wallX,endZ-.16,endZ,platformY,3.6-platformY,plaster);
+    box(rightX,wallX,0,endZ,3.6,.25);
+    box(divider,outer+.06,head-.15,head,platformY,.12);
+    box(outer-.06,outer+.06,head,endZ,platformY,.12);
+    for(const h of [.26,.49,.72,.95]){
+      box(divider,outer+.03,head-.10,head-.045,platformY+h,.055,mint);
+      box(outer-.03,outer+.03,head-.10,endZ,platformY+h,.055,mint);
+    }
+    for(const [a,b] of [[divider,head-.073],[(divider+outer)/2,head-.073],
+      [outer,head-.073],[outer,1.8],[outer,3.1],[outer,endZ-.20]]){
+      box(a-.033,a+.033,b-.033,b+.033,platformY,.99,mint);
+    }
+    // Join the sloped centre handrail to the new guard at the landing.
+    box(divider-.04,divider+.04,head-.10,head+.04,platformY+.73,.065,metal);
     // Straight shoulders leave clear turning space before the curved rail.
     for(let i=0;i<lakeStair.segments;i++) {
       const a=lakeStairEdge(i), b=lakeStairEdge(i+1);
