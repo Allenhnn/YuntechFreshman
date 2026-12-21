@@ -201,33 +201,42 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     c.lineTo(120,500);c.closePath();c.fill();
   });
   const asphalt=new MeshStandardMaterial({map:drive,roughness:.95});
-  for(const [x,end] of [[101,41.75],[-74,41.96]] as const){
-    const lane=new Mesh(new PlaneGeometry(6,end-lotFront),asphalt);
+  for(const [x,end] of [[101,41.75],[-73.55,41.96]] as const){
+    const width=x<0?4.7:6;
+    const lane=new Mesh(new PlaneGeometry(width,end-lotFront),asphalt);
     lane.rotation.x=-Math.PI/2;lane.position.set(x,.068,(lotFront+end)/2);
     lane.receiveShadow=true;root.add(lane);
-    for(const side of [-1,1])block(x+side*3.06,0,(lotFront+end)/2,.12,.12,end-lotFront,trim);
+    for(const side of [-1,1])block(x+side*(width/2+.06),0,(lotFront+end)/2,.12,.12,end-lotFront,trim);
   }
-  // Narrow paved fork beside the grass island at lot 9.
-  // Curve out to the side road without crossing the parked cars. Shape Y is -plan Z.
-  const fork=(inset:number,color:number,y:number)=>{
-    const shape=new Shape();
-    shape.moveTo(-78+inset,-42).lineTo(-83.25+inset,-33.7)
-      .quadraticCurveTo(-84.6+inset,-31.5+inset,-89.3,-31.5+inset)
-      .lineTo(-89.3,-29-inset)
-      .quadraticCurveTo(-83.1-inset,-29-inset,-81.1-inset,-32.4)
-      .lineTo(-75.1-inset,-42).closePath();
-    const strip=new Mesh(new ShapeGeometry(shape),new MeshStandardMaterial({color,roughness:.95}));
-    strip.rotation.x=-Math.PI/2;strip.position.y=y;strip.receiveShadow=true;root.add(strip);
-  };
-  fork(0,trim,.063);
-  fork(.14,0x777976,.073);
+  // Lot 9 has three distinct routes. The central arrow stays on the drive.
+  // At its left, the footpath continues along the outside of the parked row.
+  // On its right, follow the grass island to the activity-centre brick plaza.
+  const kerbMaterial=new MeshStandardMaterial({color:trim,roughness:.94});
+  const walkMaterial=new MeshStandardMaterial({color:0x898983,roughness:.97});
+  function layWalk(edge:(inset:number)=>Shape){
+    for(const inset of [0,.12]){
+      const mesh=new Mesh(new ShapeGeometry(edge(inset)),inset?walkMaterial:kerbMaterial);
+      mesh.rotation.x=-Math.PI/2;mesh.position.y=inset ? .071 : .065;
+      mesh.receiveShadow=true;root.add(mesh);
+    }
+  }
+  // Shape coordinates use negative plan Z. Both branches meet the red crossing.
+  layWalk(i=>new Shape().moveTo(-78+i,-41.96)
+    .bezierCurveTo(-78+i,-37,-85.25+i,-36,-85.25+i,-30)
+    .lineTo(-85.25+i,4).lineTo(-83.25-i,4).lineTo(-83.25-i,-30)
+    .bezierCurveTo(-83.25-i,-35,-76-i,-37,-76-i,-41.96).closePath());
+  layWalk(i=>new Shape().moveTo(-70,-44.4+i)
+    .bezierCurveTo(-63,-44.4+i,-62,-41.65+i,-53,-41.65+i)
+    .lineTo(.1,-41.65+i).lineTo(.1,-39.45-i).lineTo(-53,-39.45-i)
+    .bezierCurveTo(-62,-39.45-i,-63,-42.2-i,-70,-42.2-i).closePath());
   const direction=texture(256,160,c=>{
     c.fillStyle='#216db2';c.fillRect(0,0,256,160);c.fillStyle='#fff';
     c.fillRect(26,62,128,36);c.beginPath();c.moveTo(148,24);c.lineTo(231,80);c.lineTo(148,136);c.fill();
   });
-  block(-78.6,0,40,.065,2.2,.065,trim);
-  panel(.74,.46,-78.6,2.13,40.04,0,direction);
-  for(const [signX,signZ,number] of [[96.9,44.75,'10'],[-69,44.1,'9']] as const){
+  block(-70.4,0,40,.065,2.2,.065,trim);
+  block(-70.4,1.89,40,.08,.48,.76,frame);
+  panel(.74,.46,-70.35,2.13,40,Math.PI/2,direction);
+  for(const [signX,signZ,number] of [[96.9,44.75,'10'],[-78.85,43.1,'9']] as const){
     block(signX,0,signZ,.56,1.47,.34,trim);
     const parking=texture(256,640,c=>{
       c.fillStyle='#dedbcf';c.fillRect(0,0,256,640);

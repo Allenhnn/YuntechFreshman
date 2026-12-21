@@ -33,6 +33,8 @@ export function approachWalks(points:readonly number[]):(readonly number[])[] {
   return [[x!,z!,...at(104)], [...at(98),...at(35.5)], [...at(.1),...at(-70)], [...at(-78),ex!,ez!]];
 }
 export const activityPaths=[
+  [...plot(-70,38),...plot(0,38),...plot(0,44),...plot(-70,44)],
+  [...plot(-86,-4),...plot(-83,-4),...plot(-83,30),...plot(-86,30)],
   [...plot(-89,28),...plot(-65,lotFront),...plot(-65,51),...plot(-89,51)],
   [...plot(97,lotFront),...plot(105,lotFront),...plot(105,51),...plot(97,51)],
   [...plot(18,41),...plot(118,41),...plot(118,44),...plot(18,44)],
@@ -218,6 +220,35 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       }
       if(stairRamps) section(stairRamps,at,a,b,lip-7*tread,lip,-.055,platformY-.055,.065,approach);
     }
+    // A10: a level turn beside the stairs, then a 1:12 ramp toward the plaza.
+    // The local frame runs across the walk, with depth increasing uphill.
+    const start=bookshopExit.x+3, highX=start+1.6, lowX=highX+12*platformY;
+    const back=bookshopExit.z+.6, front=back+1.94;
+    const [ox,,oz]=at(0,0,0),[ex,,ez]=at(0,0,1);
+    const across=frame(ox,oz,ex,ez);
+    box(start,highX,-front,-bookshopExit.z,0,platformY,approach);
+    // A solid wedge closes the sides all the way to grade.
+    const rampTop=[at(highX,platformY,-front),at(lowX,0,-front),
+      at(lowX,0,-back),at(highX,platformY,-back)];
+    quad(solid,rampTop,approach);
+    for(const z of [front,back]){
+      const side=[at(highX,-.06,-z),at(lowX,-.06,-z),at(lowX,0,-z),at(highX,platformY,-z)];
+      quad(solid,z===front?side:side.reverse(),concrete);
+      const a=-z+(z===front?0:-.10);
+      section(solid,across,a,a+.10,-lowX,-highX,0,platformY,.12,concrete);
+      for(const h of [.42,.68,.94]){
+        section(solid,across,a+.025,a+.075,-lowX,-highX,h,h+platformY,.05,metal);
+        if(z===front)box(start,highX,a+.025,a+.075,platformY+h,.05,metal);
+      }
+      for(let i=0;i<=10;i++){
+        const x=highX+(lowX-highX)*i/10;
+        box(x-.026,x+.026,a+.025,a+.075,platformY*(1-i/10),.98,metal);
+      }
+    }
+    box(start,start+.055,-front,-front+.055,platformY,.98,metal);
+    box(start,start+.055,-31.22,-31.165,platformY,.98,metal);
+    for(const h of [.42,.68,.94])box(start,start+.055,-front,-31.165,platformY+h,.05,metal);
+    box(start,highX,-front,-front+.10,platformY,.12,concrete);
     // Fixed returns of the recessed theatre lobby and the A6 entrance piers.
     if(stairRamps){
       for(const [a,b] of [[-58,-51.45],[-40.55,-29]])

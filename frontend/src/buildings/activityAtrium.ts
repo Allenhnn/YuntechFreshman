@@ -728,6 +728,8 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     }
   });
   root.add(new Mesh(banner,new MeshStandardMaterial({map:bannerMap,roughness:.94})));
+  // A10 street entrance, clear of the transom and the sliding sensor.
+  panel(5.94,.59,exit.x,3.91,exit.z+.51,0,bannerMap);
   panel(6.6,.92,shop.x,1.24,15.45,Math.PI,texture(1200,168,c=>{
     c.fillStyle='#d6ba51';c.fillRect(0,0,570,168);
     c.fillStyle='#292e2b';c.fillRect(570,0,630,168);
