@@ -13,7 +13,7 @@ import { createPhoneCamera } from './game/phoneCamera';
 import { examRoom } from './game/examRoom';
 import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
-import { CAMERA, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
+import { CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
 import { createAudioBus } from './audio/audio';
 import { createPointerLock } from './input/pointerLock';
 import { createSession, type GameApi } from './game/session';
@@ -125,6 +125,7 @@ import { FX, successFx } from './ui/fx';
 import { stripEmoji } from './ui/icons';
 import { outsideRing, safeTeleportTarget } from './game/teleport';
 import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
+import { createGroundSurface } from './game/groundSurface';
 import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
 import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
 import { INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
@@ -794,6 +795,23 @@ async function boot(): Promise<void> {
   let lastNight = -1;
   const storyFrame: StoryFrame = { x: 0, y: 0, z: 0, area: null, minutes: 0, riding: false, sprinting: false, playing: false, viewYaw: 0, seatedIn: null, seatedRoom: null, bed: null, lying: false, jumps: 0, modal: 'none' };
   const insideBuilding = createBuildingTest(campus);
+  // --- 腳步聲與騎車聲: a footfall each time a leg reaches the end of its swing (the same phase the legs are posed from).
+  const groundSurface = createGroundSurface(campus);
+  let lastFall = 0;
+  const footsteps = (riding: boolean, dt: number): void => {
+    const foley = audio.foley;
+    if (!foley) return;
+    const live = gameStore.getState().phase === 'playing', speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
+    const cycling = live && riding && bikes.riddenKind === 'bike' && CharacterMotor.grounded[eid] === 1;
+    foley.bike(cycling ? speed : 0, (input.held() & MOVE_BITS) !== 0, dt);
+    const fall = Math.floor((crouching ? crouchGait : AnimState.phase[eid]!) / Math.PI + 0.5) % 2; // which leg is in front (the phase wraps at a full turn)
+    if (fall === lastFall) return;
+    lastFall = fall;
+    if (!live || riding || seat || knock || inWater || speed < 0.5 || CharacterMotor.grounded[eid] !== 1) return;
+    const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+    const surface = y < -3 || navigator.indoors({ x, y, z }) ? 'indoor' : Math.abs(y) > 0.05 ? 'hard' : groundSurface(x, z);
+    foley.step(surface, crouching ? 'crouch' : speed > CHARACTER.walkSpeed + 0.8 ? 'run' : 'walk');
+  };
   const moveMods: MoveModifiers = { fly: false, noclip: false, speed: 1, bike: false, blocked: null };
   const joints = findMascotJoints(model.root);
   // The joints' rest transforms. Lying, sitting, riding and falling pose the joints by hand on top of the
@@ -998,6 +1016,7 @@ async function boot(): Promise<void> {
   /** 學生宿舍C: into the flat's living room by its front door (the C3 curtain), or back out in front of the C3 lobby. */
   const dormUnitTravel = (entering: boolean): void => {
     if (!unit || !unitBuilding || !lobbyDoor || gameStore.getState().fading) return;
+    audio.foley?.door('swing', true);
     actions.setFading(true);
     window.setTimeout(() => {
       let x: number, y: number, z: number, facing: number;
@@ -1016,6 +1035,7 @@ async function boot(): Promise<void> {
       rig.snap(readFocus(), facing + Math.PI);
       actions.setFading(false);
       takeCheckpoint();
+      audio.foley?.door('swing', false);
       actions.toast(entering ? '回到宿舍了' : '離開宿舍');
     }, 350);
   };
@@ -1269,6 +1289,9 @@ async function boot(): Promise<void> {
     return null;
   };
 
+  /** A door opened or closed with E: its prompt already names what E does next. */
+  const doorSound = (door: { prompt: string }): void => audio.foley?.door('swing', door.prompt.includes('關門'));
+
   const handleCommand = (cmd: GameCommand): void => {
     switch (cmd.type) {
       case 'loadSave': {
@@ -1486,7 +1509,7 @@ async function boot(): Promise<void> {
           return;
         }
         if (target?.id.startsWith('mgmt-glass:')) { // 管理學院中央穿廊的玻璃門
-          if (mgmtEntrance.toggle(target.id)) audio.play('click');
+          if (mgmtEntrance.toggle(target.id)) doorSound(target);
           return;
         }
         if (target?.id.includes(':door:')) {
@@ -1495,7 +1518,7 @@ async function boot(): Promise<void> {
           if (refused) {
             actions.toast(refused);
             audio.play('close');
-          } else audio.play('click');
+          } else doorSound(target);
           return;
         }
         if (target?.id.startsWith('tool:')) {
@@ -1533,6 +1556,7 @@ async function boot(): Promise<void> {
           const d = unit.roomDoors[Number(index)];
           if (!d || gameStore.getState().fading) return;
           const entering = way === 'in';
+          audio.foley?.door('swing', true);
           actions.setFading(true);
           window.setTimeout(() => {
             const [x, z] = entering
@@ -1544,7 +1568,7 @@ async function boot(): Promise<void> {
             rig.snap(readFocus(), facing + Math.PI);
             actions.setFading(false);
             takeCheckpoint();
-            audio.play('click');
+            audio.foley?.door('swing', false);
           }, 300);
           return;
         }
@@ -2001,8 +2025,10 @@ async function boot(): Promise<void> {
     if (playing && !streamAt && !ui.fading) updateNav(time, Transform.x[eid]!, Transform.z[eid]!);
     workOnRoute();
     navLine.update(dt, time);
-    if (autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!) && playing) audio.play('click', 0.4);
-    if (dormYard.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!, story.confined, story.refuseLeave) && playing) audio.play('click', 0.4);
+    const doorMoved = autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
+    if (doorMoved && playing) audio.foley?.door(doorMoved.kind, doorMoved.opening, doorMoved.opening ? 0.9 : 0.6);
+    const gateMoved = dormYard.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!, story.confined, story.refuseLeave);
+    if (gateMoved && playing) audio.foley?.door('gate', gateMoved === 'open', gateMoved === 'open' ? 0.9 : 0.6);
     if (playing && !ui.fading && !story.confined && inLobbyCurtain(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!)) dormUnitTravel(true);
     const gateEvent = sensorGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, ui.inventory.some((s) => s?.id === 'studentCard'));
     if (playing && gateEvent === 'opened') { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
@@ -2052,6 +2078,7 @@ async function boot(): Promise<void> {
       if (punchT >= PUNCH_TIME || knock || seat) punchT = -1;
       else if (joints) addPunch(joints, punchT / PUNCH_TIME);
     }
+    footsteps(bikes.ridden >= 0, dt);
     coins.render(world, time);
     if (story.racing !== raceMode) {
       raceMode = story.racing;
