@@ -23,7 +23,7 @@ import type { HandBuiltBuilding } from './buildingWorld';
  * MA213 are one room in ma.json (plan x 19.5–34.5, y 19.5–25.5); this adds what the plan can't draw. Seen from the hall,
  * left to right: a white panel with the plain white back door, a slim pillar, the long lit notice board, another pillar
  * with the card reader, the clear glass front door and the blue room sign. A lit ledge runs over all of it, and the high
- * windows above have black diamond grilles. Inside: a service counter by the front door and cabinets (desks are in ma.json).
+ * windows above have black diamond grilles. Inside: a service counter by the front door, cabinets and what stands on the desks (desks and chairs are in ma.json).
  */
 const B = 3.6;
 const X0 = 19.6, X1 = 34.47;
@@ -239,11 +239,12 @@ export function createMaOffice(scene: Scene, physics: RAPIER.World, tracker: Res
   }) })), 34.13, 1.66, PZ - 0.004, 0.36, 0.135);
 
   // --- Inside -----------------------------------------------------------------------------------------
-  // Service counter facing the front door; the way round it is on the east side.
-  box(wood, 19.62, 23.9, 0, 1.02, 22.35, 22.75, true);
-  box(top, 19.62, 23.96, 1.02, 1.07, 22.25, 22.8);
-  box(white, 21.2, 21.6, 1.07, 1.22, 22.42, 22.68); // letter trays
-  // Low cabinets under the windows, tall ones on the bridge-side wall.
+  // Laid out after the user's sketch (使用者 2026-12-21 圖): the service counter runs out from the hall-side wall across the way in,
+  // two staff desks behind it; you walk round its end, by the windows.
+  box(wood, 23.1, 23.5, 0, 1.02, 19.61, 21.9, true);
+  box(top, 23.0, 23.56, 1.02, 1.07, 19.61, 21.96);
+  box(white, 23.12, 23.4, 1.07, 1.2, 20.2, 20.6); // letter trays
+  // Low cabinets under the windows of the waiting corner, tall ones on the bridge-side wall.
   const cabinets = (x0: number, x1: number, h: number, z0: number, z1: number, n: number, along: 'x' | 'z'): void => {
     box(white, x0, x1, 0, h, z0, z1, true);
     const len = along === 'x' ? x1 - x0 : z1 - z0;
@@ -257,20 +258,25 @@ export function createMaOffice(scene: Scene, physics: RAPIER.World, tracker: Res
       else box(steel, x0 - 0.025, x0, h * 0.55, h * 0.55 + 0.14, z0 + c - 0.01, z0 + c + 0.01);
     }
   };
-  cabinets(24.6, 33.4, 0.98, 24.98, 25.39, 11, 'x');
-  box(top, 24.58, 33.42, 0.98, 1.01, 24.95, 25.39);
+  cabinets(19.62, 23.0, 0.98, 24.98, 25.39, 4, 'x');
+  box(top, 19.61, 23.03, 0.98, 1.01, 24.95, 25.39);
   cabinets(33.95, 34.39, 2.05, 21.2, 24.8, 4, 'z');
-  // Desks (tables and chairs are in ma.json): screens between the facing pairs, monitors, keyboards.
-  box(paint, 25.9, 31.8, 0.75, 1.15, 22.845, 22.875, true);
-  const desk = (x: number, z: number, side: 1 | -1): void => { // side: where the chair is
-    box(black, x - 0.27, x + 0.27, 0.86, 1.19, z - side * 0.2 - 0.015, z - side * 0.2 + 0.015);
-    box(black, x - 0.02, x + 0.02, 0.76, 0.9, z - side * 0.23 - 0.015, z - side * 0.23 + 0.015);
-    box(black, x - 0.11, x + 0.11, 0.75, 0.765, z - side * 0.22 - 0.08, z - side * 0.22 + 0.08);
-    box(granite, x - 0.21, x + 0.21, 0.75, 0.77, z + side * 0.1 - 0.065, z + side * 0.1 + 0.065);
-    box(top, x + 0.38, x + 0.6, 0.75, 0.8, z - 0.15, z + 0.15); // papers
+  // Desks (tables and chairs are in ma.json) in two groups, one out from each long wall with an aisle between: screens
+  // between the facing pairs, monitors, keyboards.
+  const desk = (x: number, z: number, side: 1 | -1): void => { // side: where the chair is, along x
+    box(black, x - side * 0.2 - 0.015, x - side * 0.2 + 0.015, 0.86, 1.19, z - 0.27, z + 0.27);
+    box(black, x - side * 0.23 - 0.015, x - side * 0.23 + 0.015, 0.76, 0.9, z - 0.02, z + 0.02);
+    box(black, x - side * 0.22 - 0.08, x - side * 0.22 + 0.08, 0.75, 0.765, z - 0.11, z + 0.11);
+    box(granite, x + side * 0.1 - 0.065, x + side * 0.1 + 0.065, 0.75, 0.77, z - 0.21, z + 0.21);
   };
-  for (const x of [26.6, 28.1, 29.6, 31.1]) { desk(x, 22.5, -1); desk(x, 23.22, 1); }
-  for (const x of [20.6, 22.6]) desk(x, 23.9, 1);
+  for (const x of [28.2, 31.2]) for (const z of [20.6, 24.4]) {
+    box(paint, x - 0.015, x + 0.015, 0.75, 1.15, z - 0.95, z + 0.95, true);
+    for (const s of [-1, 1] as const) {
+      desk(x + s * 0.35, z, s);
+      box(top, x + s * 0.35 - 0.15, x + s * 0.35 + 0.15, 0.75, 0.8, z + 0.5, z + 0.72); // papers
+    }
+  }
+  for (const z of [20.18, 21.32]) desk(23.92, z, 1);
   // A potted plant in the waiting corner.
   box(white, 19.75, 20.1, 0, 0.4, 21.6, 21.95, true);
   for (let i = 0; i < 9; i++) { // long leaves leaning out of the pot
