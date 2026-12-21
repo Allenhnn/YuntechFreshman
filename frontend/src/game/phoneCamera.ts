@@ -161,31 +161,39 @@ export function createPhoneCamera(scene: Scene, renderer: WebGLRenderer, view: P
   };
 
   /**
-   * Selfie: the left arm reaches out to the phone, i.e. past the bottom corner of the picture (使用者：自拍時手沒有舉著手機).
-   * The mascot's arms are short, so the arm is stretched to get there; returns what puts it back.
+   * Selfie: both arms reach out to the phone, past the picture's left and right edges, as the two hands holding it
+   * (使用者：自拍時手沒有舉著手機；兩隻手拿手機，螢幕裡也要兩隻手). The mascot's arms are short, so they are stretched to
+   * get there, and what they carry (a broom, an item) is left out; returns what puts them back.
    */
   const shoulder = new Vector3(), grip = new Vector3(), side = new Vector3(), aim = new Vector3(), size = new Vector3();
   const down = new Vector3(0, -1, 0), parentQ = new Quaternion();
   const reachOut = (model: Object3D): (() => void) => {
-    const arm = model.getObjectByName('armL');
-    if (!arm?.parent) return () => undefined;
-    const q0 = arm.quaternion.clone(), s0 = arm.scale.clone();
+    const undo: (() => void)[] = [];
     model.updateWorldMatrix(true, true);
-    arm.getWorldPosition(shoulder);
-    arm.parent.getWorldQuaternion(parentQ).invert();
-    arm.parent.getWorldScale(size);
     side.set(1, 0, 0).applyQuaternion(lens.quaternion); // the picture's right, where the character's left arm is
-    grip.copy(lens.position).addScaledVector(side, 0.17).addScaledVector(up, -0.13);
-    aim.copy(grip).sub(shoulder);
-    const len = aim.length();
-    arm.quaternion.setFromUnitVectors(down, aim.normalize().applyQuaternion(parentQ));
-    arm.scale.set(s0.x * 0.62, len / (HAND_REACH * size.y), s0.z * 0.62); // slimmer: it comes close to the lens
-    arm.updateMatrixWorld(true);
-    return () => {
-      arm.quaternion.copy(q0);
-      arm.scale.copy(s0);
+    for (const [name, way] of [['armL', 1], ['armR', -1]] as const) {
+      const arm = model.getObjectByName(name);
+      if (!arm?.parent) continue;
+      const q0 = arm.quaternion.clone(), s0 = arm.scale.clone();
+      const carried = arm.children.filter((c) => c instanceof Group && c.visible && !c.name.startsWith(name));
+      arm.getWorldPosition(shoulder);
+      arm.parent.getWorldQuaternion(parentQ).invert();
+      arm.parent.getWorldScale(size);
+      grip.copy(lens.position).addScaledVector(side, way * 0.17).addScaledVector(up, -0.13);
+      aim.copy(grip).sub(shoulder);
+      const len = aim.length();
+      arm.quaternion.setFromUnitVectors(down, aim.normalize().applyQuaternion(parentQ));
+      arm.scale.set(s0.x * 0.62, len / (HAND_REACH * size.y), s0.z * 0.62); // slimmer: it comes close to the lens
+      for (const c of carried) c.visible = false;
       arm.updateMatrixWorld(true);
-    };
+      undo.push(() => {
+        arm.quaternion.copy(q0);
+        arm.scale.copy(s0);
+        for (const c of carried) c.visible = true;
+        arm.updateMatrixWorld(true);
+      });
+    }
+    return () => { for (const u of undo) u(); };
   };
   const renderLens = (target: WebGLRenderTarget, model: Object3D, selfie: boolean): void => {
     hold.visible = false;
