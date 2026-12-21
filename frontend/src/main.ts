@@ -1854,6 +1854,8 @@ async function boot(): Promise<void> {
     applySettings(gameStore.getState().settings); // DPR may change when moving between monitors
   };
   window.addEventListener('resize', onResize);
+  camera.aspect = window.innerWidth / window.innerHeight; // the window may have changed size while the campus loaded
+  camera.updateProjectionMatrix();
 
   const mouse = { dx: 0, dy: 0 };
   let accumulator = 0;
@@ -2074,8 +2076,6 @@ async function boot(): Promise<void> {
         lastNight = night;
         streetscape.setNight(night);
         traffic.setNight(night);
-        // HUD pop-ups (the E prompt) switch to a light pill once it is dark, so they stand out.
-        document.body.classList.toggle('night', night > 0.5);
       }
     }
     {

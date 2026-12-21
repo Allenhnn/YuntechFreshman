@@ -1,15 +1,10 @@
 /* The bottom of the HUD as stickers (使用者 2026-12-21 選的樣式): each hotbar slot, key hint and the E prompt is
-   a solid tile of its own, a little crooked. White by day; at night (body.night, set from the sky in
-   main.ts) the same tiles turn night-sky blue (使用者：晚上深藍夜空). */
+   a solid white tile of its own, a little crooked. The same by day and by night (使用者：晚上不要更動顏色). */
 :root {
   --st-tile: #ffffff; --st-edge: #ffffff; --st-text: var(--ink); --st-dash: #c3d2c8;
   --st-num: #e4f2e8; --st-on: #f2c230; --st-on-text: #4a3300;
 }
-body.night {
-  --st-tile: #22335c; --st-edge: #8fa6dc; --st-text: #eaf0ff; --st-dash: #4c629a;
-  --st-num: #3a4f86; --st-on: #ffd866; --st-on-text: #3d2e00;
-}
-.hotbar .slot, .hotbar .num, .hotbar .count, .hotbar-name, .key-hints span, .interact-prompt { transition: background-color 0.6s, border-color 0.6s, color 0.6s, transform 0.15s; }
+.hotbar .slot { transition: transform 0.15s; }
 
 /* ---------- Hotbar ---------- */
 .hotbar { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 11px; }
@@ -25,8 +20,6 @@ body.night {
 .hotbar .slot.selected .num { background: var(--st-on); border-color: var(--st-on); color: var(--st-on-text); }
 .hotbar .slot .count { top: -8px; right: -8px; bottom: auto; padding: 1px 6px; border-radius: 10px; border: 2px solid var(--st-edge); background: #d8432f; color: #fff; font-weight: 400; line-height: 1.2; }
 .hotbar .empty { width: 24px; height: 24px; box-sizing: border-box; border: 3px dashed var(--st-dash); border-radius: 50%; }
-/* Dark items (lunch boxes, the notebook) keep a light rim on the blue tiles. */
-body.night .hotbar .item-pic { filter: drop-shadow(0 0 1px #dfe8ff) drop-shadow(0 0 1px #dfe8ff); }
 .hotbar-name {
   position: absolute; bottom: 95px; left: 50%; transform: translateX(-50%) rotate(-2deg); padding: 3px 12px; border-radius: 12px;
   background: var(--st-on); color: var(--st-on-text); font-size: 13px; line-height: 1.25; white-space: nowrap; pointer-events: none;
@@ -57,4 +50,4 @@ body.night .hotbar .item-pic { filter: drop-shadow(0 0 1px #dfe8ff) drop-shadow(
 .interact-prompt kbd { width: 29px; height: 29px; padding: 0; border-radius: 50%; background: #d8432f; font-size: 15px; }
 
 @media (max-width: 720px) { .key-hints { display: none; } }
-@media (prefers-reduced-motion: reduce) { .hotbar .slot, .key-hints span, .interact-prompt { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hotbar .slot { transition: none; } }
