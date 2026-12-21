@@ -8,6 +8,7 @@ import { dispatch } from '../state/commands';
 import { StoryAdmin } from './story';
 import { Icon, Rich } from './icons';
 import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerName';
+import { ReportPanel } from './report';
 import './menuCard.css';
 
 export function Brand(): ReactNode {
@@ -70,7 +71,7 @@ function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack
             onChange={(e) => setName(e.currentTarget.value)}
           />
           <button type="button" className="btn dice" title="隨機產生一個名字" onClick={roll}>
-            <span key={spin} className="dice-face">🎲</span>
+            <span key={spin} className="dice-face"><Icon name="dice" /></span>
           </button>
         </div>
         <p className="name-note"><Icon name="lock" /> 名字只存在這台裝置，不會上傳或外流。骰子會挑台灣最常撞名的名字。</p>
@@ -96,7 +97,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
     if (nameStore.getState().name) api.continueGame();
     else { api.click(); setNaming('continue'); }
   };
-  const open = (p: 'root' | 'controls' | 'settings'): void => {
+  const open = (p: 'root' | 'controls' | 'settings' | 'report'): void => {
     api.click();
     actions.setMenuPanel(p);
   };
@@ -123,6 +124,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
       </div>
     );
   }
+  if (panel === 'report') return <ReportPanel onBack={() => open('root')} />;
   if (!paused && naming) {
     return (
       <NameScreen
@@ -178,6 +180,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
           <button className="btn primary" onClick={api.resume}>繼續遊戲</button>
           <button className="btn" onClick={() => { dispatch({ type: 'checkpoint' }); api.resume(); }} title="卡住了？回到最近一次劇情進度或傳送的位置">回到上一個紀錄點</button>
           <button className="btn" onClick={() => open('controls')}>操作介紹</button>
+          <button className="btn" onClick={() => open('report')}>問題回報</button>
           <button className="btn" onClick={() => open('settings')}>設定</button>
           <button className="btn" onClick={api.quitToMenu}>回主選單</button>
         </div>
@@ -258,6 +261,7 @@ const CONTROLS: readonly [string, string][] = [
   ['P', '手機'],
   ['M', '小地圖 / 全螢幕地圖'],
   ['1 – 5', '選擇快捷欄'],
+  ['F', '出拳（獲得稱號「強者」後）'],
   ['E', '互動（搭電梯、騎 / 下腳踏車）'],
   ['Enter', '對話框（輸入 /help 查看指令，/tester 切換管理員模式）'],
   ['Esc', '暫停 / 關閉視窗'],

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
+import { STRONG_TITLE } from '../story/storyData';
 import { HOTBAR_SIZE, ITEMS, type ItemId } from '../state/items';
 import { storyEvents } from '../story/storyRuntime';
 import { actions, useGame } from '../state/store';
@@ -10,6 +11,12 @@ import { FullMap, Minimap } from './minimap';
 import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
 import { useTopTimer } from './topTimer';
+
+/** The 稱號 you hold, beside the money. */
+function TitleTag(): ReactNode {
+  const strong = useStory((s) => !!s.progress.flags.strong);
+  return strong ? <div className="title-tag" title="達成所有成就的稱號"><Icon name="fist" /> {STRONG_TITLE}</div> : null;
+}
 
 function Coins(): ReactNode {
   const coins = useGame((s) => s.coins);
@@ -95,7 +102,7 @@ function RaceHud(): ReactNode {
   const race = useGame((s) => s.race);
   const best = useGame((s) => s.raceBest);
   // The clock: a stopwatch at the top centre (how long this lap is taking), the bar the gates passed.
-  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽・計時中', left: race.time, total: 0, up: true, progress: race.gates ? race.gate / race.gates : 0, where: race.rival ? `阿凱 ${race.rival.toFixed(1)} 秒` : '跑完一圈' } : null);
+  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽', left: race.time, total: 0, up: true, progress: race.gates ? race.gate / race.gates : 0, where: race.rival ? `阿凱 ${race.rival.toFixed(1)} 秒` : '跑完一圈' } : null);
   if (!race) return null;
   const leave = <button className="race-leave interactive" onClick={api.leaveRace}><Icon name="close" /> 離開計時賽 <kbd>Q</kbd></button>;
   if (race.phase === 'countdown') {
@@ -174,9 +181,11 @@ export function Hud(): ReactNode {
   const mapMode = useGame((s) => s.mapMode);
   const modal = useGame((s) => s.modal);
   const needsRelock = useGame((s) => s.needsRelock);
+  const strong = useStory((s) => !!s.progress.flags.strong);
   return (
     <div className="hud">
       <Coins />
+      <TitleTag />
       <TesterBadge />
       <SportPanel />
       <RaceHud />
@@ -194,10 +203,11 @@ export function Hud(): ReactNode {
         <span><kbd>M</kbd>地圖</span>
         <span><kbd>J</kbd>任務</span>
         <span><kbd>Enter</kbd>對話</span>
+        {strong && <span><kbd>F</kbd>出拳</span>}
       </div>
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
-      {needsRelock && modal === 'none' && <div className="relock">點擊畫面以繼續控制視角</div>}
+      {needsRelock && modal === 'none' && <div className="relock">按任意遊戲鍵或點一下畫面，繼續控制視角</div>}
       <Toast />
     </div>
   );

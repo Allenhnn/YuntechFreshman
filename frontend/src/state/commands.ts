@@ -7,6 +7,8 @@ export type GameCommand =
   | { type: 'respawn' }
   /** Back to the last checkpoint (pause menu: out of a spot you are stuck in). */
   | { type: 'checkpoint' }
+  /** 強者: a punch at whoever is in front (does nothing without the title). */
+  | { type: 'punch' }
   /** Back to the new-game start point (quitting to the main menu). */
   | { type: 'toStart' }
   /** Resume the progress stored in this browser. */

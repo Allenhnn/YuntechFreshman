@@ -15,7 +15,7 @@ import { clearProgress, loadProgress, notifySaveChanged, type SaveData } from '.
  *   modal:  none | inventory | phone        (only while playing; releases pointer lock)
  */
 export type GamePhase = 'loading' | 'menu' | 'playing' | 'paused';
-export type MenuPanel = 'root' | 'controls' | 'settings';
+export type MenuPanel = 'root' | 'controls' | 'settings' | 'report';
 export type Modal = 'none' | 'inventory' | 'phone' | 'elevator' | 'shop' | 'chat' | 'camera' | 'story' | 'quests' | 'inspect';
 export type PhonePage = 'home' | 'settings' | 'album' | 'chat' | 'rollcall';
 export type MapMode = 'mini' | 'full';
@@ -158,7 +158,7 @@ export interface GameState {
   modal: Modal;
   mapMode: MapMode;
   lookMode: LookMode;
-  /** Playing, but the pointer is unlocked (e.g. modal closed with Esc): a click resumes mouse look. */
+  /** Playing, but the browser would not lock the pointer (e.g. right after Esc): the next key or click does. */
   needsRelock: boolean;
   menuHint: string;
 

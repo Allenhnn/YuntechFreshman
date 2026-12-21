@@ -1,3 +1,4 @@
+import { drawRich } from '../ui/icons';
 import { mergeStatic } from '../core/staticMerge';
 import { paintBasementWall } from './basementFinishes';
 import { flight as forecourt, forecourtStairs } from './forecourtStairs';
@@ -806,7 +807,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   for(const [x,label] of [[-28.2,'男廁'],[-25.35,'♿ 無障礙廁所'],[-23.2,'女廁']] as const){
     panel(.89,.22,x,3.43,4.14,0,texture(384,96,c=>{
       c.fillStyle='#e3e4d8';c.fillRect(0,0,384,96);c.fillStyle='#344a4c';
-      c.textAlign='center';c.font='bold 50px sans-serif';c.fillText(label,192,65);
+      c.textAlign='center';c.font='bold 50px sans-serif';drawRich(c,label,192,48,54,370);
     }));
   }
   panel(1.18,.46,-22.27,2.62,4.74,-Math.PI/2,texture(384,128,c=>{

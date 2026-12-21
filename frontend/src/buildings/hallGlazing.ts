@@ -1,3 +1,4 @@
+import { drawRich } from '../ui/icons';
 import { addA1Classrooms } from './a1Classrooms';
 import { CylinderGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, type CanvasTexture, type Group } from 'three';
 import { stairLevels } from './bookshopStair';
@@ -17,7 +18,7 @@ export function addHallGlazing(root:Group,
   function label(x:number,y:number,z:number,w:number,h:number,text:string,bg:string,ink:string,lit=false){
     const map=texture(448,128,c=>{
       c.fillStyle=bg;c.fillRect(0,0,448,128);c.textAlign='center';c.fillStyle=ink;
-      c.font='bold 85px sans-serif';c.fillText(text,224,94,423);
+      c.font='bold 85px sans-serif';drawRich(c,text,224,65,88,423);
     });
     face(x,y,z,w,h,new MeshStandardMaterial({map,...(lit?{emissive:0xffffff,emissiveMap:map}: {})}));
   }

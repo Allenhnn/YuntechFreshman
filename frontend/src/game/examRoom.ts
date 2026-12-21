@@ -1,9 +1,12 @@
+import { drawIcon } from '../ui/icons';
 import {
+  BackSide,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
   CapsuleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
@@ -15,6 +18,7 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   Scene,
   SphereGeometry,
   Sprite,
@@ -104,6 +108,12 @@ const PHONE_HELD = { x: 0.0, y: 0.68, z: -0.13 };
 const PHONE_POCKET = { x: 0.22, y: 0.5, z: 0.0 };
 /** Sudden turns (使用者：老師會突然轉頭或突然轉身): one every few seconds. */
 const SNAP_EVERY = [2.5, 6] as const;
+const UP = new Vector3(0, 1, 0);
+/** The answer sheet's size, and where the pencil lies on your desk. */
+const SHEET = { w: 0.3, h: 0.246 };
+/** Your right elbow while writing: beside you, over the desk edge. */
+const ELBOW = new Vector3(MY.x + 0.34, 0.79, MY.z + 0.04);
+const PEN_REST = { p: new Vector3(MY.x + 0.13, 0.776, MY.z - SEAT_BACK + 0.2) };
 
 type Task =
   | { k: 'go'; x: number; z: number }
@@ -122,6 +132,10 @@ interface Room {
   phone: Group;
   phoneScreen: { canvas: HTMLCanvasElement; tex: CanvasTexture };
   sheet: { canvas: HTMLCanvasElement; tex: CanvasTexture };
+  sheetMesh: Mesh;
+  pencil: Group;
+  /** Your writing hand and forearm (the character's own arm is too big this close to the paper). */
+  hand: { root: Group; arm: Group };
 }
 
 let room: Room | null = null;
@@ -145,6 +159,54 @@ let time = 0;
 let screenKey = '';
 let hudKey = '';
 let overlay: HTMLElement | null = null;
+/** The answer being written on the sheet: question, option, seconds so far; null when the pencil lies down. */
+let writing: { i: number; a: number; t: number; at: number } | null = null;
+/** How far your eyes are on the sheet, 0..1. */
+let glance = 0;
+/** The mouse was captured at some point in this exam. */
+let hadLock = false;
+const penAt = new Vector3(), penGoal = new Vector3(), penRestQ = new Quaternion(), penWriteQ = new Quaternion(), grip = new Vector3();
+
+/** Writing an answer (seconds): the pencil goes to the box, writes the letter, and is put down again. */
+const PEN_TO = 0.38, PEN_WRITE = 0.7, PEN_BACK = 0.44;
+/** Your hand alone: reaching the pencil before it moves, and leaving it after. */
+const HAND_ALONE = 0.14;
+/** Until the letter stands on the sheet: the card shows right or wrong after that. */
+export const WRITE_MS = (PEN_TO + PEN_WRITE) * 1000;
+/** The letters as pencil strokes in a unit box (x right, y down). */
+const STROKES: readonly (readonly (readonly [number, number])[])[][] = [
+  [[[0.02, 1], [0.5, 0]], [[0.5, 0], [0.98, 1]], [[0.2, 0.64], [0.82, 0.62]]],
+  [[[0.12, 0], [0.12, 1]], [[0.12, 0.02], [0.55, 0.02], [0.78, 0.13], [0.76, 0.34], [0.52, 0.46], [0.12, 0.48]], [[0.12, 0.48], [0.62, 0.5], [0.88, 0.66], [0.84, 0.88], [0.58, 1], [0.12, 1]]],
+  [[[0.92, 0.18], [0.72, 0.02], [0.42, 0], [0.16, 0.18], [0.05, 0.5], [0.16, 0.82], [0.42, 1], [0.72, 0.98], [0.94, 0.8]]],
+  [[[0.12, 0], [0.12, 1]], [[0.12, 0.01], [0.52, 0.03], [0.82, 0.22], [0.92, 0.5], [0.82, 0.78], [0.52, 0.97], [0.12, 1]]],
+];
+const LETTER = { w: 32, h: 42 };
+/** Question k's box on the sheet canvas (px). */
+const sheetBox = (k: number): { x: number; y: number; w: number; h: number } => ({ x: 30 + (k % 5) * 90.4, y: 120 + Math.floor(k / 5) * 106, w: 90.4, h: 88 });
+/** Draws the letter up to `part` (0..1) of its length and returns where the pencil is. */
+function drawLetter(g: CanvasRenderingContext2D | null, k: number, a: number, part: number): { x: number; y: number; down: boolean } {
+  const b = sheetBox(k), ox = b.x + b.w / 2 - LETTER.w / 2, oy = b.y + b.h / 2 - LETTER.h / 2 + 7;
+  const strokes = STROKES[a] ?? STROKES[0]!;
+  const len = (p: readonly [number, number], q: readonly [number, number]): number => Math.hypot((q[0] - p[0]) * LETTER.w, (q[1] - p[1]) * LETTER.h);
+  let total = 0;
+  for (const s of strokes) for (let i = 1; i < s.length; i++) total += len(s[i - 1]!, s[i]!);
+  let left = total * part;
+  let at = { x: ox + strokes[0]![0]![0] * LETTER.w, y: oy + strokes[0]![0]![1] * LETTER.h, down: false };
+  if (g) { g.strokeStyle = '#26313d'; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; }
+  for (const s of strokes) {
+    if (left <= 0) break;
+    g?.beginPath();
+    g?.moveTo(ox + s[0]![0] * LETTER.w, oy + s[0]![1] * LETTER.h);
+    for (let i = 1; i < s.length && left > 0; i++) {
+      const p = s[i - 1]!, q = s[i]!, l = len(p, q), f = Math.min(1, left / l);
+      at = { x: ox + (p[0] + (q[0] - p[0]) * f) * LETTER.w, y: oy + (p[1] + (q[1] - p[1]) * f) * LETTER.h, down: true };
+      g?.lineTo(at.x, at.y);
+      left -= l;
+    }
+    g?.stroke();
+  }
+  return at;
+}
 const size = new Vector2();
 
 const listeners: (() => void)[] = [];
@@ -183,6 +245,8 @@ export const examRoom = {
     time = 0;
     screenKey = '';
     hudKey = '';
+    writing = null;
+    glance = 0;
     examHud.setState({ ...HUD0 });
     room = buildRoom();
     drawSheet();
@@ -207,7 +271,12 @@ export const examRoom = {
       look.yaw = clamp(look.yaw - e.movementX * k, -YAW_LIMIT, YAW_LIMIT);
       look.pitch = clamp(look.pitch - e.movementY * k * (s.invertY ? -1 : 1), PITCH_MIN, PITCH_MAX);
     };
-    const onLock = (): void => examHud.setState({ locked: document.pointerLockElement !== null && document.pointerLockElement === overlay });
+    hadLock = false;
+    const onLock = (): void => {
+      const locked = document.pointerLockElement !== null && document.pointerLockElement === overlay;
+      if (locked) hadLock = true;
+      examHud.setState({ locked });
+    };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('pointerlockchange', onLock);
     listeners.push(() => document.removeEventListener('mousemove', onMove), () => document.removeEventListener('pointerlockchange', onLock));
@@ -234,12 +303,20 @@ export const examRoom = {
     if (!overlay || paused || document.pointerLockElement === overlay) return;
     void overlay.requestPointerLock?.()?.catch?.(() => undefined);
   },
+  /** Takes the mouse back if it was captured before and Esc let it go. */
+  lockAgain(): void {
+    if (hadLock) this.lockMouse();
+  },
   setQuestion(i: number): void {
     qi = i;
   },
   setAnswers(a: (number | null)[]): void {
     answers = a.slice();
     drawSheet();
+  },
+  /** Writes option `a` in question `i`'s box with the pencil. */
+  write(i: number, a: number): void {
+    writing = { i, a, t: 0, at: performance.now() };
   },
   holdPhone(on: boolean): void {
     holding = on;
@@ -336,15 +413,22 @@ function update(r: Room, dt: number): void {
     MY.z + PHONE_POCKET.z + (PHONE_HELD.z - PHONE_POCKET.z) * p,
   );
   r.phone.lookAt(eye);
+  writeStep(r, dt, p);
   // Camera: your look, blended into "eyes on the phone" (and zoomed in on it) while you search.
   const dx = r.phone.position.x - eye.x, dy = r.phone.position.y - eye.y, dz = r.phone.position.z - eye.z;
   const phoneYaw = Math.atan2(-dx, -dz);
   const phonePitch = Math.atan2(dy, Math.hypot(dx, dz));
-  const yaw = look.yaw + wrap(phoneYaw - look.yaw) * p;
-  const pitch = look.pitch + (phonePitch - look.pitch) * p;
+  // While you write, a look down at the answer sheet (your own view comes back after).
+  const w = ease(glance) * (1 - p);
+  r.sheetMesh.getWorldPosition(grip);
+  const sx = grip.x - eye.x, sy = grip.y - eye.y, sz = grip.z - eye.z;
+  const lookYaw = look.yaw + wrap(Math.atan2(-sx, -sz) - look.yaw) * w;
+  const lookPitch = look.pitch + (Math.atan2(sy, Math.hypot(sx, sz)) - 0.06 - look.pitch) * w;
+  const yaw = lookYaw + wrap(phoneYaw - lookYaw) * p;
+  const pitch = lookPitch + (phonePitch - lookPitch) * p;
   r.camera.position.copy(eye);
   r.camera.rotation.set(pitch, yaw, 0, 'YXZ');
-  const fov = 70 - 12 * p;
+  const fov = 70 - 12 * p - 10 * w;
   if (Math.abs(r.camera.fov - fov) > 0.05) { r.camera.fov = fov; r.camera.updateProjectionMatrix(); }
   drawPhone(r);
 
@@ -538,7 +622,8 @@ function drawPhone(r: Room): void {
   g.fillStyle = '#fff';
   g.font = 'bold 28px "Cubic 11", system-ui, sans-serif';
   g.textBaseline = 'middle';
-  g.fillText('雲搜 🔍', 18, 28);
+  g.fillText('雲搜', 18, 28);
+  drawIcon(g, 'search', 98, 27, 26, '#fff', 2.6);
   // Search box with the question typed in.
   g.fillStyle = '#fff';
   g.strokeStyle = '#2f6fd6';
@@ -565,7 +650,8 @@ function drawPhone(r: Room): void {
   } else {
     g.fillStyle = '#1f8f4a';
     g.font = 'bold 24px system-ui, "PingFang TC", sans-serif';
-    g.fillText('✔ 最佳解答', 22, 212);
+    g.fillText('最佳解答', 50, 212);
+    drawIcon(g, 'check', 34, 211, 24, '#1f8f4a', 3);
     g.fillStyle = '#fff';
     g.strokeStyle = '#3cb36a';
     g.beginPath(); g.roundRect(18, 236, W - 36, 150, 12); g.fill(); g.stroke();
@@ -586,6 +672,42 @@ function drawPhone(r: Room): void {
   g.beginPath(); g.arc(W * 0.5, H - 23, 11, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.moveTo(W * 0.75 + 10, H - 34); g.lineTo(W * 0.75 - 8, H - 23); g.lineTo(W * 0.75 + 10, H - 12); g.fill();
   tex.needsUpdate = true;
+}
+
+/** The pencil: to the box, along the letter's strokes, back to its place; your right hand goes with it. */
+function writeStep(r: Room, dt: number, p: number): void {
+  if (writing) writing.t = (performance.now() - writing.at) / 1000; // real time: the card's verdict waits the same
+  const T = writing?.t ?? 0;
+  if (writing && T >= PEN_TO + PEN_WRITE + PEN_BACK) { writing = null; drawSheet(); }
+  // Eyes on the sheet a little ahead of the pencil, and up again as it is put down.
+  const on = writing !== null && T < PEN_TO + PEN_WRITE + 0.1;
+  glance = clamp(glance + (on ? dt / 0.22 : -dt / 0.3), 0, 1);
+  if (!writing) {
+    r.pencil.position.copy(PEN_REST.p);
+    r.pencil.quaternion.copy(penRestQ);
+    r.hand.root.visible = false;
+    return;
+  }
+  const part = clamp((T - PEN_TO) / PEN_WRITE, 0, 1);
+  if (T >= PEN_TO && T <= PEN_TO + PEN_WRITE + 0.1) drawSheet();
+  const at = drawLetter(null, writing.i, writing.a, part);
+  const { width: W, height: H } = r.sheet.canvas;
+  penGoal.set((at.x / W - 0.5) * SHEET.w, (0.5 - at.y / H) * SHEET.h, 0.002);
+  r.sheetMesh.updateMatrixWorld(true);
+  r.sheetMesh.localToWorld(penGoal);
+  // 0 lying on the desk .. 1 at the paper, over a small arc.
+  const m = ease(clamp(T < PEN_TO ? (T - HAND_ALONE) / (PEN_TO - HAND_ALONE) : 1 - (T - PEN_TO - PEN_WRITE) / (PEN_BACK - HAND_ALONE), 0, 1));
+  const reach = ease(clamp(Math.min(T, PEN_TO + PEN_WRITE + PEN_BACK - T) / HAND_ALONE, 0, 1));
+  penAt.copy(PEN_REST.p).lerp(penGoal, m);
+  penAt.y += Math.sin(m * Math.PI) * 0.05;
+  r.pencil.position.copy(penAt);
+  r.pencil.quaternion.copy(penRestQ).slerp(penWriteQ, m);
+  // The hand comes over the desk edge, holds the pencil a little above its point, and goes back.
+  grip.set(0, 0.05, 0).applyQuaternion(r.pencil.quaternion).add(penAt);
+  r.hand.root.visible = reach > 0.05 && p < 0.3;
+  r.hand.root.position.copy(ELBOW).lerp(grip, reach);
+  grip.copy(ELBOW).sub(r.hand.root.position);
+  if (grip.lengthSq() > 1e-6) r.hand.arm.quaternion.setFromUnitVectors(UP, grip.normalize());
 }
 
 function wrapText(g: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, lh: number, max: number): void {
@@ -620,12 +742,10 @@ function drawSheet(): void {
   g.textAlign = 'left';
   g.fillText('科目：物件導向　座號：27', 30, 92);
   const n = questions.length;
-  const cols = 5;
-  const bw = (W - 60) / cols, bh = 88;
   g.strokeStyle = '#2f7fd6';
   g.lineWidth = 3;
   for (let k = 0; k < n; k++) {
-    const x = 30 + (k % cols) * bw, y = 120 + Math.floor(k / cols) * (bh + 18);
+    const { x, y, w: bw, h: bh } = sheetBox(k);
     g.strokeRect(x, y, bw, bh);
     g.fillStyle = '#2f7fd6';
     g.font = '16px system-ui, sans-serif';
@@ -637,9 +757,9 @@ function drawSheet(): void {
       g.fillStyle = '#1d2b3a';
       g.fillRect(x + bw / 2 - 10, y + bh / 2 + 4, 20, 4);
     } else {
-      g.fillStyle = '#1d2b3a';
-      g.font = 'bold 46px system-ui, sans-serif';
-      g.fillText('ABCD'[a] ?? '?', x + bw / 2, y + bh / 2 + 22);
+      drawLetter(g, k, a, writing?.i === k ? clamp((writing.t - PEN_TO) / PEN_WRITE, 0, 1) : 1);
+      g.strokeStyle = '#2f7fd6';
+      g.lineWidth = 3;
     }
   }
   g.textAlign = 'left';
@@ -827,16 +947,33 @@ function buildRoom(): Room {
   paper.position.set(MY.x - 0.15, 0.77, myDeskZ + 0.02);
   scene.add(paper);
   const sheet = canvasTex(512, 420, disposables);
-  const sheetMesh = new Mesh(geo(new PlaneGeometry(0.3, 0.246)), new MeshBasicMaterial({ map: sheet.tex }));
+  const sheetMesh = new Mesh(geo(new PlaneGeometry(SHEET.w, SHEET.h)), new MeshBasicMaterial({ map: sheet.tex }));
   disposables.push(sheetMesh.material as Material);
   sheetMesh.rotation.set(-Math.PI / 2, 0, -0.08);
   sheetMesh.position.set(MY.x + 0.13, 0.771, myDeskZ + 0.06);
   scene.add(sheetMesh);
-  const pencil = new Mesh(geo(new CylinderGeometry(0.005, 0.005, 0.17, 6)), mat(0xd23b3b));
-  pencil.rotation.set(0, 0, Math.PI / 2);
-  pencil.rotation.y = 0.5;
-  pencil.position.set(MY.x + 0.2, 0.776, myDeskZ + 0.16);
+  // The pencil's origin is its tip, its body along +y.
+  const pencil = new Group();
+  const pencilPart = (g: BufferGeometry, c: number, y: number): void => { const m = new Mesh(geo(g), mat(c)); m.position.y = y; pencil.add(m); };
+  pencilPart(new ConeGeometry(0.0022, 0.007, 6).rotateX(Math.PI), 0x2b2b2b, 0.0035);
+  pencilPart(new CylinderGeometry(0.005, 0.0022, 0.014, 6), 0xe8c58f, 0.014);
+  pencilPart(new CylinderGeometry(0.005, 0.005, 0.145, 6), 0xd23b3b, 0.0935);
+  pencilPart(new CylinderGeometry(0.0052, 0.0052, 0.01, 8), 0xf2b8c0, 0.171);
+  penRestQ.setFromUnitVectors(UP, new Vector3(0.88, 0, -0.48).normalize());
+  penWriteQ.setFromUnitVectors(UP, new Vector3(0.42, 0.78, 0.46).normalize()); // leaning back toward your hand
+  pencil.position.copy(PEN_REST.p);
+  pencil.quaternion.copy(penRestQ);
   scene.add(pencil);
+  // A white mitten and forearm with the character's dark outline (back faces, a little larger).
+  const handRoot = new Group(), arm = new Group();
+  const mitten = mat(0xf1eee8, 0.9), ink = new MeshBasicMaterial({ color: 0x251d18, side: BackSide });
+  disposables.push(ink);
+  const outlined = (g: BufferGeometry, o: BufferGeometry, parent: Object3D): void => { parent.add(new Mesh(geo(g), mitten), new Mesh(geo(o), ink)); };
+  outlined(new SphereGeometry(0.02, 16, 12), new SphereGeometry(0.0228, 16, 12), handRoot);
+  outlined(new CapsuleGeometry(0.0135, 0.4, 4, 12).translate(0, 0.21, 0), new CapsuleGeometry(0.0163, 0.4, 4, 12).translate(0, 0.21, 0), arm);
+  handRoot.add(arm);
+  handRoot.visible = false;
+  scene.add(handRoot);
 
   // 郭教授: walks the aisles; her colours as on campus (storyRuntime LOOKS.teacher), long hair, glasses.
   const tRoot = new Group();
@@ -930,6 +1067,9 @@ function buildRoom(): Room {
     phone: phoneG,
     phoneScreen: screen,
     sheet,
+    sheetMesh,
+    pencil,
+    hand: { root: handRoot, arm },
   };
 }
 

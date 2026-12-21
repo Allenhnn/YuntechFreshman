@@ -44,6 +44,8 @@ export interface StoryProgress {
     danceBest?: number;
     /** 社團博覽會 booths whose game you have played. */
     clubs?: string[];
+    /** Holds the 稱號「強者」 (all achievements): kept once earned. */
+    strong?: boolean;
     /** Bike metres ridden since the last hit. */
     safeMetres?: number;
   };

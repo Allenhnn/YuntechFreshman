@@ -14,7 +14,6 @@ body.exam-mode #ui-root > :not(.screen):not(.fade):not(.top-cd), body.exam-mode 
 .ex-tag { padding: 2px 9px; border-radius: 999px; background: #fff; color: #3f8f55; font-size: 12px; white-space: nowrap; margin-bottom: 4px; }
 .ex-small { font-size: 12px; line-height: 1.1; opacity: 0.9; }
 .ex-num { font-weight: 400; font-size: 40px; line-height: 1; }
-.ex-num.sm { font-size: 30px; }
 .ex-body { flex: 1; min-width: 0; padding: 11px 14px 12px; }
 
 .ex-status { position: absolute; top: 16px; left: 16px; width: min(330px, calc(100vw - 150px)); pointer-events: none; }
@@ -22,6 +21,7 @@ body.exam-mode #ui-root > :not(.screen):not(.fade):not(.top-cd), body.exam-mode 
 .ex-row { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
 .ex-hearts i { font-style: normal; font-size: 24px; line-height: 1; color: #e2e8e3; margin-right: 3px; }
 .ex-hearts i.on { color: #e5484d; }
+.ex-hearts svg { fill: currentColor; }
 .ex-time { padding: 2px 10px; border-radius: 999px; background: var(--green-soft); color: #2c6e3f; font-size: 15px; }
 .ex-time.low { background: #fde4dc; color: #c0392b; }
 .ex-score { margin-top: 7px; font-size: 13px; color: var(--ink-soft); }
@@ -31,8 +31,8 @@ body.exam-mode #ui-root > :not(.screen):not(.fade):not(.top-cd), body.exam-mode 
 .ex-pill.warn { background: rgba(150, 40, 30, 0.78); }
 .ex-keys { position: absolute; right: 16px; top: 70px; display: flex; flex-direction: column; align-items: flex-end; gap: 7px; pointer-events: none; }
 
-/* Just below the countdown bar (.top-cd), which holds the top centre. */
-.ex-sus { position: absolute; top: 118px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border-radius: 999px; background: #fde4dc; color: #c0392b; font-size: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); pointer-events: none; }
+/* Just below the countdown dial (.top-cd), which holds the top centre. */
+.ex-sus { position: absolute; top: 138px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border-radius: 999px; background: #fde4dc; color: #c0392b; font-size: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); pointer-events: none; }
 .ex-sus b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #c0392b; color: #fff; font-weight: 400; }
 .ex-sus.hot { animation: ex-shake 0.25s linear infinite; }
 .ex-sus span, .ex-searching span { width: 120px; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.12); overflow: hidden; }
@@ -43,25 +43,33 @@ body.exam-mode #ui-root > :not(.screen):not(.fade):not(.top-cd), body.exam-mode 
 /* No room beside the status card: the countdown goes under it on the left, then the warning. */
 @media (max-width: 1060px) {
   body.exam-mode .top-cd { top: 142px; left: 16px; transform: none; animation: none; }
-  .ex-sus { top: 246px; left: 16px; transform: none; }
+  .ex-sus { top: 276px; left: 16px; transform: none; }
 }
 
 .ex-caught { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, transparent 35%, rgba(200, 20, 30, 0.5)); pointer-events: none; animation: fade-in 0.15s ease; }
 .ex-caught div { padding: 12px 24px; border-radius: 18px; background: #fff; color: #c0392b; font-size: 22px; box-shadow: var(--shadow); }
 
-.ex-paper { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(700px, calc(100vw - 32px)); }
-.ex-q { font-size: 16px; line-height: 1.5; color: #2b2b2b; margin-bottom: 9px; }
-.ex-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.ex-opts button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--green-soft); color: var(--ink) !important; font: inherit; font-size: 14px; cursor: pointer; }
-.ex-opts button kbd { justify-self: auto; }
+.ex-strip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(900px, calc(100vw - 32px)); padding: 10px 14px 12px; border-radius: 16px; background: var(--cream); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+.ex-q { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; color: #2b2b2b; }
+.ex-no { flex: none; padding: 2px 10px; border-radius: 999px; background: #3f8f55; color: #fff; font-size: 13px; }
+.ex-text { flex: 1; min-width: 0; font-size: 17px; line-height: 1.4; }
+.ex-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.ex-opts button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 46px; padding: 6px 10px; border: 2px solid transparent; border-radius: 11px; background: var(--green-soft); color: var(--ink) !important; font: inherit; font-size: 14px; line-height: 1.3; text-align: left; cursor: pointer; }
+.ex-opts button:hover { background: #d6ebdd; }
+.ex-opts button b { position: relative; flex: none; width: 22px; text-align: center; font-weight: 400; font-size: 18px; color: #3f8f55; }
+.ex-opts button b svg { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; transform: translate(-50%, -50%); }
+.ex-opts button b path { fill: none; stroke: #d23b3b; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ex-pen 0.7s 0.38s ease-in-out forwards; }
 .ex-opts button span { flex: 1; min-width: 0; }
-.ex-opts button em { flex: none; font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #3f8f55; color: #fff; }
-.ex-opts button.hint { box-shadow: inset 0 0 0 2px #3f8f55; }
-.ex-opts button.right { background: #c9ecd5; box-shadow: inset 0 0 0 2px #1f8f4a; }
-.ex-opts button.wrong { background: #fbe1de; box-shadow: inset 0 0 0 2px #c0392b; }
-.ex-verdict { margin-top: 7px; font-size: 14px; }
+.ex-opts button em { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #3f8f55; color: #fff; font-size: 12px; font-style: normal; }
+.ex-opts button.hint { border-color: #3f8f55; }
+.ex-opts button.right { background: #c9ecd5; border-color: #1f8f4a; }
+.ex-opts button.wrong { background: #fbe1de; border-color: #c0392b; }
+.ex-verdict { flex: none; font-size: 15px; }
 .ex-verdict.ok { color: #1f8f4a; }
 .ex-verdict.bad { color: #c0392b; }
+@keyframes ex-pen { to { stroke-dashoffset: 0; } }
+@media (max-width: 760px) { .ex-opts { grid-template-columns: 1fr 1fr; } .ex-q { flex-wrap: wrap; } .ex-text { flex-basis: 100%; order: 3; } }
+@media (prefers-reduced-motion: reduce) { .ex-opts button b path { animation: none; stroke-dashoffset: 0; } }
 .ex-searching { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); pointer-events: none; }
 
 .ex-count { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: rgba(16, 40, 26, 0.45); cursor: default; }
