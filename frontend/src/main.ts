@@ -13,7 +13,7 @@ import { createPhoneCamera } from './game/phoneCamera';
 import { examRoom } from './game/examRoom';
 import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
-import { CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
+import { CAMERA, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
 import { createAudioBus } from './audio/audio';
 import { createPointerLock } from './input/pointerLock';
 import { createSession, type GameApi } from './game/session';
@@ -704,7 +704,6 @@ async function boot(): Promise<void> {
       if (name === '學生宿舍C') return { x: -15, z: 331 };
       return centreOf(name);
     },
-    route: (ax, az, bx, bz) => navGraph.route(ax, az, bx, bz),
     roadRoute: (ax, az, bx, bz) => roadGraph.route(ax, az, bx, bz),
     setClock: (m) => { clockSeconds = m - START_MINUTES; actions.setGameMinutes(m); },
     fade: (mid) => {
@@ -780,7 +779,6 @@ async function boot(): Promise<void> {
       if (gameStore.getState().modal === 'none') api.openModal('phone');
     },
     snapToRoad: (x, z, roadsOnly) => snapToRoad(x, z, roadsOnly),
-    walkSpeed: CHARACTER.walkSpeed,
   });
   const onSport = (kind: 'basketball' | 'volleyball' | 'soccer' | 'tennis', score: number): void => { if (kind !== 'tennis') storyEvents.sport(kind, score); };
   const onTrack = (t: number): void => storyEvents.track(t);

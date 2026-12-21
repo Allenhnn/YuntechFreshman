@@ -8,7 +8,7 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ABSENT_FINE, ACTIVITY, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { createBeacons, type Beacon } from './beacons';
@@ -31,9 +31,7 @@ export interface StoryDeps {
   campus: CampusData;
   /** Where a named place is (building centre, court, start line), or null. */
   placeOf(name: string): { x: number; y?: number; z: number } | null;
-  /** Walking route between two points (flat x, z list). */
-  route(ax: number, az: number, bx: number, bz: number): number[];
-  /** Like `route`, but on the roads only and following them (the road race). */
+  /** Route between two points (flat x, z list): on the roads only and following them (the road race). */
   roadRoute(ax: number, az: number, bx: number, bz: number): number[];
   /** Sets the game clock (absolute minutes since day 1 00:00). */
   setClock(minutes: number): void;
@@ -64,8 +62,6 @@ export interface StoryDeps {
   hilife: { counter: { x: number; y: number; z: number }; clerk: { x: number; y: number; z: number } } | null;
   /** Puts the player lying in a bed of `place`; false while its interior is not loaded. */
   putInBed(place: string): boolean;
-  /** Walking speed (m/s) for the roll-call time limit. */
-  walkSpeed: number;
   /** Nearest point on a campus road or walkway. */
   snapToRoad(x: number, z: number, roadsOnly?: boolean): { x: number; z: number };
   /** Moves the player sideways by (dx, dz) (the race keeps you on its route). */
@@ -1674,16 +1670,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         sleepT = 0;
       }
     }
-    // Roll call: from where you are, the walk to the classroom (MA214) plus 5 seconds to sit down.
+    // Roll call: be in your seat in the classroom (MA214) before the time is up.
     if (step?.cond.t === 'class' && !st().scene) {
       if (cls.phase === 'idle') {
-        const c = d.placeOf(step.room ?? step.place);
-        const path = c ? d.route(f.x, f.z, c.x, c.z) : [];
-        let len = 12; // the stairs up to 2F count as 12 m of walking
-        for (let i = 2; i < path.length; i += 2) len += Math.hypot(path[i]! - path[i - 2]!, path[i + 1]! - path[i - 1]!);
-        const limit = Math.ceil(len / d.walkSpeed + 5);
-        cls = { phase: 'timed', t: limit, limit };
-        toast(`老師在點名了！${limit} 秒內到 ${step.room ?? step.place} 坐下`);
+        cls = { phase: 'timed', t: CLASS_LIMIT, limit: CLASS_LIMIT };
+        toast(`老師在點名了！${CLASS_LIMIT / 60} 分鐘內到 ${step.room ?? step.place} 坐下`);
       } else if (cls.phase === 'timed') {
         cls.t -= dt;
         if (!floorHint && step.room && inPlace(f, step.place) && f.y < 2) {
