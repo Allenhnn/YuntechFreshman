@@ -1,3 +1,4 @@
+import { activityParking } from './activityComplex';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -30,10 +31,12 @@ export interface ScooterLot {
   /** Corners in order: p0 → p1 is the long side the rows run along, p0 → p3 the depth. */
   ring: Ring;
   /** Default scooter. */
+  centralAisle?: boolean;
   kind?: 'scooter' | 'car';
 }
 
 export const SCOOTER_LOTS: readonly ScooterLot[] = [
+  { name: '10 號停車場（學生活動中心）', ring: activityParking, kind:'car', centralAisle:true },
   { name: '機車停車場（大門西側）', ring: [-252, -332, -27, -377, -20, -339, -246, -294] },
   { name: '機車停車場（大門東側）', ring: [64, -391, 293, -433, 300, -397, 71, -350] },
   { name: '汽車停車場（管理學院）', ring: [-243, -90, -76, -124, -70, -94, -238, -62], kind: 'car' },
@@ -131,7 +134,10 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
     const yawAlong = Math.atan2(vx, vz); // scooter local +z (nose) → +v
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-uz, ux));
     for (let d0 = 1.2; d0 + SCOOTER_L * 2 <= D - 0.8; d0 += SCOOTER_L * 2 + AISLE) {
-      for (const [rowD, nose] of [[d0 + SCOOTER_L / 2, -1], [d0 + SCOOTER_L * 1.5, 1]] as const) {
+      const rows = lot.centralAisle
+        ? [[d0 + SCOOTER_L / 2, 1], [D - d0 - SCOOTER_L / 2, -1]] as const
+        : [[d0 + SCOOTER_L / 2, -1], [d0 + SCOOTER_L * 1.5, 1]] as const;
+      for (const [rowD, nose] of rows) {
         let run: [number, number] | null = null;
         const flush = (): void => {
           if (!run) return;
@@ -208,6 +214,7 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
       }
     }
 
+    if(lot.centralAisle) continue; // Numbered masonry marker at the driveway.
     // Sign at the lot's first corner.
     const [sx, sz] = at(0.8, 0.8);
     const c = document.createElement('canvas');

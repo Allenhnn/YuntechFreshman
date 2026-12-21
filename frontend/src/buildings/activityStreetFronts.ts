@@ -1,3 +1,4 @@
+import { Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, type Group } from 'three';
 import type { CanvasTexture } from 'three';
 import { healthCenter } from './healthCenterLayout';
 
@@ -6,7 +7,7 @@ type Texture = (w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>Can
 type Panel = (w:number,h:number,x:number,y:number,z:number,yaw:number,map:CanvasTexture)=>void;
 
 /** Street elevations face +Z in plan space. All masonry and frames share the atrium batch. */
-export function addStreetFronts(block:Block,texture:Texture,panel:Panel){
+export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Panel){
   const stone=0xada99f, trim=0xc0bdb2, shadow=0x68665e, frame=0x312f2a;
   const floor=healthCenter.floor;
   function wall(a:number,b:number,z:number,base:number,top:number){
@@ -109,5 +110,78 @@ export function addStreetFronts(block:Block,texture:Texture,panel:Panel){
     const z=29, y=3.58;
     block(x,y,z+.46,1,.65,.49,trim);
     panel(.61,.61,x-.13,y+.325,z+.715,0,fan);
+  }
+
+  // Parking elevation faces +X. Long solid panels separate the clerestory strips.
+  for(const [x,start,end] of [[88,0,25],[86,25,29]] as const){
+    const mid=(start+end)/2;
+    block(x+.16,0,mid,.10,7.2,end-start,stone);
+    for(const y of [.08,3.54,6.86])block(x+.25,y,mid,.23,.17,end-start,trim);
+    for(const z of [start+.18,end-.18])block(x+.24,.12,z,.19,7,.34,trim);
+    for(const y of [2.2,5.38]){
+      const count=x===88?6:1;
+      const pitch=(end-start-.96)/count;
+      for(let i=0;i<count;i++){
+        const z=start+.48+pitch*(i+.5),w=pitch-.55;
+        block(x+.23,y,z,.07,.71,w,frame);
+        block(x+.274,y+.045,z,.025,.62,w-.1,i%3===1?0x929186:0x495250);
+        for(const dir of [-1,1])block(x+.30,y,z+dir*w/6,.035,.71,.035,frame);
+        block(x+.31,y-.08,z,.25,.08,w+.13,trim);
+      }
+    }
+  }
+  for(const z of [1,11.85,17.1,22.6]){
+    block(88.32,.24,z-.55,.07,6.48,.07,trim);
+    block(88.53,3.73,z,.54,.72,1.01,trim);
+    panel(.63,.63,88.81,4.09,z,Math.PI/2,fan);
+    for(const dz of [-.35,.35])block(88.5,3.65,z+dz,.72,.08,.06,shadow);
+  }
+
+  const brick=texture(512,512,c=>{
+    c.fillStyle='#705f54';c.fillRect(0,0,512,512);
+    for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+      c.fillStyle=['#ad7361','#a96e5e','#b87c68','#a46d59','#b58069'][(i*3+j*j+i*j)%5]!;
+      c.fillRect(i*64+1,j*64+1,62,62);
+    }
+  });
+  brick.wrapS=brick.wrapT=RepeatWrapping;
+  const paving=new MeshStandardMaterial({map:brick,roughness:.97});
+  function path(x:number,z:number,w:number,d:number,y:number,angle=0){
+    const geo=new PlaneGeometry(w,d);
+    const uv=geo.getAttribute('uv');
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/2.4,uv.getY(i)*d/2.4);
+    const m=new Mesh(geo,paving);
+    m.rotation.order='YXZ';m.rotation.set(-Math.PI/2,angle,0);
+    m.position.set(x,y,z);m.receiveShadow=true;root.add(m);
+  }
+  // Follow the surveyed sidewalk slope up to its junction with the side road.
+  path(68.8,46.70,101.6,2.54,.074,-.00531);
+  path(40,40.3,2.36,10.4,.076);
+  path(62.5,39.0,2.4,13.05,.076);
+  path(18,38.65,3.4,15.5,.076);
+  const drive=texture(256,768,c=>{
+    c.fillStyle='#747570';c.fillRect(0,0,256,768);
+    c.fillStyle='#f0eee3';c.fillRect(120,230,16,130);
+    c.beginPath();c.moveTo(128,134);c.lineTo(90,247);c.lineTo(166,247);c.fill();
+  });
+  const lane=new Mesh(new PlaneGeometry(6,15),new MeshStandardMaterial({map:drive,roughness:.95}));
+  lane.rotation.x=-Math.PI/2;lane.position.set(101,.044,42.5);lane.receiveShadow=true;root.add(lane);
+  for(const x of [97.94,104.06])block(x,0,40.2,.12,.13,10.4,trim);
+  block(96.8,0,48.82,.59,1.65,.24,trim);
+  const parking=texture(256,640,c=>{
+    c.fillStyle='#dedbcf';c.fillRect(0,0,256,640);
+    c.fillStyle='#175b98';c.fillRect(18,18,220,215);
+    c.textAlign='center';c.font='bold 193px sans-serif';c.fillStyle='white';c.fillText('P',128,202);
+    c.fillStyle='#49483e';c.font='bold 49px sans-serif';c.fillText('停車場',128,310);
+    c.font='36px sans-serif';c.fillText('Parking Lot',128,365);
+    c.font='bold 150px sans-serif';c.fillStyle='#b27719';c.fillText('10',128,546);
+  });
+  for(const side of [-1,1])panel(.56,1.49,96.8,.86,48.95+(side-1)*.13,side>0?0:Math.PI,parking);
+  const globe=new SphereGeometry(.23,12,8);
+  const light=new MeshStandardMaterial({color:0xffebc0,emissive:0xffbd62,emissiveIntensity:.68});
+  for(const [x,z] of [[32,44],[51,44],[74,44],[94,44],[91,7],[91,27],[111,27],[111,7]]){
+    block(x,0,z,.105,3.2,.105,frame);block(x,0,z,.22,.34,.22,frame);
+    block(x,3.16,z,.28,.12,.28,frame);
+    const bulb=new Mesh(globe,light);bulb.position.set(x,3.44,z);root.add(bulb);
   }
 }

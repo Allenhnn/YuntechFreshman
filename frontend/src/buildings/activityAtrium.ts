@@ -626,7 +626,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map,roughness:.88}));
     m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   };
-  addStreetFronts(block,texture,panel);
+  addStreetFronts(root,block,texture,panel);
   const batch=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial({roughness:.9}),members.length);
   const temp=new Object3D(), direction=new Vector3(),axis=new Vector3(0,1,0);
   members.forEach(({p,q,w,h,color},i)=>{

@@ -16,6 +16,17 @@ export const ACTIVITY_FORECOURT_RING = [-2, 38].flatMap((x, i) =>
     return [wx,wz];
   }));
 
+// Plan coordinates on the west side of the activity centre, facing the service road.
+function plot(x:number,z:number){
+  const [wx,,wz]=frame(128.18,168.83,93.01,175.11)(x,0,-z);
+  return [wx,wz];
+}
+export const activityParking=[...plot(92,35),...plot(92,-3),...plot(110,-3),...plot(110,35)];
+export const activityPaths=[
+  [...plot(97,35),...plot(105,35),...plot(105,51),...plot(97,51)],
+  ...[40,62.5].map(x=>[...plot(x-1.5,30),...plot(x+1.5,30),...plot(x+1.5,47),...plot(x-1.5,47)]),
+];
+
 // Depth increases towards the lake in this frame (opposite the atrium's local Z).
 const lakeSteps=11, lakeTread=.30, lakeHead=.55;
 export const lakeStair={
@@ -196,6 +207,20 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       }
       if(stairRamps) section(stairRamps,at,a,b,lip-7*tread,lip,-.055,platformY-.055,.065,approach);
     }
+    // Short two-stage climb from the brick footpath to the raised walk beside A6.
+    box(38.5,60.05,-31.1,-30.19,0,platformY,approach);
+    box(38.5,42,-30.19,-30.05,0,platformY,approach);
+    box(55.4,60.05,-30.19,-29.1,0,platformY,approach);
+    box(41.35,59.98,-32.05,-31.1,0,platformY,approach);
+    box(42,55.4,-30.19,-30.1,0,platformY,approach);
+    for(const [start,n,first] of [[31.1,3,0],[33.3,5,3]] as const){
+      const rise=platformY/8, end=start+n*.36, high=platformY-first*rise, low=high-n*rise;
+      for(let i=0;i<n;i++) box(38.8,41.2,-start-(i+1)*.36,-start-i*.36,0,high-i*rise,approach);
+      if(stairRamps)section(stairRamps,at,38.8,41.2,-end,-start,low-.055,high-.055,.065,approach);
+      for(const x of [38.65,41.2])section(solid,at,x,x+.15,-end,-start,low-.14,high-.14,.56,concrete);
+    }
+    box(38.8,41.2,-33.3,-32.18,0,platformY*5/8,approach);
+    for(const x of [38.65,41.2])box(x,x+.15,-33.3,-32.18,0,platformY*5/8+.42);
     // Fixed returns of the recessed theatre lobby and the A6 entrance piers.
     if(stairRamps){
       for(const [a,b] of [[-58,-51.45],[-40.55,-29]])
