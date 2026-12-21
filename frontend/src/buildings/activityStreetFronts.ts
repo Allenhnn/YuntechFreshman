@@ -192,7 +192,18 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
   // End at the plaza edge. The two brick crossings stop at the black road kerb.
   path(76.75,42.55,82.5,1.85,.081,-.00531);
   path(101,45.95,6,4.70,.084);
-  path(-74,46.21,8,8.50,.084);
+  // Lot 9 opens off the side street. Its kerb follows the bend at the
+  // junction; keep the red apron flush with the road instead of a square cut.
+  const crossing=new PlaneGeometry(8,20.65,1,2);
+  const coords=crossing.getAttribute('position'), tex=crossing.getAttribute('uv');
+  for(const [row,z,left] of [[0,30,-89.18],[1,45.83,-91],[2,50.65,-91]] as const){
+    for(const side of [0,1]){
+      const x=side===0?left:-83, i=row*2+side;
+      coords.setXYZ(i,x,-z,0);tex.setXY(i,x/2.4,-z/2.4);
+    }
+  }
+  const junction=new Mesh(crossing,paving);
+  junction.rotation.x=-Math.PI/2;junction.position.y=.081;junction.receiveShadow=true;root.add(junction);
   const drive=texture(384,1280,c=>{
     c.fillStyle='#767672';c.fillRect(0,0,384,1280);
     c.fillStyle='#f5f3e7';
@@ -201,16 +212,21 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     c.lineTo(120,500);c.closePath();c.fill();
   });
   const asphalt=new MeshStandardMaterial({map:drive,roughness:.95});
-  for(const [x,end] of [[101,41.75],[-73.55,41.96]] as const){
-    const width=x<0?4.7:6;
-    const lane=new Mesh(new PlaneGeometry(width,end-lotFront),asphalt);
-    lane.rotation.x=-Math.PI/2;lane.position.set(x,.068,(lotFront+end)/2);
-    lane.receiveShadow=true;root.add(lane);
-    for(const side of [-1,1])block(x+side*(width/2+.06),0,(lotFront+end)/2,.12,.12,end-lotFront,trim);
-  }
-  // Lot 9 has three distinct routes. The central arrow stays on the drive.
-  // At its left, the footpath continues along the outside of the parked row.
-  // On its right, follow the grass island to the activity-centre brick plaza.
+  const lane=new Mesh(new PlaneGeometry(6,41.75-lotFront),asphalt);
+  lane.rotation.x=-Math.PI/2;lane.position.set(101,.068,(lotFront+41.75)/2);
+  lane.receiveShadow=true;root.add(lane);
+  for(const side of [-1,1])block(101+side*3.06,0,(lotFront+41.75)/2,.12,.12,41.75-lotFront,trim);
+
+  // Seen from the junction looking along +X, the lot is on the left.
+  // Keep the vehicle entrance open to both parking rows on that side.
+  const entry=new Mesh(new PlaneGeometry(4.5,18),asphalt);
+  entry.rotation.set(-Math.PI/2,-Math.PI/2,0,'YXZ');
+  entry.position.set(-74,.068,lotFront+2.25);entry.receiveShadow=true;root.add(entry);
+  block(-74,0,34.56,18,.12,.12,trim);
+  block(-64.94,0,32.25,.12,.12,4.62,trim);
+
+  // The raised edges turn inwards toward the steps. The grass island
+  // stays between the arrow lane and this walk all the way to the bend.
   const kerbMaterial=new MeshStandardMaterial({color:trim,roughness:.94});
   const walkMaterial=new MeshStandardMaterial({color:0x898983,roughness:.97});
   function layWalk(edge:(inset:number)=>Shape){
@@ -220,23 +236,41 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
       mesh.receiveShadow=true;root.add(mesh);
     }
   }
-  // Shape coordinates use negative plan Z. Both branches meet the red crossing.
-  layWalk(i=>new Shape().moveTo(-78+i,-41.96)
-    .bezierCurveTo(-78+i,-37,-85.25+i,-36,-85.25+i,-30)
-    .lineTo(-85.25+i,4).lineTo(-83.25-i,4).lineTo(-83.25-i,-30)
-    .bezierCurveTo(-83.25-i,-35,-76-i,-37,-76-i,-41.96).closePath());
-  layWalk(i=>new Shape().moveTo(-70,-44.4+i)
-    .bezierCurveTo(-63,-44.4+i,-62,-41.65+i,-53,-41.65+i)
-    .lineTo(.1,-41.65+i).lineTo(.1,-39.45-i).lineTo(-53,-39.45-i)
-    .bezierCurveTo(-62,-39.45-i,-63,-42.2-i,-70,-42.2-i).closePath());
+  layWalk(i=>new Shape().moveTo(-85.25+i,-30).lineTo(-85.25+i,4)
+    .lineTo(-83.25-i,4).lineTo(-83.25-i,-30).closePath());
+  layWalk(i=>new Shape().moveTo(-83,-40.6+i)
+    .bezierCurveTo(-76,-40.6+i,-74,-37.7+i,-67,-37.7+i)
+    .lineTo(-56,-37.7+i).lineTo(-56,-35.3-i).lineTo(-67,-35.3-i)
+    .bezierCurveTo(-74,-35.3-i,-76,-38.2-i,-83,-38.2-i).closePath());
+
+  // Pave the whole forecourt from the base of the steps to the street
+  // sidewalk. A pale concrete band separates the two darker paver fields.
+  const stoneTiles=texture(512,512,c=>{
+    c.fillStyle='#514d47';c.fillRect(0,0,512,512);
+    for(let j=0;j<8;j++)for(let i=-1;i<8;i++){
+      c.fillStyle=['#827b70','#78736c','#8d8477','#82796f'][(i+4+j*j)%4]!;
+      c.fillRect(i*64+(j%2)*32+1,j*64+1,62,62);
+    }
+  });
+  stoneTiles.wrapS=stoneTiles.wrapT=RepeatWrapping;
+  const apronMaterial=new MeshStandardMaterial({map:stoneTiles,roughness:.96});
+  const bandMaterial=new MeshStandardMaterial({color:0xd5d1c7,roughness:.88});
+  for(const [near,far,material] of [[31.19,38,apronMaterial],[38,40.9,bandMaterial],[40.9,44.9,apronMaterial]] as const){
+    const geo=new PlaneGeometry(20,far-near);
+    const uv=geo.getAttribute('uv');
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*20/2.8,uv.getY(i)*(far-near)/2.8);
+    const strip=new Mesh(geo,material);
+    strip.rotation.x=-Math.PI/2;strip.position.set(-46,.052,(near+far)/2);
+    strip.receiveShadow=true;root.add(strip);
+  }
   const direction=texture(256,160,c=>{
     c.fillStyle='#216db2';c.fillRect(0,0,256,160);c.fillStyle='#fff';
     c.fillRect(26,62,128,36);c.beginPath();c.moveTo(148,24);c.lineTo(231,80);c.lineTo(148,136);c.fill();
   });
-  block(-70.4,0,40,.065,2.2,.065,trim);
-  block(-70.4,1.89,40,.08,.48,.76,frame);
-  panel(.74,.46,-70.35,2.13,40,Math.PI/2,direction);
-  for(const [signX,signZ,number] of [[96.9,44.75,'10'],[-78.85,43.1,'9']] as const){
+  block(-77,0,35.1,.065,2.2,.065,trim);
+  block(-77,1.89,35.1,.76,.48,.08,frame);
+  panel(.74,.46,-77,2.13,35.15,0,direction);
+  for(const [signX,signZ,number] of [[96.9,44.75,'10'],[-86.2,29.5,'9']] as const){
     block(signX,0,signZ,.56,1.47,.34,trim);
     const parking=texture(256,640,c=>{
       c.fillStyle='#dedbcf';c.fillRect(0,0,256,640);
@@ -247,11 +281,12 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
       c.font='bold 150px sans-serif';c.fillStyle='#b27719';c.fillText(number,128,546);
     });
     for(const side of [-1,1])panel(.535,1.36,signX,.755,signZ+side*.176,side>0?0:Math.PI,parking);
-    panel(.32,.84,signX+.286,.98,signZ,Math.PI/2,parking);
+    const side=number==='9'?-1:1;
+    panel(.32,.84,signX+side*.286,.98,signZ,side*Math.PI/2,parking);
   }
   const globe=new SphereGeometry(.23,12,8);
   const light=new MeshStandardMaterial({color:0xffebc0,emissive:0xffbd62,emissiveIntensity:.68});
-  for(const [x,z] of [[-84,26],[-64,26],[-84,5],[-64,5],[-68,40],[34,40.5],[56,40.5],[76,40.5],[96,40.5],[91,7],[91,27],[111,27],[111,7]]){
+  for(const [x,z] of [[-82.6,26],[-64,26],[-82.6,5],[-64,5],[-68,40],[34,40.5],[56,40.5],[76,40.5],[96,40.5],[91,7],[91,27],[111,27],[111,7]]){
     block(x,0,z,.105,3.2,.105,frame);block(x,0,z,.22,.34,.22,frame);
     block(x,3.16,z,.28,.12,.28,frame);
     const bulb=new Mesh(globe,light);bulb.position.set(x,3.44,z);root.add(bulb);

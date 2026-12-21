@@ -30,12 +30,12 @@ export function approachWalks(points:readonly number[]):(readonly number[])[] {
   const [x,z,ex,ez]=points;
   if(points.length!==4 || Math.hypot(x!-2.17,z!-143.62)>.05 || Math.hypot(ex!-213.69,ez!-107.01)>.05)return [points];
   const at=(u:number)=>plot(u,46.335+.00531*u);
-  return [[x!,z!,...at(104)], [...at(98),...at(35.5)], [...at(.1),...at(-70)], [...at(-78),ex!,ez!]];
+  return [[x!,z!,...at(104)], [...at(98),...at(35.5)], [...at(.1),...at(-83)], [...at(-91),ex!,ez!]];
 }
 export const activityPaths=[
-  [...plot(-70,38),...plot(0,38),...plot(0,44),...plot(-70,44)],
+  [...plot(-65,30),...plot(-35,30),...plot(-35,45),...plot(-65,45)],
   [...plot(-86,-4),...plot(-83,-4),...plot(-83,30),...plot(-86,30)],
-  [...plot(-89,28),...plot(-65,lotFront),...plot(-65,51),...plot(-89,51)],
+  [...plot(-91,28),...plot(-65,lotFront),...plot(-65,51),...plot(-91,51)],
   [...plot(97,lotFront),...plot(105,lotFront),...plot(105,51),...plot(97,51)],
   [...plot(18,41),...plot(118,41),...plot(118,44),...plot(18,44)],
 ];
