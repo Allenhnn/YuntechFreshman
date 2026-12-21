@@ -22,6 +22,7 @@ import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData } from '../campus/campusTypes';
 import { MD_STRIPS } from '../campus/customFacades';
+import { speckle } from './mgmtCourtyard';
 
 /**
  * 管理三館（MD）外觀：雲端「MD周圍」截圖（使用者 2026-12-21），用 Google 街景與衛星俯視圖定出每張照片的位置與方位
@@ -1017,22 +1018,6 @@ function frustum(bot: readonly Pt[], top: readonly Pt[], y0: number, y1: number,
   return g;
 }
 
-/** Points offset `off` outside a chain of consecutive edges (corners where the offset lines meet). */
-function offsetChain(edges: readonly Edge[], off: number): Pt[] {
-  const pts: Pt[] = [at(edges[0]!, 0, off)];
-  for (let i = 0; i + 1 < edges.length; i++) {
-    const e = edges[i]!, f = edges[i + 1]!;
-    const p = at(e, 0, off), q = at(f, 0, off);
-    const det = e.u[0] * -f.u[1] - e.u[1] * -f.u[0];
-    if (Math.abs(det) < 1e-6) { pts.push(q); continue; }
-    const t = ((q[0] - p[0]) * -f.u[1] - (q[1] - p[1]) * -f.u[0]) / det;
-    pts.push([p[0] + e.u[0] * t, p[1] + e.u[1] * t]);
-  }
-  const last = edges[edges.length - 1]!;
-  pts.push(at(last, last.len, off));
-  return pts;
-}
-
 /**
  * 東側騎樓（照片東 0–4）：凹口兩面（邊 3、4）外一條比地面高三階的平台，花崗石方柱、牆到柱之間的梁、梁間玻璃天窗；
  * 邊 3 外側一道坡道從東北端升到平台高，外緣斜面石材矮牆（頂面跟著坡道斜）；邊 4 外緣矮牆、南端三階下到南面騎樓；
@@ -1260,10 +1245,23 @@ function addEastGrounds(ctx: Ctx, north: Edge, prow: Edge, notch: Edge, east: Ed
     const a = a0 + (da * k) / 8;
     pts.push([c[0] + Math.cos(a) * P, c[1] + Math.sin(a) * P]);
   }
-  const notchOff = EAST.depth + EAST.ramp + EAST.wall + 0.3 + EAST.pathW / 2;
-  const tail = offsetChain([notch, east], notchOff);
+  // Along the notch the path keeps a strip of lawn off the ramp's wall like the other runs (使用者 2026-12-21: 往外挪);
+  // along the east face it stays where it was.
+  const eastOff = EAST.depth + EAST.ramp + EAST.wall + 0.3 + EAST.pathW / 2;
+  const notchOff = eastOff + 1.3;
+  const tail: Pt[] = [at(notch, 0, notchOff)];
+  {
+    const p = at(notch, 0, notchOff), q = at(east, 0, eastOff);
+    const det = notch.u[0] * -east.u[1] - notch.u[1] * -east.u[0];
+    if (Math.abs(det) < 1e-6) tail.push(q);
+    else {
+      const t = ((q[0] - p[0]) * -east.u[1] - (q[1] - p[1]) * -east.u[0]) / det;
+      tail.push([p[0] + notch.u[0] * t, p[1] + notch.u[1] * t]);
+    }
+  }
+  tail.push(at(east, east.len, eastOff));
   const prowEnd = at(prow, prow.len, P);
-  pts.push(prowEnd, ...tail, at(east, east.len + 3.5, notchOff));
+  pts.push(prowEnd, ...tail, at(east, east.len + 3.5, eastOff));
   for (let i = 0; i + 1 < pts.length; i++) {
     span(ctx, pts[i]!, pts[i + 1]!, EAST.pathW, 0.05, 0, pathM);
     // round joint so the corners close
@@ -1530,6 +1528,51 @@ function addSouthWestChamfer(ctx: Ctx, ring: readonly number[], e: Edge, brick: 
     const ph = 2 * FLOOR - 1.2, pw = w - 1.4;
     const [bx, bz] = at(e, e.len / 2, 0.14);
     ctx.box(bx, bz, e.yaw, pw, ph, 0.04, y, tiled(ctx, brick, pw, ph, 1.2, 0.6));
+  }
+}
+
+/**
+ * The two lawn wedges between MD's arcades and the courtyard plaza (south-west and north-east of the drum) paved in the
+ * plaza's own white mosaic, its grid lined up with the plaza's (使用者 2026-12-21). The plaza's frame: world = R·local + t
+ * with R a turn of −1.3788 rad about y; the plaza's UVs are local (x, −z) at one 3 m bay per repeat.
+ */
+const COURT_TILE = { t: [34.07691, -39.69775] as Pt, c: 0.98163, s: 0.19081, y: 0.018 }; // just under the plaza (0.02): its grid matches, so the overlap cannot be seen
+const COURT_WEDGES: Pt[][] = [
+  [[-202.95, -209.99], [-195.07, -211.5], [-195.56, -209.11], [-198.69, -207.54], [-201.62, -205.39], [-202.3, -205.59]],
+  [[-189.52, -215.38], [-186.65, -215.71], [-186.92, -212.35], [-189.62, -212.25]],
+];
+function addCourtEdgePaving(ctx: Ctx): void {
+  const tex = ctx.texture(256, 256, (c) => { // the plaza's tile, drawn the same way
+    c.fillStyle = '#8f9192';
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = '#e9e9e4';
+    c.fillRect(14, 14, 228, 228);
+    c.strokeStyle = 'rgba(150,150,145,0.55)';
+    c.lineWidth = 1;
+    for (let i = 14; i <= 242; i += 9.5) {
+      c.beginPath(); c.moveTo(i, 14); c.lineTo(i, 242); c.stroke();
+      c.beginPath(); c.moveTo(14, i); c.lineTo(242, i); c.stroke();
+    }
+    speckle(c, 256, 256, 600, ['#a9aaa6', '#ffffff', '#6f7172'], 11);
+  });
+  tex.repeat.set(1 / 3, 1 / 3);
+  tex.anisotropy = 4;
+  const m = ctx.mat(0xffffff, { map: tex, roughness: 0.7 });
+  const { t, c: cs, s: sn, y } = COURT_TILE;
+  for (const poly of COURT_WEDGES) {
+    const pos: number[] = [], uv: number[] = [];
+    const push = ([x, z]: Pt): void => {
+      const dx = x - t[0], dz = z - t[1];
+      const lx = cs * dx - sn * dz, lz = sn * dx + cs * dz;
+      pos.push(x, y, z);
+      uv.push(lx, -lz);
+    };
+    for (let i = 1; i + 1 < poly.length; i++) { push(poly[0]!); push(poly[i + 1]!); push(poly[i]!); } // fan, facing up
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    ctx.add(g, m, false);
   }
 }
 
@@ -1803,6 +1846,7 @@ export function createMdExterior(scene: Scene, physics: RAPIER.World, tracker: R
   addSouthLamps(ctx, e[5]!, bridge);
   addSouthWestPlanters(ctx, faceOut(ring, e[6]!));
   addSouthWestChamfer(ctx, ring, faceOut(ring, e[6]!), brick, granite);
+  addCourtEdgePaving(ctx);
   addMbLinkArch(ctx, e[5]!, brick, granite);
   addWestEntrance(ctx, ring, e[0]!, e[1]!, brick, granite);
   addWestRamp(ctx, e[0]!, granite);
