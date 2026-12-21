@@ -363,10 +363,35 @@ export function createHandBuiltBuilding(
   const exteriorColliders: RAPIER.Collider[] = [];
   // 管理學院: the outside windows read as tinted glass, not a clear view into the rooms behind.
   const outerGlass = closed ? exteriorDarkGlass : TINTED_WINDOWS.has(src.id)
-    ? sceneTracker.material(new MeshStandardMaterial({ color: 0x3d4f5c, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.55, side: DoubleSide, depthWrite: false }))
+    ? sceneTracker.material(new MeshStandardMaterial({ color: 0x3d4f5c, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.55, side: DoubleSide })) // writes depth: the sky mirrored in the far windows must not show over the near ones
     : imats.glass;
+  /**
+   * Storeys whose rooms aren't drawn have nothing behind their windows, so you saw through the hollow building to the
+   * panes and the sky on its far side (使用者：二樓建築物會透到天空). Their glass turns opaque until the storey is shown.
+   */
+  let paneLevels: Material[] | null = null;
+  const solidGlass = sceneTracker.material(new MeshStandardMaterial({ color: 0x33424d, roughness: 0.12, metalness: 0.55, side: DoubleSide }));
+  const splitGlass = (): void => {
+    const pane = exteriorGroup.children.find((o): o is Mesh => o instanceof Mesh && o.material === outerGlass);
+    const g = pane?.geometry, idx = g?.index, pos = g?.getAttribute('position');
+    if (!pane || !g || !idx || !pos) return;
+    const byLevel: number[][] = meshes.levels.map(() => []);
+    for (let t = 0; t < idx.count; t += 3) {
+      const tri = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+      const y = (pos.getY(tri[0]!) + pos.getY(tri[1]!) + pos.getY(tri[2]!)) / 3;
+      let at = 0;
+      meshes.levels.forEach((l, i) => { if (y >= l.base && l.base >= meshes.levels[at]!.base) at = i; });
+      byLevel[at]!.push(...tri);
+    }
+    g.setIndex(byLevel.flat());
+    let start = 0;
+    byLevel.forEach((list, i) => { g.addGroup(start, list.length, i); start += list.length; });
+    paneLevels = meshes.levels.map(() => solidGlass);
+    pane.material = paneLevels;
+  };
   if (!interiorOnly) {
     finishSteps(partSteps(meshes.exterior, exteriorGroup, sceneTracker, true, outerGlass));
+    if (!closed && TINTED_WINDOWS.has(src.id)) splitGlass();
     addColliders(meshes.exterior.colliders, exteriorColliders);
   }
   // Closed: a dark glass panel in every doorway to the outside.
@@ -785,6 +810,7 @@ export function createHandBuiltBuilding(
       else if ((interior || loading) && d > INTERIOR_UNLOAD) unloadInterior();
       if (loading && (atDoorstep({ x: px, z: pz }) || (alt && atDoorstep(alt)))) loading.job.finish();
       updateVisibility(px, py, pz);
+      if (paneLevels) for (let i = 0; i < paneLevels.length; i++) paneLevels[i] = interior?.levels[i]?.group.visible ? outerGlass : solidGlass;
       animateDoors(px, py, pz);
     },
     interiorLoaded: () => interior !== null,

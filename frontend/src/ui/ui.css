@@ -517,6 +517,10 @@ kbd {
 .camera-mode-name { font-weight: 700; }
 .camera-hint kbd { color: var(--ink); font-size: 10px; padding: 0 4px; }
 #ui-root .camera-close { border: 0; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); color: #fff; cursor: pointer; }
+.camera-zoom { position: absolute; bottom: 122px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(15, 20, 25, 0.55); }
+#ui-root .camera-zoom button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 14px; cursor: pointer; transition: background 0.12s, transform 0.12s; }
+#ui-root .camera-zoom button small { font-size: 10px; margin-left: 1px; }
+#ui-root .camera-zoom button.on { background: #ffd34d; color: #23262b; transform: scale(1.1); }
 .camera-bar { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 46px; }
 .camera-shutter {
   width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: rgba(255, 255, 255, 0.85);

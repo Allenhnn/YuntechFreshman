@@ -158,10 +158,9 @@ function onlyTraced(t: TracedIndex, ids: readonly string[]): TracedIndex {
   return { buildings, entrances: Object.fromEntries(Object.entries(t.entrances).filter(([id]) => osm.has(id))) };
 }
 
-/** Day 1 lunch: the roommates' table in 學生餐廳 (dining hall), and the 街宣 stand by 人科一館 / 龍潭路 (world). */
 /** Day 1 lunch: a table in 學生餐廳 (the east wing since 2026-12-03, plan (77.5, 78.5)). */
 const CAFETERIA_TABLE = { x: 161.39, z: 222.56 }; // 學生餐廳 hall, plan (53.3, 76.1)
-const PROMO_STAND = { x: -18.5, z: -76 };
+const PROMO_STAND = { x: -34.8, z: -63.1 }; // on the brick corner in front of the 人文與科學學院 stone (使用者截圖圈的位置)
 /** 聯誼: the covered plaza under the 36 週年校慶 banner between 學生活動中心 and 雲泰表演廳 (activityAtrium.ts). */
 const MIXER_PLAZA = { x: 108.9, z: 158.4 };
 /** 路跑道具: speed up or slow down (storyRuntime.raceItem). */
@@ -1440,7 +1439,7 @@ async function boot(): Promise<void> {
         audio.play('click');
         // Where it was taken: saving it takes a moment, and you may walk on meanwhile.
         const place = storyStore.getState().live.photoSpot ?? areaAt(obj.position.x, obj.position.y, obj.position.z)?.title ?? null;
-        void phoneCam.capture(obj.position, model.root, st.cameraSelfie).then(async (blob) => {
+        void phoneCam.capture(obj.position, model.root, st.cameraSelfie, st.cameraZoom).then(async (blob) => {
           if (!blob) return;
           await addPhoto(blob, label);
           actions.bumpAlbum();
@@ -1786,7 +1785,8 @@ async function boot(): Promise<void> {
     debugEl.style.display = st.settings.showDebug && st.phase === 'playing' ? '' : 'none';
   };
   const applyInputGate = (st: GameState): void => {
-    input.setEnabled(st.phase === 'playing' && st.modal === 'none' && st.mapMode === 'mini');
+    // You can walk about while taking pictures (使用者：拍照時角色可以移動).
+    input.setEnabled(st.phase === 'playing' && (st.modal === 'none' || st.modal === 'camera') && st.mapMode === 'mini');
     input.setDragLook(st.lookMode === 'drag');
   };
   applySettings(gameStore.getState().settings);
@@ -2013,10 +2013,10 @@ async function boot(): Promise<void> {
       // 蹲下 (Ctrl held, or sneaking out of class): slow and low.
       crouching = !seat && !knock && bikes.ridden < 0 && !inWater && !sports.active && ((input.held() & Action.Crouch) !== 0 || story.forceCrouch);
       moveMods.speed = seat || knock || storyStore.getState().scene || playground?.frozen || sports.frozen || (ui.countdown && ui.countdown.text !== '開始！') ? 0 : ui.tester.speed * story.speedFactor * sports.speedFactor * (bikes.riddenKind === 'scooter' ? SCOOTER_SPEED_FACTOR : 1) * (inWater ? 0.55 : 1) * (crouching ? 0.4 : 1);
-      moveMods.noJump = sports.active || !!knock || crouching;
+      moveMods.noJump = sports.active || !!knock || crouching || inCameraMode; // Space is the shutter there
       moveMods.bike = riding;
       moveMods.blocked = riding ? insideBuilding : null;
-      controller.update(world, FIXED_DT, input.consumePressed(), rig.yaw, groundFilter, moveMods);
+      controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
       physics.step();
       if (seat) teleport(seat.x, seat.y, seat.z, seat.facing); // held in place while seated
       if (knock) {
@@ -2251,7 +2251,7 @@ async function boot(): Promise<void> {
       }
       Transform.rotY[eid] = Transform.prevRotY[eid] = phoneCam.facing;
       objects[eid]!.rotation.y = phoneCam.facing;
-      phoneCam.frame(feet.copy(objects[eid]!.position), model.root, ui.cameraSelfie);
+      phoneCam.frame(feet.copy(objects[eid]!.position), model.root, ui.cameraSelfie, ui.cameraZoom);
     } else if (inCameraMode) {
       inCameraMode = false;
       phoneCam.exit();

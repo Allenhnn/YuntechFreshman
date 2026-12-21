@@ -7,7 +7,7 @@ import { GUTTER_W, drainMaterials } from './roadDrains';
 
 /**
  * 人科一館西北轉角（龍潭路 × 往技職大樓的南北路；使用者 2026-12-21 圈的位置＋街景）：
- * 紅磚鋪面順著路口的弧形緣石轉過去，內側草地上立「人文與科學學院」石碑，後面一棵氣根榕樹和樹群、
+ * 紅磚鋪面順著路口的弧形緣石轉過去、沿南北路往南鋪到兩排樹下，內側草地上立「人文與科學學院」石碑，後面一棵氣根榕樹和樹群、
  * 通往館舍的不鏽鋼扶手坡道；路口側是紅綠燈桿（橫臂伸過南北路）、告示板、黃色讀卡柱，草帶上一個綠色電箱。
  * All coordinates are world metres (x east, z south).
  */
@@ -36,11 +36,18 @@ function kerbLine(): P[] {
   out.push(kerbS(END_S));
   return out;
 }
+/**
+ * South of the corner the same bricks run on beside the south road (使用者 2026-12-21 圈的區域), from the back of its kerb
+ * over the footpath to behind the second row of trees, as far as SOUTH.
+ */
+const SOUTH = -34.3;
+const roadside = (z: number): P => [-40.2 + 0.175 * (z + 57), z];
+const lawnside = (z: number): P => [-29.8 + 0.175 * (z + 45), z];
 /** The paving's inner edge, from the south end back to the east end. */
-const INNER: readonly P[] = [[-35.35, -58.95], [-35.6, -61.0], [-34.0, -62.6], [-31.4, -64.7], [-28.0, -66.2], [-20.75, -67.75]];
+const INNER: readonly P[] = [lawnside(SOUTH), lawnside(-57), [-32.2, -59.4], [-33.3, -60.9], [-34.0, -62.6], [-31.4, -64.7], [-28.0, -66.2], [-20.75, -67.75]];
 
 const flat = (r: readonly P[]): number[] => r.flatMap(([x, z]) => [x, z]);
-const plaza = (): P[] => [...kerbLine(), ...INNER];
+const plaza = (): P[] => [...kerbLine(), [-40.52, -58.85], roadside(SOUTH), ...INNER];
 
 /** No street trees, hedges or props from the campus scatter on the corner and the lawn behind it (it has its own). */
 export function humanitiesCornerClearings(): number[][] {
@@ -168,8 +175,23 @@ export function createHumanitiesCorner(
     add(new PlaneGeometry(0.85, 0.36).rotateX(-Math.PI / 2).rotateY(Math.atan2(-(b[1] - a[1]), b[0] - a[0])), drain.iron, a[0], 0.085, a[1], root, false);
   }
   // Lawn edging, sloping down to the grass; the same strip where the bricks meet the older paving in the east.
-  const inside = shift(INNER, 0.28), inOut = Math.hypot(inside[2]![0] - lawn[0], inside[2]![1] - lawn[1]) < Math.hypot(INNER[2]![0] - lawn[0], INNER[2]![1] - lawn[1]) ? 1 : -1;
+  const inside = shift(INNER, 0.28), inOut = Math.hypot(inside[0]![0], inside[0]![1] + 45) < Math.hypot(INNER[0]![0], INNER[0]![1] + 45) ? 1 : -1;
   add(band(INNER, shift(INNER, inOut * 0.28), TOP + 0.002, 0.0), edging, 0, 0, 0, root, false);
+  // …and across the south end, over the grass and the footpath that goes on.
+  const south: P[] = [roadside(SOUTH), lawnside(SOUTH)];
+  add(band(south, south.map(([x, z]) => [x + DOWN[0] * 0.28, z + DOWN[1] * 0.28] as P), TOP + 0.002, 0.03), edging, 0, 0, 0, root, false);
+  // Square pits round the trees that stand in the bricks.
+  const rim = std(0xb9b5aa, 0.9, forward(12));
+  const soil = std(0x5b4a39, 1, forward(9)); // in front of the bricks, which are pulled forward themselves
+  for (const [x, z] of [[-39.33, -56.4], [-37.85, -48.03], [-36.38, -39.65], [-30.87, -41.06], [-33.2, -58.6], [-31.6, -48.4]] as const) {
+    const g = stand(x, z, 0, DOWN[0], DOWN[1]);
+    const H = 0.6, W = 0.1;
+    add(new BoxGeometry(H * 2, TOP + 0.02, H * 2), soil, 0, (TOP + 0.02) / 2, 0, g, false);
+    for (const e of [-1, 1]) {
+      add(new BoxGeometry(H * 2 + W, TOP + 0.05, W), rim, 0, (TOP + 0.05) / 2, e * H, g, false);
+      add(new BoxGeometry(W, TOP + 0.05, H * 2 - W), rim, e * H, (TOP + 0.05) / 2, 0, g, false);
+    }
+  }
   const east: P[] = [kerbE(END_E), INNER[INNER.length - 1]!];
   add(band(east, east.map(([x, z]) => [x + ALONG[0] * 0.3, z + ALONG[1] * 0.3] as P), TOP + 0.002, 0.07), edging, 0, 0, 0, root, false);
 
@@ -291,7 +313,7 @@ export function createHumanitiesCorner(
     post(-40.45, -62.7, 0.16, 1.4);
   }
   {
-    const g = stand(-38.55, -50.6, 0, -1, 0.14);
+    const g = stand(-38.55, -50.6, TOP, -1, 0.14);
     add(new BoxGeometry(1.0, 0.1, 0.7), concrete, 0, 0.05, 0, g);
     add(new BoxGeometry(0.85, 1.05, 0.55), std(0x1f6a46, 0.6), 0, 0.62, 0, g);
     add(new BoxGeometry(0.92, 0.05, 0.62), std(0x1a5a3b, 0.6), 0, 1.17, 0, g);

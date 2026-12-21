@@ -85,6 +85,14 @@ export function fountainSpot(): { x: number; z: number } {
   return { x: ORIGIN[0] + ax * a - az * n, z: ORIGIN[1] + az * a + ax * n };
 }
 
+/** Where the guard stands: in front of the guardhouse on the campus side (the hut itself is solid). */
+export function gateGuardSpot(): { x: number; z: number } {
+  const len = Math.hypot(ROAD_DIR[0], ROAD_DIR[1]);
+  const ax = ROAD_DIR[0] / len, az = ROAD_DIR[1] / len;
+  const a = GUARD.a, n = GUARD.n + 7.9;
+  return { x: ORIGIN[0] + ax * a - az * n, z: ORIGIN[1] + az * a + ax * n };
+}
+
 /** The forecourt and guardhouse island, for the area banner. */
 export function inGateArea(x: number, z: number): boolean {
   const [a, n] = toGate(x, z);
