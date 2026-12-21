@@ -224,7 +224,6 @@ kbd {
 .minimap-wrap { position: absolute; top: 14px; right: 14px; width: 180px; height: 180px; }
 .minimap-wrap canvas { width: 100%; height: 100%; border-radius: 50%; box-shadow: var(--shadow), 0 0 0 4px var(--cream); }
 .minimap-wrap .key { position: absolute; bottom: -4px; right: 6px; }
-.hotbar { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
 .slot {
   position: relative; width: 58px; height: 58px; border-radius: 14px; border: 2px solid transparent;
   background: var(--glass); box-shadow: 0 4px 14px rgba(10, 40, 25, 0.18);
@@ -239,11 +238,6 @@ kbd {
   background: var(--green); color: #fff !important; font-size: 26px; box-shadow: var(--shadow); cursor: pointer;
 }
 .phone-btn kbd, .minimap-wrap kbd { position: absolute; bottom: -6px; right: -6px; font-size: 10px; padding: 0 5px; color: var(--ink); }
-.key-hints {
-  position: absolute; bottom: 22px; left: 16px; display: flex; gap: 12px; padding: 6px 12px; border-radius: 999px;
-  background: rgba(20, 40, 30, 0.6); font-size: 12px; color: #fff;
-}
-.key-hints kbd { color: var(--ink); margin-right: 4px; }
 .relock {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 10px 18px; border-radius: 999px;
   background: rgba(20, 40, 30, 0.75); color: #fff; font-size: 14px; animation: fade-in 0.2s ease;
@@ -317,13 +311,6 @@ kbd {
 .close-x { border: 0; background: transparent; font-size: 22px; cursor: pointer; color: var(--ink-soft); }
 
 /* ---------- Interaction / elevator ---------- */
-.interact-prompt {
-  position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px;
-  background: rgba(20, 40, 30, 0.8); color: #fff; font-size: 15px; animation: fade-in 0.15s ease;
-  border: 0; font-family: inherit; cursor: pointer; pointer-events: auto;
-}
-#ui-root button.interact-prompt { color: #fff; }
-.interact-prompt kbd { color: var(--ink); margin-right: 6px; }
 .card.elevator { width: min(420px, calc(100vw - 32px)); }
 .floor-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .floor-btn {
@@ -392,7 +379,6 @@ kbd {
 @media (max-width: 720px) {
   .coins { right: 14px; top: 206px; }
   .inventory { grid-template-columns: auto; }
-  .key-hints { display: none; }
 }
 
 /* ---------- Tester mode (dev builds) ---------- */
@@ -496,7 +482,7 @@ kbd {
 
 /* ---------- Chat box ---------- */
 .chat-log {
-  position: absolute; left: 16px; bottom: 112px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 3px;
+  position: absolute; left: 16px; bottom: 138px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 3px;
   pointer-events: none;
 }
 .chat-log.open { max-height: 50vh; overflow: hidden; justify-content: flex-end; }
@@ -507,7 +493,7 @@ kbd {
 .chat-line b { color: #9fe0b8; font-weight: 700; }
 .chat-line.system { color: #ffe9a8; }
 .chat-line.error { color: #ffb0a8; }
-.chat-box { position: absolute; left: 16px; bottom: 66px; width: min(420px, calc(100vw - 32px)); }
+.chat-box { position: absolute; left: 16px; bottom: 92px; width: min(420px, calc(100vw - 32px)); }
 .chat-box input, #ui-root .chat-box input {
   width: 100%; box-sizing: border-box; padding: 9px 14px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.35);
   background: rgba(15, 25, 20, 0.78); color: #fff; font: inherit; font-size: 14px; outline: none;
