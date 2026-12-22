@@ -33,7 +33,7 @@ type Shape = 'broom' | 'mop' | 'card' | 'sheet' | 'book' | 'bottle' | 'can' | 'c
 
 const SHAPE: Record<ItemId, Shape> = {
   studentCard: 'card', lostCard: 'card',
-  healthForm: 'sheet',
+  healthForm: 'sheet', coopProof: 'sheet', formulaKey: 'keyring',
   diploma: 'sheet', raceBib: 'sheet', campusMap: 'sheet',
   notebook: 'book',
   waterBottle: 'bottle', mineralWater: 'bottle', sportsDrink: 'bottle', greenTea: 'bottle',
@@ -53,7 +53,7 @@ const SHAPE: Record<ItemId, Shape> = {
 };
 
 const COLOR: Partial<Record<ItemId, string>> = {
-  studentCard: '#2c6fd6', lostCard: '#8a5bd6', healthForm: '#ffffff', raceBib: '#ffffff', campusMap: '#e9f3e1', notebook: '#d8553a',
+  studentCard: '#2c6fd6', lostCard: '#8a5bd6', healthForm: '#ffffff', coopProof: '#fffdf2', formulaKey: '#252931', raceBib: '#ffffff', campusMap: '#e9f3e1', notebook: '#d8553a',
   waterBottle: '#4fc3f7', mineralWater: '#b3e5fc', sportsDrink: '#29b6f6', greenTea: '#7cb342', cannedCoffee: '#5d4037',
   bubbleTea: '#d7b899', soyMilk: '#fff8e1', beefNoodles: '#f5f5f0', plainNoodles: '#f5f5f0', cupNoodles: '#e53935',
   usbDrive: '#1f6fb5', catFood: '#ff8f00', keychain: '#1f8f4a',
@@ -71,6 +71,24 @@ export interface CardInfo {
 
 const KAI = "'BiauKai','Kaiti TC','DFKai-SB','STKaiti',serif";
 const SANS = "'PingFang TC','Noto Sans TC',sans-serif";
+
+export function drawYunTechMark(g:CanvasRenderingContext2D, cx: number, cy: number, r: number, ink='#1f7a6a'): void {
+  g.save();
+  g.translate(cx, cy);
+  g.strokeStyle = ink;
+  g.lineWidth = r * 0.16;
+  for (let k = 0; k < 6; k++) {
+    g.rotate(Math.PI / 3);
+    g.beginPath();
+    g.moveTo(0, r * 0.18);
+    g.lineTo(r * 0.36, r * 0.55);
+    g.lineTo(0, r * 0.95);
+    g.lineTo(-r * 0.36, r * 0.55);
+    g.closePath();
+    g.stroke();
+  }
+  g.restore();
+}
 
 /** 雲科大學生證 front: cream card, sepia rotunda, YunTech mark, the holder's lines, photo, bottom band. */
 function paintCardFront(g: CanvasRenderingContext2D, W: number, H: number, who: CardInfo, dept: string): void {
@@ -120,24 +138,7 @@ function paintCardFront(g: CanvasRenderingContext2D, W: number, H: number, who: 
   // Header band: the mark, YunTech, the school's names.
   g.fillStyle = 'rgba(255,253,244,0.82)';
   g.fillRect(0, 26, W, 120);
-  const mark = (cx: number, cy: number, r: number): void => {
-    g.save();
-    g.translate(cx, cy);
-    g.strokeStyle = '#1f7a6a';
-    g.lineWidth = r * 0.16;
-    for (let k = 0; k < 6; k++) {
-      g.rotate(Math.PI / 3);
-      g.beginPath();
-      g.moveTo(0, r * 0.18);
-      g.lineTo(r * 0.36, r * 0.55);
-      g.lineTo(0, r * 0.95);
-      g.lineTo(-r * 0.36, r * 0.55);
-      g.closePath();
-      g.stroke();
-    }
-    g.restore();
-  };
-  mark(170, 86, 52);
+  drawYunTechMark(g,170, 86, 52);
   g.textBaseline = 'alphabetic';
   g.textAlign = 'left';
   g.font = "bold 50px Georgia, 'Times New Roman', serif";
@@ -280,6 +281,16 @@ function label(id: ItemId, bg: string): CanvasTexture {
   g.fillRect(0, 0, 256, 256);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  if (id === 'coopProof') {
+    g.strokeStyle='#93733a'; g.lineWidth=2; g.strokeRect(10,9,236,238);
+    g.fillStyle='#283e38'; g.font='bold 19px '+SANS; g.fillText('員生消費合作社',128,43);
+    g.font='bold 69px '+KAI; g.fillText('證明',128,114);
+    g.font='18px '+SANS; g.fillText('入會股金　NT$ 500',128,175);
+    g.strokeStyle=g.fillStyle='#b6382d'; g.strokeRect(181,195,40,37);
+    g.font='bold 16px '+KAI; g.fillText('收訖',201,214);
+    const proof = new CanvasTexture(c); proof.colorSpace=SRGBColorSpace;
+    return proof;
+  }
   const icon = iconOf(def.icon), { r, g: gr, b } = new Color(bg);
   if (icon) drawIcon(g, icon, 128, 98, 128, r * 0.21 + gr * 0.72 + b * 0.07 > 0.3 ? '#1d3326' : '#ffffff', 2.2);
   g.fillStyle = 'rgba(255,255,255,0.88)'; g.fillRect(0, 186, 256, 58);
@@ -441,6 +452,13 @@ export function createItemModel(id: ItemId, who?: CardInfo): ItemModel {
     case 'keyring': {
       const steel = mat('#c9ced3');
       steel.metalness = 0.65; steel.roughness = 0.3;
+      if (id === 'formulaKey') {
+        add(new TorusGeometry(.14,.023,8,24),steel,0,.39,0);
+        add(new BoxGeometry(.39,.35,.105),plain,0,.13,0);
+        add(new BoxGeometry(.12,.5,.05),steel,0,-.28,0);
+        for (const y of [-.24,-.4,-.49]) add(new BoxGeometry(.08,.06,.05),steel,.085,y,0);
+        break;
+      }
       add(new TorusGeometry(0.2, 0.022, 10, 32), steel, 0, 0.42, 0);
       add(new TorusGeometry(0.05, 0.014, 8, 20), steel, 0, 0.2, 0).rotation.y = Math.PI / 2;
       add(new ExtrudeGeometry(roundedCard(0.56, 0.62, 0.1), { depth: 0.05, bevelEnabled: false, curveSegments: 6 }).translate(0, -0.16, -0.025), plain);
