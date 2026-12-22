@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
+import { JUNCTION_BOOMS } from './longtanJunction';
 
 /**
  * Card-sensor boom barriers where campus roads meet 龍潭路, after the site photo: a yellow
@@ -33,13 +34,16 @@ interface GateSpot {
   width: number;
   /** Which way along (dx, dz) 龍潭路 lies: the crossing is painted on that side. */
   toward: 1 | -1;
+  /** Only the booms: the ground here is painted by longtanJunction.ts. */
+  bare?: boolean;
 }
 
 const SPOTS: readonly GateSpot[] = [
   { x: 168.6, z: -141.5, dx: 0.14, dz: 1, width: 8, toward: 1 }, // 龍潭路 × the road north past 雲泰表演廳
   { x: 174.1, z: -112.1, dx: 0.18, dz: 0.98, width: 8, toward: -1 }, // 龍潭路 × the same road heading south, 4.5 m past the zebra at (173.3, −116.5)
-  { x: -44.2, z: -55.3, dx: 0.173, dz: 0.985, width: 8, toward: -1 }, // 龍潭路 × the road south past 技職大樓, 4.5 m past the zebra at (−45, −59.7)
-  { x: -49.9, z: -89.1, dx: -0.162, dz: -0.987, width: 8, toward: -1 }, // 龍潭路 × the same road heading north (past the service-road branch)
+  // 技職大樓旁的龍潭路口（使用者 2026-12-22 提案圖）：柵欄貼著龍潭路邊，斑馬線在柵欄後面靠校園側。
+  { ...JUNCTION_BOOMS.south, width: 9.2, toward: -1, bare: true },
+  { ...JUNCTION_BOOMS.north, width: 9.2, toward: -1, bare: true },
 ];
 
 const OPEN_R = 5;
@@ -152,7 +156,7 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
       }
       pivots.push({ g: pivot, dir });
       // Flexible bollards in front of and behind the housing.
-      for (const z of [-1.3, 1.3]) {
+      for (const z of s.bare ? [1.3 * s.toward] : [-1.3, 1.3]) { // at the junction the kerb curves away in front: only behind
         const b = new Mesh(tracker.geometry(new CylinderGeometry(0.08, 0.1, 0.8, 10).translate(0, 0.4, 0)), bollardMat);
         b.position.set(hx, 0, z);
         b.castShadow = true;
@@ -164,10 +168,10 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
     }
     // Card reader on a post before the right-hand housing (approaching from 龍潭路).
     const side2 = -s.toward; // local +z runs against (dx, dz)
-    const rz = side2 * 1.9;
-    box(0.12, 1.1, 0.12, H, 0.55, rz, capMat);
-    box(0.3, 0.38, 0.12, H, 1.25, rz, capMat);
-    leds.push(box(0.14, 0.06, 0.02, H, 1.35, rz + side2 * 0.07, ledOff));
+    const rz = side2 * (s.bare ? 0.8 : 1.9), rx = H + (s.bare ? 0.75 : 0); // at the junction: on the kerb
+    box(0.12, 1.1, 0.12, rx, 0.55, rz, capMat);
+    box(0.3, 0.38, 0.12, rx, 1.25, rz, capMat);
+    leds.push(box(0.14, 0.06, 0.02, rx, 1.35, rz + side2 * 0.07, ledOff));
 
     // Road paint: yellow box under the booms, teal-and-white crossing toward 龍潭路.
     const flat = (w: number, d: number, x: number, z: number, m: Material, y = 0.04): void => {
@@ -177,6 +181,7 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
       root.add(mesh);
     };
     const BOX_D = 5;
+    if (!s.bare) {
     for (const z of [-BOX_D / 2, BOX_D / 2]) flat(s.width, 0.18, 0, z, yellowLine);
     for (const x of [-half + 0.09, half - 0.09]) flat(0.18, BOX_D, x, 0, yellowLine);
     const crossing = new Mesh(tracker.geometry(new PlaneGeometry(s.width, 3).rotateX(-Math.PI / 2)), crossMat);
@@ -184,6 +189,7 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
     crossing.position.set(0, 0.045, side2 * 4.5); // over the white zebra the road markings paint there
     crossing.receiveShadow = true;
     root.add(crossing);
+    }
     for (const l of leds) keepSeparate(l);
     scene.add(root);
     mergeStatic(root, tracker);

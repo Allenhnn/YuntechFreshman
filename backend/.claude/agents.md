@@ -255,6 +255,9 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 - MA101 騎樓磁磚只鋪到大階梯頂端（plan x 58.75，使用者紅線），往西到坡道改灰色洗石子
 - 管一正門廣場照街景重做（新檔 mgmtForecourt.ts，提案圖 docs/plans/ma-front-prop.png）：粉白方磚鋪到人行道、兩側長花圃（到 plan x 21.1）、松樹花台、扇葉棕櫚、柱後花台、橫躺雕塑、三面外牆改清水模；外牆是貼在生成牆外 6 cm 的單面表層，室內看不到它
 - 停車棚腳踏車少一半（使用者）：`bikeSheds.ts` `shedBikes()` 空位機率 0.3 → 0.65 → 0.84（使用者再說「在少一半」），四組車棚從 127 台減到 58 台再到 30 台，排法、可騎都不變。
+- 設計學院前南北路重做（使用者 2026-12-22 提案圖）：平面尺寸、路網在 `frontend/src/campus/designRoadPlan.ts`（`relayDesignRoad` 在 streetscapeFixes 之後改 `campus.roads`，地圖／導航／車流跟著變；手工鋪的那幾段標 hidden），看得到的路面、樹、仙丹花在 `designRoad.ts`。停車格只畫格線、不放車；`campus.bays` 給地圖和腳步聲用。路燈由 `designRoadLamps` 指定。
+- **技職大樓旁的龍潭路口（使用者 2026-12-22 確認的提案圖）**：`campus/longtanJunction.ts` 一支檔案做完：`relayLongtanJunction(campus)` 在所有道路修正之後把四條路切在路口邊緣、路口內標 `hidden`（地圖、導航、車流照讀），`createLongtanJunction` 手工鋪柏油、三個弧形轉角（灰色大方磚，10 cm 高、有碰撞）、南北白色斑馬線、東西綠白斑馬線、網狀線。柵欄位置是 `JUNCTION_BOOMS`，`sensorGates.ts` 讀它（`bare`：不畫舊的黃框和綠白線）；順序是龍潭路 → 柵欄 → 斑馬線 → 校園。東南角仍是 `humanitiesCorner.ts`。平面鋪面共用的 `band`、`poly`、石板貼圖在 `campus/groundMesh.ts`。
+
 ### 2026-12-09（前端：管理二館 1F 大廳照平面圖重排——方案 A）— 分支 `businese-a-to-b`
 - 使用者（平面圖截圖：綠框門、紅框樓梯、藍框電梯）：大廳大小不符平面圖，先做方案 A（完全照平面圖）。
 - `mb.json` 1F：大廳（breezeway／lobby-high／lobby-gap）南緣從外牆 y 55.7 退到 y 51.9，那條線整段改黑框玻璃（`glassWalls`），中間兩扇黑框感應門「南側入口」（x 43.0–45.4、48.2–50.6）；原本外牆上 2.4 m 的門拿掉。y 51.9–55.7 變騎樓（新 space `porch`／`porch-low`，挑高同大廳），南面 x 41.5–52.1、西面 y 52.8–55.7 開放。
