@@ -1,4 +1,5 @@
 import type { AudioBus } from '../audio/audio';
+import type { Fullscreen } from '../input/fullscreen';
 import type { PointerLock } from '../input/pointerLock';
 import { dispatch } from '../state/commands';
 import { actions, gameStore, type Modal } from '../state/store';
@@ -62,7 +63,7 @@ export interface GameApi {
   click(): void;
 }
 
-export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
+export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fullscreen): GameApi {
   const get = gameStore.getState;
   /** Set while we release the lock on purpose (opening a modal) so the unlock doesn't pause. */
   let expectUnlock = false;
@@ -103,12 +104,15 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
   window.addEventListener('keyup', (e) => { if (e.code === 'Escape') escHeld = false; }, true);
   window.addEventListener('blur', () => { escHeld = false; });
 
-  const acquire = async (): Promise<void> => {
+  /** `early`: right after fullscreen went on, when a refusal does not mean the mouse can't be captured here. */
+  const acquire = async (early = false): Promise<void> => {
     if (get().lookMode === 'drag') return;
     if (escHeld) { void regain(); return; }
     regainRun++;
     const result = await lock.request();
-    if (result === 'unsupported') {
+    if (result === 'unsupported' && early) {
+      if (get().phase === 'playing' && get().modal === 'none') actions.setNeedsRelock(true); // the next press captures it
+    } else if (result === 'unsupported') {
       actions.setLookMode('drag');
       actions.setNeedsRelock(false);
       actions.toast('此環境無法鎖定滑鼠：按住左鍵拖曳旋轉視角，Esc 暫停');
@@ -155,7 +159,8 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     audio.play('click');
     actions.setMenuHint('');
     actions.setPhase('playing');
-    void acquire();
+    // 進遊戲一律全螢幕：first, straight from the click; the mouse is captured once the screen has settled.
+    void fullscreen.enter().then((went) => { if (get().phase === 'playing' && get().modal === 'none') void acquire(went); });
   };
 
   const closeModal = (): void => {
@@ -210,6 +215,7 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     quitToMenu() {
       audio.play('click');
       lock.release();
+      fullscreen.exit();
       actions.setPhase('menu');
       dispatch({ type: 'toStart' });
     },

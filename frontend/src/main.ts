@@ -15,6 +15,7 @@ import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
 import { CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
 import { createAudioBus } from './audio/audio';
+import { createFullscreen } from './input/fullscreen';
 import { createPointerLock } from './input/pointerLock';
 import { createSession, type GameApi } from './game/session';
 import { installHotkeys } from './game/hotkeys';
@@ -237,9 +238,10 @@ async function boot(): Promise<void> {
   // UI first, so the loading screen shows while physics / assets initialise.
   const lock = createPointerLock(canvas);
   const audio = createAudioBus();
-  const api = createSession(lock, audio);
+  const fullscreen = createFullscreen(() => gameStore.getState().phase === 'playing');
+  const api = createSession(lock, audio, fullscreen);
   const uiRoot = mountUI(uiEl, api);
-  const removeHotkeys = installHotkeys(api, lock);
+  const removeHotkeys = installHotkeys(api, lock, fullscreen);
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio));
@@ -2353,6 +2355,7 @@ async function boot(): Promise<void> {
     removeHotkeys();
     uiRoot.unmount();
     lock.dispose();
+    fullscreen.dispose();
     audio.dispose();
     input.dispose();
     coins.dispose(world);
