@@ -1,5 +1,6 @@
 import { createBabble, type Babble } from './babble';
 import { createFoley, type Foley } from './foley';
+import { createHeart, type Heart } from './heart';
 
 export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz';
 
@@ -18,11 +19,13 @@ const TRACKS = {
   bgm: { file: 'bgm.mp3', gain: 0.45, fade: 0.4, resumes: true },
   /** 路跑（使用者 2026-12-22）: 8 dB louder than bgm; the loop skips the silence at both ends of the file. */
   run: { file: 'run.mp3', gain: 0.2, fade: 0.08, from: 2.2, to: 120.45 },
+  /** 期中小考（使用者 2026-12-22）: fades in and out by itself; the last 5 s of the file are silent, the loop leaves them out. */
+  exam: { file: 'exam.mp3', gain: 0.27, fade: 0.2, from: 0.1, to: 24.95 },
 } satisfies Record<string, Track>;
 export type MusicTrack = keyof typeof TRACKS;
 /** `ready`: loaded but silent: waiting to start at once, or paused. */
 export type MusicWant = 'off' | 'ready' | 'on';
-interface Deck { track: Track; want: MusicWant; loading: boolean; buffer: AudioBuffer | null; src: AudioBufferSourceNode | null; gain: GainNode | null; /** Where in the file it started, and when (AudioContext time). */ pos: number; at: number }
+interface Deck { track: Track; want: MusicWant; loading: boolean; buffer: AudioBuffer | null; src: AudioBufferSourceNode | null; gain: GainNode | null; /** Where in the file it started, and when (AudioContext time). */ pos: number; at: number; /** Turned down under another sound, 1 = not. */ duck: number }
 
 export interface AudioBus {
   /** Creates / resumes the AudioContext; call from a user gesture. */
@@ -30,6 +33,10 @@ export interface AudioBus {
   setVolumes(master: number, sfx: number, music: number): void;
   /** A music track on (looping for ever), paused or off. Cheap to call often. */
   music(track: MusicTrack, want: MusicWant): void;
+  /** Turns a track down under something else (1 = full, 0.2 = far away). */
+  duck(track: MusicTrack, level: number): void;
+  /** The heartbeat, 0 calm … 1 panic; null = none. */
+  heart(tension: number | null): void;
   play(sfx: Sfx, intensity?: number): void;
   /** Footsteps, doors and the bike; null until the first click lets sound start. */
   readonly foley: Foley | null;
@@ -90,9 +97,10 @@ export function createAudioBus(): AudioBus {
   let sfxBus: GainNode | null = null;
   let foley: Foley | null = null;
   let babble: Babble | null = null;
+  let heart: Heart | null = null;
   let volumes = { master: 0.8, sfx: 0.8, music: 0.5 };
-  const deck = (track: Track): Deck => ({ track, want: 'off', loading: false, buffer: null, src: null, gain: null, pos: 0, at: 0 });
-  const decks: Record<MusicTrack, Deck> = { bgm: deck(TRACKS.bgm), run: deck(TRACKS.run) };
+  const deck = (track: Track): Deck => ({ track, want: 'off', loading: false, buffer: null, src: null, gain: null, pos: 0, at: 0, duck: 1 });
+  const decks: Record<MusicTrack, Deck> = { bgm: deck(TRACKS.bgm), run: deck(TRACKS.run), exam: deck(TRACKS.exam) };
   const buffers = new Map<string, AudioBuffer | null>();
   /** Last start per sound: a voice line does not restart over itself. */
   const playing = new Map<Sfx, number>();
@@ -115,7 +123,7 @@ export function createAudioBus(): AudioBus {
     for (const d of Object.values(decks)) d.gain?.gain.setTargetAtTime(musicLevel(d), ctx.currentTime, 0.02);
   };
 
-  const musicLevel = (d: Deck): number => volumes.music * d.track.gain;
+  const musicLevel = (d: Deck): number => volumes.music * d.track.gain * d.duck;
   /** Brings one track in line with what is wanted; its file is fetched the first time it is needed. */
   const syncDeck = (d: Deck): void => {
     if (!ctx || !master) return;
@@ -176,6 +184,7 @@ export function createAudioBus(): AudioBus {
         apply();
         foley = createFoley(ctx, sfxBus);
         babble = createBabble(ctx, sfxBus);
+        heart = createHeart(ctx, sfxBus);
         load(ctx);
         Object.values(decks).forEach(syncDeck);
       }
@@ -191,6 +200,13 @@ export function createAudioBus(): AudioBus {
       d.want = want;
       syncDeck(d);
     },
+    duck(track, level) {
+      const d = decks[track];
+      if (level === d.duck) return;
+      d.duck = level;
+      if (ctx) d.gain?.gain.setTargetAtTime(musicLevel(d), Math.max(d.at, ctx.currentTime), 0.15);
+    },
+    heart(tension) { heart?.set(tension); },
     play(sfx, intensity = 1) {
       if (!ctx || !sfxBus || ctx.state !== 'running') return;
       const t0 = ctx.currentTime;
@@ -230,6 +246,8 @@ export function createAudioBus(): AudioBus {
       ctx = null;
       foley = null;
       babble = null;
+      heart?.set(null);
+      heart = null;
     },
   };
 }

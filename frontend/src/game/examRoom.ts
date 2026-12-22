@@ -67,9 +67,11 @@ export interface ExamHud {
   caughtAt: number;
   /** The mouse is captured (else: click the view to look around). */
   locked: boolean;
+  /** Between the countdown and handing in. */
+  live: boolean;
 }
 
-const HUD0: ExamHud = { hearts: 3, phone: 0, search: 0, suspicion: 0, caughtAt: 0, locked: false };
+const HUD0: ExamHud = { hearts: 3, phone: 0, search: 0, suspicion: 0, caughtAt: 0, locked: false, live: false };
 export const examHud = createStore<ExamHud>()(() => ({ ...HUD0 }));
 export function useExamHud<T>(sel: (s: ExamHud) => T): T {
   return useStore(examHud, sel);
@@ -325,6 +327,7 @@ export const examRoom = {
     for (const d of room.disposables) d.dispose();
     room = null;
     overlay = null;
+    examHud.setState({ ...HUD0 });
     this.hooks.exit();
   },
   /** Phones and tablets: a finger drag on the exam overlay turns the head (pixels, like mouse movement). */
@@ -380,10 +383,12 @@ export const examRoom = {
   /** The countdown is over: the teacher starts walking and the phone works. */
   begin(): void {
     paused = false;
+    examHud.setState({ live: true });
   },
   /** Exam over: the teacher stops, the phone goes away and the mouse is let go. */
   finish(): void {
     paused = true;
+    examHud.setState({ live: false });
     holding = false;
     if (overlay && document.pointerLockElement === overlay) document.exitPointerLock();
   },
@@ -488,7 +493,7 @@ function update(r: Room, dt: number): void {
   if (Math.abs(r.camera.fov - fov) > 0.05) { r.camera.fov = fov; r.camera.updateProjectionMatrix(); }
   drawPhone(r);
 
-  const hud: ExamHud = { hearts, phone: round(phone), search: round(progress[qi] ?? 0), suspicion: round(suspicion), caughtAt, locked: examHud.getState().locked };
+  const hud: ExamHud = { hearts, phone: round(phone), search: round(progress[qi] ?? 0), suspicion: round(suspicion), caughtAt, locked: examHud.getState().locked, live: !paused };
   const key = `${hud.hearts}|${hud.phone}|${hud.search}|${hud.suspicion}|${hud.caughtAt}`;
   if (key !== hudKey) {
     hudKey = key;

@@ -10,7 +10,7 @@ import { hallGlazing, lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { createPhoneCamera } from './game/phoneCamera';
-import { examRoom } from './game/examRoom';
+import { examHud, examRoom } from './game/examRoom';
 import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
 import { CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
@@ -1825,10 +1825,15 @@ async function boot(): Promise<void> {
     const inGame = phase === 'playing' || phase === 'paused', running = inGame && !!live.race;
     const inStory = (scene !== null && scene.kind !== 'wardrobe') || !!live.lecture;
     audio.music('bgm', !inGame || (enabled && !tutorialOver(progress.day, progress.step)) ? 'off' : running || inStory ? 'ready' : 'on');
+    const exam = examHud.getState(), sitting = inGame && scene?.kind === 'exam', peeking = sitting && exam.live && exam.phone > 0.3;
+    // 考試：the music drops away under your heartbeat while the phone is out.
+    audio.music('exam', sitting ? (exam.live ? 'on' : 'ready') : 'off');
+    audio.duck('exam', peeking ? 0.22 : 1);
+    audio.heart(peeking ? exam.suspicion : null);
     audio.music('run', running ? 'on' : inGame && enabled && progress.day === 3 ? 'ready' : 'off');
   };
   syncMusic();
-  const stopMusicSync = [gameStore.subscribe(syncMusic), storyStore.subscribe(syncMusic)];
+  const stopMusicSync = [gameStore.subscribe(syncMusic), storyStore.subscribe(syncMusic), examHud.subscribe(syncMusic)];
   const applyDebugVisibility = (st: GameState): void => {
     debugEl.style.display = st.settings.showDebug && st.phase === 'playing' ? '' : 'none';
   };
