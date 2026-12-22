@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Camera, type Material, type Object3D, type Texture } from 'three';
+import { LIGHT_VIEW } from './phoneView';
 import type { ResourceTracker } from './resources';
 
 /**
@@ -62,9 +63,10 @@ interface Bucket { material: Material; plain: boolean; fold: boolean; castShadow
  * Joins the still meshes under `root`. Call it when the piece is finished and in place.
  * - `within`: the whole piece is hidden from further away than that: things in closed rooms, which cannot be
  *   seen from there.
- * - `foldSheen`: also joins materials that differ only in roughness, metalness or flat shading.
+ * - `foldSheen`: also joins materials that differ only in roughness, metalness or flat shading. Always on phones and
+ *   tablets, where every draw call counts.
  */
-export function mergeStatic(root: Object3D, tracker: ResourceTracker, { within = Infinity, foldSheen = false }: { within?: number; foldSheen?: boolean } = {}): void {
+export function mergeStatic(root: Object3D, tracker: ResourceTracker, { within = Infinity, foldSheen = LIGHT_VIEW }: { within?: number; foldSheen?: boolean } = {}): void {
   root.updateWorldMatrix(true, true);
   const toRoot = new Matrix4().copy(root.matrixWorld).invert();
   const buckets = new Map<string, Bucket>();

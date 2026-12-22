@@ -17,6 +17,7 @@ import { CameraOverlay } from './camera';
 import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
 import { TOUCH, TouchControls } from './touch';
 import { installUiScale } from './uiScale';
+import { TurnPhone } from './turnPhone';
 import './ui.css';
 import './stickerHud.css';
 
@@ -57,6 +58,7 @@ function App(): ReactNode {
       {phase === 'menu' && account === 'signedOut' && <LoginScreen />}
       {phase === 'menu' && (account === 'signedIn' || account === 'offline') && <MenuScreen paused={false} />}
       {phase === 'paused' && <MenuScreen paused />}
+      {TOUCH && phase !== 'loading' && account !== 'checking' && account !== 'signedOut' && <TurnPhone />}
     </>
   );
 }

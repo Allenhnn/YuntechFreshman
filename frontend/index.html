@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <title>雲寶寶上學趣</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="theme-color" content="#1f8f4a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="雲寶寶上學趣" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" href="/fonts/Cubic_11.woff2" as="font" type="font/woff2" crossorigin />
     <style>
@@ -11,6 +17,10 @@
       body { font-family: "Cubic 11", system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
       #game { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 
+      #debug:empty { display: none; }
+      .boot-note { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: #1d3326; }
+      .boot-note b { font-size: 28px; font-weight: 400; }
+      .boot-note span { font-size: 16px; line-height: 1.6; }
       #debug {
         position: fixed; bottom: 64px; left: 14px; padding: 6px 10px; border-radius: 8px;
         background: rgba(0, 0, 0, 0.55); color: #d8ffe4; font: 12px/1.5 ui-monospace, monospace;
@@ -21,7 +31,8 @@
   <body>
     <canvas id="game" tabindex="0"></canvas>
 
-    <div id="ui-root"></div>
+    <!-- Shown until the game's code is here (React replaces it): on a phone that alone can take a while. -->
+    <div id="ui-root"><div class="boot-note"><b>雲寶寶上學趣</b><span>遊戲載入中，第一次開啟會比較久，請稍等一下…</span></div></div>
     <div id="debug"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,3 +1,4 @@
+import { PARKED_REACH, instancedCells } from '../core/instanceCulling';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -1253,17 +1254,11 @@ export function createSportsArea(
         flushRun();
       }
     }
-    const tyres = new InstancedMesh(tracker.geometry(wheelGeo), M.tyre, spots.length);
-    const frames = new InstancedMesh(tracker.geometry(frameGeo), std(0xffffff, 0.45, 0.4), spots.length);
-    spots.forEach((mtx, i) => {
-      tyres.setMatrixAt(i, mtx);
-      frames.setMatrixAt(i, mtx);
-      frames.setColorAt(i, tints[i]!);
-    });
-    for (const mesh of [tyres, frames]) {
+    for (const mesh of [
+      ...instancedCells(scene, tracker.geometry(wheelGeo), M.tyre, spots, null, PARKED_REACH),
+      ...instancedCells(scene, tracker.geometry(frameGeo), std(0xffffff, 0.45, 0.4), spots, tints, PARKED_REACH),
+    ]) {
       mesh.castShadow = true;
-      mesh.computeBoundingSphere();
-      scene.add(mesh);
       meshes.push(mesh);
     }
   }

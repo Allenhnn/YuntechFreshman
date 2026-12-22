@@ -68,9 +68,8 @@ export const CAMERA = {
   landingDipMax: 0.2,
   landingDipRecovery: 9,
 
-  /** 0.1 m near plane: close enough for 0.3 m camera clearance indoors, still usable depth precision to 1.6 km. */
+  /** 0.1 m near plane: close enough for 0.3 m camera clearance indoors, still usable depth precision to 1.6 km (the far plane: core/phoneView.ts). */
   near: 0.1,
-  far: 1600,
 } as const;
 
 export const WORLD = {
