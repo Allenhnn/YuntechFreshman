@@ -15,7 +15,8 @@ import { ElevatorModal, Fade, InteractPrompt, ShopModal } from './elevator';
 import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
 import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
-import { RotateHint, TOUCH, TouchControls } from './touch';
+import { TOUCH, TouchControls } from './touch';
+import { installUiScale } from './uiScale';
 import './ui.css';
 import './stickerHud.css';
 
@@ -50,7 +51,6 @@ function App(): ReactNode {
       {hud && <SneakMeter />}
       {hud && <InteractPrompt />}
       <Fade />
-      {TOUCH && phase === 'playing' && <RotateHint />}
       {phase === 'loading' && <LoadingScreen />}
       {phase === 'menu' && account === 'checking' && <LoadingScreen />}
       {phase === 'menu' && account === 'signedOut' && <LoginScreen />}
@@ -63,6 +63,7 @@ function App(): ReactNode {
 /** Mounts the DOM UI layer above the canvas. The UI only talks to the game through `api` and the store. */
 export function mountUI(container: HTMLElement, api: GameApi): Root {
   void auth.init();
+  if (TOUCH) installUiScale(container);
   const root = createRoot(container);
   root.render(
     <StrictMode>

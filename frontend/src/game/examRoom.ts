@@ -211,6 +211,16 @@ const size = new Vector2();
 
 const listeners: (() => void)[] = [];
 
+
+/** Turns the head by a mouse or finger movement (px); the view stays on the phone while you search. */
+function turnHead(dx: number, dy: number): void {
+  if (phone > 0.15 || paused) return;
+  const s = gameStore.getState().settings;
+  const k = CAMERA.sensitivity * s.mouseSensitivity;
+  look.yaw = clamp(look.yaw - dx * k, -YAW_LIMIT, YAW_LIMIT);
+  look.pitch = clamp(look.pitch - dy * k * (s.invertY ? -1 : 1), PITCH_MIN, PITCH_MAX);
+}
+
 export const examRoom = {
   /** Set by main.ts: unload / reload the campus interiors around the exam. */
   hooks: {
@@ -265,11 +275,7 @@ export const examRoom = {
       const captured = document.pointerLockElement !== null && document.pointerLockElement === overlay;
       if (!captured && (e.buttons & 1) === 0) return;
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
-      if (phone > 0.15 || paused) return; // the view stays on the phone while you search
-      const s = gameStore.getState().settings;
-      const k = CAMERA.sensitivity * s.mouseSensitivity;
-      look.yaw = clamp(look.yaw - e.movementX * k, -YAW_LIMIT, YAW_LIMIT);
-      look.pitch = clamp(look.pitch - e.movementY * k * (s.invertY ? -1 : 1), PITCH_MIN, PITCH_MAX);
+      turnHead(e.movementX, e.movementY);
     };
     hadLock = false;
     const onLock = (): void => {
@@ -294,6 +300,10 @@ export const examRoom = {
     room = null;
     overlay = null;
     this.hooks.exit();
+  },
+  /** Phones and tablets: a finger drag on the exam overlay turns the head (pixels, like mouse movement). */
+  addLook(dx: number, dy: number): void {
+    if (room) turnHead(dx, dy);
   },
   /** The HUD element that captures the mouse (click it to look around). */
   setOverlay(el: HTMLElement | null): void {

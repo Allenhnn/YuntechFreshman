@@ -1,3 +1,4 @@
+import { uiScale } from './uiScale';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CampusData, Ring } from '../campus/campusTypes';
 import { telemetry } from '../state/telemetry';
@@ -672,8 +673,9 @@ export function FullMap(): ReactNode {
       return;
     }
     // Beside the click, kept inside the map so it never gets cut off.
-    const left = Math.min(e.clientX - frame.left + 12, frame.width - 192);
-    const top = Math.max(8, Math.min(e.clientY - frame.top - 90, frame.height - 208));
+    const k = uiScale(); // screen px → UI px (phones scale the UI down)
+    const left = Math.min((e.clientX - frame.left) / k + 12, frame.width / k - 192);
+    const top = Math.max(8, Math.min((e.clientY - frame.top) / k - 90, frame.height / k - 208));
     setMenu({ left, top, x: at.x, z: at.z, place, onCustomSpawn });
   };
 

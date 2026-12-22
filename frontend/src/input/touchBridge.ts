@@ -26,3 +26,25 @@ export function touchSetBits(bits: number): void {
 export function touchLook(dx: number, dy: number): void {
   target?.addLook(dx, dy);
 }
+
+/** Game-side handlers for what a mouse click does on desktop (registered by main.ts). */
+export interface TouchActions {
+  /** The 用 button: use the item in the selected hotbar slot (an empty hand throws a punch), like a left click. */
+  use(): void;
+  /** A quick tap on the view at client (x, y): clicks what is there (社團博覽會 booths); false when nothing was hit. */
+  tap(x: number, y: number): boolean;
+}
+let actionsTarget: TouchActions | null = null;
+
+export function bindTouchActions(a: TouchActions): () => void {
+  actionsTarget = a;
+  return () => { if (actionsTarget === a) actionsTarget = null; };
+}
+
+export function touchUse(): void {
+  actionsTarget?.use();
+}
+
+export function touchTap(x: number, y: number): boolean {
+  return actionsTarget?.tap(x, y) ?? false;
+}

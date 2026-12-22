@@ -1,4 +1,4 @@
-import { TOUCH } from './touch';
+import { TOUCH, TouchMenu } from './touch';
 import { useEffect, type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
@@ -203,14 +203,7 @@ export function Hud(): ReactNode {
       <button className="phone-btn interactive" aria-label="手機" onClick={() => api.toggleModal('phone')}>
         <Icon name="phone" size={30} /><kbd>P</kbd>
       </button>
-      {TOUCH ? (
-        <div className="key-hints touch interactive">
-          <button type="button" onClick={() => api.toggleModal('inventory')}><Icon name="bag" size={18} />背包</button>
-          <button type="button" onClick={api.toggleMap}><Icon name="map" size={18} />地圖</button>
-          <button type="button" onClick={() => api.toggleModal('quests')}><Icon name="clipboard" size={18} />任務</button>
-          <button type="button" onClick={() => api.openModal('chat')}><Icon name="message" size={18} />對話</button>
-        </div>
-      ) : (
+      {TOUCH ? <TouchMenu strong={strong} /> : (
         <div className="key-hints">
           <span><kbd>Tab</kbd>背包</span>
           <span><kbd>P</kbd>手機</span>
@@ -220,7 +213,6 @@ export function Hud(): ReactNode {
           {strong && <span><kbd>F</kbd>出拳</span>}
         </div>
       )}
-      {TOUCH && <button type="button" className="touch-pause interactive" aria-label="暫停" onClick={api.pause}><Icon name="gear" size={20} /></button>}
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
       {needsRelock && modal === 'none' && <div className="relock">按任意遊戲鍵或點一下畫面，繼續控制視角</div>}

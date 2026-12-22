@@ -28,7 +28,7 @@
 @keyframes hotbar-name { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 
 /* ---------- Key hints ---------- */
-.key-hints { position: absolute; bottom: 16px; left: 16px; display: flex; flex-wrap: wrap-reverse; gap: 7px; max-width: calc(50vw - 215px); }
+.key-hints { position: absolute; bottom: 16px; left: 16px; display: flex; flex-wrap: wrap-reverse; gap: 7px; max-width: calc(calc(50 * var(--vw)) - 215px); }
 .key-hints span {
   display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border: 2px solid var(--st-edge); border-radius: 15px;
   background: var(--st-tile); color: var(--st-text); font-size: 12px; box-shadow: 0 2px 6px rgba(10, 30, 25, 0.22); transform: rotate(-2deg);

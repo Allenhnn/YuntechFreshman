@@ -30,7 +30,7 @@ import { mountUI } from './ui/App';
 import { ResourceTracker } from './core/resources';
 import { RAPIER, initPhysics } from './physics/physics';
 import { Action, createInput } from './input/input';
-import { bindTouchInput, isTouchDevice } from './input/touchBridge';
+import { bindTouchActions, bindTouchInput, isTouchDevice } from './input/touchBridge';
 import { ToonPalette, createOutlineMaterial, createToonRamp } from './render/toon';
 import { campusTreeGeometry, createCampusWorld } from './campus/campusWorld';
 import { facadeStyleOf, type FacadeData } from './campus/facadeTypes';
@@ -1850,7 +1850,7 @@ async function boot(): Promise<void> {
   /** Clicking a 社團博覽會 booth (screen centre when the mouse is captured) plays its game. */
   const boothRay = new Raycaster();
   boothRay.far = 8;
-  const clickBooth = (e: MouseEvent): boolean => {
+  const clickBooth = (e: { clientX: number; clientY: number }): boolean => {
     const st = gameStore.getState();
     if (st.phase !== 'playing' || st.modal !== 'none') return false;
     const r = canvas.getBoundingClientRect();
@@ -1876,6 +1876,8 @@ async function boot(): Promise<void> {
   };
   canvas.addEventListener('mousedown', onCanvasDown);
   canvas.addEventListener('mouseup', onCanvasUp);
+  // Phones and tablets: the 用 button and a tap on the view stand in for the left click.
+  const unbindTouchActions = bindTouchActions({ use: useHeld, tap: (x, y) => clickBooth({ clientX: x, clientY: y }) });
 
   navigator.prepare(); // behind the loading screen, not on the first route
   actions.setLoadProgress(1);
@@ -2344,6 +2346,7 @@ async function boot(): Promise<void> {
     window.removeEventListener('pagehide', saveIfPlaying);
     document.removeEventListener('visibilitychange', onVisibility);
     canvas.removeEventListener('click', onCanvasClick);
+    unbindTouchActions();
     canvas.removeEventListener('mousedown', onCanvasDown);
     canvas.removeEventListener('mouseup', onCanvasUp);
     unsubscribe();
