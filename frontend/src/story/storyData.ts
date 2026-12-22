@@ -119,11 +119,12 @@ export const RACE_ROUTE: readonly { x: number; z: number; name: string }[] = [
 ];
 
 /** 新手教學 tasks, in order. */
-export const TUTORIAL: readonly { key: string[]; text: string }[] = [
-  { key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動' },
-  { key: ['Space'], text: '按空白鍵跳一下' },
-  { key: ['P'], text: '按 P 打開手機，看看室友傳了什麼' },
-  { key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼' },
+export const TUTORIAL: readonly { id: 'walk' | 'run' | 'jump' | 'phone' | 'bag'; key: string[]; text: string }[] = [
+  { id: 'walk', key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動' },
+  { id: 'run', key: ['Shift', 'W'], text: '按住 Shift 再走，就會跑起來' }, // 使用者 2026-12-22
+  { id: 'jump', key: ['Space'], text: '按空白鍵跳一下' },
+  { id: 'phone', key: ['P'], text: '按 P 打開手機，看看室友傳了什麼' },
+  { id: 'bag', key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼' },
 ];
 
 /** 上課中: what the professor says while you sit in class (one line every few seconds). */
