@@ -11,10 +11,25 @@ import './awake.css';
 
 /** The lesson, in seconds (yawns, the daydream and the stare come at set times, a little shuffled). */
 const LESSON = 26;
-/** Wide enough awake, not over-excited. */
-const SAFE: [number, number] = [0.38, 0.72];
-/** Seconds outside the safe range before you are asleep. */
+/** Below this you are nodding off. */
+const DROWSY = 0.38;
+/** Seconds of nodding off before you are asleep. */
 const LIMIT = 2.5;
+/** What one press gives. The drains below are in presses a second: what it takes to stay level. */
+const TAP = 0.065;
+/** Presses to pop one daydream cloud. */
+const CLOUD_TAPS = 4;
+/** 過程中跳出的提示, most urgent first. */
+const TIPS = {
+  sleepy: '快睡著了！快點連點！',
+  stare: '老師在看你！別睡著！',
+  yawn: '打哈欠了！點快一點！',
+  dream: '連點戳破夢境雲！',
+  start: '快速連點，保持清醒！',
+  soon: '快下課了，再撐一下！',
+} as const;
+type Tip = keyof typeof TIPS;
+const TIP_ORDER = Object.keys(TIPS) as Tip[];
 const CLOUDS = [{ x: 24, y: 34, s: 1.1 }, { x: 74, y: 40, s: 1.25 }, { x: 48, y: 24, s: 0.9 }] as const;
 const TEACHER = LECTURE[0]!.who;
 const SCOLD = '這位同學！上課睡覺？昨天晚上是跑去夜衝了嗎？眼睛睜開，這段期末會考，我們從頭再講一次。';
@@ -23,9 +38,10 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
 
 /**
  * 上課撐住別睡 (使用者 2026-12-22：重新設計、去除大多文字、完整體驗；選 A「眼皮」). The whole screen is your
- * eyes: hold Space (or the screen) to keep the lids up, let go and they sink; hold too long and
- * they go bloodshot. The rules come first, on the exam's blackboard. Yawns pull harder, a daydream drifts in as clouds (each press pops one), the
- * professor falls silent and stares (nod off then and you go twice as fast). Asleep: dark, then a piece of
+ * eyes: tap Space (or the screen) fast to keep the lids up (使用者：長按改為快速連點，過程有提示跳出); stop and
+ * they sink. Holding the key does nothing. The rules come first, on the exam's blackboard. Yawns pull harder, a daydream drifts in as
+ * clouds (a few presses pop one), the professor falls silent and stares (nod off then and you go twice as fast);
+ * a short tip pops up at each of these. Asleep: dark, then a piece of
  * chalk, the professor's scolding, and a button to start the lesson over; awake to the end: the bell.
  */
 export function StayAwake(): ReactNode {
@@ -37,21 +53,22 @@ export function StayAwake(): ReactNode {
   const [count, setCount] = useState(3);
   const game = useRef({ go: (): void => undefined, again: (): void => undefined });
   const root = useRef<HTMLDivElement>(null);
-  const press = useRef<(on: boolean) => void>(() => undefined);
+  const press = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const el = root.current!;
     const $ = <T extends Element>(s: string): T => el.querySelector<T>(s)!;
-    const top = $<SVGPathElement>('.aw-top'), low = $<SVGPathElement>('.aw-low'), red = $<SVGElement>('.aw-red'), haze = $<HTMLElement>('.aw-haze');
-    const alert = $<HTMLElement>('.aw-alert'), chalk = $<HTMLElement>('.aw-chalk'), bar = $<HTMLElement>('.aw-bar i'), pct = $<HTMLElement>('.aw-bar b'), flash = $<HTMLElement>('.aw-flash'), key = $<HTMLElement>('.aw-key');
+    const top = $<SVGPathElement>('.aw-top'), low = $<SVGPathElement>('.aw-low'), haze = $<HTMLElement>('.aw-haze');
+    const alert = $<HTMLElement>('.aw-alert'), chalk = $<HTMLElement>('.aw-chalk'), bar = $<HTMLElement>('.aw-bar i'), pct = $<HTMLElement>('.aw-bar b'), flash = $<HTMLElement>('.aw-flash'), key = $<HTMLElement>('.aw-key'), tipEl = $<HTMLElement>('.aw-tip');
     const clouds = [...el.querySelectorAll<HTMLElement>('.aw-cloud')];
-    let hold = false, waiting = true, raf = 0, last = performance.now(), lid = 0.5, now = 0;
-    let t = 0, val = 0.55, vel = 0, out = 0, over: null | 'ok' | 'bad' = null, overT = 0, line = -1, wasStare = false, wasYawn = false, dreamt = false, hit = false, done = false;
+    let waiting = true, raf = 0, last = performance.now(), lid = 0.5, now = 0;
+    let t = 0, val = 0.7, tapped = -1, pokes = 0, out = 0, over: null | 'ok' | 'bad' = null, overT = 0, line = -1, wasStare = false, wasYawn = false, dreamt = false, hit = false, done = false;
     let yawnA = 0, yawnB = 0, dreamAt = 0, stareAt = 0;
+    let tip: Tip | null = null, tipAt = 0;
     /** Per cloud: 0 away, 1 in view, then up to 2 popping. */
     let puffs = [0, 0, 0];
     const start = (): void => {
-      t = 0; val = 0.55; vel = 0; out = 0; over = null; overT = 0; line = -1; wasStare = wasYawn = dreamt = hit = false; puffs = [0, 0, 0];
+      t = 0; val = 0.7; pokes = 0; out = 0; over = null; overT = 0; line = -1; wasStare = wasYawn = dreamt = hit = false; puffs = [0, 0, 0];
       yawnA = 4.5 + Math.random(); yawnB = 20 + Math.random(); dreamAt = 8.5 + Math.random(); stareAt = 15 + Math.random();
       setEnd(null);
     };
@@ -60,28 +77,20 @@ export function StayAwake(): ReactNode {
       done = true;
       storyEvents.finishScene({ kind: 'stayAwake', ok: true });
     };
-    press.current = (on) => {
-      if (on && !hold) {
-        if (over === 'ok' && overT > 0.8) finish();
-        else if (!over && !waiting) {
-          const i = puffs.indexOf(1);
-          if (i >= 0) { puffs[i] = 1.01; api.awake('pop'); }
-        }
-      }
-      hold = on;
+    press.current = () => {
+      if (over || waiting) return;
+      val = Math.min(1, val + TAP);
+      tapped = now;
+      const i = puffs.indexOf(1);
+      if (i >= 0 && ++pokes >= CLOUD_TAPS) { pokes = 0; puffs[i] = 1.01; api.awake('pop'); }
     };
     const onKey = (e: KeyboardEvent): void => {
       if (e.code !== 'Space') return;
       e.preventDefault();
-      if (!e.repeat) press.current(e.type === 'keydown');
+      if (!e.repeat) press.current();
     };
-    const drop = (): void => { hold = false; };
     game.current = { go: () => { waiting = false; }, again: start };
     window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKey);
-    window.addEventListener('blur', drop);
-    window.addEventListener('pointerup', drop);
-    window.addEventListener('pointercancel', drop);
     // The button of the last dialogue may keep the focus: Space would press it.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     document.body.classList.add('awake-mode');
@@ -101,19 +110,16 @@ export function StayAwake(): ReactNode {
         if (t > dreamAt && !dreamt) { dreamt = true; puffs = [1, 1, 1]; }
         if (yawning && !wasYawn) api.yawn();
         // The first moments: time to find the key.
-        const pull = t < 1.2 ? 0 : (yawning ? 0.62 : 0.32 + (t / LESSON) * 0.2) + dreaming * 0.05;
-        vel += (hold ? 0.95 : -pull) * dt;
-        vel *= Math.pow(0.35, dt);
-        val += vel * dt;
-        if (val >= 1) { val = 1; vel = 0; }
-        out = val < SAFE[0] || val > SAFE[1] ? out + dt * (staring ? 1.8 : 1) : Math.max(0, out - dt * 1.5);
+        const drain = t < 1.2 ? 0 : (yawning ? 5 : 2.6 + (t / LESSON) * 1.2) + dreaming * 0.4;
+        val = Math.max(0, val - drain * TAP * dt);
+        out = val < DROWSY ? out + dt * (staring ? 1.8 : 1) : Math.max(0, out - dt * 1.5);
         // The lecture goes on, further away the sleepier you are; the silence is what warns you of the stare.
         const at = Math.floor(t / 4.5);
         if (staring && !wasStare) { api.hush(); line = at; }
         else if (!staring && at !== line) {
           line = at;
           const said = LECTURE[at % LECTURE.length]!;
-          api.say(said.who, said.text, (said.who === TEACHER ? 0.7 : 0.4) * (val < SAFE[0] ? 0.5 : 1));
+          api.say(said.who, said.text, (said.who === TEACHER ? 0.7 : 0.4) * (val < DROWSY ? 0.5 : 1));
         }
         if (val <= 0 || out >= LIMIT) { over = 'bad'; puffs = [0, 0, 0]; api.hush(); }
         else if (t >= LESSON) { over = 'ok'; puffs = [0, 0, 0]; api.hush(); api.awake('bell'); setEnd('ok'); }
@@ -123,17 +129,29 @@ export function StayAwake(): ReactNode {
         if (over === 'bad' && overT > 1.3 && line !== -2) { line = -2; setEnd('bad'); }
         if (over === 'ok' && overT > 3) { finish(); return; }
       }
+      // The tip for what is happening; one stays long enough to read unless something more urgent comes.
+      const want: Tip | null = waiting || over ? null : val < DROWSY ? 'sleepy' : staring ? 'stare' : yawning ? 'yawn' : dreaming ? 'dream' : t < 3 ? 'start' : t > LESSON - 4 ? 'soon' : null;
+      if (want !== tip && (waiting || over || !tip || now - tipAt > 1.1 || (want && TIP_ORDER.indexOf(want) < TIP_ORDER.indexOf(tip)))) {
+        tip = want;
+        tipAt = now;
+        tipEl.classList.remove('on');
+        if (tip) {
+          tipEl.textContent = TIPS[tip];
+          tipEl.classList.toggle('hot', tip === 'sleepy' || tip === 'stare');
+          void tipEl.offsetWidth; // so the pop plays again
+          tipEl.classList.add('on');
+        }
+      }
       wasYawn = yawning;
       wasStare = staring;
 
-      const sleepy = clamp((SAFE[0] + 0.1 - val) * 1.7, 0, 1) + (val < SAFE[0] ? out * 0.14 : 0);
+      const sleepy = clamp((DROWSY + 0.2 - val) * 1.6, 0, 1) + (val < DROWSY ? out * 0.14 : 0);
       const awakeAgain = hit || over === 'ok';
       const goal = over ? (awakeAgain ? 0 : 0.56) : Math.min(0.46, 0.03 + sleepy * 0.5 + (yawning ? 0.1 : 0));
       lid += (goal - lid) * Math.min(1, dt * (hit ? 28 : t < 1 ? 3 : 9));
       const h = 540 * lid, bow = Math.max(0, 90 - h * 0.18) * Math.min(1, lid * 20);
       top.setAttribute('d', `M0-60H960V${h - bow * 0.5}Q480 ${h + bow} 0 ${h - bow * 0.5}Z`);
       low.setAttribute('d', `M0 600H960V${540 - h + bow * 0.5}Q480 ${540 - h - bow} 0 ${540 - h + bow * 0.5}Z`);
-      red.style.opacity = over ? '0' : clamp((val - SAFE[1] + 0.06) * 6, 0, 1).toFixed(2);
       const nod = over ? (awakeAgain ? 0 : 1) : Math.min(1, sleepy);
       const fog = over ? 0 : Math.round(nod * 8 + dreaming) / 2; // half-pixel steps: the browser redraws the blur less
       if (!TOUCH) haze.style.backdropFilter = fog > 0.5 ? `blur(${fog}px)` : 'none';
@@ -142,11 +160,11 @@ export function StayAwake(): ReactNode {
         const p = puffs[i]!;
         if (p > 1) puffs[i] = p + dt * 5 >= 2 ? 0 : p + dt * 5;
         c.style.opacity = p === 1 ? '1' : p > 1 ? String(2 - p) : '0';
-        c.style.scale = String(p === 1 ? 1 : p > 1 ? 1 + (p - 1) * 0.5 : 0.6);
+        c.style.scale = String(p === 1 ? 1 - (i === puffs.indexOf(1) ? pokes * 0.08 : 0) : p > 1 ? 1 + (p - 1) * 0.5 : 0.6);
         c.style.translate = `0 ${calm ? 0 : Math.sin(now * 1.6 + i * 2) * 12}px`;
       });
-      key.classList.toggle('on', hold);
-      key.classList.toggle('hint', !waiting && !over && !hold && (t < 3 || val < SAFE[0]));
+      key.classList.toggle('on', tapped >= 0 && now - tapped < 0.07);
+      key.classList.toggle('hint', !waiting && !over && now - tapped > 0.35);
 
       const view = awakeView;
       view.nod = calm ? 0 : view.nod + (nod - view.nod) * Math.min(1, dt * (hit ? 24 : 8));
@@ -176,10 +194,6 @@ export function StayAwake(): ReactNode {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKey);
-      window.removeEventListener('blur', drop);
-      window.removeEventListener('pointerup', drop);
-      window.removeEventListener('pointercancel', drop);
       document.body.classList.remove('awake-mode');
       awakeView.on = false;
       api.hush();
@@ -211,7 +225,7 @@ export function StayAwake(): ReactNode {
   }, [leaving]);
 
   return (
-    <div className="aw" ref={root} onPointerDown={(e) => { if (e.button === 0) press.current(true); }} onContextMenu={(e) => e.preventDefault()}>
+    <div className="aw" ref={root} onPointerDown={(e) => { if (e.button === 0) press.current(); }} onContextMenu={(e) => e.preventDefault()}>
       <div className="aw-haze" />
       {CLOUDS.map((c, i) => (
         <svg key={i} className="aw-cloud" viewBox="-86 -62 164 90" style={{ left: `${c.x}%`, top: `${c.y}%`, width: `calc(${c.s * 34} * var(--vh))` }} aria-hidden="true">
@@ -222,9 +236,6 @@ export function StayAwake(): ReactNode {
       ))}
       <svg className="aw-alert" viewBox="0 0 40 60" aria-hidden="true"><path d="M12 38L17 2h19L22 38z" fill="#e5484d" stroke="#fff" strokeWidth="3" strokeLinejoin="round" /><circle cx="14" cy="50" r="7" fill="#e5484d" stroke="#fff" strokeWidth="3" /></svg>
       <svg className="aw-lids" viewBox="0 0 960 540" preserveAspectRatio="none" aria-hidden="true">
-        <g className="aw-red" fill="none" stroke="#e5484d" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M0 150l70 24l34-18l52 30M70 174l30 40M0 380l84-20l40 22l46-14M84 360l26-38M960 150l-70 24l-34-18l-52 30M890 174l-30 40M960 380l-84-20l-40 22l-46-14M876 360l-26-38" />
-        </g>
         <path className="aw-top" fill="#15100f" /><path className="aw-low" fill="#15100f" />
       </svg>
       <i className="aw-chalk" />
@@ -237,6 +248,7 @@ export function StayAwake(): ReactNode {
         </div>
       )}
       <div className="aw-bar" role="progressbar" aria-label="上課進度"><Icon name="book" /><span><i /></span><b>0%</b><Icon name="bell" /></div>
+      <div className="aw-tip" role="status" />
       {end === 'bad' && <Scold onAgain={() => game.current.again()} />}
       {count >= 0 && (
         <div className="ex-count" onPointerDown={(e) => e.stopPropagation()}>
@@ -247,15 +259,15 @@ export function StayAwake(): ReactNode {
                 <div>
                   <h3>怎麼撐住</h3>
                   <ul>
-                    <li><span className="ex-key">按住{TOUCH ? '畫面' : <kbd>空白鍵</kbd>}</span>睜開眼睛</li>
-                    <li><span className="ex-key">放開</span>眼皮會慢慢垂下</li>
-                    <li><span className="ex-key">{TOUCH ? '點一下' : <>按一下<kbd>空白鍵</kbd></>}</span>戳破夢境雲</li>
+                    <li><span className="ex-key">快速連點{TOUCH ? '畫面' : <kbd>空白鍵</kbd>}</span>保持清醒</li>
+                    <li><span className="ex-key">停下來</span>眼皮會慢慢垂下</li>
+                    <li><span className="ex-key">多點幾下</span>戳破夢境雲</li>
                   </ul>
                 </div>
                 <div className="ex-beware">
                   <h3>小心睡著</h3>
                   <ul>
-                    <li><Icon name="eyes" />按太久，眼睛會冒血絲</li>
+                    <li><Icon name="eyes" />打哈欠時，要點得更快</li>
                     <li><Icon name="faceShock" />老師盯著你時，更容易被抓</li>
                     <li><Icon name="bell" />進度條滿了就下課</li>
                   </ul>
@@ -280,7 +292,7 @@ export function StayAwake(): ReactNode {
           <Icon name="door" />{leaving && <span>溜出教室？</span>}
         </button>
       )}
-      <div className="aw-key">{TOUCH ? '按住' : 'Space'}</div>
+      <div className="aw-key">{TOUCH ? '連點' : 'Space'}</div>
     </div>
   );
 }
@@ -290,17 +302,22 @@ function Scold({ onAgain }: { onAgain: () => void }): ReactNode {
   const api = useApi();
   const [n, setN] = useState(0);
   const said = n >= SCOLD.length;
+  /** The player is still hammering Space or the screen when this opens: Space does nothing here, and taps count only after a moment. */
+  const ready = useRef(0);
   useEffect(() => {
     api.say(TEACHER, SCOLD, 1);
+    ready.current = performance.now() + 1000;
     const id = window.setInterval(() => setN((k) => Math.min(SCOLD.length, k + 1)), TYPE_MS);
     return () => { window.clearInterval(id); api.hush(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const next = (): void => {
-    if (said) { api.click(); onAgain(); } else { setN(SCOLD.length); api.hush(); }
+    if (performance.now() < ready.current) return;
+    if (said) { api.click(); onAgain(); } else { setN(SCOLD.length); api.hush(); ready.current = performance.now() + 500; }
   };
   useEffect(() => {
     const k = (e: KeyboardEvent): void => {
-      if ((e.code !== 'Space' && e.code !== 'Enter') || e.repeat) return;
+      if (e.code === 'Space') e.preventDefault();
+      if (e.code !== 'Enter' || e.repeat) return;
       e.preventDefault();
       next();
     };
