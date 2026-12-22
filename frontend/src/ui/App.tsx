@@ -6,6 +6,7 @@ import { useGame } from '../state/store';
 import { useStory } from '../state/story';
 import { ApiContext } from './api';
 import { Hud } from './hud';
+import { Notices } from './notices';
 import { InventoryModal } from './inventory';
 import { LoadingScreen, MenuScreen } from './menus';
 import { LoginScreen } from './login';
@@ -14,9 +15,10 @@ import { PhoneDrawer } from './phone';
 import { ElevatorModal, Fade, InteractPrompt, ShopModal } from './elevator';
 import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
-import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
+import { SneakMeter, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
 import { TOUCH, TouchControls } from './touch';
 import { installUiScale } from './uiScale';
+import { TurnPhone } from './turnPhone';
 import './ui.css';
 import './stickerHud.css';
 
@@ -32,6 +34,7 @@ function App(): ReactNode {
     <>
       {TOUCH && hud && modal === 'none' && mapMode === 'mini' && <TouchControls />}
       {hud && modal !== 'camera' && <Hud />}
+      {phase === 'playing' && <Notices hud={hud} />}
       {phase === 'playing' && modal === 'camera' && <CameraOverlay />}
       {TOUCH && phase === 'playing' && modal === 'camera' && <TouchControls stickOnly />}
       {phase === 'playing' && modal === 'inventory' && <InventoryModal />}
@@ -43,7 +46,6 @@ function App(): ReactNode {
       {hud && modal !== 'camera' && <QuestTracker />}
       {phase === 'playing' && modal === 'story' && <StoryModal />}
       {phase === 'playing' && modal === 'quests' && <QuestLog />}
-      {phase === 'playing' && <AchievementPopup />}
       {phase === 'playing' && <Celebration />}
       {phase === 'playing' && <BigCountdown />}
       {phase === 'playing' && modal !== 'camera' && <TopCountdown hud={hud} />}
@@ -57,6 +59,7 @@ function App(): ReactNode {
       {phase === 'menu' && account === 'signedOut' && <LoginScreen />}
       {phase === 'menu' && (account === 'signedIn' || account === 'offline') && <MenuScreen paused={false} />}
       {phase === 'paused' && <MenuScreen paused />}
+      {TOUCH && phase !== 'loading' && account !== 'checking' && account !== 'signedOut' && <TurnPhone />}
     </>
   );
 }

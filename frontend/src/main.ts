@@ -48,6 +48,10 @@ import {
 import { createInteriorManager } from './interiors/interiorManager';
 import { frameWork } from './core/frameWork';
 import { hideTooSmall } from './core/staticMerge';
+import { leaveOutUnseen, LIGHT_VIEW, VIEW } from './core/phoneView';
+import { createCanvasSaver } from './core/canvasSaver';
+import { hideFarInstances } from './core/instanceCulling';
+import { createAutoResolution } from './core/autoResolution';
 import type { TracedIndex } from './buildings/buildingTypes';
 import { campusCoinSpots } from './campus/coinSpots';
 import type { CampusData } from './campus/campusTypes';
@@ -247,7 +251,7 @@ async function boot(): Promise<void> {
   const removeHotkeys = installHotkeys(api, lock, fullscreen);
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -256,7 +260,10 @@ async function boot(): Promise<void> {
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(CAMERA.baseFov, window.innerWidth / window.innerHeight, CAMERA.near, CAMERA.far);
+  // Phones and tablets have little memory: painted textures give their canvas back, and none is larger than a phone shows.
+  if (LIGHT_VIEW) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 2048);
+  const canvasSaver = LIGHT_VIEW ? createCanvasSaver(renderer, scene) : null;
+  const camera = new PerspectiveCamera(CAMERA.baseFov, window.innerWidth / window.innerHeight, CAMERA.near, VIEW.far);
 
   const physics = await initPhysics();
   actions.setLoadProgress(0.25);
@@ -1800,9 +1807,14 @@ async function boot(): Promise<void> {
   };
 
   // --- Store → engine bindings (settings, input gating) --------------------------------------
-  const applySettings = (st: Settings): void => {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * st.renderScale);
+  const applyResolution = (): void => {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale * (autoResolution?.factor ?? 1));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+  };
+  /** Phones and tablets only: fewer pixels while frames stay slow. */
+  const autoResolution = isTouchDevice() ? createAutoResolution(() => applyResolution()) : null;
+  const applySettings = (st: Settings): void => {
+    applyResolution();
     env.setShadowQuality(st.shadows);
     audio.setVolumes(st.masterVolume, st.sfxVolume);
   };
@@ -1845,6 +1857,7 @@ async function boot(): Promise<void> {
 
   const unsubscribe = gameStore.subscribe((st, prev) => {
     if (prev.phase === 'playing' && st.phase !== 'playing') saveNow(); // before quitting moves the player
+    if (st.settings.renderScale !== prev.settings.renderScale) autoResolution?.reset();
     if (st.settings !== prev.settings) applySettings(st.settings);
     if (st.ambient !== prev.ambient) applyAmbient(st.ambient);
     if (st.settings !== prev.settings || st.phase !== prev.phase) applyDebugVisibility(st);
@@ -2004,7 +2017,9 @@ async function boot(): Promise<void> {
   let frame = 0;
 
   renderer.setAnimationLoop((now: number) => {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    // Never negative: a frame's timestamp can be older than `last` (slow first frame), and damping backwards blows up.
+    const dt = Math.min(Math.max(0, now - last) / 1000, 0.1);
+    if (gameStore.getState().phase === 'playing') autoResolution?.frame(now - last);
     last = now;
     time += dt;
 
@@ -2342,8 +2357,11 @@ async function boot(): Promise<void> {
       const w = window.innerWidth, h = window.innerHeight;
       camera.setViewOffset(w, h, w * 0.2, 0, w, h);
     } else if (camera.view?.enabled) camera.clearViewOffset();
-    if (frame++ % 6 === 0) hideTooSmall(camera);
+    if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
+    bikes.showNear(camera.position.x, camera.position.z);
+    leaveOutUnseen(scene, camera);
     renderer.render(scene, camera);
+    canvasSaver?.tick(performance.now());
 
     if (ui.settings.showDebug) updateDebug(dt, {
       x: f.x, y: f.y, z: f.z,

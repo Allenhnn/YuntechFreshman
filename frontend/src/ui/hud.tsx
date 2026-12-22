@@ -1,15 +1,14 @@
 import { TOUCH, TouchMenu } from './touch';
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
 import { STRONG_TITLE } from '../story/storyData';
 import { HOTBAR_SIZE, ITEMS, type ItemId } from '../state/items';
 import { storyEvents } from '../story/storyRuntime';
-import { actions, useGame } from '../state/store';
+import { useGame } from '../state/store';
 import { ChatLog } from './chat';
 import { useApi } from './api';
 import { FullMap, Minimap } from './minimap';
-import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
 import { useTopTimer } from './topTimer';
 import { touchText } from './touchText';
@@ -92,18 +91,6 @@ function InventoryBar({ api }: { api: ReturnType<typeof useApi> }): ReactNode {
   );
 }
 
-function Toast(): ReactNode {
-  const toast = useGame((s) => s.toast);
-  // The story countdown sits at the top centre too: messages go just below it.
-  const countdown = useStory((s) => !!s.live.countdown);
-  useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => actions.clearToast(toast.id), 2600);
-    return () => window.clearTimeout(id);
-  }, [toast]);
-  return toast ? <div key={toast.id} className={`toast${countdown ? ' below-cd' : ''}`}><Rich t={touchText(toast.text)} /></div> : null;
-}
-
 function RaceHud(): ReactNode {
   const api = useApi();
   const race = useGame((s) => s.race);
@@ -125,24 +112,6 @@ function RaceHud(): ReactNode {
       <span>檢查點 {race.gate}/{race.gates}</span>
       <span>{race.testing ? '不計成績' : `最佳 ${best === null ? '—' : best.toFixed(2)}`}</span>
       {leave}
-    </div>
-  );
-}
-
-/** Area title in the middle of the screen: fades in, holds, fades out (CSS), then clears. */
-function AreaBannerView(): ReactNode {
-  const banner = useGame((s) => s.areaBanner);
-  useEffect(() => {
-    if (!banner) return;
-    const t = window.setTimeout(() => actions.clearArea(banner.id), 3000);
-    return () => window.clearTimeout(t);
-  }, [banner]);
-  if (!banner) return null;
-  return (
-    <div className="area-banner" key={banner.id}>
-      <div className="area-title">{banner.title}</div>
-      <div className="area-rule" />
-      {banner.subtitle && <div className="area-sub">{banner.subtitle}</div>}
     </div>
   );
 }
@@ -196,8 +165,6 @@ export function Hud(): ReactNode {
       <TesterBadge />
       <SportPanel />
       <RaceHud />
-      <AreaBannerView />
-      <PhoneNotice />
       {mapMode === 'mini' && <Minimap />}
       {mapMode === 'mini' && <div className="osm-credit">© OpenStreetMap contributors</div>}
       <Hotbar />
@@ -217,7 +184,6 @@ export function Hud(): ReactNode {
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
       {needsRelock && modal === 'none' && <div className="relock">按任意遊戲鍵或點一下畫面，繼續控制視角</div>}
-      <Toast />
     </div>
   );
 }

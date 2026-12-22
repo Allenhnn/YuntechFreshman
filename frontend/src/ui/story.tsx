@@ -69,7 +69,7 @@ export function QuestTracker(): ReactNode {
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
                   : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
                 {live.timer && <span className="mq-timer">{live.timer}</span>}
-                {live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
+                {!TOUCH && live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
               {live.stamina !== null && <div className="mq-stamina" title="體力"><i style={{ width: `${live.stamina * 100}%` }} className={live.note ? 'tired' : ''} /></div>}
               {live.note && <div className="mq-note"><Rich t={live.note} /></div>}
@@ -199,25 +199,6 @@ export function BigCountdown(): ReactNode {
   return <div className="big-countdown"><b key={key ?? ''} className={/\d/.test(text) ? '' : 'go'}>{text}</b></div>;
 }
 
-/** Achievement unlocked: a gold card under the toast for a few seconds. */
-export function AchievementPopup(): ReactNode {
-  const queue = useStory((s) => s.unlockQueue);
-  const shown = queue[0];
-  useEffect(() => {
-    if (!shown) return;
-    const t = window.setTimeout(() => storyActions.popUnlock(), 3500);
-    return () => window.clearTimeout(t);
-  }, [shown, queue.length]);
-  const a = ACHIEVEMENTS.find((x) => x.id === shown);
-  if (!a) return null;
-  return (
-    <div className="ach-popup" key={`${shown}-${queue.length}`}>
-      <i><Rich t={a.icon} /></i>
-      <div><small><Icon name="trophy" /> 成就解鎖</small><b>{a.title}</b><span>{a.desc}</span></div>
-    </div>
-  );
-}
-
 const CONFETTI = ['#f2c230', '#1f8f4a', '#2c6fd6', '#d8553a', '#f48fb1', '#8a5bd6', '#4cc27a'];
 /** Side quest done / day over: confetti rain and a card. */
 export function Celebration(): ReactNode {
@@ -324,6 +305,8 @@ export function QuestLog(): ReactNode {
             </div>
           )}
         </div>
+        {/* Navigation starts by itself at each step; this takes it up again after going somewhere else. */}
+        {TOUCH && tab === 'main' && p.day <= DAYS.length && <button className="btn primary" onClick={() => { api.closeModal(); dispatch({ type: 'storyGuide' }); }}><Icon name="compass" /> 導航到任務地點</button>}
         <button className="btn back" onClick={api.closeModal}>關閉</button>
       </div>
     </div>

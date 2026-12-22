@@ -18,6 +18,7 @@ import {
   type Material,
   PlaneGeometry,
   PMREMGenerator,
+  type WebGLRenderTarget,
   Path,
   Quaternion,
   ShaderMaterial,
@@ -33,6 +34,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as Comlink from 'comlink';
 import { RAPIER } from '../physics/physics';
+import { LIGHT_VIEW, VIEW } from '../core/phoneView';
 import type { ResourceTracker } from '../core/resources';
 import type { ShadowQuality } from '../state/settings';
 import skyVert from '../shaders/sky.vert.glsl';
@@ -44,16 +46,16 @@ import { DEFAULT_CAMPUS_STYLE, DEFAULT_TOWN_STYLE, type FacadeData } from './fac
 import type { Entrance } from './entrances';
 
 /** Visual streaming radius (m, to the nearest point of a chunk) and unload hysteresis. */
-const LOAD_RADIUS = 600;
-const UNLOAD_RADIUS = 760;
+const LOAD_RADIUS = LIGHT_VIEW ? 460 : 600;
+const UNLOAD_RADIUS = LIGHT_VIEW ? 600 : 760;
 /** Building colliders only exist near the player. */
 const PHYSICS_RADIUS = 60;
 const PHYSICS_RELEASE = 120;
 const MAX_IN_FLIGHT = 2;
 /** Beyond this, chunk trees switch to a 20-triangle canopy, hide trunks and stop casting shadows. */
-const TREE_LOD_DISTANCE = 220;
+const TREE_LOD_DISTANCE = LIGHT_VIEW ? 60 : 220;
 /** Beyond this, facade details (balconies, sunshades, rooftop clutter) are hidden: sub-pixel at that range. */
-const DETAIL_LOD_DISTANCE = 260;
+const DETAIL_LOD_DISTANCE = LIGHT_VIEW ? 120 : 260;
 
 const SHADOW_EXTENT = 40;
 const SHADOW_SIZE: Readonly<Record<Exclude<ShadowQuality, 'off'>, number>> = { low: 1024, high: 2048 };
@@ -105,7 +107,7 @@ interface ChunkRecord {
   cancelled: boolean;
   group: Group | null;
   release: (() => void) | null;
-  trees: { trunks: InstancedMesh; canopies: InstancedMesh } | null;
+  trees: { trunks: InstancedMesh; canopies: InstancedMesh; matrices: Float32Array; colors: Float32Array; far: InstancedMesh | null; x: number; z: number } | null;
   treesFar: boolean;
   details: Mesh | null;
   colliderData: ChunkBuild['collider'];
@@ -146,17 +148,24 @@ export function createCampusWorld(
       }),
     ),
   );
-  sky.scale.setScalar(1400);
+  sky.scale.setScalar(VIEW.sky);
   sky.frustumCulled = false;
   sky.renderOrder = -1;
   sky.onBeforeRender = (_r, _s, camera) => sky.position.copy(camera.position);
   root.add(sky);
-  scene.fog = new Fog(SKY_HORIZON, 260, 1250);
+  scene.fog = new Fog(SKY_HORIZON, VIEW.hazeFrom, VIEW.hazeTo);
 
-  const pmrem = new PMREMGenerator(renderer);
-  const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
-  pmrem.dispose();
-  scene.environment = envTarget.texture;
+  const makeEnvironment = (): WebGLRenderTarget => {
+    const pmrem = new PMREMGenerator(renderer);
+    const target = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    pmrem.dispose();
+    scene.environment = target.texture;
+    return target;
+  };
+  let envTarget = makeEnvironment();
+  // A phone may take the GPU away while the game is in the background: this light was drawn on it, so draw it again.
+  const relight = (): void => { envTarget = makeEnvironment(); };
+  renderer.domElement.addEventListener('webglcontextrestored', relight);
   scene.environmentIntensity = 0.35;
 
   const hemi = new HemisphereLight(0xdcecff, 0x6f7a58, 0.9);
@@ -393,7 +402,21 @@ export function createCampusWorld(
         group.add(mesh);
         instanced.push(mesh);
       }
-      rec.trees = { trunks, canopies };
+      // Phones: only the trees close by get the detailed crown; `far` holds the rest of the chunk's (`sortTrees`).
+      let far: InstancedMesh | null = null;
+      if (LIGHT_VIEW) {
+        canopies.instanceMatrix = new InstancedBufferAttribute(b.trees.matrices.slice(), 16);
+        canopies.instanceColor = new InstancedBufferAttribute(b.trees.colors.slice(), 3);
+        far = new InstancedMesh(canopyFarGeo, mats.canopy, 0);
+        far.instanceMatrix = new InstancedBufferAttribute(b.trees.matrices.slice(), 16);
+        far.instanceColor = new InstancedBufferAttribute(b.trees.colors.slice(), 3);
+        far.boundingSphere = canopies.boundingSphere;
+        far.receiveShadow = true;
+        far.visible = false;
+        group.add(far);
+        instanced.push(far);
+      }
+      rec.trees = { trunks, canopies, matrices: b.trees.matrices, colors: b.trees.colors, far, x: Infinity, z: Infinity };
       rec.treesFar = false;
     }
 
@@ -407,6 +430,25 @@ export function createCampusWorld(
       for (const im of instanced) im.dispose(); // shared trunk/canopy geometry stays alive
       for (const url of usedAtlases) releaseAtlas(url);
     };
+  };
+
+  /** Phones: shares a near chunk's trees out between the detailed crowns and the simple ones, as you walk. */
+  const sortTrees = (t: NonNullable<ChunkRecord['trees']>, x: number, z: number): void => {
+    if (!t.far || Math.hypot(x - t.x, z - t.z) < 6) return;
+    t.x = x; t.z = z;
+    const sets = [t.canopies, t.far];
+    const n = [0, 0];
+    for (let i = 0; i < t.matrices.length / 16; i++) {
+      const to = Math.hypot(t.matrices[i * 16 + 12]! - x, t.matrices[i * 16 + 14]! - z) < TREE_LOD_DISTANCE ? 0 : 1;
+      const k = n[to]!++;
+      (sets[to]!.instanceMatrix.array as Float32Array).set(t.matrices.subarray(i * 16, i * 16 + 16), k * 16);
+      (sets[to]!.instanceColor!.array as Float32Array).set(t.colors.subarray(i * 3, i * 3 + 3), k * 3);
+    }
+    sets.forEach((mesh, to) => {
+      mesh.count = n[to]!;
+      mesh.visible = n[to]! > 0;
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+    });
   };
 
   const dropCollider = (rec: ChunkRecord): void => {
@@ -461,7 +503,18 @@ export function createCampusWorld(
         rec.trees.canopies.geometry = rec.treesFar ? canopyFarGeo : canopyGeo;
         rec.trees.canopies.castShadow = !rec.treesFar;
         rec.trees.trunks.visible = !rec.treesFar;
+        if (rec.trees.far && rec.treesFar) { // the whole chunk is far: one set of simple crowns
+          const { canopies, far, matrices, colors } = rec.trees;
+          (canopies.instanceMatrix.array as Float32Array).set(matrices);
+          (canopies.instanceColor!.array as Float32Array).set(colors);
+          canopies.instanceMatrix.needsUpdate = canopies.instanceColor!.needsUpdate = true;
+          canopies.count = matrices.length / 16;
+          canopies.visible = true;
+          far.visible = false;
+          rec.trees.x = Infinity;
+        }
       }
+      if (rec.trees && !rec.treesFar) sortTrees(rec.trees, x, z);
       if (rec.state !== 'ready' || !rec.colliderData) continue;
       // One collision mesh per frame as well, but never wait for the ground you are on.
       if (!rec.collider && d < PHYSICS_RADIUS && (all || !collided || d < 15)) {
@@ -575,6 +628,7 @@ export function createCampusWorld(
       remote[Comlink.releaseProxy]();
       worker.terminate();
       ktx2.dispose();
+      renderer.domElement.removeEventListener('webglcontextrestored', relight);
       envTarget.dispose();
       scene.environment = null;
       root.removeFromParent();

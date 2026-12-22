@@ -26,6 +26,7 @@ export function createNavPointer(): NavPointer {
   const v = new Vector3();
   const dials = document.getElementsByClassName('top-cd dial'); // the countdown at the top centre (live list)
   const DIAL_BOTTOM = 130, DIAL_REACH = 180; // px: kept clear below it, and to each side of the centre
+  const lanes = document.getElementsByClassName('notices'); // toasts, messages, achievements (ui/notices.tsx)
   const touch = isTouchDevice();
   let lastName = '', lastColor = '';
   return {
@@ -42,13 +43,17 @@ export function createNavPointer(): NavPointer {
       const floor = touch ? H - (H > W ? 400 : 310) * uiScale() : H;
       v.set(target.x, (target.y ?? 0) + (target.y ? 2.2 : 3.2), target.z).project(camera);
       const behind = v.z > 1;
+      // What holds the top centre: kept clear below `clear`, within `reach` of the middle.
+      let clear = dials.length ? DIAL_BOTTOM : 0, reach = DIAL_REACH;
+      const lane = lanes[0]?.getBoundingClientRect();
+      if (lane?.height) { clear = Math.max(clear, lane.bottom + 10); reach = Math.max(reach, (lane.width + el.getBoundingClientRect().width) / 2 + 8); }
       let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
       if (behind) { sx = W - sx; sy = H - sy; }
       const m = 70, onScreen = !behind && sx > m && sx < W - m && sy > m + 60 && sy < H - m - 60;
       if (onScreen) {
         el.classList.remove('edge');
         arrow.style.transform = '';
-        if (dials.length && Math.abs(sx - W / 2) < DIAL_REACH) sy = Math.max(sy, DIAL_BOTTOM + el.offsetHeight);
+        if (clear && Math.abs(sx - W / 2) < reach) sy = Math.max(sy, clear + el.offsetHeight);
         el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)${size}`;
         return;
       }
@@ -58,8 +63,8 @@ export function createNavPointer(): NavPointer {
       if (behind && Math.abs(dy) < 1) dy = 1;
       const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m - 50) / Math.max(1e-3, Math.abs(dy)));
       dx *= k; dy *= k;
-      if (dials.length && Math.abs(dx) < DIAL_REACH) dy = Math.max(dy, DIAL_BOTTOM + el.offsetHeight / 2 - cy);
       dy = Math.min(dy, floor - cy);
+      if (clear && Math.abs(dx) < reach) dy = Math.max(dy, clear + el.offsetHeight / 2 - cy);
       el.classList.add('edge');
       arrow.style.transform = `rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
       el.style.transform = `translate(${cx + dx}px, ${cy + dy}px) translate(-50%, -50%)${size}`;

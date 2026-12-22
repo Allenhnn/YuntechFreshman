@@ -164,23 +164,13 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
 }
 
 /**
- * The keyboard-only HUD keys as buttons (Tab 背包、M 地圖、J 任務、G 導航、Enter 對話、F 出拳、Esc 暫停).
- * The phone (P) has its own button on the HUD for everyone.
+ * The keyboard-only HUD keys that stay on the screen as buttons (Esc 暫停、F 出拳). 背包、地圖、任務、對話 are apps on the phone (使用者 2026-12-22).
  */
 export function TouchMenu({ strong }: { strong: boolean }): ReactNode {
   const api = useApi();
-  const nav = useGame((s) => !!s.nav);
-  const sport = useGame((s) => !!s.sport);
   return (
     <div className="touch-menu interactive">
       <button type="button" aria-label="暫停（Esc）" onClick={api.pause}><Icon name="gear" size={20} /><span>暫停</span></button>
-      <button type="button" aria-label="背包（Tab）" onClick={() => api.toggleModal('inventory')}><Icon name="bag" size={20} /><span>背包</span></button>
-      <button type="button" aria-label="地圖（M）" onClick={api.toggleMap}><Icon name="map" size={20} /><span>地圖</span></button>
-      {!sport && <button type="button" aria-label="任務（J）" onClick={() => api.toggleModal('quests')}><Icon name="clipboard" size={20} /><span>任務</span></button>}
-      <button type="button" className={nav ? 'on' : ''} aria-label="導航（G）" aria-pressed={nav} onClick={() => { if (nav) api.stopNav(); else dispatch({ type: 'storyGuide' }); }}>
-        <Icon name="compass" size={20} /><span>{nav ? '停止' : '導航'}</span>
-      </button>
-      <button type="button" aria-label="對話（Enter）" onClick={() => api.openModal('chat')}><Icon name="message" size={20} /><span>對話</span></button>
       {strong && <button type="button" aria-label="出拳（F）" onClick={() => dispatch({ type: 'punch' })}><Icon name="fist" size={20} /><span>出拳</span></button>}
     </div>
   );
