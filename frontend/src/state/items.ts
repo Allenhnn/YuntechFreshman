@@ -1,4 +1,6 @@
 export const ITEMS = {
+  coopProof: { name: '合作社入股證明', icon: '📋', maxStack: 1, description: '員生消費合作社的入會證明單，股金 NT$ 500。' },
+  formulaKey: { name: '方程式賽車鑰匙', icon: '🔑', maxStack: 1, description: '雲科大方程式賽車隊的車鑰匙。' },
   iceCube: {name:'冰塊',icon:'🧊',maxStack:10,description:'從學生活動中心製冰機取得的冰塊。'},
   tissuePack: {name:'隨身衛生紙',icon:'🧻',maxStack:10,description:'活動中心販賣機販售的小包衛生紙。'},
   condom: {name:'保險套',icon:'📦',maxStack:10,description:'活動中心販賣機販售的獨立包裝保險套。'},
@@ -67,6 +69,7 @@ export function starterInventory(): (ItemStack | null)[] {
 
 /** What each cafeteria stall sells (NT$), keyed by stall menu id. */
 export const STALL_MENUS = {
+  cooperative: [{ id: 'coopProof', price: 500 }],
   tissue: [{id:'tissuePack',price:10}],
   condoms: [{id:'condom',price:20}],
   buffet: [{ id: 'buffet', price: 70 }, { id: 'soyMilk', price: 20 }],

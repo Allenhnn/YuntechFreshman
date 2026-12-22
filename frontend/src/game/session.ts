@@ -299,7 +299,7 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
         actions.toast(problem);
         audio.play('close');
       } else {
-        actions.toast(`買了 ${ITEMS[id].name}，放進背包了`);
+        actions.toast(id === 'coopProof' ? '入股成功！入會證明已放進背包' : `買了 ${ITEMS[id].name}，放進背包了`);
         audio.play('coin');
         storyEvents.buy(get().shop?.menu);
       }

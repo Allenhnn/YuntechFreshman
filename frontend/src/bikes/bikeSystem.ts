@@ -1,3 +1,4 @@
+import { createFormulaCar } from './formulaCar';
 import {
   Mesh,
   Group,
@@ -33,7 +34,7 @@ export interface LooseVehicle {
   x: number;
   z: number;
   yaw: number;
-  kind: 'bike' | 'scooter';
+  kind: 'bike' | 'scooter' | 'formula';
   /** Ground height (a raised pad); default 0. */
   y?: number;
 }
@@ -56,13 +57,14 @@ export interface BikeSystem {
   /** Index of the bike being ridden, or -1. */
   readonly ridden: number;
   /** What the rider is on (null when walking). */
-  readonly riddenKind: 'bike' | 'scooter' | null;
-  kindOf(index: number): 'bike' | 'scooter';
+  readonly riddenKind: 'bike' | 'scooter' | 'formula' | null;
+  kindOf(index: number): 'bike' | 'scooter' | 'formula';
   /** Nearest parked bike within reach of (x, y, z), or -1. */
   nearest(x: number, y: number, z: number): number;
   /** World position and heading of a parked bike. */
   pose(index: number): { x: number; z: number; yaw: number };
   mount(index: number): void;
+  resetFormula(): void;
   /** Puts a spare bike at (x, z) facing `yaw` (a bike taken from a cyclist) and returns its index. */
   spawnAt(x: number, z: number, yaw: number): number;
   /** Leaves the bike where it is. */
@@ -132,7 +134,7 @@ function signTexture(tracker: ResourceTracker): CanvasTexture {
 
 export function createBikeSystem(scene: Scene, stations: readonly BikeStation[], tracker: ResourceTracker, loose: readonly LooseVehicle[] = [], slots: readonly ParkingSlot[] = []): BikeSystem {
   const looseBikes = loose.filter((v) => v.kind === 'bike');
-  const looseScooters = loose.filter((v) => v.kind === 'scooter');
+  const powered = loose.filter(v => v.kind !== 'bike');
   // --- Shared geometry (forward = +Z, ground at y = 0) ----------------------------------------
   const seat: P = [0, 0.62, -0.2], bracket: P = [0, CRANK.y, CRANK.z], head: P = [0, 0.7, 0.32];
   const rear: P = [0, WHEEL_R, -AXLE_Z], front: P = [0, WHEEL_R, AXLE_Z];
@@ -269,8 +271,13 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   const barGeo = tracker.geometry(merge([tube([0, 0.72, 0.5], [0, 1.02, 0.46], 0.02), tube([-0.32, 1.02, 0.46], [0.32, 1.02, 0.46], 0.016), tube([-0.24, 1.02, 0.46], [-0.3, 1.18, 0.44], 0.008), tube([0.24, 1.02, 0.46], [0.3, 1.18, 0.44], 0.008), box(0.08, 0.05, 0.02, -0.3, 1.2, 0.44), box(0.08, 0.05, 0.02, 0.3, 1.2, 0.44)]));
   const lampGeo = tracker.geometry(box(0.16, 0.1, 0.04, 0, 0.98, 0.56));
   const sWheelGeo = tracker.geometry(new CylinderGeometry(0.21, 0.21, 0.11, 14).rotateZ(Math.PI / 2));
-  interface Scooter { x: number; y: number; z: number; yaw: number; wheel: number; group: Group; wheels: Mesh[] }
-  const scooters: Scooter[] = looseScooters.map((v) => {
+  interface PoweredVehicle { kind: LooseVehicle["kind"]; x: number; y: number; z: number; yaw: number; wheel: number; group: Group; wheels: (Mesh | Group)[] }
+  const vehicles: PoweredVehicle[] = powered.map((v) => {
+    if (v.kind === 'formula') {
+      const car = createFormulaCar(tracker);
+      scene.add(car.group);
+      return { ...v, y: v.y ?? 0, wheel: 0, ...car };
+    }
     const group = new Group();
     const body = new Mesh(scooterGeo, scooterBody);
     const seat = new Mesh(seatGeo, dark);
@@ -280,14 +287,14 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     group.add(body, seat, bar, light, ...ws);
     group.traverse((o) => { o.castShadow = true; });
     scene.add(group);
-    return { x: v.x, y: 0, z: v.z, yaw: v.yaw, wheel: 0, group, wheels: ws };
+    return { ...v, y: v.y ?? 0, wheel: 0, group, wheels: ws };
   });
-  const placeScooter = (s: Scooter): void => {
+  const placeVehicle = (s: PoweredVehicle): void => {
     s.group.position.set(s.x, s.y, s.z);
     s.group.rotation.y = s.yaw;
     for (const w of s.wheels) w.rotation.x = s.wheel;
   };
-  scooters.forEach(placeScooter);
+  vehicles.forEach(placeVehicle);
 
   for (const mesh of [...bikeMeshes, ...statics]) {
     mesh.instanceMatrix.needsUpdate = true;
@@ -301,8 +308,8 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   let ridden = -1;
   let pedal = 0;
 
-  /** Bikes are indices 0 … bikes.length − 1, scooters follow. */
-  const kindOf = (i: number): 'bike' | 'scooter' => (i >= bikes.length ? 'scooter' : 'bike');
+  /** Bikes are indices 0 … bikes.length − 1, vehicles follow. */
+  const kindOf = (i: number): 'bike' | 'scooter' | 'formula' => (i >= bikes.length ? vehicles[i-bikes.length]!.kind : 'bike');
   return {
     get ridden() { return ridden; },
     get riddenKind() { return ridden < 0 ? null : kindOf(ridden); },
@@ -310,17 +317,25 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     get pedal() { return pedal; },
     nearest(x, y, z) {
       let best = -1, bestD: number = BIKE.reach;
-      [...bikes, ...scooters].forEach((b, i) => {
+      [...bikes, ...vehicles].forEach((b, i) => {
         const d = Math.hypot(b.x - x, b.z - z);
         if (d < bestD && Math.abs(b.y - y) < 1.5) { best = i; bestD = d; }
       });
       return best;
     },
     pose(i) {
-      const b = i >= bikes.length ? scooters[i - bikes.length]! : bikes[i]!;
+      const b = i >= bikes.length ? vehicles[i - bikes.length]! : bikes[i]!;
       return { x: b.x, z: b.z, yaw: b.yaw };
     },
     mount(i) { ridden = i; },
+    resetFormula() {
+      vehicles.forEach((v,i) => {
+        if (v.kind !== 'formula') return;
+        const start = powered[i]!;
+        Object.assign(v, start, { y: start.y ?? 0, wheel: 0 });
+        placeVehicle(v);
+      });
+    },
     spawnAt(x, z, yaw) {
       // Reuse the spares in turn, skipping the one being ridden.
       let i = spareStart + nextSpare;
@@ -358,14 +373,14 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     update(dt, x, y, z, yaw, speed) {
       if (ridden < 0) return;
       if (ridden >= bikes.length) {
-        const s = scooters[ridden - bikes.length]!;
+        const s = vehicles[ridden - bikes.length]!;
         s.x = x + Math.sin(yaw) * 0.3;
         s.y = y;
         s.z = z + Math.cos(yaw) * 0.3;
         s.yaw = yaw;
-        s.wheel = (s.wheel + (speed / 0.21) * dt) % (Math.PI * 2);
+        s.wheel = (s.wheel + (speed / (s.kind === 'formula' ? .3 : .21)) * dt) % (Math.PI * 2);
         pedal = 0; // feet on the deck
-        placeScooter(s);
+        placeVehicle(s);
         return;
       }
       const b = bikes[ridden]!;
@@ -380,7 +395,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       for (const mesh of bikeMeshes) mesh.instanceMatrix.needsUpdate = true;
     },
     dispose() {
-      for (const s of scooters) s.group.removeFromParent();
+      for (const s of vehicles) s.group.removeFromParent();
       for (const mesh of [...bikeMeshes, ...statics]) {
         mesh.removeFromParent();
         mesh.dispose();
