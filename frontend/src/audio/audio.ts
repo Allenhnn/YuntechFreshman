@@ -1,5 +1,6 @@
 import { createBabble, type Babble } from './babble';
 import { createFoley, type Foley } from './foley';
+import { playYawn } from './yawn';
 import { createHeart, playScare, type Heart } from './heart';
 
 export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz';
@@ -39,6 +40,8 @@ export interface AudioBus {
   heart(tension: number | null): void;
   /** The jump scare's stab. */
   scare(): void;
+  /** 打哈欠. */
+  yawn(): void;
   play(sfx: Sfx, intensity?: number): void;
   /** Footsteps, doors and the bike; null until the first click lets sound start. */
   readonly foley: Foley | null;
@@ -209,6 +212,7 @@ export function createAudioBus(): AudioBus {
       if (ctx) d.gain?.gain.setTargetAtTime(musicLevel(d), Math.max(d.at, ctx.currentTime), 0.15);
     },
     heart(tension) { heart?.set(tension); },
+    yawn() { if (ctx?.state === 'running' && sfxBus) playYawn(ctx, sfxBus); },
     scare() { if (ctx?.state === 'running' && sfxBus) playScare(ctx, sfxBus); },
     play(sfx, intensity = 1) {
       if (!ctx || !sfxBus || ctx.state !== 'running') return;

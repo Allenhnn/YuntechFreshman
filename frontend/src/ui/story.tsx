@@ -836,12 +836,14 @@ const SAFE: [number, number] = [0.38, 0.72];
  * asleep and the professor catches you. States: 清醒 → 打哈欠 (random, stronger pull) → 睡著.
  */
 function StayAwake(): ReactNode {
+  const api = useApi();
   const [v, setV] = useState(0.55);
   const [left, setLeft] = useState(AWAKE_TIME);
   const [drowsy, setDrowsy] = useState(0); // seconds outside the zone
   const [yawn, setYawn] = useState(false);
   const [done, setDone] = useState<boolean | null>(null);
   const [started, setStarted] = useState(false);
+  useEffect(() => { if (yawn && done === null) api.yawn(); }, [yawn]);
   const hold = useRef(false);
   useEffect(() => { actions.startCountdown(() => setStarted(true)); }, []);
   useEffect(() => {

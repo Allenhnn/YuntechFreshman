@@ -65,6 +65,8 @@ export interface GameApi {
   say(who: string, text: string, volume?: number): void;
   /** 考試第三次被抓：the jump scare's sound. */
   scare(): void;
+  /** 打哈欠的聲音. */
+  yawn(): void;
   /** Stops whoever is speaking. */
   hush(): void;
 }
@@ -365,6 +367,7 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
     },
     say(who, text, volume) { audio.babble?.say(who, text, volume); },
     scare() { audio.scare(); },
+    yawn() { audio.yawn(); },
     hush() { audio.babble?.hush(); },
   };
 }
