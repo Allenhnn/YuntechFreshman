@@ -4,7 +4,7 @@
  * card, font, the HUD and the mini-games keep their desktop proportions. Desktop (mouse) is never scaled.
  *
  * `#ui-root` gets `--ui-s` (the scale) and is sized to the virtual screen; `--vw` / `--vh` are a hundredth of
- * that virtual screen, used in ui.css in place of vw / vh. `html.ui-portrait` marks an upright screen.
+ * that virtual screen, used in ui.css in place of vw / vh. `html.ui-portrait` marks an upright screen, `ui-phone` a phone.
  */
 
 /** Short side (px) of the virtual screen the UI is laid out on: below it, the UI is scaled down. */
@@ -18,6 +18,9 @@ let scale = 1;
 export function uiScale(): number {
   return scale;
 }
+
+/** A screen with a shorter side under this (px) is a phone, else a tablet. */
+const PHONE_BELOW = 600;
 
 /** Typing with less than this share of the screen left means the on-screen keyboard is up. */
 const KEYBOARD_BELOW = 0.8;
@@ -52,6 +55,7 @@ export function installUiScale(root: HTMLElement): void {
     root.style.setProperty('--vh', `${h / 100 / scale}px`);
     html.classList.toggle('ui-portrait', portrait);
     html.classList.toggle('ui-scaled', scale < 1);
+    html.classList.toggle('ui-phone', short < PHONE_BELOW);
     html.classList.toggle('ui-keyboard', keyboard);
     if (!keyboard && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); // iOS leaves the page slid up
   };

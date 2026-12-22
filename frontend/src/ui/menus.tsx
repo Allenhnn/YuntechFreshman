@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SETTINGS_LIMITS, type Settings } from '../state/settings';
 import { TESTER_AVAILABLE, useGame, actions } from '../state/store';
 import { useApi } from './api';
@@ -30,8 +30,21 @@ export function Brand(): ReactNode {
   );
 }
 
+/** 使用者 2026-12-22：一開始載入要告訴玩家會比較久. The first one shows at once, the rest take turns. */
+const LOADING_NOTES: readonly string[] = [
+  '第一次開啟需要初始化，會比較久，請稍等一下',
+  '正在蓋校舍、種樹、鋪馬路…',
+  '載入時畫面可能會停頓一下，不用重新整理',
+  '載入完成後，走動就會比較順',
+];
+
 export function LoadingScreen(): ReactNode {
   const progress = useGame((s) => s.loadProgress);
+  const [note, setNote] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setNote((n) => n + 1), 4500);
+    return () => window.clearInterval(t);
+  }, []);
   return (
     <div className="screen">
       <div className="card">
@@ -39,7 +52,9 @@ export function LoadingScreen(): ReactNode {
         <div className="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
           <div style={{ width: `${Math.max(4, progress * 100)}%` }} />
         </div>
-        <p className="footer">正在載入校園… {Math.round(progress * 100)}%</p>
+        <p className="footer">{progress < 1 ? `正在載入校園… ${Math.round(progress * 100)}%` : '正在連線到伺服器…'}</p>
+        <p className="loading-note" key={note} role="status">{progress < 1 ? LOADING_NOTES[note % LOADING_NOTES.length] : '伺服器剛醒來時會慢一點，請再等一下'}</p>
+        {TOUCH && <p className="loading-turn"><Icon name="phone" /> 請把手機轉成橫向，才能進行遊戲</p>}
       </div>
     </div>
   );

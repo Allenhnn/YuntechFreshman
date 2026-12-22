@@ -101,3 +101,19 @@ html.touch:not(.ui-portrait) .install-steps { display: grid; grid-template-colum
 .touch .menu-card .controls { font-size: 17px; }
 .touch .menu-card .setting { font-size: 17px; }
 .touch .menu-card .btn { font-size: 18px; }
+
+/* ---------- Loading ---------- */
+.loading-note { min-height: 1.6em; margin: 10px 0 0; text-align: center; font-size: 14px; line-height: 1.6; color: var(--green-dark); animation: fade-in 0.4s ease; }
+.loading-turn { display: none; }
+.touch .loading-note, .touch .card > .footer { font-size: 18px; }
+.ui-phone.ui-portrait .loading-turn { display: block; margin: 16px 0 0; padding: 12px; border-radius: 14px; background: #fff3d6; color: #4a3300; font-size: 19px; text-align: center; }
+
+/* ---------- Turn the phone ---------- */
+.turn-phone { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 40px; pointer-events: auto; text-align: center; color: #fff; background: #14422a; }
+.turn-phone h2 { margin: 0; font-size: 40px; font-weight: 400; }
+.turn-phone p { margin: 0; font-size: 20px; line-height: 1.7; color: rgba(255, 255, 255, 0.85); }
+.turn-phone .btn { margin-top: 10px; padding: 20px 34px; font-size: 24px; background: #f2c230; color: #4a3300 !important; }
+.turn-picture { display: grid; place-items: center; width: 200px; height: 200px; }
+.turn-picture i { width: 96px; height: 170px; border: 7px solid #fff; border-radius: 20px; animation: turn-phone 2.4s ease-in-out infinite; }
+@keyframes turn-phone { 0%, 20% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .turn-picture i { animation: none; transform: rotate(-90deg); } }

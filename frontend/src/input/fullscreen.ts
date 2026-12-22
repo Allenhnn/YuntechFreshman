@@ -42,6 +42,8 @@ export function createFullscreen(wanted: () => boolean): Fullscreen {
       await keyboard?.lock?.(['Escape']);
       escKept = !!keyboard?.lock;
     } catch { escKept = false; }
+    // Phones play on their side only (使用者 2026-12-22): Android holds it there while in fullscreen; elsewhere TurnPhone asks.
+    if (root.classList.contains('ui-phone')) void (screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> } | undefined)?.lock?.('landscape').catch(() => undefined);
     return true;
   };
   const enter = (): Promise<boolean> => {
