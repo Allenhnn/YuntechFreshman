@@ -2379,7 +2379,9 @@ async function boot(): Promise<void> {
     if (wardrobeFront !== null) {
       rig.aim(wardrobeFront + wardrobeView.yaw);
       const w = window.innerWidth, h = window.innerHeight;
-      camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+      // An upright phone or tablet has the clothes along the bottom: you stand above them instead.
+      if (LIGHT_VIEW && h > w) camera.setViewOffset(w, h, 0, h * 0.22, w, h);
+      else camera.setViewOffset(w, h, w * 0.2, 0, w, h);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);

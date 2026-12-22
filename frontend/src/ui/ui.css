@@ -1041,10 +1041,25 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .wd-trend { margin-left: auto; padding: 1px 6px; border-radius: 6px; background: #ff7a1a; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; }
 .wd-note { margin: 0; font-size: 13px; color: var(--ink-soft); }
 @media (max-width: 760px) {
-  .wd-shell { flex-direction: column; align-items: stretch; }
-  .wd-shell > .wd-preview { width: auto; height: calc(34 * var(--vh)); }
-  .wd-shell > .wardrobe { width: auto; height: auto; flex: 1; min-height: 0; align-self: stretch; }
+  html:not(.touch) .wd-shell { flex-direction: column; align-items: stretch; }
+  html:not(.touch) .wd-shell > .wd-preview { width: auto; height: calc(34 * var(--vh)); }
+  html:not(.touch) .wd-shell > .wardrobe { width: auto; height: auto; flex: 1; min-height: 0; align-self: stretch; }
 }
+/* Phones and tablets (使用者 2026-12-23：手機版衣櫥爆版): laid out by how the screen is held, never by its real width.
+   The clothes take the height left over and scroll; the parts and the button always stay in view. */
+.touch .wd-shell { gap: 16px; padding: 16px calc(env(safe-area-inset-right, 0px) + 16px) 16px calc(env(safe-area-inset-left, 0px) + 16px); }
+.touch .wd-shell > .wd-preview { flex: 1; min-width: 0; width: auto; height: 100%; }
+.touch .wd-shell > .wardrobe { flex: none; width: 460px; height: auto; max-height: 100%; overflow: hidden; }
+.touch .wardrobe > * { flex: none; }
+.touch .wardrobe > .wd-items { flex: 0 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; touch-action: pan-y; }
+.touch .wd-items * { touch-action: pan-y; }
+.touch .wd-parts { grid-template-columns: repeat(6, 1fr); }
+.touch .wd-parts button { position: relative; min-width: 0; padding: 10px 2px; }
+.touch .wd-parts button.worn::after { position: absolute; top: 2px; right: 6px; }
+.touch .wd-item { min-height: 54px; min-width: 0; }
+.ui-portrait.touch .wd-shell { flex-direction: column; align-items: stretch; }
+.ui-portrait.touch .wd-shell > .wd-preview { height: auto; }
+.ui-portrait.touch .wd-shell > .wardrobe { width: auto; max-height: 48%; align-self: stretch; }
 
 /* Item pictures (rendered from the 3D models) */
 .item-pic { width: 82%; height: 82%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.18)); }
