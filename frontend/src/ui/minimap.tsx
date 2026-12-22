@@ -114,6 +114,22 @@ function renderBaseMap(data: CampusData): BaseMap {
     }
   }
 
+  // 設計學院前的路邊停車格：水泥帶＋格線，無障礙格藍色。
+  if (data.bays) {
+    g.fillStyle = '#cfccc4';
+    g.beginPath();
+    ringPath(g, data.bays.lane, toPx);
+    g.fill();
+    g.lineWidth = 0.8;
+    for (const b of data.bays.bays) {
+      g.strokeStyle = b.blue ? '#2f7fd0' : '#ffffff';
+      g.beginPath();
+      ringPath(g, b.ring, toPx);
+      if (b.blue) { g.fillStyle = '#9cc6ec'; g.fill(); }
+      g.stroke();
+    }
+  }
+
   for (const b of data.buildings) {
     if (!b.inCampus) continue; // off-campus buildings are not built
     g.fillStyle = b.inCampus ? '#d9c4a3' : '#cfcac2';

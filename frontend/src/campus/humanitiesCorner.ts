@@ -25,7 +25,7 @@ const kerbS = (t: number): P => [MEET[0] + DOWN[0] * t, MEET[1] + DOWN[1] * t];
 const END_E = 21.2, END_S = 8.35;
 
 /** The rounded kerb from the east end round to the south end. */
-function kerbLine(): P[] {
+export function kerbLine(): P[] {
   // Quadratic curve between the tangent points: close to the arc of radius R for this near-square corner.
   const a = kerbE(R), b = kerbS(R), out: P[] = [kerbE(END_E), kerbE((END_E + R) / 2)];
   for (let i = 0; i <= 12; i++) {

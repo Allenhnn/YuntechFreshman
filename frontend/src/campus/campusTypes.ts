@@ -80,6 +80,8 @@ export interface CampusData {
   trees: number[]; // flat [x, z, ...] from natural=tree nodes
   /** Scooter parks (added at load time, campus/scooterLots.ts) for the map. */
   parking?: { name: string; ring: Ring }[];
+  /** 路邊停車格 laid by hand (campus/designRoad.ts): the lane and each bay, for the map and footsteps. */
+  bays?: { lane: Ring; bays: { ring: Ring; blue: boolean }[] };
   /** Ponds (added at load time, campus/ponds.ts) for the map. */
   water?: { name: string; ring: Ring }[];
 }

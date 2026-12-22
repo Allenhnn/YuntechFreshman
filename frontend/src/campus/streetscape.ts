@@ -1,3 +1,4 @@
+import { designRoadLamps } from './designRoadPlan';
 import { mergeStatic } from '../core/staticMerge';
 import {
   AdditiveBlending,
@@ -408,6 +409,11 @@ export function createStreetscape(scene: Scene, physics: RAPIER.World, campus: C
       lamps.push(s);
       post(s.x, s.z, LAMP_H, 0.13);
     }
+  }
+  for (const [x, z, yaw] of designRoadLamps()) { // 設計學院前那段路自己排的燈
+    if (lamps.some((o) => Math.hypot(o.x - x, o.z - z) < 12)) continue;
+    lamps.push({ x, z, yaw });
+    post(x, z, LAMP_H, 0.13);
   }
   instance(lampGeo, mat(0x9a9d9f, { metalness: 0.4 }), lamps);
   // Lit heads: a small emissive box at the arm end.

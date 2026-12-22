@@ -380,3 +380,5 @@
 | 管一地板磁磚重數（使用者：再確認） | mgmtEntrance：TILE 0.25、BAY 2.25；passTex（3 磚＋帶＋格＋寬帶，對稱 6.5 m）、foreTex、arcadeTex（自 x 41 起）＋外緣紅磚；騎樓收邊改灰 | `mgmtEntrance.ts` |
 | MA101 騎樓磁磚止於紅線（使用者） | mgmtEntrance：arcadeTex 到 TEND 58.75，以西用 washTex 灰洗石子到坡道 | `mgmtEntrance.ts` |
 | 管一正門廣場與外牆（使用者街景＋提案圖） | 新增 buildForecourt（鋪面、花圃、松樹花台、棕櫚、柱後花台、雕塑、外牆單面表層）；路燈改每側 3 支、旗子換色；entranceTreeFree 延伸到人行道 | `mgmtForecourt.ts`、`mgmtEntrance.ts` |
+| 設計學院前南北路（使用者提案圖，照街景＋衛星圖） | 柏油 8→6 m、西側 33 格路邊停車（北端 2 格無障礙、不放車）、西側灰磚／東側紅磚人行道平行路緣、斑馬線 2 處、減速標線 2 處、往活動中心路口圓角、行道樹重排＋仙丹花；大地圖、小地圖、導航同步 | `designRoadPlan.ts`、`designRoad.ts`、`minimap.tsx`、`streetscape.ts`、`groundSurface.ts`、`main.ts` |
+| 技職大樓旁龍潭路口（使用者 2026-12-22 提案圖、街景＋衛星圖） | 三個轉角改弧形、整塊灰色大方磚；柵欄移到龍潭路邊、南北斑馬線在柵欄後面；東西斑馬線接到兩邊轉角、綠白相間；灰磚步道不再橫過馬路；擋到的行道樹後移；地圖、導航跟著改 | `longtanJunction.ts`、`groundMesh.ts`、`sensorGates.ts`、`docs/plans/longtan-junction-prop.png` |

@@ -38,7 +38,7 @@ export function createGroundSurface(campus: CampusData): (x: number, z: number) 
     }
     return hit;
   };
-  const courts = campus.fields.filter((f) => f.kind === 'court').map((f) => f.outer);
+  const courts = [...campus.fields.filter((f) => f.kind === 'court').map((f) => f.outer), ...(campus.bays ? [campus.bays.lane] : [])];
   return (x, z) => {
     if (x > DORM_YARD.x0 && x < DORM_YARD.x1 && z > DORM_YARD.z0 && z < DORM_YARD.z1) return 'hard';
     for (const [ax, az, bx, bz, reach] of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
