@@ -1,3 +1,4 @@
+import { createItemModel } from '../items/itemModels';
 import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, SRGBColorSpace, type Object3D, type Scene } from 'three';
 import { playerName, studentId } from '../state/playerName';
 import type { CampusData } from '../campus/campusTypes';
@@ -6,15 +7,18 @@ import { ITEMS, type ItemId } from '../state/items';
 import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
-  ABSENT_FINE, ACTIVITY, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  ABSENT_FINE, ACTIVITY, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { createBeacons, type Beacon } from './beacons';
-import { BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
+import { B1_FLOOR, BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
 import { createNpcs, type NpcSpec } from './npcs';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
+import { gateGuardSpot } from '../campus/mainGate';
 import { FX, successFx } from '../ui/fx';
+import { topTimer } from '../ui/topTimer';
+import { pathAhead } from '../game/navGraph';
 
 /**
  * Runs the first week: checks the current step's condition against what the player does, starts
@@ -27,15 +31,15 @@ export interface StoryDeps {
   tracker: ResourceTracker;
   campus: CampusData;
   /** Where a named place is (building centre, court, start line), or null. */
-  placeOf(name: string): { x: number; z: number } | null;
-  /** Walking route between two points (flat x, z list). */
-  route(ax: number, az: number, bx: number, bz: number): number[];
+  placeOf(name: string): { x: number; y?: number; z: number } | null;
+  /** Route between two points (flat x, z list): on the roads only and following them (the road race). */
+  roadRoute(ax: number, az: number, bx: number, bz: number): number[];
   /** Sets the game clock (absolute minutes since day 1 00:00). */
   setClock(minutes: number): void;
   /** Fade to black, run `mid`, fade back. */
   fade(mid: () => void): void;
   /** Starts navigation without the usual 開始導航 toast when `quiet`. */
-  navigate(x: number, z: number, name: string, quiet?: boolean): void;
+  navigate(x: number, z: number, name: string, quiet?: boolean, roads?: boolean, y?: number): void;
   openStoryModal(): void;
   closeStoryModal(): void;
   sound(name: 'coin' | 'open' | 'close' | 'click' | 'bell' | 'buzz'): void;
@@ -47,6 +51,8 @@ export interface StoryDeps {
   seatIn(building: string, room: string): boolean;
   /** Fades and puts the player outside the dorm's front door (then `after`). */
   goOutsideDorm(after: () => void): void;
+  /** The dorm's front door (world) and the outward unit normal, toward the courtyard; null if unknown. */
+  dormDoor: { x: number; z: number; outX: number; outZ: number } | null;
   bikeStations: readonly { name: string; x: number; z: number }[];
   /** Walkable surface height at (x, z) (raised plazas, steps). */
   groundAt(x: number, z: number): number;
@@ -57,16 +63,16 @@ export interface StoryDeps {
   hilife: { counter: { x: number; y: number; z: number }; clerk: { x: number; y: number; z: number } } | null;
   /** Puts the player lying in a bed of `place`; false while its interior is not loaded. */
   putInBed(place: string): boolean;
-  /** Walking speed (m/s) for the roll-call time limit. */
-  walkSpeed: number;
   /** Nearest point on a campus road or walkway. */
-  snapToRoad(x: number, z: number): { x: number; z: number };
+  snapToRoad(x: number, z: number, roadsOnly?: boolean): { x: number; z: number };
   /** Moves the player sideways by (dx, dz) (the race keeps you on its route). */
   shove(dx: number, dz: number): void;
   /** Pops the phone up on a chat thread (a message the story wants you to read now). */
   openPhone(from: string): void;
   /** Puts the player at (x, z) on the ground (the race start). */
   teleportTo(x: number, z: number): void;
+  /** Puts the player back in the dorm room (寢室 4) where the game starts, next to the bed. */
+  goHome(): void;
 }
 
 export interface StoryFrame {
@@ -118,6 +124,9 @@ export type SceneResult =
   | { kind: 'club'; club: ClubId; score: number; win: boolean }
   | { kind: 'diploma' };
 
+/** 路跑 guidance: the point to head for and the metres left to the next checkpoint along the course. */
+export interface RaceAim { x: number; z: number; left: number }
+
 export interface StoryRuntime {
   update(dt: number, f: StoryFrame): void;
   /** The E prompt the story offers here, or null. */
@@ -135,10 +144,20 @@ export interface StoryRuntime {
   seatLock(): string | null;
   /** The race step is on (the campus clears its traffic, the runners take the course). */
   readonly racing: boolean;
+  /** 新手教學 is on: you stay in the dorm courtyard, so its gates and the front door stay shut. */
+  readonly confined: boolean;
+  /** Says why a gate does not open while `confined` (at most every few seconds). */
+  refuseLeave(): void;
   /** Sneaking out of class: the player can only crouch-walk. */
   readonly forceCrouch: boolean;
   /** Movement speed multiplier (race stamina). */
   readonly speedFactor: number;
+  /** The roads [x, z, …] a route to this goal keeps to (the current step's, when it is the step's place), or null. */
+  courseTo(x: number, z: number): readonly number[] | null;
+  /** 路跑: the stretch of the course [x, z, …] from the last checkpoint to this one, or null when it is not the next one. */
+  raceLeg(x: number, z: number): readonly number[] | null;
+  /** 路跑: a point a little ahead of (x, z) along the course, and how far it still is to the next checkpoint. */
+  raceAim(x: number, z: number): RaceAim | null;
   /** Navigate to the current objective. */
   guide(): void;
   /** The 社團博覽會 booths (click to play). */
@@ -146,6 +165,10 @@ export interface StoryRuntime {
   /** A click on a booth (raycast hit): plays its game when you stand close enough. */
   clickBooth(id: ClubId): void;
   /** New game: fresh story from Day 1. */
+  /** You hold the 稱號「強者」. */
+  readonly strong: boolean;
+  /** 強者: knocks over the story character in reach in front of (x, y, z), facing (dx, dz); its name, or null. */
+  punch(x: number, y: number, z: number, dx: number, dz: number, reach: number): string | null;
   restart(): void;
   // Admin (管理員模式).
   jump(day: number, step: number): void;
@@ -276,6 +299,19 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     begin();
   };
 
+  /**
+   * The day's last objective is done: after `delay` ms the screen fades, you are back in C3214 and the
+   * next day begins with you waking up in your bed (Day 2, 3, 4 end this way: no walk home to sleep).
+   */
+  const endDayInBed = (say: string, delay: number): void => {
+    if (endingDay) return;
+    endingDay = true;
+    window.setTimeout(() => {
+      toast(say);
+      d.fade(() => { d.goHome(); advance(true); });
+    }, delay);
+  };
+
   // --- Transient state (not saved: a reload restarts the step) --------------------------------
   /** Roll call: `timed` counts down until you sit in the classroom. */
   let cls: { phase: 'idle' | 'timed' | 'done'; t: number; limit: number } = { phase: 'idle', t: 0, limit: 0 };
@@ -308,6 +344,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** The step the automatic navigation was started for. */
   let autoNavFor: string | null = null;
   /** 新手教學 progress: the task index and where it started. */
+  /** Being taken to the courtyard; seconds until the next 「還不能離開」 message. */
+  let tutMoving = false;
+  let tutWarned = 0;
+  const refuseLeave = (): void => {
+    if (tutWarned > 0) return;
+    tutWarned = 3;
+    toast('🚧 還沒完成新手教學，不能離開這裡！');
+  };
   let tut: { i: number; x: number; z: number; walked: number; jumps: number; hold: number } | null = null;
   /** Seconds of lecture heard in the classroom (the class gets going before drowsiness sets in). */
   let lectureT = 0;
@@ -319,6 +363,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     started: boolean;
     /** The whole course along the walkways (start, then every checkpoint): you may not leave it. */
     path: { x: number; z: number }[];
+    /** The same course cut at the checkpoints: `legs[i]` [x, z, …] leads to `points[i]`. */
+    legs: number[][];
     /** Speed pads: where, which way, and the seconds until each works again. */
     pads: { x: number; z: number; cool: number }[];
     /** Seconds of boost left. */
@@ -356,13 +402,30 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }
     return best;
   };
+  /** Where to head now: AIM metres on along the stretch to the next checkpoint, never straight across to it. */
+  const AIM = 25;
+  const raceAim = (x: number, z: number): RaceAim | null => {
+    const leg = run?.legs[run.next];
+    if (!leg) return null;
+    const ahead = pathAhead(leg, x, z);
+    let left = 0, aim: { x: number; z: number } | null = null;
+    for (let i = 0; i + 3 < ahead.length; i += 2) {
+      const ax = ahead[i]!, az = ahead[i + 1]!, dx = ahead[i + 2]! - ax, dz = ahead[i + 3]! - az, len = Math.hypot(dx, dz);
+      if (!aim && left + len >= AIM) { const t = (AIM - left) / len; aim = { x: ax + dx * t, z: az + dz * t }; }
+      left += len;
+    }
+    return { ...(aim ?? { x: ahead[ahead.length - 2]!, z: ahead[ahead.length - 1]! }), left };
+  };
   const placeNow = (r: NonNullable<typeof run>): number => 1 + r.runners.filter((o) => o.s > r.ps).length;
   /** A speed item's effect (×f for t more seconds), on top of the race pace. */
   let effect = { t: 0, f: 1, label: '' };
   let pendingScene: SceneId | null = null;
   /** The item to pick up (step `pickup`): where it lies. */
   let pickupAt: { x: number; y: number; z: number } | null = null;
+  /** The day's last objective is done and the screen is about to fade to the next morning. */
+  let endingDay = false;
   const resetTransient = (): void => {
+    endingDay = false;
     cls = { phase: 'idle', t: 0, limit: 0 };
     wakeFor = 0;
     wrongRoomToast = false;
@@ -373,6 +436,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     wasInClass = false;
     storyActions.setLive({ sneak: null });
     tut = null;
+    tutMoving = false;
     lectureT = 0;
     bellRung = false;
     storyActions.setLive({ tutorial: null, lecture: null });
@@ -386,8 +450,13 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     pickupAt = null;
     pickupMesh.removeFromParent();
   };
-  const pickupMesh = new Mesh(new BoxGeometry(0.34, 0.1, 0.12), new MeshStandardMaterial({ color: 0x37474f, emissive: 0x4fc3f7, emissiveIntensity: 0.6 }));
+  // Picked-up thing on the floor: the USB stick (the only pickup step), its own model, tilted towards you.
+  const pickupMesh = new Group();
+  const pickupModel = createItemModel('usbDrive');
   {
+    pickupModel.group.scale.setScalar(0.5);
+    pickupModel.group.rotation.x = -0.5;
+    pickupMesh.add(pickupModel.group);
     const halo = new Mesh(new CylinderGeometry(0.7, 0.7, 0.02, 24), new MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.35 }));
     halo.position.y = -0.25;
     pickupMesh.add(halo);
@@ -441,6 +510,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** Cones along the course edge and the speed pads (scene objects of this run). */
   const courseProps: Object3D[] = [];
   const clearRun = (): void => {
+    topTimer.clear();
     if (st().live.race) storyActions.setLive({ race: null });
     raceLive = null;
     for (const m of markers) d.scene.remove(m);
@@ -505,6 +575,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   coneGeo.translate(0, 0.35, 0);
   const coneMat = d.tracker.material(new MeshStandardMaterial({ color: 0xff6d00, roughness: 0.6 }));
   /**
+   * 新手教學 area (使用者：宿舍門出來的院子，未完成不能離開大門): the 學生宿舍C courtyard, closed by the wings and
+   * walls; its two gates stay shut meanwhile (dormYard.update). Corners (x, z): the gate walls' ends in
+   * dormYard.ts BASE_GATES, and the C3 block behind the lobby door.
+   */
+  const TUT_YARD = [-46, 309, -44.9, 324, -41.4, 347.1, -41, 356, 2.7, 356, 16, 340, 11.4, 327.7, 9, 319.3, 9, 309];
+  /**
    * Speed pads (使用者：加速帶要明顯很多，有時會顯示破碎): bright, opaque, larger, scrolling chevrons, and
    * laid on the ground point by point (a flat plane on a slope cut into it and showed in pieces).
    */
@@ -567,22 +643,25 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const startRun = (): void => {
     const start = d.placeOf('路跑起點');
     if (!start) return;
-    // The fixed event route: an arch at every turn, each snapped onto the walkway graph.
+    // The fixed event route: an arch at every turn, each snapped onto a road (not a walkway).
     const points: { x: number; z: number }[] = [];
     let from = start;
     for (const s of RACE_ROUTE.slice(1)) {
-      const end = d.snapToRoad(s.x, s.z);
+      const end = d.snapToRoad(s.x, s.z, true);
       points.push(end);
       from = end;
     }
     void from;
-    // The course: walkway routes from the start through every checkpoint.
+    // The course: along the roads from the start through every checkpoint (not across the grass).
     const path: { x: number; z: number }[] = [{ x: start.x, z: start.z }];
+    const legs: number[][] = [];
     let prev = { x: start.x, z: start.z };
     for (const p of points) {
-      const r = d.route(prev.x, prev.z, p.x, p.z);
+      const from = path.length - 1;
+      const r = d.roadRoute(prev.x, prev.z, p.x, p.z);
       for (let k = 2; k + 1 < r.length; k += 2) path.push({ x: r[k]!, z: r[k + 1]! });
       path.push(p);
+      legs.push(path.slice(from).flatMap((q) => [q.x, q.z]));
       prev = p;
     }
     // Cones every 5 m on both edges, except where the other edge of the course (it crosses and
@@ -698,7 +777,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         boxes.push({ x, z, m, cool: 0 });
       }
     }
-    run = { points, next: 0, t: 0, started: false, path, pads, boost: 0, outWarned: 0, blocks, runners, at, length: total, boxes, padS, ps: 0, segs };
+    run = { points, next: 0, t: 0, started: false, path, legs, pads, boost: 0, outWarned: 0, blocks, runners, at, length: total, boxes, padS, ps: 0, segs };
     raceSlots = [];
     placeRunners(0);
     // Gates: square to the way the course arrives at each checkpoint.
@@ -707,7 +786,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       let j = path.indexOf(p, pi);
       if (j < 0) j = pi;
       pi = j;
-      const prevP = path[Math.max(0, j - 1)] ?? start;
+      // The last course point short of it (the route's own end lies on the checkpoint itself).
+      let b = j - 1;
+      while (b > 0 && Math.hypot(path[b]!.x - p.x, path[b]!.z - p.z) < 0.5) b--;
+      const prevP = path[Math.max(0, b)] ?? start;
       let ux = p.x - prevP.x, uz = p.z - prevP.z;
       const L = Math.hypot(ux, uz);
       if (L < 0.5) { const nx = points[i + 1] ?? start; ux = nx.x - p.x; uz = nx.z - p.z; }
@@ -738,7 +820,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       r.started = true;
       toast('🏁 開跑！依序穿過檢查點（綠色是下一個）・跨欄按 Space 跳過・撞 ? 箱拿道具');
     });
-    d.navigate(points[0]!.x, points[0]!.z, RACE_ROUTE[1]!.name, true);
+    d.navigate(points[0]!.x, points[0]!.z, RACE_ROUTE[1]!.name, true, true);
   };
   /** Target time for 路跑之神: total route at a steady 5.5 m/s. */
   const runTarget = (): number => {
@@ -767,6 +849,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     guard: { shirt: 0x37474f, pants: 0x1f1f24, hair: 0x1c1a19, hat: 0x263238 },
   };
   const near = (p: { x: number; z: number } | null, dx: number, dz: number): { x: number; z: number } | null => (p ? { x: p.x + dx, z: p.z + dz } : null);
+  /** The two 警衛室: at the main gate, and by 管理學院 across 龍潭路 (on the paving beside it). */
+  const GUARD_SPOTS = [gateGuardSpot(), { x: -113.2, z: -54 }];
   const npcSpecs = (): NpcSpec[] => {
     const out: NpcSpec[] = [];
     const add = (key: string, name: string, p: { x: number; z: number } | null, look: NpcSpec['look'], talk = false): void => {
@@ -776,7 +860,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const scene = step?.cond.t === 'talk' ? step.cond.scene : null;
     const dormYard = near(d.placeOf(DORM), 3, 2);
     if (scene === 'nurse') add('nurse', '健康中心護理師', near(insidePoint(ACTIVITY), -3, 0), LOOKS.nurse, true);
-    if (scene === 'roommateD2' || scene === 'bibD3' || scene === 'summary' || scene === 'returnUsb') add('roommate', '室友阿凱', dormYard, LOOKS.roommate, true);
+    if (scene === 'roommateD2' || scene === 'bibD3' || scene === 'summary') add('roommate', '室友阿凱', dormYard, LOOKS.roommate, true);
+    if (scene === 'returnUsb') add('roommate', '室友阿凱', d.placeOf(GATE_FOUNTAIN), LOOKS.roommate, true); // 使用者：改到校門口前的噴泉
     if (scene === 'lunch') {
       const t = d.placeOf('學餐餐桌');
       add('roommate', ROOMMATE, t, LOOKS.roommate, true);
@@ -814,14 +899,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (d.hilife) out.push({ key: 'clerk', name: '萊爾富店員', ...d.hilife.clerk, look: LOOKS.clerk });
     if (side('lostFound')?.state === 'active' && actions.hasItem('lostCard')) {
       add('desk', '服務台人員', insidePoint('行政大樓'), LOOKS.staff, true);
-      add('guard', '警衛伯伯', insidePoint('警衛室'), LOOKS.guard, true);
+      // Outside, where you can walk up to them (使用者：警衛伯伯無法進去完成支線 — the main gate's hut is solid and he stood in it).
+      GUARD_SPOTS.forEach((p, i) => add(`guard${i}`, '警衛伯伯', p, LOOKS.guard, true));
     }
     return out;
   };
   /** Characters each conversation needs you to walk up to (scenes not listed happen at the place). */
   const SCENE_NPCS: Partial<Record<SceneId, string[]>> = {
     nurse: ['nurse'], roommateD2: ['roommate'], bibD3: ['roommate'], summary: ['roommate'], assembly: ['principal'],
-    mixer: ['mx1', 'mx2', 'mx3'], clubFair: ['cl1', 'cl2', 'cl3'], lostFound: ['desk', 'guard'],
+    mixer: ['mx1', 'mx2', 'mx3'], clubFair: ['cl1', 'cl2', 'cl3'], lostFound: ['desk', 'guard0', 'guard1'],
     lunch: ['roommate', 'roommate2'], returnUsb: ['roommate'], drums: ['band'],
   };
   // 三位神秘人物 (and the 熱音社 drum kit while its step is on): animals and props.
@@ -885,7 +971,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const step = currentStep();
     if (on() && step?.cond.t === 'clubs') {
       const n = (prog().flags.clubs ?? []).length;
-      if (n >= step.cond.need) window.setTimeout(advance, 700);
+      if (n >= step.cond.need) endDayInBed('😴 玩夠了，回宿舍倒頭就睡…', 1800);
       else if (!done.includes(id)) toast(`🎪 社團博覽會：${n}/${step.cond.need} 攤`);
     }
   };
@@ -917,17 +1003,19 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     return npcsFor(scene).some((n) => Math.hypot(n.x - f.x, n.z - f.z) < TALK_R);
   };
   /** Where the step happens: the character to talk to if there is one, else the place. */
-  const stepTarget = (step: Step): { x: number; z: number } | null => {
+  const stepTarget = (step: Step): { x: number; y?: number; z: number } | null => {
+    if (step.cond.t === 'sleep' || step.cond.t === 'outfit') { const b = d.placeOf(MY_BED); if (b) return b; } // up in your own room
     if (step.cond.t === 'talk') {
       const n = npcsFor(step.cond.scene)[0];
-      if (n) return { x: n.x, z: n.z };
+      if (n) return { x: n.x, z: n.z, ...(n.y === undefined ? {} : { y: n.y }) };
     }
     if (step.cond.t === 'buy' && step.cond.shop === 'hilife' && d.hilife) return d.hilife.counter;
-    if (step.cond.t === 'clubs') return FAIR_CENTRE;
+    if (step.cond.t === 'clubs') return { ...FAIR_CENTRE, y: B1_FLOOR };
     if (step.room) { const r = d.placeOf(step.room); if (r) return r; }
     return d.placeOf(step.place);
   };
-  const ICON: Record<string, string> = { clubs: '🎪', pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
+  const navName = (step: Step): string => (step.cond.t === 'sleep' || step.cond.t === 'outfit' ? `${MY_ROOM.number} 寢室` : step.room ? `${step.place} ${step.room}` : step.place);
+  const ICON: Record<string, string> = { clubs: '🎪', pickup: '🔌', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
   const beaconList = (f: StoryFrame): Beacon[] => {
     const out: Beacon[] = [];
     const add = (key: string, p: { x: number; z: number } | null, icon: string, color: number, main = false): void => {
@@ -937,7 +1025,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const nav = gameStore.getState().nav;
     if (nav) add('nav', { x: nav.x, z: nav.z }, '🏁', 0x2f6fd0, true);
     const tgt = step ? stepTarget(step) : null;
-    const there = step && (step.cond.t === 'talk' ? closeTo(step.cond.scene, f) && inPlace(f, step.place) : inPlace(f, step.place));
+    const there = step && (step.cond.t === 'tutorial' || (step.cond.t === 'talk' ? closeTo(step.cond.scene, f) && inPlace(f, step.place) : inPlace(f, step.place)));
     if (step && tgt && step.cond.t !== 'run' && !there && !(nav && Math.hypot(nav.x - tgt.x, nav.z - tgt.z) < 20)) add('main', tgt, ICON[step.cond.t] ?? '📍', 0xf08a24, true);
     if (!on()) return out;
     if (cardAt) add('card', cardAt, '✨', 0x4fc3f7);
@@ -947,7 +1035,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (photo?.state === 'active') for (const n of PHOTO_SPOTS) if (!photo.done.includes(n)) add(`photo:${n}`, d.placeOf(n), '📸', 0x2c6fd6);
     if (side('lostFound')?.state === 'active' && actions.hasItem('lostCard')) {
       add('lost1', d.placeOf('行政大樓'), '🪪', 0x4fc3f7);
-      add('lost2', d.placeOf('警衛室'), '🪪', 0x4fc3f7);
+      GUARD_SPOTS.forEach((p, i) => add(`lost${i + 2}`, p, '🪪', 0x4fc3f7));
     }
     const bike = side('bikeReturn');
     if (bike?.state === 'active') { const t = d.bikeStations.find((b) => b.name === bike.target); if (t) add('bike', t, '🚲', 0xd8553a); }
@@ -1158,8 +1246,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       case 'vn':
         if (r.id === 'wakeVn' && step?.cond.t === 'getUp') { d.standUp(); advance(true); }
         if (r.id === 'tutorialDoneVn' && step?.cond.t === 'tutorial') {
-          // Out the front door, and how to ride a bike (the clock waits).
-          d.goOutsideDorm(() => window.setTimeout(() => open({ kind: 'vn', id: 'bikeVn', lines: BIKE_VN }), 500));
+          // You are already outside the front door: how to ride a bike (the clock waits).
+          window.setTimeout(() => open({ kind: 'vn', id: 'bikeVn', lines: BIKE_VN }), 500);
         }
         if (r.id === 'bikeVn' && step?.cond.t === 'tutorial') advance(true);
         if (r.id === 'lunchVn' && step?.cond.t === 'talk' && step.cond.scene === 'lunch') {
@@ -1214,6 +1302,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       actions.addCoins(100);
       toast('💰 阿凱給了跑腿費 +NT$ 100');
       d.sound('coin');
+      // The day ends here: fade out, and Day 3 begins with you waking up in your dorm bed.
+      const cur = currentStep();
+      if (cur?.cond.t === 'talk' && cur.cond.scene === 'returnUsb') {
+        endDayInBed('😴 忙了一整天，回宿舍倒頭就睡…', 1200);
+      }
+      return;
     }
     const sid = id as string | null;
     if (sid === 'promo') startSide('promo');
@@ -1482,20 +1576,29 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       // Tour stops: walking in, or up to a closed (sealed) building's walls, counts as a visit.
       const tour = side('tour');
       if (f.playing && on() && tour?.state === 'active' && !st().scene) {
-        const stop = TOUR_STOPS.find((n) => !tour.done.includes(n) && (inPlace(f, n) || (sealed.has(n) && nearWalls(f, n, 10))));
+        const stop = TOUR_STOPS.find((n) => !tour.done.includes(n) && (inPlace(f, n) || (sealed.has(n) && nearWalls(f, n, 14))));
         if (stop) {
           const lines = TOUR_FACTS[stop];
           sideProgress('tour', stop);
           if (lines) { pendingScene = 'tourFact' as SceneId; open({ kind: 'dialog', id: 'tourFact', lines: lines.map((text) => ({ who: '導覽小雲', text })) }); }
         }
       }
+      // 稱號「強者」: every achievement unlocked (after the last one's own scene and fanfare).
+      if (f.playing && st().achievementsOn && !prog().flags.strong && !st().scene && !st().unlockQueue.length
+        && Date.now() - (st().celebration?.at ?? 0) > 5000 && allAchieved(prog().achievements)) {
+        setFlags({ strong: true });
+        storyActions.celebrate(`獲得稱號「${STRONG_TITLE}」！`, '所有成就達成！現在可以按 F 出拳打人了');
+        toast(`👊 你是${STRONG_TITLE}！按 F 出拳（快捷欄選空格時，左鍵也可以）`);
+        d.sound('coin');
+      }
       lastNpcs = npcSpecs();
       // Story mode navigates by itself: once per step, toward its target (the race steers on its own).
       const cur = on() ? currentStep() : null;
-      if (cur && f.playing && !st().scene && cur.id !== autoNavFor && cur.cond.t !== 'run' && cur.cond.t !== 'getUp' && cur.cond.t !== 'phoneRollcall' && !f.lying) {
+      if (cur && f.playing && !st().scene && cur.id !== autoNavFor && cur.cond.t !== 'run' && cur.cond.t !== 'getUp' && cur.cond.t !== 'tutorial' && cur.cond.t !== 'phoneRollcall' && !f.lying) {
         const tgt = stepTarget(cur);
         autoNavFor = cur.id;
-        if (tgt && Math.hypot(tgt.x - f.x, tgt.z - f.z) > 15 && !inPlace(f, cur.place)) d.navigate(tgt.x, tgt.z, cur.place, true);
+        const far = tgt && (Math.hypot(tgt.x - f.x, tgt.z - f.z) > 15 || Math.abs((tgt.y ?? 0) - f.y) > 2);
+        if (tgt && far && (cur.room || tgt.y !== undefined || !inPlace(f, cur.place))) d.navigate(tgt.x, tgt.z, navName(cur), true, false, tgt.y);
       }
       const list = beaconList(f);
       beacons.set(list);
@@ -1504,7 +1607,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       lastCritters = critterSpecs();
       critters.set(lastCritters);
       const ph = side('photo');
-      storyActions.setLive({ photoSpot: f.area && PHOTO_SPOTS.includes(f.area) && !(ph?.done.includes(f.area)) && ph?.state !== 'done' ? f.area : null });
+      // A closed building counts from outside, at its walls (or the 施工圍籬 round them).
+      const spot = f.area && PHOTO_SPOTS.includes(f.area) ? f.area : PHOTO_SPOTS.find((n) => sealed.has(n) && nearWalls(f, n, 14));
+      storyActions.setLive({ photoSpot: spot && !(ph?.done.includes(spot)) && ph?.state !== 'done' ? spot : null });
     }
     if (!f.playing) return;
     // Area changes: explorer, tour, lost card delivery.
@@ -1547,7 +1652,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       } else if (f.lying) wasLying = true;
       else if (wasLying && wakeFor <= 0) { wasLying = false; advance(); }
     }
-    // Sleep: only lying in your own bed (C214) — a moment after you lie down, the night passes.
+    // Sleep: only lying in your own bed (C3214) — a moment after you lie down, the night passes.
     if (step?.cond.t === 'sleep' && !st().scene) {
       const mine = f.bed && f.bed.room === MY_ROOM.label && f.bed.building.startsWith(DORM);
       if (mine) {
@@ -1569,16 +1674,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         sleepT = 0;
       }
     }
-    // Roll call: from where you are, the walk to the classroom (MA214) plus 5 seconds to sit down.
+    // Roll call: be in your seat in the classroom (MA214) before the time is up.
     if (step?.cond.t === 'class' && !st().scene) {
       if (cls.phase === 'idle') {
-        const c = d.placeOf(step.room ?? step.place);
-        const path = c ? d.route(f.x, f.z, c.x, c.z) : [];
-        let len = 12; // the stairs up to 2F count as 12 m of walking
-        for (let i = 2; i < path.length; i += 2) len += Math.hypot(path[i]! - path[i - 2]!, path[i + 1]! - path[i - 1]!);
-        const limit = Math.ceil(len / d.walkSpeed + 5);
-        cls = { phase: 'timed', t: limit, limit };
-        toast(`老師在點名了！${limit} 秒內到 ${step.room ?? step.place} 坐下`);
+        cls = { phase: 'timed', t: CLASS_LIMIT, limit: CLASS_LIMIT };
+        toast(`老師在點名了！${CLASS_LIMIT / 60} 分鐘內到 ${step.room ?? step.place} 坐下`);
       } else if (cls.phase === 'timed') {
         cls.t -= dt;
         if (!floorHint && step.room && inPlace(f, step.place) && f.y < 2) {
@@ -1606,9 +1706,27 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }
     // 新手教學: walk, jump, phone, bag — each checked off as you do it.
     if (step?.cond.t === 'tutorial') {
-      if (!tut) tut = { i: 0, x: f.x, z: f.z, walked: 0, jumps: f.jumps, hold: 0 };
+      // It happens in the courtyard outside the dorm's front door: taken there from anywhere else (the
+      // room upstairs, a save, the map), and the gates and the front door stay shut until it is done.
+      const away = !!d.dormDoor && (Math.abs(f.y) > 2 || !inRing(f.x, f.z, TUT_YARD));
+      if (tutMoving) { /* fading to the courtyard */ }
+      else if (away) {
+        tutMoving = true;
+        d.goOutsideDorm(() => { tutMoving = false; });
+      } else {
+        if (!tut) {
+          tut = { i: 0, x: f.x, z: f.z, walked: 0, jumps: f.jumps, hold: 0 };
+          toast('📍 先在宿舍門口完成新手教學');
+        }
+        // Not back in through the lobby door either.
+        if (d.dormDoor) {
+          const o = d.dormDoor, depth = (f.x - o.x) * o.outX + (f.z - o.z) * o.outZ;
+          if (depth < 0.3) { d.shove(o.outX * (0.3 - depth), o.outZ * (0.3 - depth)); refuseLeave(); }
+        }
+        tutWarned -= dt;
+      }
     }
-    if (step?.cond.t === 'tutorial' && tut && tut.i >= 0) {
+    if (step?.cond.t === 'tutorial' && tut && tut.i >= 0 && !tutMoving) {
       tut.walked += Math.min(1, Math.hypot(f.x - tut.x, f.z - tut.z)); // distance walked, any direction
       tut.x = f.x; tut.z = f.z;
       if (tut.hold > 0) {
@@ -1715,7 +1833,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       }
     }
     // Race.
-    if (step?.cond.t === 'run') {
+    if (step?.cond.t === 'run' && !endingDay) {
       if (!run) {
         // From the 操場 assembly to the start line.
         const s0 = d.placeOf('路跑起點');
@@ -1798,23 +1916,24 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               successFx(`檢查點 ${run.next}/${run.points.length}`, { color: FX.score });
               toast(`🚩 ${RACE_ROUTE[run.next]?.name ?? '檢查點'}（${run.next}/${run.points.length}）`);
               d.sound('coin');
-              d.navigate(n.x, n.z, RACE_ROUTE[run.next + 1]?.name ?? `檢查點 ${run.next + 1}`, true);
+              d.navigate(n.x, n.z, RACE_ROUTE[run.next + 1]?.name ?? `檢查點 ${run.next + 1}`, true, true);
             } else {
               const t = run.t;
               const target = runTarget();
               const place = 1 + run.runners.filter((o) => o.s >= run!.length - 1).length;
               const prize = place === 1 ? 500 : place === 2 ? 300 : place === 3 ? 150 : 0;
-              if (prize) {
-                actions.addCoins(prize);
-                window.setTimeout(() => storyActions.celebrate(`路跑第 ${place} 名！`, `獎金 NT$ ${prize}`), 1200);
-              } else window.setTimeout(() => toast(`🏃 第 ${place} 名完賽（前三名才有獎金）`), 2800);
+              if (prize) actions.addCoins(prize);
+              // The result: your time, place, prize and whether you beat the 路跑之神 target.
+              const mmss = `${Math.floor(t / 60)} 分 ${String(Math.floor(t % 60)).padStart(2, '0')} 秒`;
+              window.setTimeout(() => storyActions.celebrate(`路跑完賽！成績 ${mmss}`,
+                `第 ${place} 名・${prize ? `獎金 NT$ ${prize}` : '前三名才有獎金'}・${t <= target ? '達成路跑之神目標！' : `目標 ${Math.floor(target / 60)} 分 ${String(Math.round(target % 60)).padStart(2, '0')} 秒`}`), 900);
               setFlags({ runTime: Math.round(t) });
               unlock('run2020');
               if (t <= target) unlock('runGod');
               clearRun();
               speedFactor = 1;
               successFx('完賽！', { color: FX.goal, big: true });
-              advance();
+              endDayInBed('😴 累死了，回宿舍睡到隔天早上…', 4500);
               toast(`🏅 完賽！時間 ${Math.floor(t / 60)} 分 ${Math.round(t % 60)} 秒（目標 ${Math.floor(target / 60)} 分 ${Math.round(target % 60)} 秒）`);
             }
           }
@@ -1827,17 +1946,23 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     tick++;
 
     // Tracker: distance and direction to the objective.
-    const target = step ? (run && step.cond.t === 'run' ? run.points[run.next] ?? null : stepTarget(step)) : null;
+    // The race: along the course, not straight across to the checkpoint.
+    const aim = step?.cond.t === 'run' ? raceAim(f.x, f.z) : null;
+    const target = step ? aim ?? stepTarget(step) : null;
     if (target) {
       const dx = target.x - f.x, dz = target.z - f.z;
-      const dist = Math.hypot(dx, dz);
+      const dist = aim ? aim.left : Math.hypot(dx, dz);
       const view = Math.atan2(-Math.sin(f.viewYaw), -Math.cos(f.viewYaw));
       const rel = Math.atan2(dx, dz) - view;
       const idx = ((Math.round(-rel / (Math.PI / 4)) % 8) + 8) % 8;
       const classTimer = cls.phase === 'timed' && step!.cond.t === 'class';
-      const timer = run ? `⏱ ${Math.floor(run.t / 60)}:${String(Math.floor(run.t % 60)).padStart(2, '0')}` : null;
+      // The race clock: a stopwatch at the top centre (how long you have run), the bar the checkpoints passed.
+      if (run && run.started) {
+        topTimer.set({ label: '校園路跑', left: run.t, total: 0, up: true, progress: run.next / run.points.length, where: `檢查點 ${run.next + 1}/${run.points.length}` });
+      }
+      const timer = null;
       storyActions.setLive({
-        distance: step!.cond.t !== 'run' && inPlace(f, step!.place) && (step!.cond.t !== 'talk' || closeTo(step!.cond.scene, f)) ? 0 : Math.round(dist),
+        distance: step!.cond.t === 'tutorial' ? 0 : step!.cond.t !== 'run' && inPlace(f, step!.place) && (step!.cond.t !== 'talk' || closeTo(step!.cond.scene, f)) ? 0 : Math.round(dist),
         bearing: idx,
         timer,
         countdown: classTimer ? cdOf(Math.max(0, Math.ceil(cls.t)), cls.limit, `${step!.place} ${step!.room ?? ''}`.trim()) : null,
@@ -1854,7 +1979,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** At the 萊爾富 counter (in front of it, on the ground floor). */
   const atCounter = (f: StoryFrame): boolean => !!d.hilife && Math.abs(f.y-d.hilife.counter.y)<1.4 && Math.hypot(d.hilife.counter.x - f.x, d.hilife.counter.z - f.z) < 2.2;
   const lostFoundReady = (f: StoryFrame): boolean =>
-    side('lostFound')?.state === 'active' && actions.hasItem('lostCard') && closeTo('lostFound', f);
+    on() && side('lostFound')?.state === 'active' && actions.hasItem('lostCard') && closeTo('lostFound', f);
   const prompt = (f: StoryFrame): string | null => {
     const step = on() ? currentStep() : null;
     if (lostFoundReady(f)) return '按 E 把撿到的學生證交出去';
@@ -1913,6 +2038,19 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (step.id === '1-1' && !wakeVnDone) return '';
       return null;
     },
+    refuseLeave,
+    courseTo(x, z) {
+      const step = on() ? currentStep() : null, t = step?.course ? stepTarget(step) : null;
+      return t && Math.hypot(t.x - x, t.z - z) < 40 ? step!.course! : null;
+    },
+    get strong() { return !!prog().flags.strong; },
+    punch: (x, y, z, dx, dz, reach) => npcs.punch(x, y, z, dx, dz, reach),
+    raceLeg(x, z) {
+      const p = run?.points[run.next];
+      return p && Math.hypot(p.x - x, p.z - z) < 1 ? run!.legs[run!.next] ?? null : null;
+    },
+    raceAim,
+    get confined() { return on() && currentStep()?.cond.t === 'tutorial'; },
     get forceCrouch() { return sneak !== null; },
     get racing() { return on() && currentStep()?.cond.t === 'run'; },
     roomGate(building: string, room: string | undefined): string | null {
@@ -1933,8 +2071,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     guide() {
       const step = currentStep();
       if (!step) { toast('目前沒有主線任務'); return; }
+      if (step.cond.t === 'tutorial') { toast('📍 就在這裡：照著畫面下方的提示做'); return; }
       const t = run && step.cond.t === 'run' ? run.points[run.next] : stepTarget(step);
-      if (t) d.navigate(t.x, t.z, step.place);
+      if (t) d.navigate(t.x, t.z, navName(step), false, !!run && step.cond.t === 'run', (t as { y?: number }).y);
     },
     restart() {
       storyActions.reset();
@@ -1961,6 +2100,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       npcs.dispose();
       critters.dispose();
       pickupMesh.removeFromParent();
+      pickupModel.dispose();
       clearRun();
       d.scene.remove(cardMesh);
       for (const k of Object.keys(storyEvents) as (keyof typeof storyEvents)[]) (storyEvents as Record<string, unknown>)[k] = () => undefined;

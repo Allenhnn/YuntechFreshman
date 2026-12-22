@@ -249,6 +249,18 @@ export function computeFallPose(t: number, total: number, out: Pose): Pose {
   return out;
 }
 
+/** A right-hand punch on top of whatever pose the joints have; `k` 0..1 through it. */
+export function addPunch(j: PoseJoints, k: number): void {
+  // Drawn back, thrown forward, brought down again.
+  const back = k < 0.25 ? k / 0.25 : Math.max(0, 1 - (k - 0.25) / 0.12);
+  const out = k < 0.25 ? 0 : k < 0.45 ? (k - 0.25) / 0.2 : Math.max(0, 1 - (k - 0.45) / 0.55);
+  const e = out * out * (3 - 2 * out);
+  j.armR.rotation.x += (0.7 * back) + (-1.62 - j.armR.rotation.x) * e;
+  j.armR.rotation.z += (0.12 - j.armR.rotation.z) * e;
+  j.armL.rotation.x += 0.45 * e;
+  j.body.rotation.x += 0.2 * e - 0.08 * back;
+}
+
 export function applyPose(j: PoseJoints, p: Pose): void {
   j.legL.rotation.x = p.legL;
   j.legR.rotation.x = p.legR;

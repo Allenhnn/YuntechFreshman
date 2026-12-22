@@ -15,7 +15,9 @@ import { clearProgress, loadProgress, notifySaveChanged, type SaveData } from '.
  *   modal:  none | inventory | phone        (only while playing; releases pointer lock)
  */
 export type GamePhase = 'loading' | 'menu' | 'playing' | 'paused';
-export type MenuPanel = 'root' | 'controls' | 'settings';
+export type MenuPanel = 'root' | 'controls' | 'settings' | 'report';
+/** Magnifications of the phone camera. */
+export const CAMERA_ZOOMS = [0.5, 1, 2] as const;
 export type Modal = 'none' | 'inventory' | 'phone' | 'elevator' | 'shop' | 'chat' | 'camera' | 'story' | 'quests' | 'inspect';
 export type PhonePage = 'home' | 'settings' | 'album' | 'chat' | 'rollcall';
 export type MapMode = 'mini' | 'full';
@@ -101,7 +103,15 @@ export interface NavState {
   name: string;
   x: number;
   z: number;
+  /** Floor height of the goal (default: the ground). */
+  y?: number;
+  /** The whole way on the map [x, z, …]. */
   path: number[];
+  /** The stretch to walk now [x, y, z, …]: to the goal, or to the stairs / lift / door in `via`. */
+  leg: number[];
+  via: string | null;
+  /** The goal's building has not loaded yet: the route ends at its door for now. */
+  partial: boolean;
   remaining: number;
 }
 
@@ -150,7 +160,7 @@ export interface GameState {
   modal: Modal;
   mapMode: MapMode;
   lookMode: LookMode;
-  /** Playing, but the pointer is unlocked (e.g. modal closed with Esc): a click resumes mouse look. */
+  /** Playing, but the browser would not lock the pointer (e.g. right after Esc): the next key or click does. */
   needsRelock: boolean;
   menuHint: string;
 
@@ -190,6 +200,8 @@ export interface GameState {
   hasSave: boolean;
   /** Phone camera: front (selfie) lens. */
   cameraSelfie: boolean;
+  /** Phone camera: magnification (CAMERA_ZOOMS). */
+  cameraZoom: number;
   /** Bumped whenever the album changes (the phone re-reads it). */
   albumVersion: number;
   /** Page the phone opens on. */
@@ -239,6 +251,7 @@ export const gameStore = createStore<GameState>()(() => ({
   raceStart: null,
   hasSave: loadProgress() !== null,
   cameraSelfie: false,
+  cameraZoom: 1,
   albumVersion: 0,
   phonePage: 'home',
   sport: null,
@@ -270,6 +283,9 @@ export const actions = {
   },
   setCameraSelfie(cameraSelfie: boolean): void {
     set({ cameraSelfie });
+  },
+  setCameraZoom(cameraZoom: number): void {
+    set({ cameraZoom });
   },
   bumpAlbum(): void {
     set({ albumVersion: get().albumVersion + 1 });

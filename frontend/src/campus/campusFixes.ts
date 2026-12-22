@@ -1,4 +1,4 @@
-import type { CampusData } from './campusTypes';
+import type { CampusData, CampusRoad } from './campusTypes';
 import type { TracedIndex } from '../buildings/buildingTypes';
 import type { Entrance } from './entrances';
 import { DORM_B_RINGS, DORM_B_SPECS, DORM_C, DORM_C_PIECES, DORM_C_TO_D_IDS, dormCToD } from './customFacades';
@@ -237,7 +237,9 @@ const YELLOW_KERB: readonly [number, number][] = [
   [22.8, 258.0], // 79
   [222.8, 200.7], // 116
   [144.0, 332.2], // 142
+  [217.7, 170.6], // the road over the east bridge (its deck has yellow lines)
   [13.46, 210.25], // 78
+  [-87.04, -303.02], // 4: the central road north of the dorm bridge (使用者 2026-12-16 街景)
 ];
 // 79 北段（橋那條路接到 C 東側路口）使用者 2026-12-03 街景：是柏油路，跟橋上的路接成一條，不再是鋪面車道。
 const PAVED: readonly [number, number][] = [[144.0, 332.2], [245.51, 315.51]];
@@ -312,15 +314,25 @@ function kerbSidewalks(campus: CampusData, road: CampusData['roads'][number], si
  */
 const MGMT_A: readonly [number, number] = [-70.49, -147.31];
 const MGMT_B: readonly [number, number] = [-233.96, -112.48];
+/** 管院前人行道寬度：管理一館南側穿堂門寬 2.4 m 再縮 1/4（使用者 2026-12-10）。 */
+export const MGMT_WALK_WIDTH = 1.8;
 export function mgmtFrontage(): { ax: number; az: number; bx: number; bz: number; ux: number; uz: number; nx: number; nz: number; shift: number } {
   const len = Math.hypot(MGMT_B[0] - MGMT_A[0], MGMT_B[1] - MGMT_A[1]);
-  const ux = (MGMT_B[0] - MGMT_A[0]) / len, uz = (MGMT_B[1] - MGMT_A[1]) / len;
-  const nx = -uz, nz = ux; // north (−z) of the westward footpath
+  const ox = (MGMT_B[0] - MGMT_A[0]) / len, oz = (MGMT_B[1] - MGMT_A[1]) / len;
   const shift = 2.6;
-  return { ax: MGMT_A[0] + nx * shift, az: MGMT_A[1] + nz * shift, bx: MGMT_B[0] + nx * shift, bz: MGMT_B[1] + nz * shift, ux, uz, nx, nz, shift };
+  const a0x = MGMT_A[0] - oz * shift, a0z = MGMT_A[1] + ox * shift, b0x = MGMT_B[0] - oz * shift, b0z = MGMT_B[1] + ox * shift;
+  // 跟北環路（和緊貼路緣的新人行道）平行（使用者 2026-12-10：人行道跟人行道平行）：繞管二花圃那段（x −190）轉到路的方向，
+  // 管二前不動，往東到管一那端往南收約 1 m。
+  const rl = Math.hypot(-58.8 + 224.72, -143.4 + 109.53), ux = (-224.72 + 58.8) / rl, uz = (-109.53 + 143.4) / rl; // 北環路, westward
+  const nx = -uz, nz = ux; // north (−z) of the westward footpath
+  const tp = (-190 - a0x) / (b0x - a0x), px = a0x + (b0x - a0x) * tp, pz = a0z + (b0z - a0z) * tp;
+  const on = (x: number, z: number): [number, number] => { const t = (x - px) * ux + (z - pz) * uz; return [px + ux * t, pz + uz * t]; };
+  const [ax, az] = on(a0x, a0z), [bx, bz] = on(b0x, b0z);
+  return { ax, az, bx, bz, ux, uz, nx, nz, shift };
 }
 /** The path between 管理二館 and 管理一館: from the footpath's north edge to behind the buildings. */
-export const MGMT_PATH = { points: [-168.8, -130.3, -168.9, -152] as const, width: 2.4 };
+// Turned with the college (管院轉正 2°, mgmtSite.ts); its south end stays on the footpath, shifted west with it.
+export const MGMT_PATH = { points: [-169.1, -130.3, -169.96, -154.15] as const, width: 2.4 };
 
 /** 學生宿舍E.F 外圍步道（使用者 2026-12-02）：80 南端往南延伸，沿施工圍籬南邊往東、再沿東邊往北接紅磚路。
  *  走在 dormPaving.ts 的格網上（鋪面也是那邊畫），這條只給地圖和導航用。 */
@@ -350,7 +362,41 @@ function hideUnderPlaza(campus: CampusData): void {
   }
 }
 
+/** Two roads that run on into each other at a slight bend leave a wedge of grass between their square ends: the asphalt of the one that ends there is drawn a little into the next. */
+function markSplitRoads(campus: CampusData): void {
+  const roads = campus.roads.filter((r) => r.kind === 'service' && r.points.length >= 4);
+  const ends = roads.map((r) => ({ r, x: r.points[r.points.length - 2]!, z: r.points[r.points.length - 1]! }));
+  for (const { r, x, z } of ends) {
+    const p = r.points, n = p.length, dx = x - p[n - 4]!, dz = z - p[n - 3]!, l = Math.hypot(dx, dz) || 1;
+    const on = roads.some((o) => {
+      if (o === r || Math.hypot(o.points[0]! - x, o.points[1]! - z) > 0.5) return false;
+      const ex = o.points[2]! - o.points[0]!, ez = o.points[3]! - o.points[1]!, m = Math.hypot(ex, ez) || 1;
+      return (dx * ex + dz * ez) / (l * m) > 0.9;
+    });
+    if (on) r.runsOn = true;
+  }
+}
+
+/**
+ * 橋北端（使用者 2026-12-16）：兩條步道原本都接到路中間，磚面橫過柏油、兩頭還有車阻。改成沿路兩側接到橋上的人行道，不再橫越。
+ */
+function bridgeHeadPaths(campus: CampusData): void {
+  for (const r of campus.roads) {
+    if (r.kind !== 'walkway') continue;
+    const p = r.points, n = p.length;
+    if (Math.hypot(p[0]! - 13.46, p[1]! - 210.25) < 0.5 && Math.hypot(p[2]! - 4.3, p[3]! - 208.2) < 1) {
+      r.points = [11.1, 226.6, 8.1, 211.3, 4.2, 203.4, ...p.slice(4)];
+      r.noBollards = true;
+    } else if (Math.hypot(p[n - 2]! - 13.46, p[n - 1]! - 210.25) < 0.5 && Math.hypot(p[n - 4]! - 18.1, p[n - 3]! - 205.1) < 1) {
+      r.points = [...p.slice(0, n - 2), 18.9, 211.2];
+      r.noBollards = true;
+    }
+  }
+}
+
 export function streetscapeFixes(campus: CampusData): void {
+  bridgeHeadPaths(campus);
+  markSplitRoads(campus);
   // G 棟往東那條步道原本斜穿進 C 東側路口的柏油中間（還在路面上種了一排車阻）；使用者 2026-12-03 路口重做後
   // 改成接到路口西側弧形人行道（dormCJunction.ts）的尾端。
   for (const r of campus.roads) {
@@ -366,13 +412,30 @@ export function streetscapeFixes(campus: CampusData): void {
   for (const r of campus.roads) {
     if (r.kind !== 'walkway') continue;
     for (let i = 0; i < r.points.length; i += 2) {
-      for (const [x, z] of [MGMT_A, MGMT_B]) {
-        if (Math.hypot(r.points[i]! - x, r.points[i + 1]! - z) < 0.05) {
-          r.points[i] = x + f.nx * f.shift;
-          r.points[i + 1] = z + f.nz * f.shift;
+      for (const [x, z, tx, tz] of [[...MGMT_A, f.ax, f.az], [...MGMT_B, f.bx, f.bz]]) {
+        if (Math.hypot(r.points[i]! - x!, r.points[i + 1]! - z!) < 0.05) {
+          r.points[i] = tx!;
+          r.points[i + 1] = tz!;
         }
       }
     }
+  }
+  // 管院前那段人行道（A → B）縮到 1.8 m（管一南側穿堂門寬 2.4 m 再縮 1/4，使用者 2026-12-10），中心線不動：從環狀步道切出來。
+  for (let k = 0; k < campus.roads.length; k++) {
+    const r = campus.roads[k]!;
+    if (r.kind !== 'walkway') continue;
+    const q = r.points, n = q.length / 2;
+    const isA = (i: number): boolean => Math.hypot(q[i * 2]! - f.ax, q[i * 2 + 1]! - f.az) < 0.05;
+    const isB = (i: number): boolean => Math.hypot(q[i * 2]! - f.bx, q[i * 2 + 1]! - f.bz) < 0.05;
+    let i = 0;
+    while (i < n - 1 && !(isA(i) && isB(i + 1)) && !(isB(i) && isA(i + 1))) i++;
+    if (i >= n - 1) continue;
+    const pieces: CampusData['roads'] = [];
+    if (i > 0) pieces.push({ ...r, points: q.slice(0, i * 2 + 2) });
+    pieces.push({ ...r, points: q.slice(i * 2, i * 2 + 4), width: MGMT_WALK_WIDTH });
+    if (i + 1 < n - 1) pieces.push({ ...r, points: q.slice(i * 2 + 2) });
+    campus.roads.splice(k, 1, ...pieces);
+    break;
   }
   // 步道鋪面已拿掉（使用者 2026-12-05），這條隱藏路線只給地圖和導航穿過空橋底下。
   added.push({ kind: 'walkway', width: MGMT_PATH.width, points: [...MGMT_PATH.points], sidewalk: true, hidden: true });
@@ -405,6 +468,7 @@ export const SEALED_BUILDINGS: readonly string[] = [
   '技職大樓', '設計工坊', '未來學院', '學人宿舍', '雲旭樓', '營建材料檢測中心', '貴賓招待所',
   '產學研大樓(北棟)', '產學研大樓(南棟)', '燃燒與動力實驗室',
   '管理三館', // 使用者 2026-12-09：封鎖管理三館
+  '圖書館', '藝術中心', '雲泰表演廳', // 使用者 2026-12-16：內部移除，外圍施工圍籬（constructionFence.ts）
 ];
 
 export function sealBuildings(campus: CampusData): void {
@@ -562,8 +626,11 @@ const OLD_DORM_C_NORTH = [-29.23, 301.79, 0.38, 296.58] as const;
  * 外側路緣不動：北環路從停車場那頭的轉角（C 路口）到東邊路口、龍潭路從東邊路口到 x −129 路口。
  * 中線往草地挪 2 m，跟著挪的還有接在同一點上的路；草地側那條 OSM 人行步道往草地多推 4 m，不被柏油蓋到。
  */
-const LAWN_ROADS: readonly { from: readonly [number, number]; to: readonly [number, number] }[] = [
-  { from: [-224.72, -109.53], to: [-58.8, -143.4] }, // 北環路，草地在南（+z）；轉角是 C 路口（植草磚停車場靠這點對位），不動
+const LAWN_ROADS: readonly { from: readonly [number, number]; to: readonly [number, number]; width?: number }[] = [
+  // 北環路，草地在南（+z）；轉角是 C 路口（植草磚停車場靠這點對位），不動。
+  // 管院那側（北）再縮半個車道 1.5 m（使用者 2026-12-10 截圖紅框）：草地側路緣不動，北路緣往南收；
+  // 這段不畫任何標線（連斑馬線），只在南側（草地側）畫路邊停車格。
+  { from: [-224.72, -109.53], to: [-58.8, -143.4], width: 10.5 },
   { from: [-39.1, -74.7], to: [-129.0, -54.4] }, // 龍潭路西段，草地在北（−z）；東端接拓寬段，不動
 ];
 /** `from` stays put; the road reaches its full offset this far along (an extra vertex where the first segment is longer). */
@@ -632,7 +699,8 @@ export function widenLawnRoads(campus: CampusData): void {
     let a = -1, b = -1;
     for (let i = 0; i < p.length; i += 2) { if (near(p, i, s.from)) a = i; if (near(p, i, s.to)) b = i; }
     const lo = Math.min(a, b), hi = Math.max(a, b);
-    const piece = { ...road, points: p.slice(lo, hi + 2), width: LAWN_ROAD_WIDTH };
+    const W = s.width ?? LAWN_ROAD_WIDTH;
+    const piece: CampusRoad = { ...road, points: p.slice(lo, hi + 2), width: W };
     if (a > b) { // walk from `from`: reverse into a copy, taper, then restore the road's direction
       const r: number[] = [];
       for (let i = piece.points.length - 2; i >= 0; i -= 2) r.push(piece.points[i]!, piece.points[i + 1]!);
@@ -655,7 +723,8 @@ export function widenLawnRoads(campus: CampusData): void {
       if ((-140 - old[i * 2]!) * nx + (-90 - old[i * 2 + 1]!) * nz < 0) { nx = -nx; nz = -nz; }
       if (i < n - 1) lines.push([old[i * 2]!, old[i * 2 + 1]!, old[i * 2 + 2]!, old[i * 2 + 3]!, nx, nz]);
       if (i === 0) continue; // `from`
-      const shift = (LAWN_ROAD_WIDTH - road.width) / 2;
+      // Lawn-side kerb always ends where the 12 m widening put it; a narrower road gives up width on the far side.
+      const shift = LAWN_ROAD_WIDTH - road.width / 2 - W / 2;
       q[i * 2] = old[i * 2]! + nx * shift;
       q[i * 2 + 1] = old[i * 2 + 1]! + nz * shift;
       moved.set(key(old[i * 2]!, old[i * 2 + 1]!), [q[i * 2]!, q[i * 2 + 1]!]);
@@ -664,6 +733,13 @@ export function widenLawnRoads(campus: CampusData): void {
       const r: number[] = [];
       for (let i = q.length - 2; i >= 0; i -= 2) r.push(q[i]!, q[i + 1]!);
       piece.points = r;
+    }
+    if (W !== LAWN_ROAD_WIDTH) {
+      // 北環路 by the college: no markings, parking bays along the lawn-side kerb.
+      const fq = piece.points, ux = fq[2]! - fq[0]!, uz = fq[3]! - fq[1]!, ul = Math.hypot(ux, uz) || 1;
+      const mx = -uz / ul, mz = ux / ul; // roadMarkings' +off normal
+      piece.plain = true;
+      piece.parkingSide = (-140 - fq[0]!) * mx + (-90 - fq[1]!) * mz > 0 ? 1 : -1;
     }
     campus.roads.splice(idx, 1, ...(before ? [before] : []), piece, ...(after ? [after] : []));
     // Roads joining at a moved vertex follow it.

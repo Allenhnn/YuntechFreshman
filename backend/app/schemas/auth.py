@@ -1,8 +1,10 @@
+import re
 import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 USERNAME_PATTERN = r"^[A-Za-z0-9_]{3,20}$"
+EMAIL_PATTERN = re.compile(r"[^\s@<>\"(),;:\\\[\]]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 
 def check_username(v: str) -> str:
@@ -10,6 +12,16 @@ def check_username(v: str) -> str:
     v = v.lower()
     if v.startswith("guest_"):
         raise ValueError("使用者名稱不能以 guest_ 開頭")
+    return v
+
+
+def check_email(v: str | None) -> str | None:
+    """選填：空白當作沒填；一律存小寫，才能和 Google 的信箱比對。"""
+    v = (v or "").strip().lower()
+    if not v:
+        return None
+    if not EMAIL_PATTERN.fullmatch(v):
+        raise ValueError("電子郵件格式不正確")
     return v
 
 
@@ -25,7 +37,13 @@ class RegisterRequest(BaseModel):
 
     username: str = Field(pattern=USERNAME_PATTERN, description="3–20 字，英數或底線")
     password: str = Field(min_length=8, max_length=128)
+    email: str | None = Field(default=None, max_length=255, description="選填；不能和已有的帳號（含 Google 登入）重複")
     display_name: str | None = Field(default=None, max_length=64)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str | None) -> str | None:
+        return check_email(v)
 
     @field_validator("username")
     @classmethod

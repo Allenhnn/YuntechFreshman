@@ -38,15 +38,6 @@ export function addSelfServicePostOffice(root:Group,
   box(2.04,1.91,6.50,.10,.49,.99,steel);
   const blade=label('中華郵政','自助郵局','#18734d','#fff6dc');
   for(const side of [-1,1])panel(2.04+side*.058,2.155,6.50,.95,.46,side*Math.PI/2,blade);
-  const paving=print(768,400,c=>{
-    c.fillStyle='#857e70';c.fillRect(0,0,768,400);
-    for(let row=0;row<8;row++)for(let col=0;col<16;col++){
-      c.fillStyle=row===6?'#68837d':['#c9b796','#d4c5a7','#cdbda2'][(row+2*col)%3]!;
-      c.fillRect(col*48+1,row*50+1,47,49);
-    }
-  });
-  const tiles=new Mesh(new PlaneGeometry(7.27,3.79),paving);
-  tiles.rotation.x=-Math.PI/2;tiles.position.set(3.75+postLeft,floor+.016,4+postDepthOffset);root.add(tiles);
   for(const x of [1.8,4.9]){
     box(x,2.385,4.0,.70,.045,1.15,steel);
     for(let i=0;i<4;i++)box(x-.24+i*.16,2.37,4,.10,.017,1.01,0xfff5d7);

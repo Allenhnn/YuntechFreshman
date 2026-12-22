@@ -1,3 +1,4 @@
+import { paintBasementFloor, paintBasementWall, floorPeriod } from './basementFinishes';
 import { CanvasTexture, ClampToEdgeWrapping, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, type WebGLRenderer } from 'three';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
@@ -115,6 +116,16 @@ const darkTile: Painter = (g, s, rand) => {
   g.strokeRect(1, 1, s - 2, s - 2);
 };
 
+/** The 管理學院 corridor floor's dark tile as a bare canvas (the same seed as the interiors use), for outdoor paving
+ * that has to match it (mgmtEntrance: the arcade corner by 雲鄉's bridge). One canvas = one 60 cm tile. */
+export function darkTileCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  if (g) darkTile(g, 256, mulberry32(18));
+  return c;
+}
+
 /**
  * One 2 m storey-relative wall repeat: grey glass-mosaic dado to 1.2 m, a dark cap strip, cream
  * paint above. The texture clamps vertically, so everything above 2 m stays cream.
@@ -148,6 +159,22 @@ const framedDoor: Painter = (g, s, rand) => {
   g.fillRect(s * 0.12, s * 0.42, s * 0.76, s * 0.012); // groove
 };
 
+export function createActivityBasementMaterials(renderer:WebGLRenderer,tracker:ResourceTracker){
+  const tiles=canvasTexture(896,19,paintBasementFloor,renderer,tracker);
+  // Floor UVs are in 60 cm units, wall UVs in 2 m units.
+  tiles.repeat.setScalar(.6/floorPeriod);
+  const wall=canvasTexture(180,20,(c,size)=>{
+    c.scale(size/3.6,size/3.6);
+    paintBasementWall(c,3.6,3.6);
+  },renderer,tracker);
+  wall.repeat.setScalar(2/3.6);
+  wall.wrapT=ClampToEdgeWrapping;
+  return {
+    floor:tracker.material(new MeshStandardMaterial({map:tiles,roughness:.36})),
+    paint:tracker.material(new MeshStandardMaterial({map:wall,roughness:.72})),
+  };
+}
+
 export function createInteriorMaterials(renderer: WebGLRenderer, tracker: ResourceTracker, variant: 'default' | 'mosaic' = 'default'): InteriorMaterials {
   const tex = (size: number, seed: number, p: Painter): Texture => canvasTexture(size, seed, p, renderer, tracker);
   const m = (mat: MeshStandardMaterial): MeshStandardMaterial => tracker.material(mat);
@@ -167,7 +194,7 @@ export function createInteriorMaterials(renderer: WebGLRenderer, tracker: Resour
       }),
     ),
     curtain: tracker.material(new MeshBasicMaterial({ color: 0x040405, side: DoubleSide })),
-    glass: m(new MeshStandardMaterial({ color: 0xbfd8e6, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.1, side: DoubleSide, depthWrite: false })),
+    glass: m(new MeshStandardMaterial({ color: 0xbfd8e6, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.1, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })), // behind the black frames drawn in its own plane
     door: m(new MeshStandardMaterial({ map: mosaic ? tex(256, 19, framedDoor) : tex(256, 15, woodDoor), roughness: 0.7 })),
     elevatorDoor: m(new MeshStandardMaterial({ map: tex(256, 16, steelDoor), roughness: 0.35, metalness: 0.6 })),
   };

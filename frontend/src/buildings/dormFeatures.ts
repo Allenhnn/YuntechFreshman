@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -599,6 +600,7 @@ export function createDormFeatures(scene: Scene, physics: RAPIER.World, campus: 
   }
   // 學生宿舍D 入口：使用者（2026-11-25）整區換成跟學生宿舍B1 一樣——改由 dormCFacade.ts site 'B'（customFacades.ts DORM_B_SPECS 的
   // D1 那筆）做，這裡的雨遮、平台台階坡道、廣場都不做了。
+  for (const g of ctx.groups) mergeStatic(g, tracker);
   return {
     dispose() {
       for (const col of ctx.colliders) physics.removeCollider(col, false);

@@ -1,3 +1,5 @@
+import { drawRich } from '../ui/icons';
+import { addHealthLiftFront } from './healthLiftFront';
 import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, type CanvasTexture } from 'three';
 import { healthCenter as h } from './healthCenterLayout';
 
@@ -11,7 +13,7 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
   const sign=(x:number,y:number,z:number,w:number,height:number,text:string,bg:string,ink:string,yaw=west)=>{
     const pixels=Math.ceil(128*w/height);
     const map=texture(pixels,128,c=>{c.fillStyle=bg;c.fillRect(0,0,pixels,128);c.fillStyle=ink;
-      c.textAlign='center';c.font='bold 84px sans-serif';c.fillText(text,pixels/2,95,pixels*.93);});
+      c.textAlign='center';c.font='bold 84px sans-serif';drawRich(c,text,pixels/2,66,88,pixels*.93);});
     panel(x,y,z,w,height,yaw,new MeshStandardMaterial({map}));
   };
   const dark=0x353833,wood=0x76533c;
@@ -136,11 +138,7 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
     box(60.62,.90,z,.06,.055,.05,color);
   box(60.63,.61,20.96,.12,.035,.36,0xb3b6ad);
   label(60.60,1.095,20.96,.28,.07,'飲水機');
-  box(60.10,0,19.90,.14,2.30,1.61,0xbeb9a9);
-  box(60.18,.01,19.90,.028,2.06,1.30,0x423f38);
-  for(const z of [19.58,20.22])box(60.202,.025,z,.028,2.02,.628,0xa5a6a0);
-  sign(60.18,2.17,19.90,.23,.12,'▲ 1','#393934','#ecce86',east);
-  box(60.20,1.04,20.64,.04,.19,.08,0x616961);
+  addHealthLiftFront(root,box,texture,60.10,19.90,h.floor,'▲ 1');
   label(60.105,2.12,24.05,1.17,.18,'洗手間　♿');
   label(56.998,2.12,24.05,.88,.15,'無障礙廁所');
   for(const [x,title] of [[57.38,'男廁'],[59.05,'女廁']] as const)

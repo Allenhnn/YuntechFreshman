@@ -56,7 +56,8 @@ export function longtanRoads(campus: CampusData): CampusRoad[] {
   return campus.roads.filter((r) => isLongtanMain(r) && r.points.some((v, i) => (i % 2 ? v > minZ && v < maxZ : v > minX && v < maxX)));
 }
 
-export function createLongtanSidewalks(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): { dispose(): void } {
+/** `keepOff`: rings whose ground is laid by hand (the 人科一館 corner). */
+export function createLongtanSidewalks(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker, keepOff: readonly number[][] = []): { dispose(): void } {
   const mine = longtanRoads(campus);
   const others = campus.roads.filter((r) => r.kind !== 'walkway' && !mine.includes(r));
   const buildings = campus.buildings.filter((b) => b.inCampus).map((b) => b.outer);
@@ -101,7 +102,7 @@ export function createLongtanSidewalks(scene: Scene, physics: RAPIER.World, camp
         for (let k = 0; k < n; k++) {
           const t0 = (k / n) * len, t1 = ((k + 1) / n) * len, tm = (t0 + t1) / 2;
           const x = ax + ux * tm + nx * (hw + SIDEWALK_W / 2), z = az + uz * tm + nz * (hw + SIDEWALK_W / 2);
-          const blocked = nearRoad(x, z, others, SIDEWALK_W / 2 + 0.3) || buildings.some((r) => pointInRing(x, z, r));
+          const blocked = nearRoad(x, z, others, SIDEWALK_W / 2 + 0.3) || buildings.some((r) => pointInRing(x, z, r)) || keepOff.some((r) => pointInRing(x, z, r));
           if (blocked) { flush(); continue; }
           if (run) run[1] = t1;
           else run = [t0, t1];

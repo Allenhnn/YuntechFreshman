@@ -186,7 +186,15 @@ export const PARTY_WALLS: Readonly<Record<number, Readonly<Record<number, number
 };
 
 /** Facade style by building id for the split pieces (facades.json only knows the OSM id). */
-export const STYLE_ALIAS: Readonly<Record<number, number>> = { [DORM_C.westWing]: DORM_C.middle, [DORM_C.eastWing]: DORM_C.middle, [DORM_D.westWing]: DORM_D.middle, [DORM_D.eastWing]: DORM_D.middle };
+/**
+ * 管理三館（MD）的剖面北高南低（衛星圖：往南一階一階退的露台）：`reshapeMgmt3`（buildings/mdExterior.ts）把外框切成三條，
+ * 北條沿用 OSM id，中、南兩條是新 id，立面樣式都跟北條一樣。
+ */
+export const MD_STRIPS = { middle: 2347869431, south: 2347869432 } as const;
+export const STYLE_ALIAS: Readonly<Record<number, number>> = {
+  [DORM_C.westWing]: DORM_C.middle, [DORM_C.eastWing]: DORM_C.middle, [DORM_D.westWing]: DORM_D.middle, [DORM_D.eastWing]: DORM_D.middle,
+  [MD_STRIPS.middle]: 234786943, [MD_STRIPS.south]: 234786943,
+};
 
 /**
  * OSM walls whose outside is drawn by a hand-built facade module instead of the procedural style

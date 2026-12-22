@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     login_lock_minutes: int = 15
     guest_create_limit_per_hour: int = 10  # 同一 IP 每小時可建立的訪客數
 
+    # 問題回報（見 services/report.py）；沒有 key 時 POST /report 回 503，前端會請玩家改用 Gmail
+    resend_api_key: str = ""
+    resend_api_url: str = "https://api.resend.com/emails"
+    report_to: str = "yuntechfreshman@gmail.com"
+    report_from: str = "雲寶寶上學趣 <onboarding@resend.dev>"
+    report_limit_per_hour: int = 20  # 同一 IP（校園網路很多人共用一個，不能太低）
+    report_limit_per_day: int = 90  # 全部加起來；Resend 免費方案一天 100 封
+
     @property
     def database_url(self) -> str:
         return (

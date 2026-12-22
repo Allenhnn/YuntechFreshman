@@ -1,3 +1,5 @@
+import { createFoley, type Foley } from './foley';
+
 export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz';
 
 /** Recorded sounds (public/sounds/): a random take of the list plays each time. */
@@ -11,6 +13,8 @@ export interface AudioBus {
   unlock(): void;
   setVolumes(master: number, sfx: number): void;
   play(sfx: Sfx, intensity?: number): void;
+  /** Footsteps, doors and the bike; null until the first click lets sound start. */
+  readonly foley: Foley | null;
   dispose(): void;
 }
 
@@ -64,6 +68,7 @@ export function createAudioBus(): AudioBus {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let sfxBus: GainNode | null = null;
+  let foley: Foley | null = null;
   let volumes = { master: 0.8, sfx: 0.8 };
   const buffers = new Map<string, AudioBuffer | null>();
   /** Last start per sound: a voice line does not restart over itself. */
@@ -87,6 +92,7 @@ export function createAudioBus(): AudioBus {
   };
 
   return {
+    get foley() { return ctx?.state === 'running' ? foley : null; },
     unlock() {
       if (!ctx) {
         ctx = new AudioContext();
@@ -94,6 +100,7 @@ export function createAudioBus(): AudioBus {
         sfxBus = ctx.createGain();
         sfxBus.connect(master).connect(ctx.destination);
         apply();
+        foley = createFoley(ctx, sfxBus);
         load(ctx);
       }
       if (ctx.state === 'suspended') void ctx.resume();
@@ -137,6 +144,7 @@ export function createAudioBus(): AudioBus {
     dispose() {
       void ctx?.close();
       ctx = null;
+      foley = null;
     },
   };
 }

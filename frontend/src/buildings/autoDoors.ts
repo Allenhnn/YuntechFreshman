@@ -1,3 +1,4 @@
+import { markNavPassable } from '../game/navGrid';
 import {
   BoxGeometry, CanvasTexture, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace,
   Color,
@@ -37,15 +38,19 @@ export interface DoorSpec {
   swing?: 1 | -1;
 }
 
+/** A door that has just started to open or close (for its sound). */
+export interface DoorEvent { kind: 'slide' | 'swing'; opening: boolean }
+
 const OPEN_R = 3;
 const CLOSE_R = 4.5;
 const SPEED = 1.6; // m/s of leaf travel
+const EARSHOT = 9;
 const DEPTH = 0.06;
 const MAX_FLOOR_Y = 1.5; // only someone on the ground floor triggers them
 
 export interface AutoDoors {
   /** Per frame; returns true on the frame a door starts to open (for a sound). */
-  update(dt: number, px: number, py: number, pz: number): boolean;
+  update(dt: number, px: number, py: number, pz: number): DoorEvent | null;
   dispose(): void;
 }
 
@@ -97,10 +102,10 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
   }
   const doors = specs.map((d, i) => {
     const yaw = Math.atan2(-d.uz, d.ux); // local +x along the wall
-    const collider = tracker.collider(physics.createCollider(
+    const collider = markNavPassable(tracker.collider(physics.createCollider(
       RAPIER.ColliderDesc.cuboid(d.width / 2, d.height / 2, 0.08).setTranslation(d.x, (d.baseY ?? 0) + d.height / 2, d.z)
         .setRotation((() => { const r = new Quaternion().setFromAxisAngle(up, yaw); return { x: r.x, y: r.y, z: r.z, w: r.w }; })()),
-    ));
+    )));
     const prints=d.lettering?[printedLeaf(d.width/2,d.height,0,d.lettering),printedLeaf(d.width/2,d.height,1,d.lettering)]:[];
     return { d, i, yaw, prints, open: 0, wantOpen: false, collider };
   });
@@ -143,16 +148,17 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
 
   return {
     update(dt, px, py, pz) {
-      let opened = false, dirty = false;
+      let event: DoorEvent | null = null, dirty = false;
       for (const door of doors) {
         const dist = Math.hypot(px - door.d.x, pz - door.d.z);
         const near = door.d.baseY === undefined ? py < MAX_FLOOR_Y : Math.abs(py - door.d.baseY) < MAX_FLOOR_Y;
         if (!door.wantOpen && near && dist < OPEN_R) {
           door.wantOpen = true;
           door.collider.setEnabled(false);
-          opened = true;
+          event = { kind: door.d.swing ? 'swing' : 'slide', opening: true };
         } else if (door.wantOpen && (dist > CLOSE_R || !near)) {
           door.wantOpen = false;
+          if (near && dist < EARSHOT) event ??= { kind: door.d.swing ? 'swing' : 'slide', opening: false }; // not when you were taken elsewhere
         }
         const target = door.wantOpen ? door.d.width / 2 - 0.08 : 0;
         if (door.open === target) continue;
@@ -162,7 +168,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
         dirty = true;
       }
       if (dirty) frames.instanceMatrix.needsUpdate = glass.instanceMatrix.needsUpdate = true;
-      return opened;
+      return event;
     },
     dispose() {
       for (const door of doors) {

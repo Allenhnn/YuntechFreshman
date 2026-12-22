@@ -26,7 +26,10 @@ export type FurnishKind =
   /** 多功能教室 (MA214, from the photo): screen and lectern at the front, tiers of long wooden desks with microphones. */
   | 'conference'
   /** 休息區 (from the photo): wood-panelled walls and entrance frame, wooden floor, benches and low tables. */
-  | 'lounge';
+  | 'lounge'
+  | 'hallBench'
+  | 'panelHall'
+  | 'commons';
 
 export interface Space {
   id: string;
@@ -39,8 +42,15 @@ export interface Space {
   legendArea?: number;
   /** Plain walls all round: no clerestory glass toward corridors (store and tool rooms). */
   solidWalls?: boolean;
+  /** panelHall only between these plan Y (no bench): 管一 1F 中央穿廊玻璃門到柱廊那段，照 2F 同位置做。 */
+  panelSpan?: [number, number];
+  /** A stairwell walked through (Stair.walk), below the top storey: no roof plane at the top of this storey, so the flights below show
+   *  from the floor above (管一樓梯 B). */
+  openShaft?: boolean;
   /** Open to the floor above (stair halls under a void): no ceiling quad or ceiling collider. */
   noCeiling?: boolean;
+  /** Use the base building floor finish instead of a level-specific one. */
+  standardFloor?: boolean;
   /** Spaces sharing a group are one room split only to vary the ceiling (no wall between them). */
   group?: string;
   /** Void only: its edges get no generated railing (a hand-built parapet stands there); rooms beside it get walls. */
@@ -52,6 +62,9 @@ export interface Space {
   customHeader?: boolean;
   /** A hinged glass leaf with a dark metal frame. */
   glazedDoor?: boolean;
+  /** Corridor walled off with doors: its doors get hinged leaves like a room's (管理二館 1F 107 旁走道). */
+  doorLeaves?: boolean;
+  doubleLeaf?: boolean;
   /** Lay furniture out in the largest rect only (generated rooms whose edges follow a raster). */
   furnishMain?: boolean;
   /** Furniture layout to generate inside this space. */
@@ -68,6 +81,8 @@ export interface Opening {
   frame?: 'dark';
   /** Sensor-operated exit on a raised entrance level. */
   automatic?: boolean;
+  /** Room doors: a plain white leaf, or a frameless pane of clear glass with a long steel handle (管一 2F 資管系辦，使用者照片). */
+  leaf?: 'white' | 'glass';
   /** Moving leaf height beneath a fixed transom. */
   leafHeight?: number;
 }
@@ -113,10 +128,20 @@ export interface FloorPlan {
   elevator?: { landing: Vec2; facing: Vec2 };
   stalls?: Stall[];
   fixtures?: Fixture[];
+  /** Free-standing full-height walls within a continuous space. */
+  partitions?: { axis: 'h' | 'v'; at: number; from: number; to: number }[];
   /** Wall stretches [a, b] that stay solid (no window band) even where the style glazes exterior walls. */
   blankWalls?: { a: Vec2; b: Vec2 }[];
+  /** Exterior wall stretches [a, b] built as plain grey concrete: no glass and no windows painted on the facade (管理二館東側入口凹口). */
+  plainWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */
-  glassWalls?: { a: Vec2; b: Vec2 }[];
+  /** `top`: glazed only up to this height (m above the floor), plain wall above. */
+  glassWalls?: { a: Vec2; b: Vec2; top?: number }[];
+  /** Exterior walls with two window rows: a waist-high ribbon (0.9–2.1 m) and small high windows (2.65–3.15 m), grey
+   * concrete outside (管理一館 2F 小木屋往樓梯的走廊, site photo). */
+  twoRowWindows?: { a: Vec2; b: Vec2 }[];
+  /** Exterior walls left open above a mosaic parapet with a steel rail, a beam under the ceiling (管一 2F 空橋走廊, site photo). */
+  parapetWalls?: { a: Vec2; b: Vec2 }[];
   /** Exterior wall stretches [a, b] built as solid grey concrete with one row of small high windows
    *  (管理一館 1F south face, site photo) instead of the style's full window band. */
   highWindows?: { a: Vec2; b: Vec2 }[];
@@ -128,7 +153,7 @@ export interface FloorPlan {
    * stage): plan x / z, `y` above this floor's base. Colliders are axis-aligned boxes (centre, half size).
    */
   extras?: {
-    items: { kind: 'toilet' | 'table' | 'shelf' | 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
+    items: { kind: 'hydrant' | 'toilet' | 'sink' | 'mirror' | 'table' | 'shelf' | 'chair' | 'stage' | 'riser' | 'stonebox' | 'bracket' | 'partition' | 'woodbox' | 'teakbox' | 'bench' | 'tree' | 'soil' | 'atm' | 'sign' | 'picnic' | 'gable' | 'awning' | 'mat' | 'lettering' | 'whitebar' | 'xtruss' | 'doorframe' | 'doorglass'; x: number; y: number; z: number; ry: number; rx?: number; sx: number; sy: number; sz: number; tint: number; label?: string }[];
     colliders: { c: [number, number, number]; h: [number, number, number] }[];
   };
 }
@@ -151,6 +176,8 @@ export interface Stair {
   up: '+' | '-';
   low: number;
   high: number;
+  /** Walked on (step colliders, no E doorway at its ends): 管一樓梯 B（使用者：自己走，不要按 E 上下樓）. */
+  walk?: boolean;
 }
 
 export interface BuildingSource {

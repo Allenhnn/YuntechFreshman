@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CircleGeometry,
@@ -73,6 +74,22 @@ export function gateSpot(): { x: number; z: number } {
   const len = Math.hypot(ROAD_DIR[0], ROAD_DIR[1]);
   const ax = ROAD_DIR[0] / len, az = ROAD_DIR[1] / len;
   const a = GUARD.a - 6, n = 32;
+  return { x: ORIGIN[0] + ax * a - az * n, z: ORIGIN[1] + az * a + ax * n };
+}
+
+/** On the paved ring of the boulevard fountain, on the gate side of the pool (a story meeting spot). */
+export function fountainSpot(): { x: number; z: number } {
+  const len = Math.hypot(ROAD_DIR[0], ROAD_DIR[1]);
+  const ax = ROAD_DIR[0] / len, az = ROAD_DIR[1] / len;
+  const a = 2, n = 129 - 8.5; // the fountain's centre is (2, 129); pool half-width 6, ring radius 10.4
+  return { x: ORIGIN[0] + ax * a - az * n, z: ORIGIN[1] + az * a + ax * n };
+}
+
+/** Where the guard stands: in front of the guardhouse on the campus side (the hut itself is solid). */
+export function gateGuardSpot(): { x: number; z: number } {
+  const len = Math.hypot(ROAD_DIR[0], ROAD_DIR[1]);
+  const ax = ROAD_DIR[0] / len, az = ROAD_DIR[1] / len;
+  const a = GUARD.a, n = GUARD.n + 7.9;
   return { x: ORIGIN[0] + ax * a - az * n, z: ORIGIN[1] + az * a + ax * n };
 }
 
@@ -399,6 +416,7 @@ export function createMainGate(scene: Scene, physics: RAPIER.World, campus: Camp
     box(0.5, 0.3, 0.5, F.a + da, 0, F.n + POOL + 2.2, std(0xa9aaa5, 0.85), true);
   }
 
+  mergeStatic(root, tracker);
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

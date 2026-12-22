@@ -42,6 +42,8 @@ export interface Traffic {
   robCyclist(x: number, z: number, r: number): { x: number; z: number; yaw: number } | null;
   /** A walker within `r` of (x, z) is knocked over; true when someone was hit. */
   hit(x: number, z: number, r: number): boolean;
+  /** 強者: the nearest walker within `reach` in front of (x, z), facing (dx, dz), is knocked over. */
+  punch(x: number, z: number, dx: number, dz: number, reach: number): boolean;
   /**
    * The player (circle radius `r` at x, z, moving at vx, vz) against walkers, cyclists, scooters and
    * cars: `push` moves the player out of anyone they overlap; `knock` is set when a moving vehicle
@@ -125,7 +127,7 @@ const SCOOTER = [0xf4f4f4, 0x1f1f24, 0x9ea4aa, 0x2c6fd6, 0xd8553a, 0x88b04b].map
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 
-function inRing(x: number, z: number, r: number[]): boolean {
+function inRing(x: number, z: number, r: readonly number[]): boolean {
   let hit = false;
   for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) {
     const xi = r[i * 2]!, zi = r[i * 2 + 1]!, xj = r[j * 2]!, zj = r[j * 2 + 1]!;
@@ -134,7 +136,25 @@ function inRing(x: number, z: number, r: number[]): boolean {
   return hit;
 }
 
-function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boolean, inside: ((x: number, z: number) => boolean) | null, blocked?: (x: number, z: number) => boolean): Graph {
+/** Distance from (x, z) to the outline of a ring. */
+function ringDistance(x: number, z: number, r: readonly number[]): number {
+  let best = Infinity;
+  for (let i = 0, n = r.length / 2; i < n; i++) {
+    const j = (i + 1) % n, ax = r[i * 2]!, az = r[i * 2 + 1]!, dx = r[j * 2]! - ax, dz = r[j * 2 + 1]! - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }
+  return best;
+}
+
+/** Stretches of road shorter than this on their own (cut off by a closed area) carry nobody. */
+const MIN_NET = 30;
+
+/**
+ * `open(x, z, margin)`: people may be here, `margin` metres clear of anything closed. Roads are cut to the
+ * stretches that are (使用者 2026-12-21：封鎖區域不會有 NPC 產生和走動), not only tested at their ends.
+ */
+function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boolean, open: ((x: number, z: number, margin: number) => boolean) | null, blocked?: (x: number, z: number) => boolean): Graph {
   const nodes = new Map<string, number>();
   const node = (x: number, z: number): number => {
     const k = `${Math.round(x)},${Math.round(z)}`;
@@ -142,7 +162,7 @@ function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boole
     if (id === undefined) { id = nodes.size; nodes.set(k, id); }
     return id;
   };
-  const edges: Edge[] = [];
+  let edges: Edge[] = [];
   for (const r of roads) {
     if (!keep(r)) continue;
     const p = r.points;
@@ -152,17 +172,44 @@ function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boole
       const ax = p[i]!, az = p[i + 1]!, bx = p[i + 2]!, bz = p[i + 3]!;
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.3) continue;
-      if (inside && !(inside(ax, az) && inside(bx, bz))) continue;
       if (blocked && (blocked(ax, az) || blocked(bx, bz) || blocked((ax + bx) / 2, (az + bz) / 2))) continue;
-      edges.push({ ax, az, bx, bz, len, a: node(ax, az), b: node(bx, bz), half: Math.max(0.3, r.width / 2), lane });
+      const half = Math.max(0.3, r.width / 2 - (r.parkingSide ? 2.5 : 0)); // 停車格那段：車流讓出路邊 2.5 m
+      const add = (t0: number, t1: number): void => {
+        const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
+        edges.push({ ax: x0, az: z0, bx: x1, bz: z1, len: len * (t1 - t0), a: node(x0, z0), b: node(x1, z1), half, lane });
+      };
+      if (!open) { add(0, 1); continue; }
+      // Every metre of it, as wide as people walk and ride there.
+      const steps = Math.ceil(len), margin = half + 0.3;
+      let from = -1;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps, ok = open(ax + (bx - ax) * t, az + (bz - az) * t, margin);
+        if (ok && from < 0) from = t;
+        if (from >= 0 && (!ok || k === steps)) {
+          const to = ok ? t : (k - 1) / steps;
+          if ((to - from) * len >= 0.3) add(from, to);
+          from = -1;
+        }
+      }
     }
   }
+  if (open) edges = dropScraps(edges, nodes.size);
   const at: number[][] = Array.from({ length: nodes.size }, () => []);
   edges.forEach((e, i) => { at[e.a]!.push(i); at[e.b]!.push(i); });
   const cum = new Float64Array(edges.length);
   let t = 0;
   edges.forEach((e, i) => { t += e.len; cum[i] = t; });
   return { edges, at, cum };
+}
+
+/** Leaves out the connected bits of the network with less than MIN_NET metres in all. */
+function dropScraps(edges: Edge[], nodeCount: number): Edge[] {
+  const parent = Array.from({ length: nodeCount }, (_, i) => i);
+  const root = (i: number): number => { while (parent[i] !== i) { parent[i] = parent[parent[i]!]!; i = parent[i]!; } return i; };
+  for (const e of edges) parent[root(e.a)] = root(e.b);
+  const total = new Map<number, number>();
+  for (const e of edges) total.set(root(e.a), (total.get(root(e.a)) ?? 0) + e.len);
+  return edges.filter((e) => total.get(root(e.a))! >= MIN_NET);
 }
 
 /** A random edge, weighted by length, whose midpoint is between rMin and rMax of (px, pz). */
@@ -199,12 +246,17 @@ const ARM = 0.6;
 /** 大學路 (二段 / 三段) and 龍潭路, the public streets beside the main gate. */
 const streetByGate = (r: CampusRoad): boolean => r.kind !== 'walkway' && !!r.name && (r.name.startsWith('大學路') || isLongtanMain(r));
 
-/** `blocked`: places people must not walk over (sunken courtyards cut into the ground). */
-export function createTraffic(scene: Scene, campus: CampusData, tracker: ResourceTracker, blocked?: (x: number, z: number) => boolean): Traffic {
-  const inside = (x: number, z: number): boolean => inRing(x, z, campus.boundary);
+/**
+ * `blocked`: places people must not walk over (sunken courtyards cut into the ground). `closed`: fenced-off areas
+ * (施工圍籬): like the 禁止進入 zone outside the campus boundary, nobody walks or rides in them.
+ */
+export function createTraffic(scene: Scene, campus: CampusData, tracker: ResourceTracker, blocked?: (x: number, z: number) => boolean, closed: readonly (readonly number[])[] = []): Traffic {
+  const open = (x: number, z: number, margin: number): boolean =>
+    inRing(x, z, campus.boundary) && ringDistance(x, z, campus.boundary) > margin
+    && closed.every((r) => !inRing(x, z, r) && ringDistance(x, z, r) > margin);
   const nets: Record<Net, Graph> = {
-    walk: buildGraph(campus.roads, (r) => r.kind === 'walkway' || r.kind === 'service', null, blocked),
-    bike: buildGraph(campus.roads, (r) => r.kind === 'service' || r.kind === 'minor', inside, blocked),
+    walk: buildGraph(campus.roads, (r) => r.kind === 'walkway' || r.kind === 'service', open, blocked),
+    bike: buildGraph(campus.roads, (r) => r.kind === 'service' || r.kind === 'minor', open, blocked),
     // Scooters and cars stay off campus: only the streets by the main gate (大學路, 龍潭路).
     motor: buildGraph(campus.roads, streetByGate, null),
     car: buildGraph(campus.roads, streetByGate, null),
@@ -454,6 +506,21 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
         }
       }
       return false;
+    },
+    punch(x, z, dx, dz, reach) {
+      if (!enabled.people) return false;
+      let best: Agent | null = null, bestD = reach;
+      for (const a of agents) {
+        if (a.kind !== 'walker' || a.hidden || a.edge < 0 || a.fall > 0) continue;
+        const ox = a.x - x, oz = a.z - z, d = Math.hypot(ox, oz);
+        if (!(d <= bestD) || (d > 0.5 && (ox * dx + oz * dz) / d < 0.35)) continue;
+        best = a;
+        bestD = d;
+      }
+      if (!best) return false;
+      best.fall = 2.2;
+      best.speed = 2.4; // hurries off afterwards
+      return true;
     },
     collide(x, z, r, vx, vz) {
       let pushX = 0, pushZ = 0;

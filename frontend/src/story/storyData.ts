@@ -15,6 +15,8 @@ export const CLASS2 = '管理二館';
 export const HALL = '國際會議廳';
 export const LIBRARY = '圖書館';
 export const ACTIVITY = '學生活動中心';
+/** The fountain at the head of the gate boulevard (Day 2: 阿凱 waits there for his USB stick). */
+export const GATE_FOUNTAIN = '校門噴泉';
 
 export type SceneId =
   | 'wakeD1' | 'nurse' | 'roommateD2' | 'mixer' | 'bibD3' | 'assembly' | 'office'
@@ -77,6 +79,8 @@ export interface Step {
   say?: string;
   /** The exact room (space code) the step happens in, e.g. 管理一館 2F MA214. */
   room?: string;
+  /** Roads [x, z, …] the navigation to this step keeps to, though there are shorter ways. */
+  course?: readonly number[];
   /** The step begins with you lying in your dorm bed. */
   wake?: boolean;
   /** A phone message when the step begins, with what you can answer (each gets its own reply). */
@@ -109,7 +113,7 @@ export const RACE_ROUTE: readonly { x: number; z: number; name: string }[] = [
   { x: -246.6, z: -281.7, name: '檢查點（西北）' },
   { x: 297.5, z: -353.8, name: '檢查點（東北）' },
   { x: 345.3, z: -178.5, name: '工程學院轉角' },
-  { x: 170.2, z: -151.2, name: '龍潭路轉角' },
+  { x: 170, z: -132, name: '龍潭路轉角' },
   { x: 209.8, z: 101.9, name: '回到起點' },
   { x: 227.4, z: 208.6, name: '檢終・終點' },
 ];
@@ -157,7 +161,9 @@ export const ROOMMATE2 = '室友小胖';
 /** What each of the three pays for lunch when one treats (NT$). */
 export const LUNCH_EACH = 60;
 /** Your room in 學生宿舍C (寢室 4 of the flat, where a new game starts): you sleep in its bed, its wardrobe is yours. */
-export const MY_ROOM = { label: '寢室 4', number: 'C214' } as const;
+/** `placeOf` name of your own bed's ladder. */
+export const MY_BED = '你的床';
+export const MY_ROOM = { label: '寢室 4', number: 'C3214' } as const;
 export const FRIEND = '同學小芳';
 /** Fine for missing a roll call (NT$). */
 export const ABSENT_FINE = 50;
@@ -167,13 +173,13 @@ export const WAKE_VN: VnLine[] = [
   { who: '', text: '嗡——嗡——嗡——', buzz: true },
   { who: '你', text: '（手機怎麼一直震……好吵喔……）', buzz: true },
   { who: '', text: '迷迷糊糊地摸到手機，螢幕上是室友傳來的訊息——' },
-  { who: ROOMMATE, text: '老師在點名了！你人咧？？快來管一！', phone: true },
+  { who: ROOMMATE, text: '老師在點名了！你人咧？？', phone: true },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
 ];
 /** Out of the dorm on Day 1: the bikes outside (the clock stops while it is read). */
 export const BIKE_VN: VnLine[] = [
-  { who: '', text: '衝出宿舍大門——門口停了一整排腳踏車。' },
+  { who: '', text: '宿舍門口停了一整排腳踏車。' },
   { who: '你', text: '用走的一定來不及……騎腳踏車去！' },
   { who: '教學', text: '走到腳踏車旁邊按 E 就能騎上去，W A S D 控制方向，再按一次 E 下車。' },
   { who: '教學', text: '騎車比走路快很多，但小心別撞到路人！要進建築物前先下車。' },
@@ -200,29 +206,37 @@ export const CLUB_BOOTHS: readonly ClubBooth[] = [
 export const CLUB_NEED = 3;
 
 /** 期中小考: the pass mark (out of 100); below it you sit the quiz again. */
+/** Day 1: seconds to get from the dorm to your seat in MA214 before the roll call is over (使用者：2 分鐘). */
+export const CLASS_LIMIT = 120;
 export const EXAM_PASS = 60;
+
+/**
+ * Day 1 宿舍 → 管理一館（使用者 2026-12-16 指定的橘色路線）：宿舍區道路往北接校內主幹道，到圖書館西側路口左轉，
+ * 沿管理一館南側的路往西。
+ */
+const MAIN_ROAD_TO_MA: readonly number[] = [36, 335, 27, 281, 23, 258, 13, 210, -4, 139, -27, 41, -45, -60, -49, -84, -59, -143, -69, -141, -144, -126];
 
 export const DAYS: Day[] = [
   {
     title: '遲到危機與學餐猜拳',
     steps: [
       { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '老師正準備點名！你人咧？？快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
-      { id: '1-T', text: '新手教學：學會基本操作', place: DORM, cond: { t: 'tutorial' } },
-      { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', cond: { t: 'class' } },
-      { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', cond: { t: 'scene', scene: 'stayAwake' } },
+      { id: '1-T', text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
+      { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' } },
+      { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'scene', scene: 'stayAwake' } },
       { id: '1-4', text: '下課了，到學生餐廳和室友同一桌吃飯：猜拳輸的人請客！', place: CAFETERIA, cond: { t: 'talk', prompt: '按 E 和室友一起吃飯（猜拳）', scene: 'lunch' }, at: hm(12, 0), msg: { from: ROOMMATE, text: '我跟小胖在學餐佔好位子了，快來！今天老規矩，猜拳輸的請客 ✊✌️🖐', replies: [{ text: '馬上到！', answer: '快喔，飯要冷了 🍛' }, { text: '今天換我贏 ✊', answer: '哈哈你上次連輸三把耶，等著請客吧 😏' }, { text: '可以不要猜拳嗎…', answer: '不行！老規矩就是老規矩 🤣 不過輸了可以上訴一次' }] } },
-      { id: '1-5', text: '吃飽了，回宿舍 C214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
+      { id: '1-5', text: '吃飽了，回宿舍 C3214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],
   },
   {
     title: '聯誼與跑腿',
     steps: [
       { id: '2-1', text: '起床！今天早上有聯誼', place: DORM, cond: { t: 'getUp' }, at: hm(8, 30), wake: true, msg: { from: ROOMMATE, text: '早上十點活動中心旁邊廣場的聯誼別忘了！穿帥一點啊 😎', replies: [{ text: '收到，我會穿帥一點', answer: '回寢室打開衣櫃挑一套！別穿拖鞋去 🩴❌' }, { text: '聯誼要幹嘛？', answer: '就聊天玩遊戲啊，記得多找人聊幾句 😉' }, { text: '不太想去…', answer: '去啦！說不定就脫單了 💘' }] } },
-      { id: '2-2', text: '回 C214 寢室打開衣櫃，換一套帥氣穿搭', place: DORM, cond: { t: 'outfit' } },
+      { id: '2-2', text: '回 C3214 寢室打開衣櫃，換一套帥氣穿搭', place: DORM, cond: { t: 'outfit' } },
       { id: '2-3', text: '到活動中心和表演廳中間的廣場（36 週年布條下）參加聯誼，把好感度聊滿', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入聯誼', scene: 'mixer' }, at: hm(10, 0) },
-      { id: '2-4', text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿回宿舍嗎？會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接回宿舍找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
-      { id: '2-5', text: '把隨身碟拿回宿舍交給阿凱', place: DORM, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
-      { id: '2-6', text: '回 C214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
+      { id: '2-4', text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿到校門口前的噴泉嗎？我在那邊等，會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接來校門口噴泉找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
+      // Handing it over ends the day: the screen fades and Day 3 opens in your dorm bed (使用者).
+      { id: '2-5', text: '把隨身碟拿到校門口前的噴泉交給阿凱', place: GATE_FOUNTAIN, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
     ],
   },
   {
@@ -230,16 +244,16 @@ export const DAYS: Day[] = [
     steps: [
       { id: '3-1', text: '早起！今天是雲科路跑，下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 0), wake: true, give: 'raceBib', msg: { from: ROOMMATE, text: '號碼布幫你領了，在你桌上！七點半操場集合', replies: [{ text: '謝啦！', answer: '不客氣～號碼布記得別在胸前 🏃' }, { text: '可以不要跑嗎…', answer: '報名了就要跑完啦！跑完請你喝飲料 🧋' }, { text: '要跑多遠？', answer: '繞校園一大圈，有好幾個檢查點，照路線跑就對了。不能騎車喔！' }] } },
       { id: '3-2', text: '到操場集合', place: '操場', cond: { t: 'enter' } },
+      // Finishing the race ends the day: the screen fades and Day 4 opens in your dorm bed (使用者).
       { id: '3-3', text: '跑完全程：依路線通過所有檢查點（不能騎車）', place: '路跑起點', cond: { t: 'run' } },
-      { id: '3-4', text: '累死了，回 C214 寢室的床上睡一整天', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],
   },
   {
     title: '社團博覽會',
     steps: [
       { id: '4-1', text: '起床，今天活動中心 B1 有社團博覽會', place: DORM, cond: { t: 'getUp' }, at: hm(9, 30), wake: true, msg: { from: ROOMMATE, text: '今天活動中心 B1 有社團博覽會！熱舞、熱音、吉他、拳擊、德撲、桌球都有擺攤，每攤都有小遊戲 🎪', replies: [{ text: '好啊，我去看看', answer: '加油！玩得好社長還會發獎金 💰' }, { text: '要玩幾攤？', answer: '至少逛三攤吧，集點才算逛完 😆' }, { text: 'B1 在哪？', answer: '活動中心湖邊那側的下沉廣場往裡走，長長的花磚走廊就是了' }] } },
+      // The third booth ends the day: the screen fades and Day 5 opens in your dorm bed (使用者).
       { id: '4-2', text: `到活動中心 B1 的社團博覽會，挑戰 ${CLUB_NEED} 個社團攤位的小遊戲`, place: '社團博覽會', cond: { t: 'clubs', need: CLUB_NEED } },
-      { id: '4-3', text: '玩夠了，回 C214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],
   },
   {
@@ -324,6 +338,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'catFood', title: '吃貓飼料', icon: '🐟', desc: '把神秘人物給的貓飼料吃掉', secret: true },
 ];
 
+/** 稱號 for every achievement (使用者 2026-12-21)：強者可以出拳打人 (F, or left click with an empty hotbar slot). */
+export const STRONG_TITLE = '強者';
+/** Every achievement that can be reached is unlocked. */
+export const allAchieved = (got: Readonly<Record<string, number>>): boolean => ACHIEVEMENTS.every((a) => a.unavailable || got[a.id]);
+
 // ---------- Scene content ----------
 export interface Line {
   who: string;
@@ -341,7 +360,7 @@ export const DIALOGS: Partial<Record<SceneId, Line[]>> = {
     { who: '護理師', text: '還沒吃早餐吧？學生餐廳就在附近。' },
   ],
   roommateD2: [
-    { who: '室友', text: '欸，起床啦！今天天氣好，去籃球場鬥牛？' },
+    { who: '室友', text: '欸，起床啦！今天天氣好，去籃球場投籃？' },
     { who: '你', text: '好啊，打完再去萊爾富買吃的。' },
   ],
   bibD3: [

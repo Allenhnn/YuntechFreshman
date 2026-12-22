@@ -8,6 +8,8 @@ import { dispatch } from '../state/commands';
 import { StoryAdmin } from './story';
 import { Icon, Rich } from './icons';
 import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerName';
+import { ReportPanel } from './report';
+import './menuCard.css';
 
 export function Brand(): ReactNode {
   return (
@@ -69,7 +71,7 @@ function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack
             onChange={(e) => setName(e.currentTarget.value)}
           />
           <button type="button" className="btn dice" title="隨機產生一個名字" onClick={roll}>
-            <span key={spin} className="dice-face">🎲</span>
+            <span key={spin} className="dice-face"><Icon name="dice" /></span>
           </button>
         </div>
         <p className="name-note"><Icon name="lock" /> 名字只存在這台裝置，不會上傳或外流。骰子會挑台灣最常撞名的名字。</p>
@@ -95,7 +97,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
     if (nameStore.getState().name) api.continueGame();
     else { api.click(); setNaming('continue'); }
   };
-  const open = (p: 'root' | 'controls' | 'settings'): void => {
+  const open = (p: 'root' | 'controls' | 'settings' | 'report'): void => {
     api.click();
     actions.setMenuPanel(p);
   };
@@ -103,9 +105,9 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   if (panel === 'controls') {
     return (
       <div className="screen">
-        <div className="card wide">
+        <div className="card wide menu-card">
           <h2>操作介紹</h2>
-          <ControlsTable />
+          <div className="menu-card-scroll"><ControlsTable /></div>
           <button className="btn back" onClick={() => open('root')}>返回</button>
         </div>
       </div>
@@ -114,14 +116,15 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   if (panel === 'settings') {
     return (
       <div className="screen">
-        <div className="card wide">
+        <div className="card wide menu-card">
           <h2>設定</h2>
-          <SettingsPanel />
+          <div className="menu-card-scroll"><SettingsPanel /></div>
           <button className="btn back" onClick={() => open('root')}>返回</button>
         </div>
       </div>
     );
   }
+  if (panel === 'report') return <ReportPanel onBack={() => open('root')} />;
   if (!paused && naming) {
     return (
       <NameScreen
@@ -177,6 +180,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
           <button className="btn primary" onClick={api.resume}>繼續遊戲</button>
           <button className="btn" onClick={() => { dispatch({ type: 'checkpoint' }); api.resume(); }} title="卡住了？回到最近一次劇情進度或傳送的位置">回到上一個紀錄點</button>
           <button className="btn" onClick={() => open('controls')}>操作介紹</button>
+          <button className="btn" onClick={() => open('report')}>問題回報</button>
           <button className="btn" onClick={() => open('settings')}>設定</button>
           <button className="btn" onClick={api.quitToMenu}>回主選單</button>
         </div>
@@ -256,7 +260,8 @@ const CONTROLS: readonly [string, string][] = [
   ['Tab', '背包'],
   ['P', '手機'],
   ['M', '小地圖 / 全螢幕地圖'],
-  ['1 – 5', '選擇快捷欄'],
+  ['1 – 5 / 滾輪', '選擇快捷欄'],
+  ['F', '出拳（獲得稱號「強者」後）'],
   ['E', '互動（搭電梯、騎 / 下腳踏車）'],
   ['Enter', '對話框（輸入 /help 查看指令，/tester 切換管理員模式）'],
   ['Esc', '暫停 / 關閉視窗'],
@@ -287,6 +292,7 @@ export function SettingsPanel(): ReactNode {
   const s = useGame((st) => st.settings);
   const tester = useGame((st) => st.tester);
   const ambient = useGame((st) => st.ambient);
+  const lookMode = useGame((st) => st.lookMode);
   const storyOn = useStory((st) => st.enabled);
   const achievementsOn = useStory((st) => st.achievementsOn);
   const update = (patch: Partial<Settings>): void => api.updateSettings(patch);
@@ -313,6 +319,7 @@ export function SettingsPanel(): ReactNode {
       {TESTER_AVAILABLE && <Toggle label="管理員模式（開發版）" value={tester.enabled} onChange={(v) => actions.setTester({ enabled: v })} />}
       {TESTER_AVAILABLE && tester.enabled && (
         <div className="admin-group">
+          <Toggle label="脫離滑鼠（游標自由、按住左鍵拖曳轉視角）" value={lookMode === 'drag'} onChange={(v) => { actions.setNeedsRelock(false); actions.setLookMode(v ? 'drag' : 'pointerLock'); }} />
           <Toggle label="校園行人、腳踏車" value={ambient.people} onChange={(v) => actions.setAmbient({ people: v })} />
           <Toggle label="道路機車、汽車" value={ambient.vehicles} onChange={(v) => actions.setAmbient({ vehicles: v })} />
           <Toggle label="劇情（主線、支線）" value={storyOn} onChange={(v) => storyActions.setConfig({ enabled: v })} />
@@ -359,7 +366,7 @@ function Slider({ label, value, min, max, step, format, onChange, onCommit }: Sl
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }): ReactNode {
   return (
-    <div className="setting">
+    <div className="setting toggle">
       <span>{label}</span>
       <span>
         <button className={`switch${value ? ' on' : ''}`} role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} />

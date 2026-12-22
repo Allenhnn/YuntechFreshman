@@ -1,3 +1,4 @@
+import { setRichText } from './icons';
 /**
  * Success effect for every mini-game (使用者：得分、進球、達成目的都要有成功特效): a colour flash from
  * the edges, a big word that pops, confetti bursting from the centre, a short screen shake and a
@@ -50,7 +51,7 @@ export function successFx(text = '', opts: FxOptions = {}): void {
   if (text) {
     const word = document.createElement('div');
     word.className = 'fx-word';
-    word.textContent = text;
+    setRichText(word, text);
     burst.appendChild(word);
   }
   // Confetti (fewer when effects come thick and fast).

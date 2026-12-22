@@ -27,6 +27,8 @@ export interface ThirdPersonCamera {
   readonly firstPerson: boolean;
   setFirstPerson(on: boolean): void;
   rotate(dxPixels: number, dyPixels: number): void;
+  /** Ease toward this yaw (and pitch) — scripted views such as the wardrobe. */
+  aim(yaw: number, pitch?: number): void;
   update(dt: number, focus: CameraFocus, ignore: RAPIER.Collider | undefined, filter?: (collider: RAPIER.Collider) => boolean): void;
   /** Jump straight to the target state (spawn / teleport), optionally with a new yaw. */
   snap(focus: CameraFocus, yaw?: number): void;
@@ -111,6 +113,10 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
       targetYaw -= dx * CAMERA.sensitivity;
       targetPitch = clamp(targetPitch + dy * CAMERA.sensitivity, fp ? -1.1 : CAMERA.pitchMin, fp ? 1.0 : CAMERA.pitchMax);
     },
+    aim(newYaw, newPitch) {
+      targetYaw = newYaw;
+      if (newPitch !== undefined) targetPitch = clamp(newPitch, CAMERA.pitchMin, CAMERA.pitchMax);
+    },
     snap(focus, newYaw) {
       if (newYaw !== undefined) targetYaw = newYaw;
       yaw = targetYaw;
@@ -153,7 +159,8 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
         pivot, IDENTITY_ROT, dir, lying ? lyingProbe : probe, 0, CAMERA.distance, false,
         RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, ignore, undefined, filter,
       );
-      const allowed = hit ? Math.max(CAMERA.minDistance, hit.time_of_impact) : CAMERA.distance;
+      // Never push the near plane past a close hit just to maintain an orbit radius.
+      const allowed = hit ? Math.max(.001, hit.time_of_impact - .01) : CAMERA.distance;
       distance = allowed < distance ? allowed : damp(distance, allowed, CAMERA.recoverSharpness, dt);
 
       place();

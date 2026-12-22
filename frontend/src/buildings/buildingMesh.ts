@@ -54,6 +54,11 @@ export interface DoorPanel {
   /** swing: id of the room it opens into (MA214). */
   roomId?: string;
   glazed?: boolean;
+  /** swing: two leaves meeting in the middle, thin single glass (管一 2F 資管系辦前的雙開玻璃門). */
+  pair?: boolean;
+  doubleLeaf?: boolean;
+  /** swing: finish of the leaf (Opening.leaf) instead of the building's usual door. */
+  leaf?: 'white' | 'glass';
 }
 
 export interface PlateSpot {
@@ -79,6 +84,8 @@ export interface StairPortal {
 export interface BuildingPart {
   facade: MeshBuffers | null;
   paint: MeshBuffers | null;
+  standardPaint: MeshBuffers | null;
+  standardFloor: MeshBuffers | null;
   roof: MeshBuffers | null;
   floor: MeshBuffers | null;
   ceiling: MeshBuffers | null;
@@ -117,6 +124,8 @@ export interface BuildingMeshes {
 class PartBuilder {
   readonly facade = new GeoBuilder();
   readonly paint = new GeoBuilder();
+  readonly standardPaint = new GeoBuilder();
+  readonly standardFloor = new GeoBuilder();
   readonly roof = new GeoBuilder();
   readonly floor = new GeoBuilder();
   readonly ceiling = new GeoBuilder();
@@ -130,6 +139,8 @@ class PartBuilder {
     return {
       facade: this.facade.build(),
       paint: this.paint.build(),
+      standardPaint: this.standardPaint.build(),
+      standardFloor: this.standardFloor.build(),
       roof: this.roof.build(),
       floor: this.floor.build(),
       ceiling: this.ceiling.build(),
@@ -168,7 +179,7 @@ function horizontal(g: GeoBuilder, [x0, z0, x1, z1]: Rect, y: number, up: boolea
 }
 
 /** One face of a wall piece, offset from the boundary line toward `side` (−1 = a side, +1 = b side). */
-function wallFace(g: GeoBuilder, s: Segment, from: number, to: number, y0: number, y1: number, side: -1 | 1, facade: boolean, floorH: number, vBase = 0): void {
+function wallFace(g: GeoBuilder, s: Pick<Segment, 'axis' | 'at'>, from: number, to: number, y0: number, y1: number, side: -1 | 1, facade: boolean, floorH: number, vBase = 0): void {
   const off = (side * WALL_T) / 2;
   const len = to - from;
   const u0 = facade ? 0 : from / 2, u1 = facade ? Math.max(1, Math.round(len / BAY)) : to / 2;
@@ -185,7 +196,7 @@ function wallFace(g: GeoBuilder, s: Segment, from: number, to: number, y0: numbe
   }
 }
 
-function wallBox(s: Segment, from: number, to: number, y0: number, y1: number, t = WALL_T): ColliderBox {
+function wallBox(s: Pick<Segment, 'axis' | 'at'>, from: number, to: number, y0: number, y1: number, t = WALL_T): ColliderBox {
   const mid = (from + to) / 2, half = (to - from) / 2;
   return s.axis === 'h'
     ? { c: [mid, (y0 + y1) / 2, s.at], h: [half, (y1 - y0) / 2, t / 2] }
@@ -212,6 +223,17 @@ function jamb(g: GeoBuilder, s: Segment, along: number, dir: 1 | -1, y0: number,
     : [[s.at - t, y0, along], [s.at + t, y0, along], [s.at + t, y1, along], [s.at - t, y1, along]];
   const n: V3 = s.axis === 'h' ? [dir, 0, 0] : [0, 0, dir];
   quad(g, pts, n, [[0, y0 / 2], [WALL_T / 2, y0 / 2], [WALL_T / 2, y1 / 2], [0, y1 / 2]]);
+}
+
+/** A solid box (all six faces) in plan coordinates: x0..x1, z0..z1, y0..y1. */
+function solidBox(g: GeoBuilder, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number): void {
+  const uv: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  quad(g, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -1], uv);
+  quad(g, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], uv);
+  quad(g, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], uv);
+  quad(g, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], [1, 0, 0], uv);
+  horizontal(g, [x0, z0, x1, z1], y1, true, 2);
+  horizontal(g, [x0, z0, x1, z1], y0, false, 2);
 }
 
 function capTop(g: GeoBuilder, s: Segment, from: number, to: number, y: number): void {
@@ -249,6 +271,7 @@ function buildModelledFloor(
   reach = 0,
   clerestory = false,
   windows = false,
+  standardRoomPaint = false,
 ): void {
   const { plan, grid, base } = lvl;
   const underground = base < 0;
@@ -266,13 +289,18 @@ function buildModelledFloor(
   });
   const blank = (p: Segment, a: number, b: number): boolean => onStretch(plan.blankWalls, p, a, b);
   const glassWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.glassWalls, p, a, b);
+  const twoRowWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.twoRowWindows, p, a, b);
+  /** A glass screen marked with `top` is glazed only up to that height, plain wall above (管一 2F 資管系辦前的玻璃門). */
+  const glassTop = (p: Segment, a: number, b: number): number | undefined =>
+    (plan.glassWalls ?? []).find((w) => onStretch([w], p, a, b))?.top;
+  const plainWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.plainWalls, p, a, b);
   const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
   const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
 
   // What lies on the same line just past each piece end (wall or opening), for capping wall ends beside wide openings.
   const kindOf = (q: Segment & { opening?: OpeningKind }): OpeningKind | 'wall' => {
     const qa = space(q.a), qb = space(q.b);
-    return q.opening ?? (qa?.group && qa.group === qb?.group ? 'open' : 'wall');
+    return q.opening ?? (qa?.group && qa.group === qb?.group && !glassWall(q, q.from, q.to) ? 'open' : 'wall');
   };
   const endKind = new Map<string, OpeningKind | 'wall'>();
   for (const q of pieces) {
@@ -283,7 +311,8 @@ function buildModelledFloor(
   for (const p of pieces) {
     const A = space(p.a), B = space(p.b);
     // Spaces in one group are a single room split only to vary the ceiling: no wall, just the step above.
-    const sameGroup = !!A?.group && A.group === B?.group;
+    // …unless the plan puts a glass screen there (管一 2F 資管系辦前：交誼區和空橋走廊之間的玻璃門).
+    const sameGroup = !!A?.group && A.group === B?.group && !glassWall(p, p.from, p.to);
     const kind: OpeningKind | undefined = p.opening ?? (sameGroup ? 'open' : undefined);
 
     // A hand-built header (管理二館 lobby wave) replaces the generated one over this space's open edges (使用者 2026-12-07：白色柱子透出來).
@@ -319,10 +348,13 @@ function buildModelledFloor(
       continue;
     }
     if (voidEdge && kind === 'open') continue; // stair landing into the void
-    // Railing into a stairwell: glass to waist height, but nobody climbs over it.
+    // Railing into a stairwell: glass to waist height, but nobody climbs over it. The 管理學院 buildings have no glass, so
+    // nothing is drawn there (a cap alone hung in the air across the stairs); mgmtFeatures.ts builds 樓梯 B's low walls.
     if (kind === 'rail') {
-      if (stairGlass) for (const side of [-1, 1] as const) wallFace(part.glass, p, p.from, p.to, base, base + RAIL_H, side, false, floorH);
-      capTop(part.paint, p, p.from, p.to, base + RAIL_H);
+      if (stairGlass) {
+        for (const side of [-1, 1] as const) wallFace(part.glass, p, p.from, p.to, base, base + RAIL_H, side, false, floorH);
+        capTop(part.paint, p, p.from, p.to, base + RAIL_H);
+      }
       part.colliders.push(wallBox(p, p.from, p.to, base, base + top));
       continue;
     }
@@ -362,7 +394,9 @@ function buildModelledFloor(
     // Door reveals: walls are two faces with no end caps, so a doorway showed the hollow inside the wall and the thin
     // leaf floated in a slot (使用者 2026-12-07 管理二館教室門跟牆不契合). Line both jambs and the head across the full
     // wall thickness so the opening reads as a solid, thick wall with the door set in it.
-    if (kind === 'door' || kind === 'exit') {
+    // A door in a low glass screen is just more glass doors (no white jambs / head): 管一 2F 資管系辦前（使用者：單純一整面玻璃門）.
+    const glassDoor = kind === 'door' && glassWall(p, p.from, p.to) && glassTop(p, p.from, p.to) !== undefined;
+    if ((kind === 'door' || kind === 'exit') && !glassDoor) {
       const t = WALL_T / 2, h1 = base + DOOR_H;
       for (const [at, dir] of [[p.from, 1], [p.to, -1]] as const) jamb(part.paint, p, at, dir, base, h1);
       const head: Rect = p.axis === 'h' ? [p.from, p.at - t, p.to, p.at + t] : [p.at - t, p.from, p.at + t, p.to];
@@ -376,10 +410,11 @@ function buildModelledFloor(
       if (endKind.get(`${key}${p.to.toFixed(2)}`) === 'wall') jamb(part.paint, p, p.to, -1, base, y0);
     }
     // Every room door gets a hinged leaf (E opens it, swinging into the room); labs stay locked.
-    const isRoom = (s?: Space): boolean => s?.kind === 'room';
+    const isRoom = (s?: Space): boolean => s?.kind === 'room' || !!s?.doorLeaves;
     if (kind === 'door' && (isRoom(A) || isRoom(B))) {
-      const room = isRoom(A) ? A! : B!;
-      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: isRoom(A) ? -1 : 1, roomId: room.code ?? room.id, ...(room.name.includes('實驗室') ? { locked: true } : {}) });
+      const aIn = A?.kind === 'room' || (isRoom(A) && B?.kind !== 'room'); // a real room wins over a walled corridor
+      const room = aIn ? A! : B!;
+      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, doubleLeaf: room.doubleLeaf, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(p.leaf ? { leaf: p.leaf } : {}), ...(room.name.includes('實驗室') ? { locked: true } : {}) });
     }
 
     // Walls stop under a mezzanine floor that passes over them (checked per ~1 m so partial overlaps split).
@@ -396,6 +431,29 @@ function buildModelledFloor(
       }
       if (y1 - y0 <= 0.01) continue;
       for (const [at, dir] of caps) if ((dir < 0 && k === 0) || (dir > 0 && k === steps - 1)) jamb(part.paint, p, at, dir, y0, y1);
+      // parapetWalls: open to the air over a mosaic parapet with a steel rail on top, a beam under the ceiling
+      // (管一 2F 玻璃門外的走廊，使用者照片).
+      if (exterior && !kind && y0 <= base + 0.01 && onStretch(plan.parapetWalls, p, a, b)) {
+        const out: -1 | 1 = !A ? -1 : 1, ph = base + 0.95, beam = base + 2.9;
+        wallFace(part.paint, p, a, b, y0, ph, (-out) as -1 | 1, false, floorH, base);
+        wallFace(part.concrete, p, a, b, y0, ph, out, false, floorH, base);
+        capTop(part.paint, p, a, b, ph);
+        if (y1 > beam) {
+          wallFace(part.paint, p, a, b, beam, y1, (-out) as -1 | 1, false, floorH, base);
+          wallFace(part.concrete, p, a, b, beam, y1, out, false, floorH, base);
+          horizontal(part.paint, p.axis === 'h' ? [a, p.at - WALL_T / 2, b, p.at + WALL_T / 2] : [p.at - WALL_T / 2, a, p.at + WALL_T / 2, b], beam, false, 2);
+          capTop(part.roof, p, a, b, y1);
+        }
+        const rail = (s0: number, s1: number, r0: number, r1: number, d: number): void => {
+          if (p.axis === 'h') solidBox(part.curtain, s0, p.at - d / 2, s1, p.at + d / 2, r0, r1);
+          else solidBox(part.curtain, p.at - d / 2, s0, p.at + d / 2, s1, r0, r1);
+        };
+        rail(a, b, base + 1.08, base + 1.12, 0.05);
+        rail((a + b) / 2 - 0.02, (a + b) / 2 + 0.02, ph, base + 1.08, 0.03);
+        part.colliders.push(wallBox(p, a, b, y0, base + 1.3));
+        if (y1 > beam) part.colliders.push(wallBox(p, a, b, beam, y1));
+        continue;
+      }
       // Clerestory: a high glazed strip where a room meets a corridor (the wall stays solid for collision).
       const corridorSide = (s?: Space): boolean => s?.kind === 'corridor' || s?.kind === 'lobby';
       const roomSide = (s?: Space): boolean => s?.kind === 'room' && !s.solidWalls;
@@ -405,19 +463,38 @@ function buildModelledFloor(
         && y0 <= base + 0.01 && y1 >= base + CLERESTORY[1] + 0.1 && to - from >= 1.2;
       // Windows: an exterior wall of a room or corridor is glazed where the facade paints its windows.
       const inside = A ?? B;
-      const pane = windows && exterior && !kind && !blank(p, a, b) && (roomSide(inside) || corridorSide(inside) || (!!inside && darkWall(p, a, b)))
+      const pane = windows && exterior && !kind && !blank(p, a, b) && !plainWall(p, a, b) && (roomSide(inside) || corridorSide(inside) || (!!inside && darkWall(p, a, b)))
         && y0 <= base + 0.01 && y1 >= base + WINDOW[1] + 0.1 && b - a > 0.5;
       // Floor-to-ceiling glazing in black frames: posts every ~1 m and a transom at door height.
-      if (!kind && glassWall(p, a, b) && y0 <= base + 0.01) { // exterior screens, or an inside wall glazed from the photos (學生餐廳 國際事務處)
-        for (const side of [-1, 1] as const) wallFace(part.glass, p, a + 0.05, b - 0.05, y0, y1, side, false, floorH, base);
-        for (const [m0, m1] of [[a, a + 0.05], [b - 0.05, b]] as const) {
-          for (const side of [-1, 1] as const) wallFace(part.curtain, p, m0, m1, y0, y1, side, false, floorH, base);
+      // An exit set in a glass screen keeps the screen above its head too (管理二館 南側入口: the doors sit in a two-storey glass front).
+      const gTop = glassWall(p, a, b) ? glassTop(p, a, b) : undefined;
+      if (((!kind && y0 <= base + 0.01) || kind === 'exit' || kind === 'door') && glassWall(p, a, b)) { // a door in a full-height glass screen keeps the glass above it
+        // (exterior screens, or an inside wall glazed from the photos: 學生餐廳 國際事務處)
+        // With `top`: glass doors only, black frames with a mid rail, plain wall above (管一 2F 資管系辦前，使用者照片).
+        const g1 = gTop !== undefined ? Math.min(y1, base + gTop) : y1;
+        if (gTop !== undefined) { // the doors themselves are built once per screen below (single pane, three double doors)
+          for (const side of [-1, 1] as const) wallFace(part.paint, p, a, b, g1, y1, side, false, floorH, base);
+          horizontal(part.paint, p.axis === 'h' ? [a, p.at - WALL_T / 2, b, p.at + WALL_T / 2] : [p.at - WALL_T / 2, a, p.at + WALL_T / 2, b], g1, false, 2);
+          capTop(part.roof, p, a, b, y1);
+          if (y1 > g1 + 0.01) part.colliders.push(wallBox(p, a, b, g1, y1));
+          continue;
         }
-        for (const [t0, t1] of [[y0, y0 + 0.08], [base + 2.38, base + 2.48], [y1 - 0.08, y1]] as const) {
+        for (const side of [-1, 1] as const) wallFace(part.glass, p, a + 0.05, b - 0.05, y0, g1, side, false, floorH, base);
+        for (const [m0, m1] of [[a, a + 0.05], [b - 0.05, b]] as const) {
+          for (const side of [-1, 1] as const) wallFace(part.curtain, p, m0, m1, y0, g1, side, false, floorH, base);
+        }
+        const rails: [number, number][] = gTop !== undefined
+          ? [[y0, y0 + 0.08], [base + 0.92, base + 1.0], [g1 - 0.08, g1]]
+          : [[y0, y0 + 0.08], [base + 2.38, base + 2.48], [y1 - 0.08, y1]];
+        for (const [t0, t1] of rails) {
           for (const side of [-1, 1] as const) wallFace(part.curtain, p, a, b, t0, t1, side, false, floorH, base);
         }
-        capTop(part.curtain, p, a, b, y1);
-        part.colliders.push(wallBox(p, a, b, y0, y1));
+        if (g1 < y1 - 0.01) {
+          for (const side of [-1, 1] as const) wallFace(part.paint, p, a, b, g1, y1, side, false, floorH, base);
+          horizontal(part.paint, p.axis === 'h' ? [a, p.at - WALL_T / 2, b, p.at + WALL_T / 2] : [p.at - WALL_T / 2, a, p.at + WALL_T / 2, b], g1, false, 2);
+          capTop(part.roof, p, a, b, y1);
+        } else capTop(part.curtain, p, a, b, y1);
+        part.colliders.push(wallBox(p, a, b, glassDoor ? g1 : y0, y1));
         continue;
       }
       // Solid grey concrete with a row of small high windows between chunky posts (管理一館 1F, site photo).
@@ -454,7 +531,11 @@ function buildModelledFloor(
         continue;
       }
       const cut = strip ? CLERESTORY : pane ? WINDOW : null;
-      const bands: [number, number, boolean][] = cut
+      // twoRowWindows: a ribbon at waist height and a row of small high windows above it (管理一館 2F 走廊, site photo).
+      const twoRow = pane && twoRowWall(p, a, b) && y1 >= base + 3.25;
+      const bands: [number, number, boolean][] = twoRow
+        ? [[y0, base + 0.9, false], [base + 0.9, base + 2.1, true], [base + 2.1, base + 2.65, false], [base + 2.65, base + 3.15, true], [base + 3.15, y1, false]]
+        : cut
         ? [[y0, base + cut[0], false], [base + cut[0], base + cut[1], true], [base + cut[1], y1, false]]
         : [[y0, y1, false]];
       for (const [b0, b1, glazed] of bands) {
@@ -487,16 +568,23 @@ function buildModelledFloor(
           continue;
         }
         // darkWindows walls (classrooms, site photo): plain grey concrete outside instead of the brick facade.
-        const grey = pane && darkWall(p, a, b);
-        wallFace(!A && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, -1, !A && !underground && !grey, floorH, base);
-        wallFace(!B && !underground ? (grey ? part.concrete : part.facade) : part.paint, p, a, b, b0, b1, 1, !B && !underground && !grey, floorH, base);
+        // plainWalls: no painted windows either — the brick facade texture paints them, so these are grey concrete
+        // (使用者：管理二館東側入口門周圍的牆壁都是純牆壁).
+        const grey = (pane && darkWall(p, a, b)) || (exterior && plainWall(p, a, b)) || twoRow;
+        // A shared partition can have a corridor finish on one side and plain paint inside.
+        for (const side of [-1, 1] as const) {
+          const adjacent = side === -1 ? A : B;
+          const outside = !adjacent && !underground;
+          const paint = standardRoomPaint && adjacent?.kind === 'room' ? part.standardPaint : part.paint;
+          wallFace(outside ? (grey ? part.concrete : part.facade) : paint, p, a, b, b0, b1, side, outside && !grey, floorH, base);
+        }
       }
       capTop(part.roof, p, a, b, y1);
       part.colliders.push(wallBox(p, a, b, y0, y1));
     }
 
     // Door plates: on each side, name the space you would enter.
-    if (kind === 'door' || kind === 'exit' || kind === 'closed' || kind === 'elevator') {
+    if ((kind === 'door' && !glassDoor) || kind === 'exit' || kind === 'closed' || kind === 'elevator') {
       for (const side of [-1, 1] as const) {
         const here = side < 0 ? A : B;
         const there = side < 0 ? B : A;
@@ -512,13 +600,52 @@ function buildModelledFloor(
     }
   }
 
+  // Low glass screens (glassWalls with top): one pane on the wall's centre line in slim black frames — a fixed light at
+  // each end and three pairs of double doors between, handles where the leaves meet (管一 2F 資管系辦前，使用者照片：
+  // 三個雙開門、單層玻璃). The doors don't block; the fixed lights do.
+  for (const w of plan.glassWalls ?? []) {
+    if (w.top === undefined) continue;
+    const h = Math.abs(w.a[1] - w.b[1]) < 1e-3;
+    const at = h ? w.a[1] : w.a[0];
+    const lo = h ? Math.min(w.a[0], w.b[0]) : Math.min(w.a[1], w.b[1]), hi = h ? Math.max(w.a[0], w.b[0]) : Math.max(w.a[1], w.b[1]);
+    const y0 = base, y1 = base + w.top;
+    const seg = { axis: h ? 'h' : 'v', at, from: lo, to: hi } as Segment;
+    const frame = (s0: number, s1: number, f0: number, f1: number, d = 0.06): void => {
+      if (h) solidBox(int.curtain, s0, at - d / 2, s1, at + d / 2, f0, f1);
+      else solidBox(int.curtain, at - d / 2, s0, at + d / 2, s1, f0, f1);
+    };
+    const span = hi - lo, fixA = Math.min(1.0, span * 0.16), fixB = Math.min(1.15, span * 0.18);
+    const d0 = lo + fixA, d1 = hi - fixB, pairW = (d1 - d0) / 3;
+    // Fixed lights at the ends: one pane on the centre line, framed, with the mid rail; they block.
+    for (const [s0, s1] of [[lo, d0], [d1, hi]] as const) {
+      for (const side of [-1, 1] as const) midPane(int.glass, seg, s0, s1, y0, y1, side);
+      frame(s0, s1, y0, y0 + 0.09);
+      frame(s0, s1, base + 0.86, base + 0.92);
+      int.colliders.push(wallBox(seg, s0, s1, y0, y1, 0.1));
+    }
+    for (const x of [lo, d0, d0 + pairW, d0 + 2 * pairW, d1, hi]) frame(Math.max(lo, x - 0.035), Math.min(hi, x + 0.035), y0, y1);
+    frame(lo, hi, y1 - 0.07, y1); // head
+    // Three pairs of glass double doors (E opens a pair; they swing into the far side, "推" from the hall).
+    for (let i = 0; i < 3; i++) {
+      const f = d0 + i * pairW + 0.035, t = d0 + (i + 1) * pairW - 0.035;
+      doors.push({ kind: 'swing', glazed: true, pair: true, axis: seg.axis, at, from: f, to: t, base, room: 1, roomId: `glass-${at}-${i}` });
+    }
+  }
+
+  for (const wall of plan.partitions ?? []) {
+    const top = base + plan.bandTop;
+    for (const side of [-1, 1] as const)
+      wallFace(int.paint, wall, wall.from, wall.to, base, top, side, false, floorH, base);
+    int.colliders.push(wallBox(wall, wall.from, wall.to, base, top));
+  }
+
   // Floors, ceilings, slabs.
   plan.spaces.forEach((s, id) => {
     for (const r of regionRects(grid, (v) => v === id)) {
       const walkable = s.kind !== 'stair' && s.kind !== 'elevator' && s.kind !== 'void';
       // Stair and lift shafts on the lowest storey still get a floor finish (else the ground shows
       // under the flights); with a basement below, the shaft carries on down.
-      if (walkable || (base === 0 && !below && s.kind !== 'void')) horizontal(int.floor, r, base + FLOOR_Y, true, 0.6);
+      if (walkable || (base === 0 && !below && s.kind !== 'void')) horizontal(s.standardFloor ? int.standardFloor : int.floor, r, base + FLOOR_Y, true, 0.6);
       if (walkable && base !== 0) int.colliders.push(slabBox(r, base)); // grade-level floors stand on the ground
       if (base > 0 && s.kind !== 'stair' && s.kind !== 'void') horizontal(int.ceiling, r, base - 0.02, false, 1.2); // underside seen from the hall below
       if (!s.noCeiling) {
@@ -533,7 +660,45 @@ function buildModelledFloor(
   });
   // Roof over this storey, except over double-height spaces (they rise into the storey above).
   const tall = (v: number): boolean => v !== OUTSIDE && plan.spaces[v]!.ceiling > plan.bandTop + 0.05;
-  if (!underground) for (const r of regionRects(grid, (v) => v !== OUTSIDE && !tall(v))) horizontal(ext.roof, r, base + plan.bandTop, true, 4);
+  // An open stairwell (Space.openShaft) has no roof where another storey sits on top: the plane covered the walked
+  // flights like a slab (使用者：樓梯那裡灰色一片、三樓往二樓看也是).
+  const shaft = (v: number): boolean => !!plan.spaces[v]!.openShaft; // set only below the top storey
+  if (!underground) for (const r of regionRects(grid, (v) => v !== OUTSIDE && !tall(v) && !shaft(v))) horizontal(ext.roof, r, base + plan.bandTop, true, 4);
+  // Exterior soffit where this storey overhangs open ground (管理二館東側入口內縮): the storey's own underside is
+  // interior and hidden from outside, which left the sky showing through. Just under it, so they never z-fight.
+  if (below && base > 0) {
+    const bg = below.grid;
+    const ids = grid.ids.map((v, i) => {
+      if (v === OUTSIDE) return v;
+      const x = grid.x0 + ((i % grid.w) + 0.5) * CELL, y = grid.y0 + (Math.floor(i / grid.w) + 0.5) * CELL;
+      const c = Math.floor((x - bg.x0) / CELL), r = Math.floor((y - bg.y0) / CELL);
+      const under = c >= 0 && r >= 0 && c < bg.w && r < bg.h ? bg.ids[r * bg.w + c]! : OUTSIDE;
+      return under === OUTSIDE ? v : OUTSIDE;
+    });
+    // A slab with a painted underside and concrete edges (使用者：幫我修頭上的地方 — a bare dark plane left the sky
+    // showing past its outer edge), its top just under the storey's floor.
+    // Grown by half a wall so the storey's outer wall stands on it (no slit of sky under the wall's outer face).
+    const T = 0.35, y0 = base - T, y1 = base, g = WALL_T / 2;
+    for (const [rx0, rz0, rx1, rz1] of regionRects({ ...grid, ids }, (v) => v !== OUTSIDE)) {
+      const x0 = rx0 - g, z0 = rz0 - g, x1 = rx1 + g, z1 = rz1 + g;
+      horizontal(ext.paint, [x0, z0, x1, z1], y0, false, 2);
+    }
+    // Concrete edges only where the slab ends in the open: along the storey below they lay in the very plane of that
+    // storey's wall and the two flickered (使用者 2026-12-17 破圖).
+    const uv: [number, number][] = [[0, 0], [1, 0], [1, 0.2], [0, 0.2]];
+    for (const s of boundarySegments({ ...grid, ids })) {
+      const out: -1 | 1 = s.a === OUTSIDE ? -1 : 1, n = Math.max(1, Math.ceil((s.to - s.from) / 0.5));
+      const open = (k: number): boolean => k >= 0 && k < n && cellAt(grid, ...sidePoint(s, s.from + ((s.to - s.from) * (k + 0.5)) / n, out)) === OUTSIDE;
+      for (let k = 0; k < n; k++) {
+        if (!open(k)) continue;
+        const k0 = k;
+        while (open(k + 1)) k++;
+        const a = s.from + ((s.to - s.from) * k0) / n - g, b = s.from + ((s.to - s.from) * (k + 1)) / n + g, at = s.at + out * g;
+        if (s.axis === 'h') quad(ext.concrete, [[a, y0, at], [b, y0, at], [b, y1, at], [a, y1, at]], [0, 0, out], uv);
+        else quad(ext.concrete, [[at, y0, a], [at, y0, b], [at, y1, b], [at, y1, a]], [out, 0, 0], uv);
+      }
+    }
+  }
 }
 
 function buildShellLevel(rects: Rect[], below: Rect[], base: number, height: number, ext: PartBuilder, floorH: number): void {
@@ -558,8 +723,8 @@ function buildShellLevel(rects: Rect[], below: Rect[], base: number, height: num
 
 /**
  * Stairs are seen but not walked: every flight is drawn (treads, risers, the slab underneath, a glass
- * balustrade), and every flight end that meets a floor is a doorway with an invisible barrier and a
- * handrail. Using it (E) moves the player to the matching end on the next floor up or down (see
+ * balustrade), and every flight end that meets a floor is a doorway with an invisible barrier (no rail drawn across
+ * it: 使用者 2026-12-17 樓梯口的欄杆是多餘的). Using it (E) moves the player to the matching end on the next floor up or down (see
  * StairPortal). The barrier spans the whole edge of the floor landing, so nobody steps into the shaft.
  */
 function drawFlight(part: PartBuilder, st: Stair): void {
@@ -578,6 +743,13 @@ function drawFlight(part: PartBuilder, st: Stair): void {
     const yb = st.low + i * rise, yt = st.low + (i + 1) * rise;
     quad(part.floor, [P(a0, yb, lat0), P(a0, yb, lat1), P(a0, yt, lat1), P(a0, yt, lat0)], back, [[0, 0], [w, 0], [w, rise], [0, rise]]);
     quad(part.floor, [P(a0, yt, lat0), P(a1, yt, lat0), P(a1, yt, lat1), P(a0, yt, lat1)], [0, 1, 0], [[0, 0], [run, 0], [run, w], [0, w]]);
+    // Walked flights: a dark anti-slip strip along every nosing, so the steps read from above instead of one grey
+    // plane (使用者：樓梯那裡灰灰一片，像樓板沒打掉).
+    if (st.walk) {
+      const n0 = a0, n1 = a0 + dir * 0.06, y = yt + 0.004;
+      quad(part.curtain, [P(n0, y, lat0), P(n1, y, lat0), P(n1, y, lat1), P(n0, y, lat1)], [0, 1, 0], [[0, 0], [0.06, 0], [0.06, w], [0, w]]);
+      quad(part.curtain, [P(a0 - dir * 0.004, yt - 0.04, lat0), P(a0 - dir * 0.004, yt - 0.04, lat1), P(a0 - dir * 0.004, yt + 0.004, lat1), P(a0 - dir * 0.004, yt + 0.004, lat0)], back, [[0, 0], [w, 0], [w, 0.04], [0, 0.04]]);
+    }
   }
   // The slab under the flight and its two side faces (a sawtooth edge is not worth it from afar).
   const end = start + dir * (to - from), T = 0.18;
@@ -585,25 +757,15 @@ function drawFlight(part: PartBuilder, st: Stair): void {
   for (const [l, s] of [[lat0, -1], [lat1, 1]] as const) {
     const nrm: V3 = alongX ? [0, 0, s] : [s, 0, 0];
     quad(part.paint, [P(start, st.low - T, l), P(end, st.high - T, l), P(end, st.high + 0.02, l), P(start, st.low + 0.02, l)], nrm, [[0, 0], [1, 0], [1, 0.2], [0, 0.2]]);
-    // Glass balustrade along both sides, following the slope (管理學院: a plain handrail, no glass).
+    // Glass balustrade along both sides, following the slope (none in 管理學院: a bar without posts just floated there).
     if (stairGlass) quad(part.glass, [P(start, st.low, l), P(end, st.high, l), P(end, st.high + 0.95, l), P(start, st.low + 0.95, l)], nrm, [[0, 0], [1, 0], [1, 0.5], [0, 0.5]]);
-    else quad(part.paint, [P(start, st.low + 0.9, l), P(end, st.high + 0.9, l), P(end, st.high + 0.95, l), P(start, st.low + 0.95, l)], nrm, [[0, 0], [1, 0], [1, 0.05], [0, 0.05]]);
   }
 }
 
-/** Handrail bar on the barrier line of a stair doorway. */
-function handrail(part: PartBuilder, alongX: boolean, at: number, lat0: number, lat1: number, e: number, into: 1 | -1): void {
-  const P = (l: number, y: number, d: number): V3 => (alongX ? [at + d, y, l] : [l, y, at + d]);
-  const n: V3 = alongX ? [-into, 0, 0] : [0, 0, -into];
-  for (const y of [e + 0.95, e + 0.5]) {
-    quad(part.paint, [P(lat0, y - 0.03, 0), P(lat1, y - 0.03, 0), P(lat1, y + 0.03, 0), P(lat0, y + 0.03, 0)], n, [[0, 0], [1, 0], [1, 0.1], [0, 0.1]]);
-  }
-  for (const l of [lat0 + 0.03, lat1 - 0.03]) {
-    quad(part.paint, [P(l - 0.03, e, 0), P(l + 0.03, e, 0), P(l + 0.03, e + 0.98, 0), P(l - 0.03, e + 0.98, 0)], n, [[0, 0], [0.1, 0], [0.1, 1], [0, 1]]);
-  }
-}
 function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: PartBuilder): StairPortal[] {
-  const stairs = src.stairs ?? [];
+  const all = src.stairs ?? [];
+  for (const st of all) if (st.walk) drawFlight(part, st);
+  const stairs = all.filter((st) => !st.walk); // walked flights get no curtain, no doorway
   const same = (p: number, q: number): boolean => Math.abs(p - q) < 0.01;
   const floorAt = (e: number): LevelMeshes | undefined => levels.find((l) => same(l.base, e));
   const elevations = src.levels.map((l) => l.elevation).sort((p, q) => p - q);
@@ -669,7 +831,6 @@ function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: Pa
       if (!walls.has(key)) {
         walls.add(key);
         const top = elevations.find((e) => e > end.e + 0.5) ?? end.e + src.floorHeight;
-        handrail(part, alongX, end.c + end.into * 0.04, lat0, lat1, end.e, end.into);
         const mid = (lat0 + lat1) / 2, half = (lat1 - lat0) / 2, cy = (end.e + top) / 2, hy = (top - end.e) / 2, cc = end.c + end.into * 0.12;
         level.part.colliders.push({ c: alongX ? [cc, cy, mid] : [mid, cy, cc], h: alongX ? [0.1, hy, half] : [half, hy, 0.1] });
       }
@@ -709,7 +870,8 @@ export function buildBuildingMeshes(src: BuildingSource): BuildingMeshes {
     const below = modelled[i - 1];
     const above = modelled[i + 1];
     // Only floors that sit directly on top of each other interact (B1 under 1F, 1F under its mezzanine).
-    buildModelledFloor(lvl, below && lvl.base - below.base <= fh + 0.01 && lvl.base > 0 ? below : undefined, above && above.base - lvl.base < lvl.plan.bandTop ? above : undefined, ext, int, doors, plates, fh, src.wallReach ?? 0, src.style?.clerestory ?? false, src.style?.windows ?? false);
+    buildModelledFloor(lvl, below && lvl.base - below.base <= fh + 0.01 && lvl.base > 0 ? below : undefined, above && above.base - lvl.base < lvl.plan.bandTop ? above : undefined, ext, int, doors, plates, fh, src.wallReach ?? 0, src.style?.clerestory ?? false, src.style?.windows ?? false,
+      src.id === 'activity-centre' && lvl.id === 'B1');
 
     // Furniture keeps clear of elevator landings, signs, doorways and stair ends on this level.
     const keepOut: KeepOut[] = [];
@@ -742,6 +904,39 @@ export function buildBuildingMeshes(src: BuildingSource): BuildingMeshes {
     belowAll = belowAll.concat(shell);
   }
   const portals = buildStairCurtains(src, levels, stairsPart);
+  // Walked flights (Stair.walk): a slab under every tread so the character steps up them (risers ~0.16 m, well under
+  // its auto-step height), and their half landings become solid too.
+  for (const st of src.stairs ?? []) {
+    if (!st.walk) continue;
+    const alongX = st.axis === 'x';
+    const [x0, y0, x1, y1] = st.rect;
+    const from = alongX ? x0 : y0, to = alongX ? x1 : y1, lat0 = alongX ? y0 : x0, lat1 = alongX ? y1 : x1;
+    const n = Math.max(2, Math.round((st.high - st.low) / 0.16));
+    const rise = (st.high - st.low) / n, run = (to - from) / n, dir = st.up === '+' ? 1 : -1, start = dir > 0 ? from : to;
+    if (run < 0.2) {
+      // Too steep to step up (管一樓梯 B's first flight: 1.8 m over 2 m, 角色卡在最下面一階): one sloping slab instead, from
+      // just in front of the foot (RAMP_LEAD keeps it clear of the 45° climb limit) to the top edge.
+      const RAMP_LEAD = 0.25, T = 0.2, L = to - from + RAMP_LEAD, H = st.high - st.low, ang = Math.atan2(H, L);
+      const mid = start + dir * (L / 2 - RAMP_LEAD) + (dir * Math.sin(ang) * T) / 2, y = st.low + H / 2 - (Math.cos(ang) * T) / 2;
+      const half = Math.hypot(L, H) / 2, lat = (lat0 + lat1) / 2, hw = (lat1 - lat0) / 2;
+      stairsPart.colliders.push(alongX
+        ? { c: [mid, y, lat], h: [half, T / 2, hw], tilt: { axis: 'z', angle: dir * ang } }
+        : { c: [lat, y, mid], h: [hw, T / 2, half], tilt: { axis: 'x', angle: -dir * ang } });
+      continue;
+    }
+    for (let i = 0; i < n; i++) {
+      const a0 = start + dir * i * run, a1 = start + dir * (i + 1) * run, yt = st.low + (i + 1) * rise;
+      const lo = Math.min(a0, a1), hi = Math.max(a0, a1), T = 0.3;
+      stairsPart.colliders.push(alongX
+        ? { c: [(lo + hi) / 2, yt - T / 2, (lat0 + lat1) / 2], h: [(hi - lo) / 2, T / 2, (lat1 - lat0) / 2] }
+        : { c: [(lat0 + lat1) / 2, yt - T / 2, (lo + hi) / 2], h: [(lat1 - lat0) / 2, T / 2, (hi - lo) / 2] });
+    }
+  }
+  for (const l of src.landings ?? []) {
+    if (src.levels.some((lv) => Math.abs(lv.elevation - l.elevation) < 0.01)) continue;
+    if (!(src.stairs ?? []).some((st) => st.walk && (Math.abs(st.low - l.elevation) < 0.01 || Math.abs(st.high - l.elevation) < 0.01))) continue;
+    stairsPart.colliders.push(slabBox(l.rect, l.elevation, 0.25));
+  }
   for (const d of src.stairDoors ?? []) {
     portals.push({ ...d });
     // A hanging sign over the doorway, facing the way the player stands to use it.

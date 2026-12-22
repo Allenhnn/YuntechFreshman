@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -341,11 +342,12 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
   const colliders: RAPIER.Collider[] = [];
   const mat = (color: number, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial =>
     tracker.material(new MeshStandardMaterial({ color, roughness: 0.85, ...extra }));
-  const concrete = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 256, 256, aggregate), roughness: 0.95 }));
+  const pebbled = canvasTexture(tracker, 256, 256, aggregate); // one for all, so they can be drawn together
+  const concrete = tracker.material(new MeshStandardMaterial({ map: pebbled, roughness: 0.95 }));
   const lattice = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 128, 128, latticeRings), alphaTest: 0.5, side: DoubleSide, roughness: 0.9 }));
   const floorTiles = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 64, 64, floorTile), roughness: 0.6 }));
   const wallTiles = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 64, 64, wallTile), roughness: 0.4 }));
-  const steps = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 256, 256, aggregate), color: 0xd8d6d0, roughness: 0.95 }));
+  const steps = tracker.material(new MeshStandardMaterial({ map: pebbled, color: 0xd8d6d0, roughness: 0.95 }));
   const paving = tracker.material(new MeshStandardMaterial({
     map: canvasTexture(tracker, 128, 128, pavers), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
   }));
@@ -368,7 +370,7 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
   const basin = mat(0xb9bcbc, { roughness: 0.4 });
   const black = mat(0x26282b, { metalness: 0.4, roughness: 0.6 });
   const pipeWhite = mat(0xf0efe9, { roughness: 0.5 });
-  const plinthGrey = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 256, 256, aggregate), color: 0x9a9890, roughness: 0.95 }));
+  const plinthGrey = tracker.material(new MeshStandardMaterial({ map: pebbled, color: 0x9a9890, roughness: 0.95 }));
   const voidDark = mat(0x2b2d2f, { roughness: 1 });
   const tube = mat(0xffffff, { emissive: 0xf4f7ff, emissiveIntensity: 1.2 });
   const letter = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 360, 256, sign(letterC(L))), transparent: true, roughness: 0.5 }));
@@ -865,6 +867,7 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
         }
       }
     }
+    mergeStatic(root, tracker, { foldSheen: true });
     return {
       dispose() {
         for (const c of colliders) physics.removeCollider(c, false);
@@ -1238,7 +1241,7 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
   const c1 = campus.buildings.find((x) => x.id === DORM_C.c1);
   if (c1) {
     const H = c1.height, floors = Array.from({ length: Math.max(0, c1.levels - 1) }, (_, k) => (k + 1) * STOREY);
-    const c1Plinth = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 256, 256, aggregate), color: 0xa19e96, roughness: 0.95 }));
+    const c1Plinth = tracker.material(new MeshStandardMaterial({ map: pebbled, color: 0xa19e96, roughness: 0.95 }));
     const c1Letters = tracker.material(new MeshStandardMaterial({ map: canvasTexture(tracker, 256, 128, sign(letterSign(`${L}1`))), transparent: true, roughness: 0.5 }));
     /** A box from (x0, z0) to (x1, z1) in the frame's ground plane, `t` thick, y0..y1. */
     const seg = (b: ReturnType<typeof build>, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, t: number, m: Material): void => {
@@ -1520,6 +1523,7 @@ export function createDormCFacade(scene: Scene, physics: RAPIER.World, campus: C
     }
   }
 
+  mergeStatic(root, tracker, { foldSheen: true });
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

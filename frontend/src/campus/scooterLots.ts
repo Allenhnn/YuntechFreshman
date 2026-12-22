@@ -1,3 +1,4 @@
+import { activityParking, hallParking } from './activityComplex';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -30,17 +31,28 @@ export interface ScooterLot {
   /** Corners in order: p0 → p1 is the long side the rows run along, p0 → p3 the depth. */
   ring: Ring;
   /** Default scooter. */
+  centralAisle?: boolean;
   kind?: 'scooter' | 'car';
+  /** Scooter lots: false leaves out the canopy roofs over the rows. */
+  canopy?: boolean;
 }
 
 export const SCOOTER_LOTS: readonly ScooterLot[] = [
+  { name: '9 號停車場（表演廳）', ring: hallParking, kind:'car', centralAisle:true },
+  { name: '10 號停車場（學生活動中心）', ring: activityParking, kind:'car', centralAisle:true },
   { name: '機車停車場（大門西側）', ring: [-252, -332, -27, -377, -20, -339, -246, -294] },
   { name: '機車停車場（大門東側）', ring: [64, -391, 293, -433, 300, -397, 71, -350] },
   // 使用者 2026-12-04：管院外面那座汽車停車場（原本環 −243,−90／−76,−124／−70,−94／−238,−62）整座拿掉，只留石頭步道。
   // Along the north side of 龍潭路 (behind its sidewalk), and beside the service road west of 警衛室 / 技職大樓.
   { name: '機車停車格（龍潭路）', ring: [-151.69, -55.99, -281.69, -23.59, -283.14, -29.41, -153.14, -61.81] },
   { name: '機車停車格（警衛室旁）', ring: [-113.3, -46, -111.67, 20, -105.47, 19.85, -107.1, -46.15] },
-  { name: '機車停車場（司令台）', ring: [266, -133, 346, -148, 351, -119, 271, -103] },
+  // 使用者 2026-12-14：原本司令台北邊那座（266,−133／346,−148／351,−119／271,−103）拿掉，改成龍潭路旁服務道路南側一長條。
+  // 使用者 2026-12-14：體育場這兩座不要棚子。
+  { name: '機車停車場（龍潭路・運動區東段）', ring: [244.6, -138.1, 349.3, -165.9, 352.6, -153.3, 247.9, -125.5], canopy: false },
+  // 6.2 m deep: one back-to-back pair of rows needs ≥ 5.6 m (the first ring, 5 m, came out bare asphalt).
+  // 使用者 2026-12-14：球場與司令台之間那段停車道（司令台以北）改成機車停車場（照片 6839 / 6834）.
+  { name: '機車停車場（球場與司令台之間）', ring: [245.41, -61.57, 234.73, -120.57, 249.48, -123.25, 260.16, -64.25], canopy: false },
+  { name: '機車停車場（龍潭路・運動區西段）', ring: [199.06, -126.48, 238.96, -138.08, 240.69, -132.13, 200.79, -120.53], canopy: false },
 ];
 
 /** Bay width, vehicle length (bay depth), aisle, collider height per kind. */
@@ -131,7 +143,10 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
     const yawAlong = Math.atan2(vx, vz); // scooter local +z (nose) → +v
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-uz, ux));
     for (let d0 = 1.2; d0 + SCOOTER_L * 2 <= D - 0.8; d0 += SCOOTER_L * 2 + AISLE) {
-      for (const [rowD, nose] of [[d0 + SCOOTER_L / 2, -1], [d0 + SCOOTER_L * 1.5, 1]] as const) {
+      const rows = lot.centralAisle
+        ? [[d0 + SCOOTER_L / 2, 1], [D - d0 - SCOOTER_L / 2, -1]] as const
+        : [[d0 + SCOOTER_L / 2, -1], [d0 + SCOOTER_L * 1.5, 1]] as const;
+      for (const [rowD, nose] of rows) {
         let run: [number, number] | null = null;
         const flush = (): void => {
           if (!run) return;
@@ -168,7 +183,7 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
         colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r + 0.02).setTranslation(x, h / 2, z))));
       };
       // Canopy over each back-to-back pair of rows: a shallow pitched sheet roof on two lines of posts.
-      for (let d0 = 1.2; d0 + SCOOTER_L * 2 <= D - 0.8; d0 += SCOOTER_L * 2 + AISLE) {
+      for (let d0 = 1.2; lot.canopy !== false && d0 + SCOOTER_L * 2 <= D - 0.8; d0 += SCOOTER_L * 2 + AISLE) {
         const r0 = d0 - 0.3, r1 = d0 + SCOOTER_L * 2 + 0.3;
         for (let a0 = 1; a0 < L - 1.5; a0 += 12) {
           const a1 = Math.min(L - 1, a0 + 12);
@@ -208,6 +223,7 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
       }
     }
 
+    if(lot.centralAisle) continue; // Numbered masonry marker at the driveway.
     // Sign at the lot's first corner.
     const [sx, sz] = at(0.8, 0.8);
     const c = document.createElement('canvas');

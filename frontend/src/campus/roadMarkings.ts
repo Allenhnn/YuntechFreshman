@@ -1,9 +1,11 @@
 import type { CampusData, CampusRoad, Ring } from './campusTypes';
 import type { GeoBuilder } from './chunkBuilder';
+import { LONGTAN } from './longtanConst';
 
 /**
  * Taiwan-standard road markings, generated per road from its width:
- *  - 分向限制線: double solid yellow down the centre of two-way roads (≥ 7 m);
+ *  - 分向限制線: double solid yellow down the centre of two-way roads (≥ 7 m), but not on campus, 龍潭路 aside
+ *    (使用者 2026-12-16：校園內的馬路取消雙黃線);
  *    narrower two-way roads get a single dashed yellow centre line;
  *  - 車道線: white dashes (4 m line, 6 m gap) between lanes going the same way;
  *  - 路面邊線: solid white edge lines;
@@ -19,6 +21,8 @@ const RED: readonly [number, number, number] = [0.78, 0.16, 0.14];
 const Y = 0.064; // above road (0.04) and walkway (0.06) ribbons
 const JUNCTION_CLEAR = 6;
 const ZEBRA_LEN = 3;
+/** 路邊停車格 (Taiwan roadside bay): 6 m long, 2.5 m deep from the kerb line. */
+const BAY_LEN = 6, BAY_DEPTH = 2.5;
 const DASH: readonly [number, number] = [4, 6];
 /** Box junction size along the road and diagonal spacing (m). */
 const BOX_LEN = 9;
@@ -42,6 +46,8 @@ interface Meta {
   boxes: number[];
   slows: number[];
   lines: Line[];
+  /** 停車格 runs [start, end] in arc length, each a whole number of bays. */
+  bays: [number, number][];
 }
 
 function pointInRing(x: number, z: number, r: Ring): boolean {
@@ -54,25 +60,39 @@ function pointInRing(x: number, z: number, r: Ring): boolean {
 }
 
 function linesFor(road: CampusRoad, campus: boolean): Line[] {
-  const w = road.width, edge = w / 2 - 0.4;
+  // 校園裡的路和龍潭路兩側有側溝（roadDrains.ts，0.5 m）：邊線畫在溝的內側。
+  const w = road.width, edge = w / 2 - (campus || road.name === LONGTAN ? 0.62 : 0.4);
   const out: Line[] = [{ off: -edge, wid: 0.12, color: WHITE }, { off: edge, wid: 0.12, color: WHITE }];
   // Divided road: edge lines along the median kerb too; no centre line (the median is the divider).
   if (road.median) return [...out, { off: -(road.median / 2 + 0.3), wid: 0.12, color: WHITE }, { off: road.median / 2 + 0.3, wid: 0.12, color: WHITE }];
   // 龍潭路 west (Street View): white edge on the town side, solid yellow along the campus kerb, no centre line.
   // North is +off for these westward polylines.
-  if (road.longtanWest) return [{ off: -edge, wid: 0.12, color: WHITE }, { off: w / 2 - 0.25, wid: 0.12, color: YELLOW }];
+  if (road.longtanWest) return [{ off: -edge, wid: 0.12, color: WHITE }, { off: edge, wid: 0.12, color: YELLOW }];
   if (road.name && ONE_WAY.has(road.name)) out.push({ off: 0, wid: 0.12, color: WHITE, dash: DASH });
   else if (w >= 7) {
-    out.push({ off: -0.13, wid: 0.1, color: YELLOW }, { off: 0.13, wid: 0.1, color: YELLOW });
+    if (!campus) out.push({ off: -0.13, wid: 0.1, color: YELLOW }, { off: 0.13, wid: 0.1, color: YELLOW });
     if (w >= 12) out.push({ off: -w / 4, wid: 0.12, color: WHITE, dash: DASH }, { off: w / 4, wid: 0.12, color: WHITE, dash: DASH });
   } else out.push({ off: 0, wid: 0.1, color: YELLOW, dash: DASH });
   if (road.plain) return [];
   if (road.kerb === 'none') return out.slice(2);
   if (campus) {
     const kerb = road.kerb === 'yellow' ? YELLOW : RED;
-    return [...out.slice(2), { off: -(w / 2 - 0.1), wid: 0.12, color: kerb }, { off: w / 2 - 0.1, wid: 0.12, color: kerb }];
+    return [...out.slice(2), { off: -edge, wid: 0.12, color: kerb }, { off: edge, wid: 0.12, color: kerb }];
   }
   return out;
+}
+
+/** Two roads that are really one, split at (x, z): the second goes straight on from the end of the first. No junction there. */
+function runsOn(a: CampusRoad, b: CampusRoad, x: number, z: number): boolean {
+  const away = (r: CampusRoad): [number, number] | null => {
+    const p = r.points, n = p.length;
+    const [i, j] = Math.hypot(p[0]! - x, p[1]! - z) < 1 ? [0, 2] : Math.hypot(p[n - 2]! - x, p[n - 1]! - z) < 1 ? [n - 2, n - 4] : [-1, -1];
+    if (i < 0) return null;
+    const dx = p[j]! - p[i]!, dz = p[j + 1]! - p[i + 1]!, l = Math.hypot(dx, dz) || 1;
+    return [dx / l, dz / l];
+  };
+  const u = away(a), v = away(b);
+  return !!u && !!v && u[0] * v[0] + u[1] * v[1] < -0.9;
 }
 
 export class RoadMarker {
@@ -93,6 +113,9 @@ export class RoadMarker {
     const walkSegs: [number, number, number, number][] = [];
     for (const w of walks) for (let i = 0; i + 3 < w.points.length; i += 2) walkSegs.push([w.points[i]!, w.points[i + 1]!, w.points[i + 2]!, w.points[i + 3]!]);
 
+    // Junctions at the ends of a 停車格 road (北環路 by 管院, 使用者 2026-12-10)：路口斑馬線也不畫。
+    const bare: [number, number][] = [];
+    for (const r of vehicles) if (r.parkingSide) bare.push([r.points[0]!, r.points[1]!], [r.points[r.points.length - 2]!, r.points[r.points.length - 1]!]);
     for (const r of vehicles) {
       const p = r.points, n = p.length / 2;
       const cum = [0];
@@ -106,6 +129,7 @@ export class RoadMarker {
       for (let i = 0; i < n; i++) {
         const others = at.get(key(p[i * 2]!, p[i * 2 + 1]!))!;
         if (others.size < 2) continue;
+        if (others.size === 2 && runsOn(r, [...others].find((o) => o !== r)!, p[i * 2]!, p[i * 2 + 1]!)) continue;
         let widest = 0;
         for (const o of others) if (o !== r) widest = Math.max(widest, o.width);
         const clear = JUNCTION_CLEAR + widest / 2;
@@ -149,8 +173,45 @@ export class RoadMarker {
           if (zebras.every((z) => Math.abs(z - s) > 9)) zebras.push(s);
         }
       }
+      if (bare.length) {
+        const pos = (t: number): [number, number] => {
+          let i = 0;
+          while (i < n - 2 && cum[i + 1]! < t) i++;
+          const f = (t - cum[i]!) / ((cum[i + 1]! - cum[i]!) || 1);
+          return [p[i * 2]! + (p[i * 2 + 2]! - p[i * 2]!) * f, p[i * 2 + 1]! + (p[i * 2 + 3]! - p[i * 2 + 1]!) * f];
+        };
+        for (let k = zebras.length - 1; k >= 0; k--) {
+          const [zx, zz] = pos(zebras[k]!);
+          if (bare.some(([x, z]) => Math.hypot(zx - x, zz - z) < 25)) zebras.splice(k, 1);
+        }
+      }
       for (const z of zebras) skips.push([z - ZEBRA_LEN / 2 - 0.6, z + ZEBRA_LEN / 2 + 0.6]);
-      this.meta.set(r, { cum, skips, zebras, boxes, slows, lines: linesFor(r, campus) });
+      // 停車格: whole bays between the junctions, leaving room where a path meets the parking kerb.
+      const bays: [number, number][] = [];
+      if (r.parkingSide) {
+        const total = cum[n - 1]!, gaps: [number, number][] = skips.map(([a, b]) => [a - 2, b + 2]);
+        for (const w of walks) {
+          for (const e of [0, w.points.length - 2]) {
+            const ex = w.points[e]!, ez = w.points[e + 1]!;
+            for (let i = 0; i + 1 < n; i++) {
+              const ax = p[i * 2]!, az = p[i * 2 + 1]!, dx = p[i * 2 + 2]! - ax, dz = p[i * 2 + 3]! - az, l = Math.hypot(dx, dz) || 1;
+              const t = ((ex - ax) * dx + (ez - az) * dz) / l;
+              const side = ((ex - ax) * -dz + (ez - az) * dx) / l * r.parkingSide;
+              if (t < 0 || t > l || side < 0 || side > r.width / 2 + 4) continue;
+              gaps.push([cum[i]! + t - 3, cum[i]! + t + 3]);
+            }
+          }
+        }
+        let spans: [number, number][] = [[12, total - 12]];
+        for (const [k0, k1] of gaps) spans = spans.flatMap(([a, b]): [number, number][] => (k1 <= a || k0 >= b ? [[a, b]] : [[a, Math.min(b, k0)], [Math.max(a, k1), b]]));
+        for (const [a, b] of spans) {
+          const k = Math.floor((b - a) / BAY_LEN);
+          if (k < 1) continue;
+          const pad = (b - a - k * BAY_LEN) / 2;
+          bays.push([a + pad, b - pad]);
+        }
+      }
+      this.meta.set(r, { cum, skips, zebras, boxes, slows, lines: linesFor(r, campus), bays });
     }
   }
 
@@ -218,9 +279,18 @@ export class RoadMarker {
           quad(s, s + 0.3, 0, road.width - 0.8, WHITE);
         }
       }
+      // 路邊停車格: white outline toward the lane, a cross bar every bay, the kerb side open.
+      if (road.parkingSide) {
+        const sd = road.parkingSide, inner = sd * (road.width / 2 - 0.15 - BAY_DEPTH), mid = sd * (road.width / 2 - 0.15 - BAY_DEPTH / 2);
+        for (const [a, b] of m.bays) {
+          const c0 = Math.max(a, s0), c1 = Math.min(b, s1);
+          if (c1 - c0 > 0.05) quad(c0, c1, inner, 0.1, WHITE);
+          for (let s = a; s <= b + 1e-6; s += BAY_LEN) if (s >= s0 && s < s1) quad(s - 0.05, s + 0.05, mid, BAY_DEPTH, WHITE);
+        }
+      }
       for (const z of road.plain ? [] : m.zebras) { // plain：連斑馬線都沒有
         if (z < s0 || z >= s1) continue;
-        for (let o = -road.width / 2 + 0.6; o <= road.width / 2 - 0.6 + 1e-6; o += 0.8) quad(z - ZEBRA_LEN / 2, z + ZEBRA_LEN / 2, o, 0.4, WHITE);
+        for (let o = -road.width / 2 + 0.8; o <= road.width / 2 - 0.8 + 1e-6; o += 0.8) quad(z - ZEBRA_LEN / 2, z + ZEBRA_LEN / 2, o, 0.4, WHITE);
       }
     }
   }

@@ -1,3 +1,5 @@
+import { keepSeparate, mergeStatic } from '../core/staticMerge';
+import { markNavPassable } from '../game/navGrid';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -135,7 +137,7 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
       box(0.6, 0.08, 0.55, hx, 1.24, 0, capMat);
       leds.push(box(0.3, 0.14, 0.3, hx, 1.36, 0, ledOff));
       // Boom from this housing to the middle of the road.
-      const pivot = new Group();
+      const pivot = keepSeparate(new Group());
       pivot.position.set(hx, BOOM_Y, 0);
       root.add(pivot);
       const dir = (-side) as 1 | -1; // toward the centre
@@ -182,12 +184,14 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
     crossing.position.set(0, 0.045, side2 * 4.5); // over the white zebra the road markings paint there
     crossing.receiveShadow = true;
     root.add(crossing);
+    for (const l of leds) keepSeparate(l);
     scene.add(root);
+    mergeStatic(root, tracker);
 
     const q = { x: 0, y: Math.sin(root.rotation.y / 2), z: 0, w: Math.cos(root.rotation.y / 2) };
-    const collider = tracker.collider(physics.createCollider(
+    const collider = markNavPassable(tracker.collider(physics.createCollider(
       RAPIER.ColliderDesc.cuboid(half + 0.2, 0.8, 0.15).setTranslation(s.x, 0.8, s.z).setRotation(q),
-    ));
+    )));
     const housings = ([-1, 1] as const).map((side) => tracker.collider(physics.createCollider(
       RAPIER.ColliderDesc.cuboid(0.3, 0.65, 0.27).setTranslation(s.x + nx * side * H, 0.65, s.z + nz * side * H).setRotation(q),
     )));

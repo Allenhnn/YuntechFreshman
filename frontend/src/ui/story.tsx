@@ -1,19 +1,24 @@
 import { TOUCH } from './touch';
-import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobePreview';
+import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobeView';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { actions, useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, MY_ROOM, PROFESSOR, CLUB_BOOTHS, type Step, type VnLine } from '../story/storyData';
+import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
 import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { useApi } from './api';
 import { useEscape } from './escape';
-import { Icon, Rich } from './icons';
+import { examRoom } from '../game/examRoom';
+import { Icon, Rich, stripEmoji } from './icons';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
+import './questTracker.css';
+import './diploma.css';
+import './topTimer.css';
+import { useTopTimer, useTopTimerState } from './topTimer';
 
 /** Hints for side quests not started yet. */
 const SIDE_HINTS: Record<string, string> = {
@@ -36,35 +41,7 @@ function sideText(id: string, p: StoryProgress): string {
   return q.text.replace('{n}', String(s.done.length)).replace('{total}', String(q.total)).replace('{target}', s.target ?? next);
 }
 
-const STEP_ICON: Record<string, string> = { pickup: '💾', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕', tutorial: '🎮', clubs: '🎪' };
-const WHO: Record<string, string> = {
-  wakeD1: '書桌', nurse: '健康中心護理師', roommateD2: '室友阿凱', bibD3: '室友阿凱', summary: '室友阿凱', mixer: '聯誼的同學',
-  assembly: '週會座位', clubFair: '社團攤位', study: '圖書館的座位', lunch: '學餐餐桌的室友', returnUsb: '室友阿凱', drums: '熱音社攤位',
-};
 
-/** A plain instruction for the step: where to go and what to press. */
-function howTo(step: Step): string {
-  const c = step.cond;
-  switch (c.t) {
-    case 'talk': return `走到${step.place}，靠近${WHO[c.scene] ?? '對方'}按 E`;
-    case 'buy': return c.shop === 'hilife' ? `走進${step.place}，按 E 打開萊爾富買一樣東西` : `走到${step.place}的攤位前，按 E 點餐`;
-    case 'eat': return c.item === 'cupNoodles' ? '打開背包（Tab）點泡麵，或按快捷鍵使用' : '打開背包（Tab）點食物，或按快捷鍵 1–5 使用';
-    case 'sport': return c.kind === 'basketball' ? '走到籃球場的籃框下，按 E 開始投籃（第一人稱：滑鼠瞄準、Space 蓄力）'
-      : c.kind === 'soccer' ? '走到足球場罰球點，按 E 開始 PK 大賽' : c.kind === 'volleyball' ? '走進排球場，按 E 開始墊球比賽' : '走到跑道起點，按 E 開始逆時針計時賽';
-    case 'class': return `跟著導航到${step.place}，在時間內走到教室空位按 E 坐下（遲到扣錢）`;
-    case 'scene': return `在${step.place}的座位坐好（按 E 坐下），上課就開始了`;
-    case 'tutorial': return '照著畫面下方的提示操作';
-    case 'getUp': return '按 E 或任一移動鍵下床';
-    case 'phoneRollcall': return '按 P 打開手機 →「聊天室」問小芳點名碼 →「點名系統」輸入';
-    case 'outfit': return `進宿舍到${MY_ROOM.number}（${MY_ROOM.label}），在衣櫃前按 E，至少穿上 3 件再出門`;
-    case 'sleep': return `進宿舍到${MY_ROOM.number}（${MY_ROOM.label}），爬上自己的床躺下就會睡著`;
-    case 'run': return '跟著箭頭依序穿過拱門；Shift 衝刺會消耗體力';
-    case 'quiz': return `走進${step.place}${step.room ? ` 的 ${step.room}` : ''}，按 E 入座考試；考試中按左/右 Shift 可以偷看隔壁（小心教授）`;
-    case 'pickup': return `走進${step.place}${step.room ? ` 的 ${step.room}` : ''}，走到發亮的東西旁邊就會撿起來`;
-    case 'enter': return `走到${step.place}`;
-    case 'clubs': return `走進活動中心 B1 的花磚走廊，靠近攤位按 E（或點攤位）玩小遊戲：${CLUB_BOOTHS.map((b) => b.name).join('、')}`;
-  }
-}
 
 /** HUD top-left: the main objective (what, how, where) and the active side quests. */
 export function QuestTracker(): ReactNode {
@@ -77,35 +54,34 @@ export function QuestTracker(): ReactNode {
   const step = day?.steps[p.step];
   return (
     <div className="qt">
-      <section className="qt-main">
-        <header>
-          <span className="qt-tag">主線</span>
-          {day ? <><b className="qt-day">DAY {p.day}</b><span className="qt-title">{day.title}</span></> : <span className="qt-title">第一週完成・自由探索</span>}
-        </header>
-        {day && step ? (
-          <>
-            <div className="qt-steps">{day.steps.map((st, i) => <i key={st.id} className={i < p.step ? 'done' : i === p.step ? 'now' : ''} />)}</div>
-            <div className="qt-objective">
-              <span className="qt-icon"><Rich t={STEP_ICON[step.cond.t] ?? '📍'} /></span>
-              <div>
-                <b>{step.text}</b>
-                <small>{howTo(step)}</small>
+      <section className="mq">
+        <aside className="mq-band">
+          <span className="mq-tag">主線</span>
+          {day ? <><span className="mq-day">DAY</span><b className="mq-num">{p.day}</b></> : <Icon name="grad" size={34} />}
+        </aside>
+        <div className="mq-body">
+          {day && step ? (
+            <>
+              <div className="mq-title">{day.title}<span>・{p.step + 1}/{day.steps.length}</span></div>
+              <div className="mq-goal">{step.text}</div>
+              <div className="mq-foot">
+                {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
+                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
+                {live.timer && <span className="mq-timer">{live.timer}</span>}
+                {live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
-            </div>
-            <div className="qt-chips">
-              {live.distance === 0 ? <span className="chip-here"><Icon name="pin" /> 就在這裡</span>
-                : live.distance !== null && <span className="chip-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}・{live.distance} m</span>}
-              {live.timer && <span className="chip-timer">{live.timer}</span>}
-              {live.distance !== 0 && (nav ? <span className="chip-nav on"><Icon name="compass" /> 導航中</span> : <span className="chip-nav"><kbd>G</kbd> 導航</span>)}
-            </div>
-            {live.stamina !== null && <div className="qt-stamina" title="體力"><i style={{ width: `${live.stamina * 100}%` }} className={live.note ? 'tired' : ''} /></div>}
-            {live.note && <div className="qt-note">{live.note}</div>}
-          </>
-        ) : (
-          <div className="qt-objective"><span className="qt-icon"><Icon name="grad" size={26} /></span><div><b>主線全部完成！</b><small>繼續完成支線和成就，或在校園裡自由探索</small></div></div>
-        )}
+              {live.stamina !== null && <div className="mq-stamina" title="體力"><i style={{ width: `${live.stamina * 100}%` }} className={live.note ? 'tired' : ''} /></div>}
+              {live.note && <div className="mq-note"><Rich t={live.note} /></div>}
+            </>
+          ) : (
+            <>
+              <div className="mq-title">第一週完成・自由探索</div>
+              <div className="mq-goal">主線全部完成！</div>
+              <div className="mq-note calm">繼續完成支線和成就，或在校園裡自由探索</div>
+            </>
+          )}
+        </div>
       </section>
-      <footer><kbd>J</kbd> 任務・<kbd>G</kbd> 導航</footer>
     </div>
   );
 }
@@ -120,7 +96,7 @@ export function TutorialCard(): ReactNode {
     <div className={`tutorial${tut.done ? ' done' : ''}`} key={tut.i}>
       <div className="tut-head"><b>新手教學</b><span>{tut.i + 1} / {TUTORIAL.length}</span></div>
       <div className="tut-keys">{(TOUCH ? cur.touchKey : cur.key).map((k) => <kbd key={k} className={k.length > 1 ? 'wide' : ''}>{k}</kbd>)}</div>
-      <p>{tut.done ? '✓ 很好！' : TOUCH ? cur.touchText : cur.text}</p>
+      <p>{tut.done ? <><Icon name="check" /> 很好！</> : TOUCH ? cur.touchText : cur.text}</p>
       <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{(TOUCH ? t.touchKey : t.key).join(' ')}</li>)}</ol>
     </div>
   );
@@ -156,28 +132,54 @@ export function SneakMeter(): ReactNode {
   const pct = Math.round(sneak.risk * 100);
   return (
     <div className={`sneak-meter${pct > 60 ? ' hot' : ''}`}>
-      <div className="sneak-title">🤫 偷偷溜出教室・蹲著走到門外</div>
+      <div className="sneak-title"><Icon name="hush" /> 偷偷溜出教室・蹲著走到門外</div>
       <div className="sneak-bar"><i style={{ width: `${pct}%` }} /></div>
       <small>被發現風險 {pct}%・走動會增加，停下來比較安全</small>
     </div>
   );
 }
 
-export function TopCountdown(): ReactNode {
-  const cd = useStory((s) => s.live.countdown);
+/**
+ * Every countdown in the game, at the top centre: a game's own timer (topTimer.ts) first, else the
+ * story's roll call. A round dial with
+ * mm:ss (short timers in tenths) and a shrinking ring that turns red; the races' stopwatch is a slim pill.
+ */
+export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
+  const story = useStory((s) => s.live.countdown);
+  const live = useTopTimerState();
   const modal = useGame((s) => s.modal);
-  if (!cd || modal === 'story') return null;
-  const mm = String(Math.floor(cd.left / 60)).padStart(2, '0'), ss = String(cd.left % 60).padStart(2, '0');
-  const frac = cd.total ? Math.max(0, Math.min(1, cd.left / cd.total)) : 0;
-  const urgent = cd.left <= 30 || frac < 0.2;
+  // A game's own timer shows over full-screen scenes too (the 聯誼 chat); the roll call only with the HUD.
+  const cd = live ?? (story && hud && modal !== 'story' ? story : null);
+  if (!cd) return null;
+  // A stopwatch (the races) counts up and its ring is how far along you are; never red.
+  const up = 'up' in cd && !!cd.up;
+  const left = Math.max(0, cd.left);
+  const frac = up ? Math.max(0, Math.min(1, ('progress' in cd ? cd.progress : 0) ?? 0)) : cd.total ? Math.max(0, Math.min(1, left / cd.total)) : 0;
+  const urgent = !up && (frac < 0.25 || (cd.total > 60 && left <= 30));
+  const whole = up ? Math.floor(left) : Math.ceil(left - 1e-6);
+  const short = cd.total <= 10 && !up;
+  const mm = String(Math.floor(whole / 60)).padStart(2, '0'), ss = String(whole % 60).padStart(2, '0');
+  const ring = (r: number, w: number): ReactNode => (
+    <svg className="top-cd-ring" viewBox="0 0 100 100" aria-hidden="true" fill="none" strokeWidth={w}>
+      <circle className="track" cx="50" cy="50" r={r} />
+      <circle className="fill" cx="50" cy="50" r={r} pathLength={100} strokeDasharray={`${frac * 100} 100`} transform="rotate(-90 50 50)" />
+    </svg>
+  );
+  const label = `${cd.label} ${whole} 秒${cd.where ? `，${cd.where}` : ''}`;
+  if (up) return (
+    <div className="top-cd pill live" role="timer" aria-label={label}>
+      {ring(41, 18)}
+      <div className="top-cd-time">{mm}<i>:</i>{ss}<small>.{Math.floor((left % 1) * 10)}</small></div>
+      <div className="top-cd-info"><b>{cd.label}</b>{cd.where}</div>
+    </div>
+  );
   return (
-    <div className={`top-cd${urgent ? ' urgent' : ''}`} role="timer" aria-label={`${cd.label} ${cd.left} 秒`}>
-      <div className="top-cd-icon"><Icon name="clock" size={26} /></div>
-      <div className="top-cd-body">
-        <div className="top-cd-label">{cd.label}<small>{cd.where}</small></div>
-        <div className="top-cd-time">{mm}<i>:</i>{ss}</div>
-        <div className="top-cd-bar"><i style={{ width: `${frac * 100}%` }} /></div>
+    <div className={`top-cd dial${urgent ? ' urgent' : ''}${live ? ' live' : ''}`} role="timer" aria-label={label}>
+      <div className="top-cd-face">
+        {ring(42, 9)}
+        <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}</>}</div>
       </div>
+      <div className="top-cd-name">{cd.label}</div>
     </div>
   );
 }
@@ -237,8 +239,8 @@ export function Celebration(): ReactNode {
         <i key={i} style={{ left: `${b.left}%`, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, background: b.color, width: b.w, height: b.w * 1.6, transform: `rotate(${b.rot}deg)` }} />
       ))}
       <div className="celebrate-card">
-        <b><Icon name="party" /> {c.title}</b>
-        {c.sub && <span>{c.sub}</span>}
+        <b><Icon name="party" /> {stripEmoji(c.title)}</b>
+        {c.sub && <span><Rich t={c.sub} /></span>}
       </div>
     </div>
   );
@@ -301,6 +303,13 @@ export function QuestLog(): ReactNode {
           })}
           {tab === 'ach' && (
             <div className="ql-ach">
+              <div className={`ach-title${p.flags.strong ? ' got' : ''}`}>
+                <i><Icon name="fist" /></i>
+                <div>
+                  <b>稱號「{STRONG_TITLE}」</b>
+                  <span>{p.flags.strong ? '達成所有成就！按 F 出拳打人（快捷欄選空格時，左鍵也可以）' : `達成所有成就就能獲得，還可以出拳打人（${got}/${ACHIEVEMENTS.length}）`}</span>
+                </div>
+              </div>
               {ACHIEVEMENTS.map((a) => {
                 const at = p.achievements[a.id];
                 return (
@@ -327,6 +336,12 @@ const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club'])
 function QuitGame(): ReactNode {
   const [ask, setAsk] = useState(false);
   useEscape(() => { setAsk((a) => !a); return true; });
+  // Closed again in the 3D exam: the mouse goes back to looking around (a key does it when the browser refuses here).
+  useEffect(() => {
+    if (ask) return;
+    const id = window.setTimeout(() => examRoom.lockAgain(), 120);
+    return () => window.clearTimeout(id);
+  }, [ask]);
   return (
     <>
       <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開 <kbd>Esc</kbd></button>
@@ -419,13 +434,13 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
       {line.phone && (
         <div className="vn-phone">
           <div className="vn-phone-bar"><b>{line.who}</b><small>剛剛</small></div>
-          <div className="vn-bubble">{text}</div>
+          <div className="vn-bubble"><Rich t={text} /></div>
         </div>
       )}
       <div className="vn-box">
         {(line.phone ? '手機' : line.who) && <div className={`vn-name${line.who === '你' ? ' me' : ''}`}>{line.phone ? '手機' : line.who}</div>}
-        <p className={`vn-text${line.who ? '' : ' narration'}`}>{line.phone ? `「${line.who}」傳來一則訊息。` : text}<span className={`vn-caret${full ? ' done' : ''}`} /></p>
-        <div className="vn-hint">{full ? (i + 1 < lines.length ? '點擊或按 Space 繼續 ▼' : '點擊或按 Space 開始 ▶') : ''}</div>
+        <p className={`vn-text${line.who ? '' : ' narration'}`}>{line.phone ? `「${line.who}」傳來一則訊息。` : <Rich t={text} />}<span className={`vn-caret${full ? ' done' : ''}`} /></p>
+        <div className="vn-hint">{full ? (i + 1 < lines.length ? '點擊或按 Space 繼續 ▼' : '點擊或按 Space 開始') : ''}</div>
       </div>
       <button className="vn-skip" onClick={(e) => { e.stopPropagation(); api.click(); finish(); }}>略過 ≫</button>
     </div>
@@ -517,6 +532,7 @@ function RollCall(): ReactNode {
     const t = window.setTimeout(() => setIdx((n) => n + 1), idx < 0 ? 900 : 1400);
     return () => window.clearTimeout(t);
   }, [idx, done, mine]);
+  useTopTimer(!done && idx === mine ? { label: '舉手倒數', left, total: HAND_WINDOW, where: '按 Space 說「有」' } : null);
   const finish = (ok: boolean): void => storyEvents.finishScene({ kind: 'rollcall', ok });
   const calling = idx >= 0 && idx < list.length ? list[idx] : null;
   return (
@@ -537,7 +553,6 @@ function RollCall(): ReactNode {
       {!done && idx === mine && (
         <div className="rc-hand">
           <div className="rc-hand-msg"><Icon name="bolt" /> 輪到你了！按 <kbd>Space</kbd> 舉手說「有」</div>
-          <div className="countdown"><i style={{ width: `${(left / HAND_WINDOW) * 100}%` }} /></div>
         </div>
       )}
       {!done && idx !== mine && <div className={`rc-wait${early ? ' early' : ''}`}>{early ? '還沒叫到你！' : '等教授叫到你的名字…'}</div>}
@@ -672,7 +687,7 @@ const MIXER_TIME = 12;
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 /** A big flat portrait in the game's look: the student (hair, shirt colours, mood) or 雲寶寶 (`me`). */
-function Portrait({ look, long, mood, me }: { look?: MixerPerson['look']; long?: boolean; mood: 'happy' | 'meh' | 'awkward' | 'idle'; me?: boolean }): ReactNode {
+function Portrait({ look, long, mood, me, glasses }: { look?: MixerPerson['look']; long?: boolean; mood: 'happy' | 'meh' | 'awkward' | 'idle'; me?: boolean; glasses?: boolean }): ReactNode {
   const mouth = mood === 'happy' ? 'M84 128 Q100 144 116 128' : mood === 'awkward' ? 'M86 136 Q100 128 114 136' : 'M88 132 L112 132';
   if (me) {
     return (
@@ -699,6 +714,7 @@ function Portrait({ look, long, mood, me }: { look?: MixerPerson['look']; long?:
       <circle cx="100" cy="108" r="60" fill="#f1c9a5" stroke="#2a1d18" strokeWidth="5" />
       <path d={long ? 'M40 104 Q42 40 100 38 Q160 40 160 104 Q140 70 100 66 Q60 70 40 104Z' : 'M42 100 Q44 40 100 40 Q156 40 158 100 Q132 64 100 64 Q66 64 42 100Z'} fill={hex(L.hair)} stroke="#2a1d18" strokeWidth="5" />
       <ellipse cx="80" cy="110" rx="7" ry="9" fill="#2a120c" /><ellipse cx="120" cy="110" rx="7" ry="9" fill="#2a120c" />
+      {glasses && <g fill="none" stroke="#2a1d18" strokeWidth="4"><circle cx="80" cy="110" r="15" /><circle cx="120" cy="110" r="15" /><path d="M95 108 H105 M65 106 L44 100 M135 106 L156 100" /></g>}
       {mood === 'happy' && <><ellipse cx="68" cy="128" rx="9" ry="5" fill="#f19a9a" /><ellipse cx="132" cy="128" rx="9" ry="5" fill="#f19a9a" /></>}
       {mood === 'awkward' && <path d="M142 84 q6 12 0 18 q-6 -6 0 -18Z" fill="#7cc4ff" />}
       <path d={mouth} stroke="#2a1d18" strokeWidth="4" fill="none" strokeLinecap="round" />
@@ -748,6 +764,7 @@ function Mixer({ who }: { who: number }): ReactNode {
     }), 100);
     return () => window.clearInterval(iv);
   }, [turn, reply]); // eslint-disable-line react-hooks/exhaustive-deps
+  useTopTimer(!reply && turn < total ? { label: '回話倒數', left, total: MIXER_TIME, where: '太久沒回，好感度會下降' } : null);
   const next = (): void => { api.click(); setReply(null); setTurn((n) => n + 1); };
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e) => {
@@ -785,14 +802,13 @@ function Mixer({ who }: { who: number }): ReactNode {
         <p className="mx-line">「<Rich t={line} />」</p>
         {done ? (
           <div className="mx-end">
-            <p>{matched ? `📱 和${m.name}交換了 LINE！之後可以在手機的聊天室找${m.name}聊天。` : aff >= 45 ? `好感度 ${aff}，還差一點點才聊得來（${MIXER_GOAL}）。` : `好感度只有 ${aff}，這次沒什麼火花…（聊得來要 ${MIXER_GOAL}）`}</p>
+            <p>{matched ? <><Icon name="phone" /> 和{m.name}交換了 LINE！之後可以在手機的聊天室找{m.name}聊天。</> : aff >= 45 ? `好感度 ${aff}，還差一點點才聊得來（${MIXER_GOAL}）。` : `好感度只有 ${aff}，這次沒什麼火花…（聊得來要 ${MIXER_GOAL}）`}</p>
             <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'mixer', who, aff })}>結束聊天</button>
           </div>
         ) : reply ? (
           <div className="mx-end"><button className="btn primary" onClick={next}>{turn + 1 < total ? '繼續聊 ▸' : '看看結果 ▸'}</button></div>
         ) : (
           <>
-            <div className="mixer-timer"><i style={{ width: `${(left / MIXER_TIME) * 100}%` }} /></div>
             <div className="mx-opts">{options.map((o, i) => <button key={o.text} className="mx-opt" onClick={() => answer(o)}><kbd>{i + 1}</kbd><Rich t={o.text} /></button>)}</div>
           </>
         )}
@@ -853,12 +869,13 @@ function StayAwake(): ReactNode {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [started, done]);
+  useTopTimer(started && done === null ? { label: '撐到下課', left, total: AWAKE_TIME, where: '精神保持在綠色區域' } : null);
   const lid = done === false ? 50 : Math.min(48, (drowsy / 2.5) * 40 + (v < SAFE[0] ? (SAFE[0] - v) * 40 : 0));
   const state = done === false ? '睡著' : yawn ? '打哈欠' : drowsy > 0.3 ? '昏昏欲睡' : '清醒';
   return (
     <div className="awake">
       <div className="awake-lids" style={{ ['--lid' as string]: `${lid}%` }} />
-      <div className="speaker">課堂・教授講課中　<small>剩 {Math.max(0, Math.ceil(left))} 秒</small></div>
+      <div className="speaker">課堂・教授講課中</div>
       {done === null ? (
         <>
           <p className="story-text">「…所以這個 UML 類別圖非常重要，期末一定會考…」{yawn ? <b className="yawn">哈～～欠～</b> : null}</p>
@@ -873,7 +890,7 @@ function StayAwake(): ReactNode {
             按住提神（或按住 Space）
           </button>
           <small className="awake-hint">把指針維持在綠色安全區：按住往右、放開往左；離開安全區太久或掉到最左邊就會睡著</small>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}>🤫 撐不住了…偷偷溜出教室（翹課，可能被郭教授發現）</button>
+          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 撐不住了…偷偷溜出教室（翹課，可能被郭教授發現）</button>
         </>
       ) : done ? (
         <>
@@ -884,7 +901,7 @@ function StayAwake(): ReactNode {
         <>
           <p className="story-text">Zzz…「這位同學！上課睡覺？」（被教授抓包）</p>
           <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'stayAwake', ok: false })}>重新挑戰這堂課</button>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}>🤫 不上了，偷偷溜出教室（翹課）</button>
+          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 不上了，偷偷溜出教室（翹課）</button>
         </>
       )}
     </div>
@@ -893,8 +910,8 @@ function StayAwake(): ReactNode {
 
 /** 衣櫃: six parts, each worn or taken off on its own; the character on screen is the preview. */
 /**
- * 衣櫃: the character on the left (a preview drawn by the game into `.wd-preview`, drag
- * to turn it half a turn either way), the parts and clothes on the right. In the story's
+ * 衣櫃: you stand on the left of the screen, facing the camera (the game shifts its view; drag
+ * the left area to turn the camera round you), the parts and clothes on the right. In the story's
  * outfit step you need three things on to go; otherwise the wardrobe just closes.
  */
 function Wardrobe(): ReactNode {
@@ -970,6 +987,9 @@ function ClubFair(): ReactNode {
  * After the Day 5 quiz: the curtain opens, 郭教授 walks on, the 畢業證書 flies in and is stamped,
  * confetti. Click (or Space / Enter) through the lines; the last one hands it over.
  */
+/** 郭教授's colours, as her 3D character in the classroom (storyRuntime LOOKS.teacher). */
+const PROF_LOOK = { shirt: 0x6d6d73, pants: 0x1f1f24, hair: 0x4a3a2a };
+
 function Diploma(): ReactNode {
   const name = usePlayerName();
   const p = useStory((s) => s.progress);
@@ -999,8 +1019,9 @@ function Diploma(): ReactNode {
     <div className="diploma-scene interactive" onClick={next}>
       <div className="diploma-curtain" />
       <div className="diploma-curtain r" />
-      <div className="diploma-prof">👩‍🏫</div>
-      <div className="diploma-me">🧑‍🎓</div>
+      {/* The same flat portraits as the 聯誼 scene: 郭教授 (her 3D look, glasses) and 雲寶寶 (使用者：人物角色取代 emoji). */}
+      <div className="diploma-prof"><Portrait look={PROF_LOOK} long glasses mood={i >= 1 ? 'happy' : 'idle'} /></div>
+      <div className="diploma-me"><Portrait me mood={certOn ? 'happy' : 'idle'} /></div>
       <div className={`diploma-cert${certOn ? ' on' : ''}`}>
         <h2>畢業證書</h2>
         <p>國立雲林科技大學</p>
@@ -1078,8 +1099,9 @@ export function StoryAdmin({ onJump, onComplete, onReset }: { onJump: (day: numb
           <button key={a.id} className={`chip${p.achievements[a.id] ? ' on' : ''}`} title="點一下解鎖 / 重設"
             onClick={() => storyActions.update((q) => {
               const achievements = { ...q.achievements };
-              if (achievements[a.id]) delete achievements[a.id]; else achievements[a.id] = Date.now();
-              return { ...q, achievements };
+              const off = !!achievements[a.id];
+              if (off) delete achievements[a.id]; else achievements[a.id] = Date.now();
+              return { ...q, achievements, flags: off ? { ...q.flags, strong: false } : q.flags }; // the 稱號 goes with them
             })}>
             <Rich t={a.icon} /> {a.title}
           </button>

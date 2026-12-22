@@ -1,3 +1,6 @@
+import { bookshopExit } from '../buildings/bookshopExit';
+import { healthCenter } from '../buildings/healthCenterLayout';
+import { balconyFlight, flight as forecourt, forecourtStairs } from '../buildings/forecourtStairs';
 import { cooperativeEntrance } from '../buildings/cooperativeEntrance';
 import type { GeoBuilder } from './chunkBuilder';
 import type { CampusBuilding } from './campusTypes';
@@ -12,6 +15,32 @@ export const ACTIVITY_FORECOURT_RING = [-2, 38].flatMap((x, i) =>
     const [wx, , wz] = frame(128.18,168.83,93.01,175.11)(x,0,z);
     return [wx,wz];
   }));
+
+// Plan coordinates on the west side of the activity centre, facing the service road.
+function plot(x:number,z:number){
+  const [wx,,wz]=frame(128.18,168.83,93.01,175.11)(x,0,-z);
+  return [wx,wz];
+}
+// The front row sits two parking bays farther from the street than the original lot.
+export const lotFront=30;
+export const activityParking=[...plot(92,lotFront),...plot(92,-3),...plot(110,-3),...plot(110,lotFront)];
+export const hallParking=[...plot(-83,lotFront),...plot(-83,-4),...plot(-65,-4),...plot(-65,lotFront)];
+// Split the surveyed sidewalk only where the brick crossings and plaza replace it.
+export function approachWalks(points:readonly number[]):(readonly number[])[] {
+  const [x,z,ex,ez]=points;
+  if(points.length!==4 || Math.hypot(x!-2.17,z!-143.62)>.05 || Math.hypot(ex!-213.69,ez!-107.01)>.05)return [points];
+  const at=(u:number)=>plot(u,46.335+.00531*u);
+  return [[x!,z!,...at(104)], [...at(98),...at(35.5)], [...at(.1),...at(-83)], [...at(-91),ex!,ez!]];
+}
+export const activityPaths=[
+  [...plot(63,-8),...plot(75,-8),...plot(75,-1),...plot(91,-1),...plot(91,-4),
+    ...plot(111,-4),...plot(111,-17),...plot(63,-16)],
+  [...plot(-65,30),...plot(-35,30),...plot(-35,45),...plot(-65,45)],
+  [...plot(-86,-4),...plot(-83,-4),...plot(-83,30),...plot(-86,30)],
+  [...plot(-91,28),...plot(-65,lotFront),...plot(-65,51),...plot(-91,51)],
+  [...plot(97,lotFront),...plot(105,lotFront),...plot(105,51),...plot(97,51)],
+  [...plot(18,41),...plot(118,41),...plot(118,44),...plot(18,44)],
+];
 
 // Depth increases towards the lake in this frame (opposite the atrium's local Z).
 const lakeSteps=11, lakeTread=.30, lakeHead=.55;
@@ -32,6 +61,16 @@ const concrete: Tint = [0.44, 0.43, 0.39];
 const edge: Tint = [0.32, 0.31, 0.28];
 const steel: Tint = [0.19, 0.20, 0.19];
 const metal: Tint = [0.55, 0.56, 0.52];
+
+// Shared parapet vertices, including the four short bays carrying the store banner.
+const roofLeft=-.52, noseStart=6.35;
+export const lakeWing=[
+  ...Array.from({length:7},(_,i)=>-22+i),
+  ...Array.from({length:10},(_,i)=>-16+1.1*(i+1)),
+  ...Array.from({length:3},(_,i)=>-5+(roofLeft+5)*(i+1)/4),
+  // Use the exact endpoint. Overshooting by even one ulp makes the fractional power NaN.
+  roofLeft
+].map(x=>[x,noseStart+(16.4-noseStart)*Math.sin((roofLeft-x)/(roofLeft+22)*Math.PI/2)**.85] as const);
 
 /** Local x along a surveyed wall, z out toward the plaza, y above grade. */
 function frame(x: number, z: number, endX: number, endZ: number) {
@@ -166,7 +205,73 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
         quad(solid,[bottom[i]!,bottom[j]!,top[j]!,top[i]!],c);
       }
     };
-    const platformY = 1.125, bottomZ = -22.5, leftTop = -25.4;
+    const platformY = forecourt.top, bottomZ = -balconyFlight.startZ, leftTop = -25.4;
+    // Street entrances belong to the exterior, including when 1F furniture is culled.
+    // Campus depth runs opposite to plan Z. Descend seven treads from each landing.
+    const approach:Tint=[.68,.68,.65];
+    for(const [x,z,width,landing,tread] of [
+      [healthCenter.exitX,healthCenter.exitZ,4.9,1.10,.34],
+      [bookshopExit.x,bookshopExit.z,6,1.12,.34],
+      [-46,30,11,1.20,.45],
+    ] as const){
+      const a=x-width/2, b=x+width/2, lip=-z-landing;
+      box(a,b,lip,-z,0,platformY,approach);
+      for(let i=0;i<7;i++){
+        const end=lip-i*tread;
+        box(a,b,end-tread,end,0,platformY*(7-i)/8,approach);
+      }
+      if(stairRamps) section(stairRamps,at,a,b,lip-7*tread,lip,-.055,platformY-.055,.065,approach);
+    }
+    // A10: a level turn beside the stairs, then a 1:12 ramp toward the plaza.
+    // The local frame runs across the walk, with depth increasing uphill.
+    const start=bookshopExit.x+3, highX=start+1.6, lowX=highX+12*platformY;
+    const back=bookshopExit.z+.6, front=back+1.94;
+    const [ox,,oz]=at(0,0,0),[ex,,ez]=at(0,0,1);
+    const across=frame(ox,oz,ex,ez);
+    box(start,highX,-front,-bookshopExit.z,0,platformY,approach);
+    // A solid wedge closes the sides all the way to grade.
+    const rampTop=[at(highX,platformY,-front),at(lowX,0,-front),
+      at(lowX,0,-back),at(highX,platformY,-back)];
+    quad(solid,rampTop,approach);
+    for(const z of [front,back]){
+      const side=[at(highX,-.06,-z),at(lowX,-.06,-z),at(lowX,0,-z),at(highX,platformY,-z)];
+      quad(solid,z===front?side:side.reverse(),concrete);
+      const a=-z+(z===front?0:-.10);
+      section(solid,across,a,a+.10,-lowX,-highX,0,platformY,.12,concrete);
+      for(const h of [.42,.68,.94]){
+        section(solid,across,a+.025,a+.075,-lowX,-highX,h,h+platformY,.05,metal);
+        if(z===front)box(start,highX,a+.025,a+.075,platformY+h,.05,metal);
+      }
+      for(let i=0;i<=10;i++){
+        const x=highX+(lowX-highX)*i/10;
+        box(x-.026,x+.026,a+.025,a+.075,platformY*(1-i/10),.98,metal);
+      }
+    }
+    box(start,start+.055,-front,-front+.055,platformY,.98,metal);
+    box(start,start+.055,-31.22,-31.165,platformY,.98,metal);
+    for(const h of [.42,.68,.94])box(start,start+.055,-front,-31.165,platformY+h,.05,metal);
+    box(start,highX,-front,-front+.10,platformY,.12,concrete);
+    // Fixed returns of the recessed theatre lobby and the A6 entrance piers.
+    if(stairRamps){
+      for(const [a,b] of [[-58,-51.45],[-40.55,-29]])
+        section(stairRamps,at,a,b,-31.19,-30,0,0,3.59,concrete);
+      for(const side of [-1,1]){
+        const x=healthCenter.exitX+side*2.64;
+        section(stairRamps,at,x-.18,x+.18,-30.165,-29,platformY,platformY,5.28,concrete);
+      }
+    }
+    const stainless:Tint=[.52,.52,.48];
+    for(const [x,z,offset,tread] of [[-46,31.2,5.21,.45],[healthCenter.exitX,healthCenter.exitZ+1.1,2.31,.34]]){
+      for(const side of [-1,1]){
+        const a=x+side*offset;
+        for(const h of [.53,.89])
+          section(solid,at,a-.027,a+.027,-z-7*tread,-z,h,platformY+h,.052,stainless);
+        for(const i of [0,3,7]){
+          const y=platformY*(1-i/7);
+          box(a-.026,a+.026,-z-i*tread-.026,-z-i*tread+.026,y,.93,stainless);
+        }
+      }
+    }
     // The main approach spans 12.5..23.5. Reflect each entrance about its
     // centre, ordering face endpoints so the normals and collisions face out.
     for (const right of [false,true]) {
@@ -203,14 +308,15 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       box(1.12,1.25,leftFoot,leftTop,0,platformY,tile);
       // Return flight over the blue drums. Enter from the first-floor
       // platform, climb toward the plaza and turn left onto the balcony.
-      const landingZ=-27.05, balconyY=3.86, returnSteps=17;
+      const {top:balconyY,steps:returnSteps,left,right:outer}=balconyFlight;
+      const landingZ=-balconyFlight.endZ;
       const returnTread=(bottomZ-landingZ)/returnSteps, rise=(balconyY-platformY)/returnSteps;
-      box(3.52,3.75,-28.2,-24.39,0,7.65,tile);
+      box(3.52,3.75,-28.2,bottomZ,0,7.65,tile);
       for(let i=0;i<returnSteps;i++) {
         const z=bottomZ-i*returnTread, top=platformY+(i+1)*rise;
-        box(1.25,3.52,z-returnTread,z,top-rise-.14,rise+.14,tile);
+        box(left,outer,z-returnTread,z,top-rise-.14,rise+.14,tile);
       }
-      slope(1.25,3.52,landingZ,bottomZ,balconyY-rise-.17,platformY-.17,.07,tile);
+      slope(left,outer,landingZ,bottomZ,balconyY-rise-.17,platformY-.17,.07,tile);
       for(const x of [1.27,3.44]) {
         slope(x,x+.055,landingZ,bottomZ,balconyY+.9,platformY+.9,.055,metal);
         for(let i=1;i<returnSteps;i+=4) {
@@ -266,8 +372,34 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     }
     // Central stair, level side bypasses and the paired stepped planting beds.
     for (let i=0;i<7;i++) box(12.5,23.5,-30.9+i*.43,-30.47+i*.43,.075,(i+1)*.15,edge);
-    // Both exterior stairs terminate on one continuous first-floor platform.
-    box(3.75,32.25,-27.89,.55,0,platformY,concrete);
+    // Cut the deck itself so the collider follows each descending flight.
+    const {near,far,steps:count,tread:run,rise:drop}=forecourt;
+    box(3.75,32.25,-27.89,-far,0,platformY);
+    box(3.75,32.25,-near,.55,0,platformY);
+    const [leftFlight,rightFlight]=forecourtStairs;
+    box(leftFlight.start,rightFlight.start,-far,-near,0,platformY);
+    for(const {min,max,start,end,foot,dir,bottom} of forecourtStairs){
+      const span=(a:number,b:number,y:number,h:number,color:Tint)=>
+        box(Math.min(a,b),Math.max(a,b),-far,-near,y,h,color);
+      for(let i=0;i<count;i++){
+        const x=start+dir*i*run, y=platformY-(i+1)*drop;
+        span(x,x+dir*run,0,y,concrete);
+        span(x+dir*.03,x+dir*.08,y,.005,steel);
+      }
+      span(foot,end,0,bottom,edge);
+      // The existing return-stair wall closes the landing. Leave the planter
+      // side clear and turn the courtyard guard across half of the mouth.
+      const green:Tint=[.15,.32,.22], lip=forecourt.guardEnd;
+      box(min,max,-near-.055,-near+.055,platformY,.115,edge);
+      box(start-.055,start+.055,-lip,-near-.055,platformY,.115,edge);
+      const post=(x:number,z:number)=>box(x-.035,x+.035,-z-.035,-z+.035,platformY,1.08,green);
+      for(let i=0;i<6;i++) post(start+(end-start)*i/6,near);
+      post(start,lip);
+      for(const h of [.29,.54,.79,1.04]){
+        box(min,max,-near-.028,-near+.028,platformY+h,.056,green);
+        box(start-.028,start+.028,-lip,-near-.028,platformY+h,.056,green);
+      }
+    }
     for(const start of [1.6,24.1]) {
       const x=start<2?3.78:start, end=start<2?start+10.1:32.22;
       box(x,end,-29.4,-26.1,.08,.65);
@@ -309,6 +441,26 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
       box(divider-.025,divider+.025,head+i*tread,head+i*tread+.05,
         platformY+(turnY-platformY)*i/steps+.61,.15,metal);
     }
+    // Wrap the exposed edge above the lower run, leaving the upper flight open.
+    // The narrow covered walk returns along the classroom wall toward the lake.
+    const outer=rightX+.10, endZ=turnZ+shoulder, wallX=37.3;
+    const mint:Tint=[.37,.56,.45], plaster:Tint=[.69,.67,.61];
+    box(rightX,wallX,head,endZ,platformY-.23,.23);
+    box(wallX-.16,wallX,-1.66,endZ,platformY,3.6-platformY,plaster);
+    box(outer,wallX,endZ-.16,endZ,platformY,3.6-platformY,plaster);
+    box(rightX,wallX,0,endZ,3.6,.25);
+    box(divider,outer+.06,head-.15,head,platformY,.12);
+    box(outer-.06,outer+.06,head,endZ,platformY,.12);
+    for(const h of [.26,.49,.72,.95]){
+      box(divider,outer+.03,head-.10,head-.045,platformY+h,.055,mint);
+      box(outer-.03,outer+.03,head-.10,endZ,platformY+h,.055,mint);
+    }
+    for(const [a,b] of [[divider,head-.073],[(divider+outer)/2,head-.073],
+      [outer,head-.073],[outer,1.8],[outer,3.1],[outer,endZ-.20]]){
+      box(a-.033,a+.033,b-.033,b+.033,platformY,.99,mint);
+    }
+    // Join the sloped centre handrail to the new guard at the landing.
+    box(divider-.04,divider+.04,head-.10,head+.04,platformY+.73,.065,metal);
     // Straight shoulders leave clear turning space before the curved rail.
     for(let i=0;i<lakeStair.segments;i++) {
       const a=lakeStairEdge(i), b=lakeStairEdge(i+1);
@@ -378,7 +530,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
 
     // A rectangular soffit joins the gallery, then a semicircular nose
     // overhangs the lower flight. The outer pier sits beyond the handrail.
-    const roofLeft=-.52, roofRight=5.66, noseStart=6.35, roofBase=3.65;
+    const roofRight=5.66, roofBase=3.65;
     const capR=(roofRight-roofLeft)/2, capX=roofLeft+capR;
     box(roofLeft,roofRight,-.6,noseStart,roofBase,.78);
     for(let i=0;i<32;i++) {
@@ -406,16 +558,9 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     for(const z of [1.8,4.7,7.15]) box(capX-.36,capX+.36,z,z+.12,roofBase-.04,.04,[.85,.83,.69]);
     // The lake wing sweeps away from the stair pier. Use the same curve for
     // the soffit, parapet and window frames so the transoms follow the glass.
-    const wingStart=-22, wingEnd=roofLeft;
-    const bayEdges=[...Array.from({length:7},(_,i)=>-22+i),
-      ...Array.from({length:10},(_,i)=>-16+1.1*(i+1)),
-      ...Array.from({length:4},(_,i)=>-5+(wingEnd+5)*(i+1)/4)];
-    const wingDepth=(t:number)=>noseStart+(16.4-noseStart)*Math.sin((1-t)*Math.PI/2)**.85;
     const frameTint:Tint=[.095,.105,.10];
-    for(let i=0;i<bayEdges.length-1;i++){
-      const x0=bayEdges[i]!, x1=bayEdges[i+1]!;
-      const t=(x0-wingStart)/(wingEnd-wingStart), u=(x1-wingStart)/(wingEnd-wingStart);
-      const z0=wingDepth(t), z1=wingDepth(u);
+    for(let i=0;i<lakeWing.length-1;i++){
+      const [x0,z0]=lakeWing[i]!, [x1,z1]=lakeWing[i+1]!;
       for(const [base,height] of [[.80,.66],[3.45,.98]]){
         const back=x0< -16?14.98:x0< -5?9.98:4.98;
         const bottom=[at(x0,base,back),at(x1,base,back),at(x1,base,z1),at(x0,base,z0)];
@@ -424,7 +569,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
         quad(solid,[...bottom].reverse(),concrete);
         quad(solid,[bottom[3]!,top[3]!,top[2]!,bottom[2]!],concrete);
         if(i===0) quad(solid,[bottom[0]!,top[0]!,top[3]!,bottom[3]!],concrete);
-        if(i===bayEdges.length-2) quad(solid,[bottom[1]!,bottom[2]!,top[2]!,top[1]!],concrete);
+        if(i===lakeWing.length-2) quad(solid,[bottom[1]!,bottom[2]!,top[2]!,top[1]!],concrete);
       }
       const pane:Tint=i%4===0?[.26,.31,.30]:[.31,.36,.35];
       quad(glass,[at(x0,1.46,z0-.04),at(x0,3.45,z0-.04),
@@ -535,24 +680,27 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
     }
     for(let slat=0;slat<5;slat++) box(16.82,18.18,2.98,3.04,5.75+slat*.095,.047,steel);
   } else {
-    // Photos 40–44: the east return has a concrete flight against the
-    // solid auditorium wall, a projecting landing, and pale metal rails.
-    const count=22, tread=.33, rise=3.6/count, start=10;
-    for (let i=0; i<count; i++) {
-      const x=start+i*tread, y=(i+1)*rise;
-      box(x,x+tread,.05,2.85,0,y);
-      if (i%3===0) box(x,x+.06,2.75,2.82,y,1,metal);
+    // Parking 9 elevation replaces only the projecting external stair assembly.
+    // Use the plan axes to match the stepped corner and the setback roof storey.
+    const plan=frame(128.18,168.83,93.01,175.11);
+    const stone:Tint=[.42,.40,.35], trim:Tint=[.53,.51,.45], dark:Tint=[.04,.045,.04];
+    for(const [x,start,end,base,top,n] of [
+      [-59,-5,25,0,7.2,7],[-58,25,30,0,7.2,1],[-33,3,27,7.2,10.8,6],
+    ] as const){
+      const layer=(offset:number,depth:number,z:number,w:number,y:number,h:number,c:Tint)=>
+        section(solid,plan,x-offset-depth,x-offset,-z-w/2,-z+w/2,y,y,h,c);
+      layer(.11,.10,(start+end)/2,end-start,base,top-base,stone);
+      for(const y of base?[7.24,10.62]:[.08,3.54,6.86])
+        layer(.21,.13,(start+end)/2,end-start,y,.15,trim);
+      const pitch=(end-start-.96)/n,w=pitch-.55;
+      for(const y of base?[8.7]:[2.2,5.38])for(let i=0;i<n;i++){
+        const z=start+.48+pitch*(i+.5);
+        layer(.21,.06,z,w,y,.71,dark);
+        layer(.27,.025,z,w-.1,y+.045,.62,i%3===1?[.28,.28,.23]:[.07,.09,.085]);
+        for(const side of [-1,1])layer(.295,.03,z+side*w/6,.04,y,.71,dark);
+        layer(.21,.23,z,w+.14,y-.08,.08,trim);
+      }
     }
-    const end=start+count*tread;
-    // Reorient the frame so the rail slopes continuously along the flight.
-    const [sx,,sz]=at(start,0,0), [ex,,ez]=at(start,0,1);
-    const stairFrame=frame(sx,sz,ex,ez);
-    for (const h of [.52,1]) section(solid,stairFrame,2.75,2.82,-count*tread,0,3.6+h,h,.06,metal);
-    box(end,end+3.5,.02,2.85,3.32,.28);
-    box(end+.6,end+2.9,0,.10,3.6,2.35,steel);
-    box(end+1.72,end+1.79,.10,.14,3.6,2.35,metal);
-    for (const x of [end,end+1.7,end+3.44]) box(x,x+.06,2.75,2.82,3.6,1,metal);
-    for (const y of [4.12,4.6]) box(end,end+3.5,2.75,2.82,y,.06,metal);
-    box(end+3.44,end+3.5,.12,2.82,3.6,1,edge);
+    section(solid,plan,-59.2,-58,-25.21,-25.11,0,0,7.2,stone);
   }
 }

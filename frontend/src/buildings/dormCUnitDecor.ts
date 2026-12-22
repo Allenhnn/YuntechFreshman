@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
   RepeatWrapping, SRGBColorSpace, TorusGeometry, Vector3, ExtrudeGeometry, Shape, Vector2, type BufferGeometry, type Material, type Scene,
@@ -811,6 +812,7 @@ export function createDormCUnitDecor(scene: Scene, physics: RAPIER.World, tracke
     mesh.receiveShadow = m !== view && m !== light;
     root.add(mesh);
   }
+  mergeStatic(root, tracker, { within: 60 }); // closed rooms
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);

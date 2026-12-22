@@ -78,7 +78,7 @@ export function InteractPrompt(): ReactNode {
   if (!prompt || modal !== 'none') return null;
   return (
     <button type="button" className="interact-prompt" onClick={api.interact}>
-      <kbd>E</kbd> {prompt.replace(/^按 E /, '')}
+      <kbd>E</kbd>{prompt.replace(/^按 E /, '')}
     </button>
   );
 }

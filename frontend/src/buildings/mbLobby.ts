@@ -28,14 +28,18 @@ import type { HandBuiltBuilding } from './buildingWorld';
  *  - the wall between the lobby and the east–west corridor (site photo): a white column on a granite
  *    base at each end and a glass-block panel between them, floor to the 3.3 m ceiling;
  *  - wooden benches (site photo): a long row against MB106's wall and a free-standing back-to-back
- *    bench in the lobby (placed from the user's plan sketch).
+ *    bench in the lobby (placed from the user's plan sketch);
+ *  - the two-storey porch (騎樓) in front of the recessed glass entrance: two grey columns, the beam at the
+ *    3F floor, the porch roof and a spandrel band across the glass at the 2F floor (entrance photo);
  * (The stair outside 107 is an ordinary black-curtain flight in the plan.)
  * All in 管理二館's plan frame; the 2F floor is at FH.
  */
 const FH = 3.6;
 const X0 = 41.9, X1 = 52.1;
 const wave = (x: number): number => 45.5 + 0.8 * Math.sin((2 * Math.PI * (x - X0)) / (X1 - X0));
-const SOUTH_Y = 55.7; // south wall
+const SOUTH_Y = 54.5; // porch front: flush with the classrooms 108 / 209a / 320 (使用者：這裡沒有凸起來)
+/** The lobby's glass front with the entrance doors; the porch (騎樓) lies between it and the south wall (使用者 2026-12-09 平面圖 方案 A). */
+const DOOR_Y = 52.8; // in line with MB108's south wall (平面圖)
 // Its face stops at the 1F corridor ceiling (3.3 m), not below it (使用者 2026-12-07：樓上的曲面牆壁突下來了).
 const PARAPET = { t: 0.22, top: FH + 1.0, bottom: FH - 0.32 };
 
@@ -139,8 +143,9 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   // --- Wave parapet: a ribbon along the curve plus a run along the landing edge -----------------
   const path: [number, number][] = [];
   for (let x = X0; x <= X1 + 1e-6; x += 0.1) path.push([x, wave(x)]);
-  for (let y = wave(X1) + 0.2; y < SOUTH_Y - 0.15; y += 0.4) path.push([X1, y]);
-  path.push([X1, SOUTH_Y - 0.12]);
+  // Down the 2F edge east of the void as far as the east stair, whose wall runs on from there.
+  for (let y = wave(X1) + 0.2; y < DOOR_Y - 0.15; y += 0.4) path.push([X1, y]);
+  path.push([X1, DOOR_Y - 0.02]);
   const pos: number[] = [], uv: number[] = [];
   let run = 0;
   const T = PARAPET.t / 2;
@@ -178,12 +183,15 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   // --- West edge of the double-height lobby (使用者 2026-12-07：這邊有空間) ----------------------------
   // Between the 1F mirror wall's top (3.3 m at x 41.5) and the 2F wall above it (x 42.0, from the 3.6 m slab)
   // the plan leaves an open slot where you see into the floor void; a painted soffit band closes it.
-  box(white, 0.62, FH - 3.27 + 0.02, SOUTH_Y - 0.1 - 45.3, 41.8, (3.27 + FH + 0.02) / 2, (45.3 + SOUTH_Y - 0.1) / 2);
+  box(white, 0.62, FH - 3.27 + 0.02, DOOR_Y - 0.1 - 45.3, 41.8, (3.27 + FH + 0.02) / 2, (45.3 + DOOR_Y - 0.1) / 2); // stops at the glass front
 
   // --- Lobby / corridor wall (使用者 2026-12-07 照片：兩端白柱＋中間整片玻璃磚) -------------------
   // The plan leaves the whole y 45.2 wall open (mb.json); this fills it.
   const WALL_Y = 45.2, CEIL = 3.3, COL = { w: 0.6, d: 0.6, base: 1.1 };
-  const COLS = [52.1, 59.4 - COL.w]; // west edges of the two columns
+  // The east column's east face lines up with the elevator's west wall at x 55.7, the wall behind the vending
+  // machines (使用者：右邊的柱子切到跟販賣機背面的牆壁同一個水平面); the glass between shrinks to match.
+  const ELEV_W = 55.7;
+  const COLS = [52.1, ELEV_W - COL.w]; // west edges of the two columns
   for (const x0 of COLS) {
     const colX = x0 + COL.w / 2;
     box(granite, COL.w + 0.02, COL.base, COL.d + 0.02, colX, COL.base / 2, WALL_Y);
@@ -249,9 +257,36 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   // Along MB106's wall (face at y 42.3): single-sided, backrest against the wall, facing the lobby.
   bench('x', 42.3 + 0.02 + BACK.t / 2, 41.0, 48.4, 4, [1]);
   // In front of the glass blocks (y 45.2, sill face at 45.32): single-sided, end armrests only (使用者 2026-12-07).
-  bench('x', 45.32 + 0.02 + BACK.t / 2, 52.9, 58.6, 1, [1]);
+  // Column face to column face (使用者：長凳從左邊的柱子拉到右邊的柱子).
+  bench('x', 45.32 + 0.02 + BACK.t / 2, COLS[0]! + COL.w + 0.01, COLS[1]! - 0.01, 1, [1]);
   // Free-standing back-to-back bench in the lobby (使用者 2026-12-07 平面圖：王字中間是椅背、三橫是扶手).
-  bench('y', 51.45, 48.6, 52.6, 2, [-1, 1]);
+  // Ends 0.5 m short of the glass front (y 51.9) since the doors moved in (方案 A); then 0.9 m further north
+  // (使用者：這個長凳幫我往左邊移動一點點).
+  bench('y', 51.45, 47.3, 50.5, 2, [-1, 1]);
+
+  // --- Porch (騎樓): two storeys open in front of the recessed glass (使用者 2026-12-09 入口照片) -------------
+  // Two grey concrete columns rise to a deep beam at the 3F floor; a grey spandrel band crosses the glass at the
+  // 2F floor; a slab roofs the porch. Columns ~0.6 wide × 0.8 deep (photo).
+  const PORCH = { x0: 41.5, x1: 52.1, top: 2 * FH, beam: 0.7 };
+  const concrete = tracker.material(new MeshStandardMaterial({ color: 0x9c9d9a, roughness: 0.9 }));
+  const COLD = 0.8;
+  for (const x of [45.0, 48.6]) {
+    const cy = SOUTH_Y - COLD / 2;
+    box(concrete, 0.6, PORCH.top - PORCH.beam, COLD, x, (PORCH.top - PORCH.beam) / 2, cy);
+    solid(x, cy, 0, PORCH.top, 0.6, COLD);
+  }
+  const pw = PORCH.x1 - PORCH.x0, pxm = (PORCH.x0 + PORCH.x1) / 2;
+  box(concrete, pw, PORCH.beam, 0.8, pxm, PORCH.top - PORCH.beam / 2, SOUTH_Y - 0.4); // beam at the 3F floor
+  box(concrete, pw, 0.3, SOUTH_Y - DOOR_Y, pxm, PORCH.top + 0.15, (DOOR_Y + SOUTH_Y) / 2); // porch roof slab
+  box(concrete, pw, 0.6, 0.12, pxm, FH, DOOR_Y + 0.16); // spandrel band across the glass at the 2F floor
+  // The porch's two sides are plain walls the full two storeys (使用者：這兩邊都是純牆壁), over the generated
+  // glazing of 108 / 209a on the west and the stairwell on the east.
+  const SIDE_T = 0.25, sd = SOUTH_Y - DOOR_Y, sym = (DOOR_Y + SOUTH_Y) / 2;
+  for (const sx of [PORCH.x0 + SIDE_T / 2, PORCH.x1 - SIDE_T / 2]) {
+    box(concrete, SIDE_T, PORCH.top, sd, sx, PORCH.top / 2, sym);
+    solid(sx, sym, 0, PORCH.top, SIDE_T, sd);
+  }
+
 
   const ribbon = new BufferGeometry();
   ribbon.setAttribute('position', new Float32BufferAttribute(pos, 3));

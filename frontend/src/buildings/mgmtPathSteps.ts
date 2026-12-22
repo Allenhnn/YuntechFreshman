@@ -1,3 +1,4 @@
+import { mergeStatic } from '../core/staticMerge';
 import { BoxGeometry, CanvasTexture, Color, RepeatWrapping, SRGBColorSpace, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Material, type Scene } from 'three';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
@@ -18,10 +19,10 @@ import { campusTreeGeometry } from '../campus/campusWorld';
  * 管理二館和走道中間是花圃、上面種樹). Replaces the hedge that stood here. Laid out in 管理二館's plan frame.
  */
 const MB_FRAME = (() => {
-  const a = (81 * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const a = (79 * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); // mb.json's angle (81° before 管院轉正 2°)
   return { x: -231.1 - (63.9 * c - 55.7 * s), z: -122.6 - (63.9 * s + 55.7 * c), rotY: -a };
 })();
-const MB_PLANTER = { x0: 52.6, x1: 63.6, y0: -2.3, y1: -0.05, h: 0.45, wall: 0.2, grate: 0.35 };
+const MB_PLANTER = { x0: 52.6, x1: 63.6, y0: -1.4, y1: -0.05, h: 0.45, wall: 0.2, grate: 0.35 }; // front pulled back to the walkway's edge over the lowered way (使用者 2026-12-19 圖四：凸出來了)
 const MB_PLANTER_TREES: readonly { x: number; s: number }[] = [
   { x: 53.8, s: 0.62 }, { x: 56.0, s: 0.7 }, { x: 58.3, s: 0.6 }, { x: 60.5, s: 0.68 }, { x: 62.6, s: 0.58 },
 ];
@@ -29,8 +30,8 @@ const MB_PLANTER_TREES: readonly { x: number; s: number }[] = [
  * 管理一館 east corner's side wall (plan x 80, y 0–11; 1F all solid): a low concrete planter along its foot with a few
  * small trees in it (使用者 2026-12-05 街景). Laid out in 管理一館's plan frame (local x = plan X, local z = plan Y).
  */
-const MA_FRAME = { x: -83.07, z: -147.438, rotY: -Math.atan2(0.16989, -0.98547) };
-const PLANTER = { x0: 80.1, x1: 81.4, y0: 0.6, y1: 10.4, h: 0.55, wall: 0.14 };
+const MA_FRAME = { x: -84.027, z: -152.589, rotY: -(168.22 * Math.PI) / 180 }; // ma.json's transform (after 管院轉正 2°)
+const PLANTER = { x0: 80.1, x1: 81.4, y0: 0.6, y1: 11.55, h: 0.55, wall: 0.14 }; // north end out to the flight's cheek wall (使用者 2026-12-19 圖三)
 const PLANTER_TREES: readonly { y: number; s: number }[] = [{ y: 2.4, s: 0.55 }, { y: 5.4, s: 0.62 }, { y: 8.4, s: 0.5 }];
 // The three campus trees and the globe lamp that stood here (north of the sky bridge) were removed: 使用者 2026-12-06 街景圈起來要拿掉。
 
@@ -51,7 +52,7 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
   mg.rotation.y = MB_FRAME.rotY;
   const mulch = tracker.material(new MeshStandardMaterial({ color: 0x4a3326, roughness: 1 }));
   {
-    const { x0, x1, y0, y1, h, wall, grate } = MB_PLANTER;
+    const { x0, x1, y0, y1, h, wall } = MB_PLANTER;
     const mbox = (m: Material, ax: number, bx: number, ay: number, by: number, az: number, bz: number, shadow = true): void => {
       const mesh = new Mesh(tracker.geometry(new BoxGeometry(bx - ax, by - ay, bz - az).translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)), m);
       mesh.castShadow = shadow;
@@ -62,7 +63,7 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
     mbox(concrete, x0, x0 + wall, 0, h, y0, y1); // the two ends
     mbox(concrete, x1 - wall, x1, 0, h, y0, y1);
     mbox(mulch, x0 + wall, x1 - wall, 0, h - 0.12, y0 + wall, y1);
-    mbox(steel, x0, x1, 0, 0.02, y0 - grate, y0, false); // drain grate at the kerb's foot
+    // No drain grate along its foot any more: the way below was lowered to the court and it hung in the air (使用者 2026-12-19 圖五).
     mg.updateMatrixWorld(true);
     const c = new Vector3((x0 + x1) / 2, 0, (y0 + y1) / 2).applyMatrix4(mg.matrixWorld);
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), MB_FRAME.rotY);
@@ -210,18 +211,21 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
 
   // --- Trees: the campus tree, north of the sky bridge. ---
   const { trunk, canopy } = campusTreeGeometry();
-  const allTrees = [
+  const allTrees: { x: number; z: number; s: number; y: number; yaw?: number; sz?: number }[] = [
     ...PLANTER_TREES.map((t) => { const w = planterWorld((qx0 + qx1 - qw) / 2, t.y); return { x: w.x, z: w.z, s: t.s, y: qh - 0.1 }; }),
     ...MB_PLANTER_TREES.map((t) => {
-      const w = new Vector3(t.x, 0, (MB_PLANTER.y0 + MB_PLANTER.y1) / 2 + 0.05).applyMatrix4(mg.matrixWorld);
-      return { x: w.x, z: w.z, s: t.s, y: MB_PLANTER.h - 0.12 };
+      // Toward the planter's front and the crowns squashed across it, so no leaves go into 管二's wall
+      // (使用者 2026-12-19 圖三：樹葉卡進管二建築).
+      const w = new Vector3(t.x, 0, MB_PLANTER.y0 + MB_PLANTER.wall + 0.18).applyMatrix4(mg.matrixWorld);
+      return { x: w.x, z: w.z, s: t.s, y: MB_PLANTER.h - 0.12, yaw: MB_FRAME.rotY + (t.x % 2 < 1 ? 0 : Math.PI), sz: 0.5 };
     }),
   ];
   const trunks = new InstancedMesh(tracker.geometry(trunk), trees.trunk, allTrees.length);
   const canopies = new InstancedMesh(tracker.geometry(canopy), trees.canopy, allTrees.length);
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), tint = new Color();
   allTrees.forEach((t, i) => {
-    m.compose(new Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, t.x * 1.3 + t.z), new Vector3(t.s, t.s, t.s));
+    const yaw = t.yaw ?? t.x * 1.3 + t.z, sz = t.sz ?? 1;
+    m.compose(new Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, yaw), new Vector3(t.s, t.s, t.s * sz));
     trunks.setMatrixAt(i, m);
     canopies.setMatrixAt(i, m);
     canopies.setColorAt(i, tint.setRGB(0.2 + i * 0.03, 0.38 + i * 0.03, 0.12));
@@ -236,6 +240,7 @@ export function createMgmtPathSteps(scene: Scene, physics: RAPIER.World, tracker
   }
 
   scene.add(g);
+  mergeStatic(g, tracker);
   return {
     dispose() {
       scene.remove(g);

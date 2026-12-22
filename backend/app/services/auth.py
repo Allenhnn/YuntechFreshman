@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,6 +67,15 @@ def _log(db: AsyncSession, client: ClientInfo, method: str, success: bool,
     ))
 
 
+async def _refuse_taken_email(db: AsyncSession, email: str) -> None:
+    """一個電子郵件只能有一個帳號，不論是用 Google 登入還是註冊時自己填的（不分大小寫）。"""
+    email = email.lower()
+    if await db.scalar(select(OAuthAccount.id).where(func.lower(OAuthAccount.email) == email).limit(1)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "此電子郵件已經用 Google 登入過，請改用 Google 登入")
+    if await db.scalar(select(User.id).where(func.lower(User.email) == email).limit(1)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "此電子郵件已經有帳號使用，請用那個帳號的使用者名稱和密碼登入")
+
+
 # ---------- 1. Google 註冊 ----------
 async def register_with_google(
     db: AsyncSession, redis: Redis, body: GoogleRegisterRequest, profile: GoogleProfile,
@@ -79,8 +88,7 @@ async def register_with_google(
         raise HTTPException(status.HTTP_409_CONFLICT, "此 Google 帳號已註冊，請直接登入")
     if await db.scalar(select(User.id).where(User.username == body.username)):
         raise HTTPException(status.HTTP_409_CONFLICT, "使用者名稱已被使用")
-    if await db.scalar(select(User.id).where(User.email == profile.email)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "此 email 已被其他帳號使用")
+    await _refuse_taken_email(db, profile.email)
 
     if guest is not None and guest.is_guest:
         user = guest  # 升級訪客：同一筆 row，id 不變
@@ -90,7 +98,7 @@ async def register_with_google(
         db.add(user)
     user.username = body.username
     user.email = profile.email
-    user.password_hash = hash_password(body.password)
+    user.password_hash = await hash_password(body.password)
     user.display_name = body.display_name or profile.name or body.username
     user.avatar_url = profile.picture
     user.last_login_at = _now()
@@ -115,6 +123,8 @@ async def register_with_password(
     """沒有或不想用 Google 帳號時直接註冊。帶著訪客 token 時把該訪客升級（保留遊戲進度）。"""
     if await db.scalar(select(User.id).where(User.username == body.username)):
         raise HTTPException(status.HTTP_409_CONFLICT, "使用者名稱已被使用")
+    if body.email:
+        await _refuse_taken_email(db, body.email)
     if guest is not None and guest.is_guest:
         user = guest
         user.is_guest = False
@@ -122,16 +132,17 @@ async def register_with_password(
         user = User()
         db.add(user)
     user.username = body.username
-    user.password_hash = hash_password(body.password)
+    user.email = body.email
+    user.password_hash = await hash_password(body.password)
     user.display_name = body.display_name or body.username
     user.last_login_at = _now()
     try:
         await db.flush()
         _log(db, client, "register", True, user.id, body.username)
         await db.commit()
-    except IntegrityError:
+    except IntegrityError:  # 同時有人搶同一個 username/email
         await db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "使用者名稱已被使用")
+        raise HTTPException(status.HTTP_409_CONFLICT, "使用者名稱或電子郵件已被使用")
     await db.refresh(user)
     return await _issue_tokens(redis, user)
 
@@ -165,7 +176,8 @@ async def login_with_password(
                             f"登入失敗次數過多，請 {max(ttl, 60) // 60} 分鐘後再試")
 
     user = await db.scalar(select(User).where(User.username == username))
-    ok = verify_password(password, user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH)
+    ok, new_hash = await verify_password(
+        password, user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH)
     if not (user and user.password_hash and ok and user.is_active):
         pipe = redis.pipeline()
         pipe.incr(fail_key)
@@ -176,6 +188,8 @@ async def login_with_password(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "帳號或密碼錯誤")
 
     await redis.delete(fail_key)
+    if new_hash is not None:
+        user.password_hash = new_hash  # 舊參數存的雜湊，順便升級成現在的參數
     user.last_login_at = _now()
     _log(db, client, "password", True, user.id, username)
     await db.commit()
@@ -201,8 +215,7 @@ async def login_with_google(
         await db.refresh(user)
         return await _issue_tokens(redis, user)
 
-    if await db.scalar(select(User.id).where(User.email == profile.email)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "此 email 已被其他帳號使用")
+    await _refuse_taken_email(db, profile.email)
     # 先查好可用的名稱再建立 User：查詢會觸發 autoflush，半成品的 User 會被寫進 DB 而違反 NOT NULL
     username = await _free_username(db, profile)
     if guest is not None and guest.is_guest:

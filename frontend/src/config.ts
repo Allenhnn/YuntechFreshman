@@ -32,7 +32,8 @@ export const CHARACTER = {
   turnSharpness: 25,
 
   maxSlopeClimbDeg: 45,
-  minSlopeSlideDeg: 35,
+  /** Above this the character slides down when standing still; 管一樓梯 B's steep flight collides as a 38.7° slope. */
+  minSlopeSlideDeg: 40,
   autostepHeight: 0.35,
   autostepMinWidth: 0.2,
   snapToGround: 0.3,
@@ -43,8 +44,6 @@ export const CHARACTER = {
 
 export const CAMERA = {
   distance: 4.5,
-  /** Closest the spring arm may pull in (narrow corridors and offices); the character hides below HIDE_BELOW. */
-  minDistance: 0.3,
   hideCharacterBelow: 1.1,
   /** Orbit pivot height above the character's feet. */
   pivotHeight: 1.1,

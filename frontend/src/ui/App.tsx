@@ -17,6 +17,7 @@ import { CameraOverlay } from './camera';
 import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
 import { RotateHint, TOUCH, TouchControls } from './touch';
 import './ui.css';
+import './stickerHud.css';
 
 function App(): ReactNode {
   const phase = useGame((s) => s.phase);
@@ -43,7 +44,7 @@ function App(): ReactNode {
       {phase === 'playing' && <AchievementPopup />}
       {phase === 'playing' && <Celebration />}
       {phase === 'playing' && <BigCountdown />}
-      {hud && modal !== 'camera' && <TopCountdown />}
+      {phase === 'playing' && modal !== 'camera' && <TopCountdown hud={hud} />}
       {hud && modal !== 'camera' && <TutorialCard />}
       {hud && modal !== 'camera' && <LectureOverlay />}
       {hud && <SneakMeter />}

@@ -1,3 +1,4 @@
+import { keepSeparate, mergeStatic } from '../core/staticMerge';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -21,6 +22,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
+import { markNavPassable } from '../game/navGrid';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
 import type { CampusData, Ring } from './campusTypes';
@@ -336,8 +338,11 @@ const SWING = Math.PI * 0.48;
 export interface DormYard {
   /** Footprints (rectangles) of every solid piece — walls, gate posts, sheds — for route planning. */
   readonly blockers: number[][];
-  /** Per frame (sensor gates); returns true on the frame a gate starts to open (for a sound). */
-  update(dt: number, px: number, py: number, pz: number): boolean;
+  /**
+   * Per frame (sensor gates); returns true on the frame a gate starts to open (for a sound). `lock`: no gate
+   * opens (新手教學), and `refused` is called while you stand at one that would have.
+   */
+  update(dt: number, px: number, py: number, pz: number, lock?: boolean, refused?: () => void): 'open' | 'close' | null;
   /** Card readers on the outside of the card gates (`dormYard:card:<gate index>`), for 「按 E 刷學生證」. */
   readonly interactables: { id: string; prompt: string; x: number; y: number; z: number; radius: number }[];
   /** A good swipe at card gate `index`: it opens while you stay near, and locks again once you have gone. */
@@ -794,7 +799,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         pivot.add(m);
         // Hinge pins on the jamb.
         for (const y of [0.35, 1.7]) add(box(0.06, 0.12, 0.06, hx + Math.sign(hx) * 0.01, y, 0), paleBlue);
-        if (moves) leaves.push({ pivot, sign });
+        if (moves) leaves.push({ pivot: keepSeparate(pivot), sign });
       }
       // The fixed barred half always blocks.
       const [fx, fz] = world(GO / 4, 0);
@@ -824,6 +829,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     const block = physics.createCollider(RAPIER.ColliderDesc.cuboid(g.portal ? GW / 4 : GW / 2, 1.0, 0.12).setTranslation(gx, 1.0, gz)
       .setRotation((() => { const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw); return { x: q.x, y: q.y, z: q.z, w: q.w }; })()));
     colliders.push(block);
+    if (!g.shut && !g.locked) markNavPassable(block);
     // Swing leaves travel about a quarter circle at their tips.
     let card: SensorGate['card'];
     if (g.card) {
@@ -965,19 +971,24 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
     grp.add(sign);
   }
 
+  for (const g of gates) { keepSeparate(g.leaf); keepSeparate(g.light); }
+  mergeStatic(root, tracker);
   return {
     blockers,
-    update(dt, px, py, pz) {
-      let started = false;
+    update(dt, px, py, pz, lock = false, refused) {
+      let event: 'open' | 'close' | null = null;
       for (const g of gates) {
         const d = Math.hypot(px - g.x, pz - g.z);
         // Card gate: from the street it opens only after a swipe (and locks again once you have gone); from the
         // courtyard it opens as you come, like the others.
         const c = g.card;
         if (c && (d > CLOSE_R || py >= 1.5)) c.unlocked = false;
-        const allowed = !g.shut && (!c || c.unlocked || (px - c.cx) * c.inX + (pz - c.cz) * c.inZ > 0.3);
-        const want = py < 1.5 && d < OPEN_R && allowed ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
-        if (want === 1 && g.target === 0) started = true;
+        const usable = !g.shut && (!c || c.unlocked || (px - c.cx) * c.inX + (pz - c.cz) * c.inZ > 0.3);
+        const allowed = usable && !lock;
+        if (lock && usable && py < 1.5 && d < 3) refused?.();
+        const want = lock ? 0 : py < 1.5 && d < OPEN_R && allowed ? 1 : d > CLOSE_R || py >= 1.5 ? 0 : g.target;
+        if (want === 1 && g.target === 0) event = 'open';
+        else if (want === 0 && g.target === 1 && d < CLOSE_R + 4) event ??= 'close'; // not when you were taken elsewhere
         g.target = want;
         if (g.open === g.target) continue;
         g.open = g.target > g.open ? Math.min(1, g.open + (dt * GATE_SPEED) / g.travel) : Math.max(0, g.open - (dt * GATE_SPEED) / g.travel);
@@ -987,7 +998,7 @@ export function createDormYard(scene: Scene, physics: RAPIER.World, campus: Camp
         // Passable once it is mostly open; blocks again as soon as it starts closing over the gap.
         g.block.setEnabled(g.open < 0.6);
       }
-      return started;
+      return event;
     },
     interactables: readers,
     unlock(index) {

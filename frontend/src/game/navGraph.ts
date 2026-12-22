@@ -49,7 +49,13 @@ function crosses(ax: number, az: number, bx: number, bz: number, cx: number, cz:
   return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
-export function buildNavGraph(campus: CampusData, obstacles: readonly NavObstacle[] = []): NavGraph {
+export interface NavOptions {
+  /** Roads only (no walkways), and routes follow them corner to corner instead of cutting across
+   *  open ground: the road race (使用者：路跑在道路上，盡量不要到草上). */
+  roadsOnly?: boolean;
+}
+
+export function buildNavGraph(campus: CampusData, obstacles: readonly NavObstacle[] = [], opts: NavOptions = {}): NavGraph {
   let clearFn: (ax: number, az: number, bx: number, bz: number) => boolean = () => true;
   const blockers: Blocker[] = [
     ...obstacles.map((o) => { const [x0, z0, x1, z1] = bbox(o.ring); return { ring: o.ring, x0, z0, x1, z1, solid: true, door: o.door }; }),
@@ -116,6 +122,7 @@ export function buildNavGraph(campus: CampusData, obstacles: readonly NavObstacl
   };
   const edges: [number, number][] = [];
   for (const road of campus.roads) {
+    if (opts.roadsOnly && road.kind === 'walkway') continue;
     let prev = -1;
     for (let i = 0; i < road.points.length; i += 2) {
       const x = road.points[i]!, z = road.points[i + 1]!;
@@ -237,6 +244,7 @@ export function buildNavGraph(campus: CampusData, obstacles: readonly NavObstacl
       const b = to ? to.door ?? outsideOf(to, tx, tz) : { x: tx, z: tz };
       const head = from ? [sx, sz] : [];
       const tail = to ? [tx, tz] : [];
+      if (opts.roadsOnly) return [...head, ...network(a.x, a.z, b.x, b.z), ...tail];
       const middle = clear(a.x, a.z, b.x, b.z) ? [a.x, a.z, b.x, b.z] : pull(network(a.x, a.z, b.x, b.z));
       return [...head, ...middle, ...tail];
     },

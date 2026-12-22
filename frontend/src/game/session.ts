@@ -29,11 +29,16 @@ export interface GameApi {
   /** Quits the ball game in progress (Q). */
   leaveSport(): void;
   flipCamera(): void;
+  setCameraZoom(zoom: number): void;
   cameraLook(dx: number, dy: number): void;
   /** Opens the phone on its album. */
   openAlbum(): void;
   elevatorTo(level: string): void;
   closeModal(): void;
+  /** Esc on an open window: closes it; the mouse comes back once the key is up (see acquire). */
+  closeModalByEsc(): void;
+  /** Esc on the pause menu: back to the game (the mouse as above, else with the next key or click). */
+  resumeByEsc(): void;
   toggleMap(): void;
   selectHotbar(index: number): void;
   clickSlot(index: number): void;
@@ -61,9 +66,47 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
   const get = gameStore.getState;
   /** Set while we release the lock on purpose (opening a modal) so the unlock doesn't pause. */
   let expectUnlock = false;
+  /** When the game last paused (performance.now()). */
+  let pausedAt = -Infinity;
+
+  /** Playing with nothing open, so the mouse belongs to the camera, but it is not locked. */
+  const wantsLock = (): boolean => {
+    const s = get();
+    return s.phase === 'playing' && s.modal === 'none' && s.mapMode === 'mini' && s.lookMode !== 'drag' && !lock.isLocked();
+  };
+  // Esc closes windows, but to the browser it also means "leave pointer lock": a lock taken while the key is
+  // down is dropped again (and would pause the game). So after an Esc the lock waits until the key is up.
+  const ESC_SETTLE = 80;
+  let escHeld = false;
+  let escAt = -Infinity;
+  let regainRun = 0;
+  /** When a lock was last taken back after an Esc: losing it at once is still that Esc, not a new one. */
+  let regainedAt = -Infinity;
+  const regain = async (): Promise<void> => {
+    const run = ++regainRun;
+    // The browser may refuse for about a second after the mouse was let go: a few tries, then the hint.
+    for (const wait of [ESC_SETTLE, 200, 500, 700]) {
+      await new Promise((r) => window.setTimeout(r, wait));
+      while (escHeld && performance.now() - escAt < 1500) await new Promise((r) => window.setTimeout(r, 40));
+      if (run !== regainRun || !wantsLock()) return;
+      if (await lock.request() === 'locked') { regainedAt = performance.now(); return; }
+      if (run !== regainRun || !wantsLock()) return;
+      actions.setNeedsRelock(true);
+    }
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape') { escHeld = true; escAt = performance.now(); return; }
+    // Still without the mouse (the browser wanted a gesture): any game key is one, no click needed.
+    if (!get().needsRelock || e.metaKey || e.ctrlKey || e.altKey) return;
+    window.setTimeout(() => { if (get().needsRelock && wantsLock()) void lock.request(); }, 0); // after the hotkeys: the key may open a window
+  }, true);
+  window.addEventListener('keyup', (e) => { if (e.code === 'Escape') escHeld = false; }, true);
+  window.addEventListener('blur', () => { escHeld = false; });
 
   const acquire = async (): Promise<void> => {
     if (get().lookMode === 'drag') return;
+    if (escHeld) { void regain(); return; }
+    regainRun++;
     const result = await lock.request();
     if (result === 'unsupported') {
       actions.setLookMode('drag');
@@ -91,12 +134,18 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
       expectUnlock = false;
       return;
     }
+    if (performance.now() - regainedAt < 350 && get().phase === 'playing') {
+      regainedAt = -Infinity;
+      void regain();
+      return;
+    }
     // A story scene (mini-game, dialog) is never paused from under itself: it would unmount and
     // lose its state, leaving the story waiting on a scene that is gone.
     if (get().modal === 'story') return;
     // Esc while locked: the browser releases the lock and swallows the key, so pause here.
     if (get().phase === 'playing') {
       actions.setPhase('paused');
+      pausedAt = performance.now();
       audio.play('close');
     }
   });
@@ -113,7 +162,8 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     if (get().modal === 'none') return;
     actions.setModal('none');
     audio.play('close');
-    void acquire(); // succeeds from Tab / P / clicks; Esc is not a lock-granting gesture
+    // Takes the mouse back: at once after Tab / P / a click, when the key is up after Esc.
+    void acquire();
   };
 
   const toggleMap = (): void => {
@@ -141,10 +191,20 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
       enterPlaying();
     },
     resume: enterPlaying,
+    resumeByEsc() {
+      if (get().phase !== 'paused') return;
+      // The Esc that left the pointer lock (and paused) can reach the page too: not a second press.
+      if (performance.now() - pausedAt < 300) return;
+      audio.play('click');
+      actions.setMenuHint('');
+      actions.setPhase('playing');
+      void acquire();
+    },
     pause() {
       if (get().phase !== 'playing' || get().modal === 'story') return;
       lock.release();
       actions.setPhase('paused');
+      pausedAt = performance.now();
       audio.play('close');
     },
     quitToMenu() {
@@ -167,7 +227,8 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
         lock.release();
       }
     },
-    closeModal,
+    closeModal: () => closeModal(),
+    closeModalByEsc: () => closeModal(),
     interact() {
       if (get().phase === 'playing' && get().modal === 'none' && get().interactPrompt) dispatch({ type: 'interact' });
     },
@@ -189,6 +250,11 @@ export function createSession(lock: PointerLock, audio: AudioBus): GameApi {
     flipCamera() {
       actions.setCameraSelfie(!get().cameraSelfie);
       audio.play('click', 0.6);
+    },
+    setCameraZoom(zoom) {
+      if (get().cameraZoom === zoom) return;
+      actions.setCameraZoom(zoom);
+      audio.play('click', 0.5);
     },
     cameraLook(dx, dy) {
       if (get().modal === 'camera') dispatch({ type: 'cameraLook', dx, dy });

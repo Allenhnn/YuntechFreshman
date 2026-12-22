@@ -206,6 +206,8 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   const granite = tracker.material(new MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.85 }));
   // 休息區 wood: reddish-brown stained boards (unit box, scaled).
   const redwood = tracker.material(new MeshStandardMaterial({ color: 0x8b4a2b, roughness: 0.5 }));
+  // 管理二館大廳長凳的柚木色（mbLobby.ts woodTex 底色），給管一 2F 走廊同款長凳用。
+  const teak = tracker.material(new MeshStandardMaterial({ color: 0x8a6448, roughness: 0.7 }));
   // Desk microphone: a round base, a gooseneck and the head (front on −Z).
   const micGeo = tracker.geometry(merge([unitBox(0.1, 0.02, 0.1, 0, 0, 0), unitBox(0.014, 0.24, 0.014, 0, 0.02, 0.02), unitBox(0.03, 0.03, 0.06, 0, 0.25, -0.01)]));
   // Raised stage blocks: dark stained boards.
@@ -634,13 +636,13 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
   return {
     signMaterial,
     letteringMaterial,
-    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering, whitebar: unit, xtruss, doorframe: unit, doorglass: unit },
+    geometry: { shelf, table, chair, plinth: unit, stage: unit, riser: unit, screen: tracker.geometry(unitBox(1, 1, 1)), bed, whiteboard, bunk, loft, student, teacher, head: headGeo, podium, toilet, sink, mirror: tracker.geometry(unitBox(1, 1, 1)), partition: tracker.geometry(unitBox(1, 1, 1)), hydrant, bins, sign: signGeo, bracket: unit, vending: unit, counter: counterGeo, mic: micGeo, woodbox: unit, teakbox: unit, stonebox: unit, bench, tree, soil: unit, atm: unit, picnic, gable, awning, mat: unit, lettering, whitebar: unit, xtruss, doorframe: unit, doorglass: unit },
     material: {
       shelf: [wood, wood, wood, wood, books, books], table: laminate, chair: fabric, plinth, stage: stageFloor, riser: tierFloor, screen, bed: [wood, linen, linen],
       whiteboard: [alu, boardFace], bunk: [wood, linen], loft: [wood, linen], student: clothes, teacher: clothes, head: [headSkin, faceInk], podium: [wood, crest], toilet: ceramic, sink: [counter, ceramic, chrome], mirror, partition: panel,
       hydrant: [red, red, red, red, red, cabinetFront], bins: [binColor(0x6e7275), binColor(0x2c6fd6), binColor(0x2f8f4a)], sign: panel, bracket: mountBlack,
       vending: [vendingBody, vendingBody, vendingTop, vendingTop, vendingBody, vendingFace], // front on −Z
-      counter: honey, mic: chrome, woodbox: redwood, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
+      counter: honey, mic: chrome, woodbox: redwood, teakbox: teak, stonebox: granite, bench: benchWood, tree: [bark, leaves], soil,
       atm: [atmBody, atmBody, atmBody, atmBody, atmBody, atmFace], // front on −Z
       picnic: benchWood, gable: roofWhite, awning: awningGreen, mat: matRed, lettering: roofWhite, whitebar: steelWhite, xtruss: steelWhite, doorframe: frameDark, doorglass: doorGlass,
     },
@@ -651,7 +653,8 @@ const SHIRT_TINTS = [0x1f8f4a, 0x2c6fd6, 0xd8553a, 0xf2c230, 0x8a5bd6, 0x26a69a,
 const CHAIR_TINTS = [new Color(0x2f5d50), new Color(0x8c3b2f), new Color(0x35507a), new Color(0x5c5c5c)];
 
 /** One InstancedMesh per furniture kind present in `items`. */
-export function instanceFurniture(items: readonly FurnitureItem[], kit: FurnitureKit): InstancedMesh[] {
+/** One instanced mesh per kind of furniture, each made when it is asked for. */
+export function* instanceFurniture(items: readonly FurnitureItem[], kit: FurnitureKit): Generator<InstancedMesh, void, void> {
   // Signs group by their text (one material each); everything else by kind.
   const byKind = new Map<string, FurnitureItem[]>();
   for (const it of items) {
@@ -660,7 +663,6 @@ export function instanceFurniture(items: readonly FurnitureItem[], kit: Furnitur
     if (list) list.push(it);
     else byKind.set(key, [it]);
   }
-  const out: InstancedMesh[] = [];
   const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0), e = new Euler(0, 0, 0, 'YXZ');
   for (const [key, list] of byKind) {
     const kind = list[0]!.kind;
@@ -676,7 +678,6 @@ export function instanceFurniture(items: readonly FurnitureItem[], kit: Furnitur
     mesh.computeBoundingSphere();
     mesh.castShadow = false;
     mesh.receiveShadow = true;
-    out.push(mesh);
+    yield mesh;
   }
-  return out;
 }

@@ -2,6 +2,7 @@ import { TOUCH } from './touch';
 import { useEffect, type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
+import { STRONG_TITLE } from '../story/storyData';
 import { HOTBAR_SIZE, ITEMS, type ItemId } from '../state/items';
 import { storyEvents } from '../story/storyRuntime';
 import { actions, useGame } from '../state/store';
@@ -10,6 +11,13 @@ import { useApi } from './api';
 import { FullMap, Minimap } from './minimap';
 import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
+import { useTopTimer } from './topTimer';
+
+/** The 稱號 you hold, beside the money. */
+function TitleTag(): ReactNode {
+  const strong = useStory((s) => !!s.progress.flags.strong);
+  return strong ? <div className="title-tag" title="達成所有成就的稱號"><Icon name="fist" /> {STRONG_TITLE}</div> : null;
+}
 
 function Coins(): ReactNode {
   const coins = useGame((s) => s.coins);
@@ -60,21 +68,26 @@ function Hotbar(): ReactNode {
 function InventoryBar({ api }: { api: ReturnType<typeof useApi> }): ReactNode {
   const slots = useGame((s) => s.inventory);
   const selected = useGame((s) => s.hotbarIndex);
+  const held = slots[selected];
   return (
-    <div className="hotbar interactive">
-      {slots.slice(0, HOTBAR_SIZE).map((stack, i) => (
-        <button
-          key={i}
-          className={`slot${i === selected ? ' selected' : ''}`}
-          title={stack ? ITEMS[stack.id].name : '空'}
-          onClick={() => api.selectHotbar(i)}
-        >
-          <span className="num">{i + 1}</span>
-          {stack && <ItemIcon id={stack.id} />}
-          {stack && stack.count > 1 && <span className="count">{stack.count}</span>}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="hotbar interactive">
+        {slots.slice(0, HOTBAR_SIZE).map((stack, i) => (
+          <button
+            key={i}
+            className={`slot${i === selected ? ' selected' : ''}`}
+            title={stack ? ITEMS[stack.id].name : '空'}
+            onClick={() => api.selectHotbar(i)}
+          >
+            {stack ? <ItemIcon id={stack.id} /> : <i className="empty" />}
+            <span className="num">{i + 1}</span>
+            {stack && stack.count > 1 && <span className="count">{stack.count}</span>}
+          </button>
+        ))}
+      </div>
+      {/* For two seconds after the item in hand changes (a new key restarts the animation). */}
+      {held && <div className="hotbar-name" key={`${selected}:${held.id}`}>{ITEMS[held.id].name}</div>}
+    </>
   );
 }
 
@@ -94,6 +107,8 @@ function RaceHud(): ReactNode {
   const api = useApi();
   const race = useGame((s) => s.race);
   const best = useGame((s) => s.raceBest);
+  // The clock: a stopwatch at the top centre (how long this lap is taking), the bar the gates passed.
+  useTopTimer(race && race.phase !== 'countdown' ? { label: '操場計時賽', left: race.time, total: 0, up: true, progress: race.gates ? race.gate / race.gates : 0, where: race.rival ? `阿凱 ${race.rival.toFixed(1)} 秒` : '跑完一圈' } : null);
   if (!race) return null;
   const leave = <button className="race-leave interactive" onClick={api.leaveRace}><Icon name="close" /> 離開計時賽 <kbd>Q</kbd></button>;
   if (race.phase === 'countdown') {
@@ -106,10 +121,8 @@ function RaceHud(): ReactNode {
   }
   return (
     <div className="race-hud">
-      <b>{race.time.toFixed(1)}</b> 秒
       <span>檢查點 {race.gate}/{race.gates}</span>
       <span>{race.testing ? '不計成績' : `最佳 ${best === null ? '—' : best.toFixed(2)}`}</span>
-      {race.rival && <span>對手 阿凱 {race.rival.toFixed(1)} 秒</span>}
       {leave}
     </div>
   );
@@ -174,9 +187,11 @@ export function Hud(): ReactNode {
   const mapMode = useGame((s) => s.mapMode);
   const modal = useGame((s) => s.modal);
   const needsRelock = useGame((s) => s.needsRelock);
+  const strong = useStory((s) => !!s.progress.flags.strong);
   return (
     <div className="hud">
       <Coins />
+      <TitleTag />
       <TesterBadge />
       <SportPanel />
       <RaceHud />
@@ -202,12 +217,13 @@ export function Hud(): ReactNode {
           <span><kbd>M</kbd>地圖</span>
           <span><kbd>J</kbd>任務</span>
           <span><kbd>Enter</kbd>對話</span>
+          {strong && <span><kbd>F</kbd>出拳</span>}
         </div>
       )}
       {TOUCH && <button type="button" className="touch-pause interactive" aria-label="暫停" onClick={api.pause}><Icon name="gear" size={20} /></button>}
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
-      {needsRelock && modal === 'none' && <div className="relock">點擊畫面以繼續控制視角</div>}
+      {needsRelock && modal === 'none' && <div className="relock">按任意遊戲鍵或點一下畫面，繼續控制視角</div>}
       <Toast />
     </div>
   );

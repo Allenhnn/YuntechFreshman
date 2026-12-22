@@ -13,6 +13,17 @@ uv run python -m app.main       # API → http://127.0.0.1:8000（文件 /docs�
 設定放在 `backend/.env`（不進版控），例如 `GOOGLE_CLIENT_ID=...`、`JWT_SECRET_KEY=...`、`POSTGRES_PORT=5433`。
 沒設 `GOOGLE_CLIENT_ID` 時，前端只會顯示帳密登入和訪客登入。
 
+## 問題回報寄信
+
+遊戲暫停選單的「問題回報 → 直接送出」會呼叫 `POST /report`，由後端用 [Resend](https://resend.com) 寄到 `REPORT_TO`（預設 yuntechfreshman@gmail.com）。
+Render 免費方案擋 SMTP 連接埠，所以走 HTTPS API。設定一次即可：
+
+1. 用 **yuntechfreshman@gmail.com** 註冊 Resend（沒有自己的網域時，只能寄到註冊的信箱）。
+2. 建立一把 API key（權限選 Sending access）。
+3. Render → 服務 → Environment 加上 `RESEND_API_KEY`；本機測試則寫在 `backend/.env`。不要放進版控。
+
+沒設定 key 或 Resend 額度用完時，`GET /report` 回 `available: false`、`POST /report` 回 503，遊戲會換成「目前不支援直接送出」的畫面，請玩家改用 Gmail。每個 IP 每小時 20 封、全部一天 90 封。
+
 ## Docker
 
 ```bash
@@ -36,7 +47,7 @@ docker compose --profile app down            # 停掉（資料 volume 保留）
 
 - 載入時讀 `GET /auth/config`，有存 refresh token 就呼叫 `GET /auth/me`（access token 過期會自動 `POST /auth/refresh`）。
 - 登入分頁：帳密 `POST /auth/login`；同一列是 Google 按鈕（`POST /auth/login/google`，第一次使用自動註冊並登入）和訪客（`POST /auth/guest`）。
-- 註冊分頁：使用者名稱 + 密碼 `POST /auth/register`，不需要 Google。
+- 註冊分頁：使用者名稱 + 密碼 `POST /auth/register`，不需要 Google。電子郵件選填（未驗證）；一個電子郵件只能有一個帳號，和 Google 登入或其他帳號重複時回 409，反過來用 Google 登入已被帳密帳號填過的信箱也會被拒絕。
 - 訪客在主選單按「註冊帳號」，會帶訪客 token 註冊，把同一個帳號升級並保留進度。
 - 設定 → 顯示名稱 / 使用者名稱：`PATCH /auth/me`。
 - 進度同步（`frontend/src/net/cloudSave.ts`）：登入時 `GET /save` 下載；之後每次本機存檔幾秒內 `PUT /save` 上傳，關頁時再送一次。

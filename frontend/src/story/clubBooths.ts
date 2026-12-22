@@ -1,3 +1,5 @@
+import { drawRich } from '../ui/icons';
+import { mergeStatic } from '../core/staticMerge';
 import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, type Object3D, type Scene } from 'three';
 import type { ResourceTracker } from '../core/resources';
 import { CLUB_BOOTHS, type ClubId } from './storyData';
@@ -76,7 +78,7 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
     x.fillStyle = 'rgba(255,255,255,0.18)'; for (let k = 0; k < 512; k += 40) x.fillRect(k, 0, 18, 160);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = 'bold 64px "PingFang TC","Noto Sans TC",sans-serif';
-    x.fillText(`${b.icon} ${b.name}`, 256, 66);
+    drawRich(x, `${b.icon} ${b.name}`, 256, 66, 72, 480);
     x.font = 'bold 30px "PingFang TC","Noto Sans TC",sans-serif';
     x.fillText(`小遊戲：${b.hint}・按 E 挑戰`, 256, 128);
     const t = tracker.texture(new CanvasTexture(c));
@@ -121,6 +123,7 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
     root.add(g);
   });
   scene.add(root);
+  for (const g of root.children) mergeStatic(g, tracker, { within: 70 }); // each on its own: a click finds its booth by its group. In the B1 hall
   return { root, dispose: () => { scene.remove(root); } };
 }
 
