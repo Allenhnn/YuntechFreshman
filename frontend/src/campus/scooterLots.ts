@@ -19,7 +19,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
-import { PARKED_REACH, instancedCells } from '../core/instanceCulling';
+import { PARKED_REACH, THIN_REACH, byCell, hideBeyond, instancedCells } from '../core/instanceCulling';
 import type { CampusData, Ring } from './campusTypes';
 
 /**
@@ -260,18 +260,22 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
     colliders.push(tracker.collider(physics.createCollider(RAPIER.ColliderDesc.cylinder(0.8, 0.08).setTranslation(sx, 0.8, sz))));
   }
 
-  const furnish = (list: BufferGeometry[], mat: MeshStandardMaterial, shadow = true): void => {
+  const furnish = (list: BufferGeometry[], mat: MeshStandardMaterial, shadow = true, reach = Infinity): void => {
     if (!list.length) return;
-    const mesh = new Mesh(tracker.geometry(mergeGeometries(list)!), tracker.material(mat));
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-    meshes.push(mesh);
+    tracker.material(mat);
+    for (const cell of byCell(list)) {
+      const mesh = new Mesh(tracker.geometry(mergeGeometries(cell)!), mat);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      meshes.push(mesh);
+      if (reach < Infinity) hideBeyond(mesh, reach);
+    }
     for (const l of list) l.dispose();
   };
   furnish(roofGeos, new MeshStandardMaterial({ color: 0xc9ccce, roughness: 0.5, metalness: 0.5, side: DoubleSide }));
-  furnish(steelGeos, new MeshStandardMaterial({ color: 0xb7bbbf, roughness: 0.35, metalness: 0.7 }));
-  furnish(fenceGeos, new MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.5, metalness: 0.4 }));
+  furnish(steelGeos, new MeshStandardMaterial({ color: 0xb7bbbf, roughness: 0.35, metalness: 0.7 }), true, THIN_REACH);
+  furnish(fenceGeos, new MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.5, metalness: 0.4 }), true, THIN_REACH);
   furnish(redGeos, new MeshStandardMaterial({ color: 0xd04a3c, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false);
 
   if (lineGeos.length) {

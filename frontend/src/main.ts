@@ -48,6 +48,7 @@ import {
 import { createInteriorManager } from './interiors/interiorManager';
 import { frameWork } from './core/frameWork';
 import { hideTooSmall } from './core/staticMerge';
+import { leaveOutUnseen, VIEW } from './core/phoneView';
 import { hideFarInstances } from './core/instanceCulling';
 import { createAutoResolution } from './core/autoResolution';
 import type { TracedIndex } from './buildings/buildingTypes';
@@ -255,7 +256,7 @@ async function boot(): Promise<void> {
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(CAMERA.baseFov, window.innerWidth / window.innerHeight, CAMERA.near, CAMERA.far);
+  const camera = new PerspectiveCamera(CAMERA.baseFov, window.innerWidth / window.innerHeight, CAMERA.near, VIEW.far);
 
   const physics = await initPhysics();
   actions.setLoadProgress(0.25);
@@ -2341,6 +2342,7 @@ async function boot(): Promise<void> {
     } else if (camera.view?.enabled) camera.clearViewOffset();
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);
+    leaveOutUnseen(scene, camera);
     renderer.render(scene, camera);
 
     if (ui.settings.showDebug) updateDebug(dt, {
