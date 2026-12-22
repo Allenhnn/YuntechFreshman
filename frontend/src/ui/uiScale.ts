@@ -59,6 +59,8 @@ export function installUiScale(root: HTMLElement): void {
     html.classList.toggle('ui-keyboard', keyboard);
     if (!keyboard && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); // iOS leaves the page slid up
   };
+  // Safari does not always honour touch-action: no zooming by a double tap or a pinch (使用者 2026-12-22).
+  for (const zoom of ['dblclick', 'gesturestart']) document.addEventListener(zoom, (e) => e.preventDefault(), { passive: false });
   apply();
   window.addEventListener('resize', apply);
   window.addEventListener('orientationchange', apply);

@@ -7,6 +7,7 @@ import { CONTACTS, FRIEND_AVATAR } from '../story/chatData';
 import { deletePhoto, listPhotos, type Photo } from '../state/album';
 import { useApi } from './api';
 import { touchText } from './touchText';
+import { TOUCH } from './touch';
 import { useEscape } from './escape';
 import { SettingsPanel } from './menus';
 import { Icon, Rich } from './icons';
@@ -208,6 +209,7 @@ export function PhoneDrawer(): ReactNode {
   const unread = useStory((s) => Object.values(s.phone.unread).reduce((a, b) => a + b, 0));
   useEscape(() => { if (page === 'home') return false; actions.setPhonePage('home'); return true; }); // Esc: app → home
   const rcOpen = useStory((s) => !!s.phone.rollcall);
+  const sport = useGame((s) => !!s.sport);
   const setPage = (p: typeof page): void => {
     api.click();
     actions.setPhonePage(p);
@@ -224,6 +226,9 @@ export function PhoneDrawer(): ReactNode {
       },
     },
     { id: 'bag', label: '背包', icon: '🎒', color: '#ffe3c2', run: () => api.toggleModal('inventory') },
+    // Phones and tablets have no keys for these (使用者 2026-12-22：HUD 按鈕移進手機).
+    ...(TOUCH && !sport ? [{ id: 'quests', label: '任務', icon: '📋', color: '#ffe9a8', run: () => api.toggleModal('quests') }] : []),
+    ...(TOUCH ? [{ id: 'say', label: '對話', icon: '⌨️', color: '#d9f3ef', run: () => api.openModal('chat') }] : []),
     { id: 'cam', label: '相機', icon: '📷', color: '#ffd9e0', run: api.openCamera },
     { id: 'album', label: '相簿', icon: '🖼️', color: '#fff1b8', run: () => setPage('album') },
     { id: 'settings', label: '設定', icon: '⚙️', color: '#e5e5e5', run: () => setPage('settings') },

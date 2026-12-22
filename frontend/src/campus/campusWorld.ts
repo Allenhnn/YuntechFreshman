@@ -18,6 +18,7 @@ import {
   type Material,
   PlaneGeometry,
   PMREMGenerator,
+  type WebGLRenderTarget,
   Path,
   Quaternion,
   ShaderMaterial,
@@ -154,10 +155,17 @@ export function createCampusWorld(
   root.add(sky);
   scene.fog = new Fog(SKY_HORIZON, VIEW.hazeFrom, VIEW.hazeTo);
 
-  const pmrem = new PMREMGenerator(renderer);
-  const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
-  pmrem.dispose();
-  scene.environment = envTarget.texture;
+  const makeEnvironment = (): WebGLRenderTarget => {
+    const pmrem = new PMREMGenerator(renderer);
+    const target = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    pmrem.dispose();
+    scene.environment = target.texture;
+    return target;
+  };
+  let envTarget = makeEnvironment();
+  // A phone may take the GPU away while the game is in the background: this light was drawn on it, so draw it again.
+  const relight = (): void => { envTarget = makeEnvironment(); };
+  renderer.domElement.addEventListener('webglcontextrestored', relight);
   scene.environmentIntensity = 0.35;
 
   const hemi = new HemisphereLight(0xdcecff, 0x6f7a58, 0.9);
@@ -620,6 +628,7 @@ export function createCampusWorld(
       remote[Comlink.releaseProxy]();
       worker.terminate();
       ktx2.dispose();
+      renderer.domElement.removeEventListener('webglcontextrestored', relight);
       envTarget.dispose();
       scene.environment = null;
       root.removeFromParent();

@@ -987,8 +987,8 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .name-card h2 { margin: 6px 0 0; text-align: center; }
 .name-sub, .name-note { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-soft); text-align: center; }
 .name-note { display: flex; gap: 6px; align-items: flex-start; justify-content: center; font-size: 12px; }
-.name-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-.name-row input { font: inherit; font-size: 22px; font-weight: 700; text-align: center; letter-spacing: 2px; padding: 12px 14px; border-radius: 14px; border: 2px solid #cfe3d3; background: #fff; color: var(--ink, #1d3326); outline: none; }
+.name-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.name-row input { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; font-size: 22px; font-weight: 700; text-align: center; letter-spacing: 2px; padding: 12px 14px; border-radius: 14px; border: 2px solid #cfe3d3; background: #fff; color: var(--ink, #1d3326); outline: none; }
 .name-row input:focus { border-color: #2e9e3e; box-shadow: 0 0 0 4px rgba(46, 158, 62, 0.15); }
 .name-row .dice { width: 60px; font-size: 26px; padding: 0; display: grid; place-items: center; }
 .dice-face { display: inline-block; animation: dice-roll 0.45s ease-out; }
@@ -1313,17 +1313,15 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .tb-act.ready { opacity: 1; background: rgba(216, 67, 47, 0.92); animation: tb-ready 1.2s ease-in-out infinite; }
 @keyframes tb-ready { 50% { box-shadow: inset 0 0 0 3px #fff, 0 0 0 8px rgba(216, 67, 47, 0.3); } }
 
-/* HUD keys as buttons: a row along the top between the quest card and the money (landscape). */
-.touch-menu { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 372px; right: 380px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/* 暫停 (and 出拳) beside the quest card; the top centre is the countdown's. */
+.touch-menu { position: absolute; top: 14px; left: 396px; display: flex; flex-direction: column; gap: 8px; }
 .touch-menu button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 62px; height: 58px; padding: 0; border: 2px solid #fff; border-radius: 16px;
   font: inherit; font-size: 13px; color: var(--ink) !important; background: rgba(255, 255, 255, 0.9); box-shadow: 0 3px 8px rgba(10, 30, 25, 0.28); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .touch-menu button:active { transform: scale(0.94); }
-.touch-menu button.on { background: #f2c230; color: #4a3300 !important; }
 .touch .phone-btn { width: 70px; height: 70px; }
 .touch .phone-btn kbd, .touch .minimap-wrap kbd, .touch .hotbar .slot .num, .touch .interact-prompt kbd + kbd { display: none; }
-.touch .toast { top: 88px; }
 .touch .tutorial { bottom: 300px; }
 .touch .interact-prompt { bottom: 120px; }
 /* Fingers: no hover lift, slots and the map take drags without scrolling the page. */
@@ -1332,7 +1330,7 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .touch .slot { width: 66px; height: 66px; }
 
 /* Upright phones and tablets: money under the minimap, the HUD keys in a column down the right edge. */
-.ui-portrait .touch-menu { top: 262px; left: auto; right: calc(env(safe-area-inset-right, 0px) + 12px); flex-direction: column; flex-wrap: nowrap; }
+.ui-portrait .touch-menu { top: 262px; left: auto; right: 14px; }
 .ui-portrait.touch .coins { top: 206px; right: 14px; }
 .ui-portrait.touch .title-tag { top: 206px; right: 160px; }
 .ui-portrait.touch .osm-credit { display: none; }
@@ -1341,16 +1339,6 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .ui-portrait.touch .hotbar-name { bottom: 380px; }
 .ui-portrait.touch .interact-prompt { bottom: 400px; }
 .ui-portrait.touch .chat-log { bottom: 420px; }
-
-/* Landscape touch: the HUD key buttons take the top centre, so what usually sits there moves below them. */
-html.touch:not(.ui-portrait) .top-cd { top: 80px; }
-html.touch:not(.ui-portrait) .nav-bar { top: 80px; }
-html.touch:not(.ui-portrait) .top-cd ~ .nav-bar, html.touch:not(.ui-portrait) .hud:has(~ .top-cd) .nav-bar { top: 200px; }
-html.touch:not(.ui-portrait) .nav-bar.lower,
-html.touch:not(.ui-portrait) .top-cd.pill ~ .nav-bar,
-html.touch:not(.ui-portrait) .hud:has(~ .top-cd.pill) .nav-bar { top: 136px; }
-html.touch:not(.ui-portrait) .ach-popup { top: 150px; }
-html.touch:not(.ui-portrait) .phone-notice { top: 150px; }
 
 /* On-screen keys for the mini-games (TouchKey). */
 .touch-key {
@@ -1362,9 +1350,8 @@ html.touch:not(.ui-portrait) .phone-notice { top: 150px; }
 .touch-key.wide { min-width: 150px; background: #e08a1e; box-shadow: 0 4px 0 #a35f0c, 0 6px 14px rgba(0, 0, 0, 0.2); font-size: 26px; }
 .touch-keys { display: flex; justify-content: center; gap: 10px; margin: 8px 0 4px; }
 .ex-phone-key { position: absolute; right: 22px; top: 42%; width: 120px; height: 120px; border-radius: 50%; font-size: 22px; background: #3f8f55; box-shadow: 0 4px 0 #276338, 0 6px 14px rgba(0, 0, 0, 0.25); z-index: 5; }
-/* Upright: the countdown and notices sit under the quest card, not on it. */
-.ui-portrait.touch .top-cd { top: 200px; }
-.ui-portrait.touch .nav-bar, .ui-portrait.touch .hud:has(~ .top-cd) .nav-bar { top: 330px; }
+/* Upright: the countdown stays at the top, between the quest card and the map; notices go under them. */
+.ui-portrait.touch .top-cd { left: max(50%, 460px); }
 .ui-portrait.touch .ach-popup, .ui-portrait.touch .phone-notice { top: 200px; }
 /* A window open: the countdown goes to the very top, off the window's contents. */
 html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
@@ -1384,6 +1371,7 @@ html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
 .ui-portrait.touch .rc-place { right: 14px; bottom: 300px; }
 .ui-portrait.touch .rc-slots { bottom: 310px; }
 .ui-portrait.touch .sneak-meter, .ui-portrait.touch .lecture-sub { bottom: 400px; }
+:where(html.touch *) { touch-action: manipulation; } /* no double-tap zoom anywhere; what sets its own keeps it */
 .touch button, .touch input { touch-action: manipulation; }
 .touch .tb, .touch .touch-key, .touch .slot, .touch .drum-pad { touch-action: none; }
 /* Ball games: the score card on the left, clear of the touch buttons. */
@@ -1398,5 +1386,4 @@ html.touch:not(.ui-portrait) #ui-root:has(.story-card) .top-cd { top: 230px; lef
 html.touch:not(.ui-portrait) .pp-canvas { width: auto; height: auto; max-width: 100%; max-height: calc(64 * var(--vh)); }
 /* The full map has the screen to itself (its search box sits where the quest card is). */
 html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-menu, .coins) { display: none; }
-html.touch:not(.ui-portrait) .toast.below-cd { top: 196px; }
-.ui-portrait.touch .toast.below-cd { top: 326px; }
+.ui-portrait.touch .toast, .ui-portrait.touch .toast.below-cd { top: 200px; }
