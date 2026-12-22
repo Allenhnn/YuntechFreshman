@@ -421,6 +421,9 @@ export function Exam(): ReactNode {
   const [flash, setFlash] = useState<string | null>(null);
   /** 3, 2, 1, 0 (開始！), then -1 = the exam is on (使用者：考試開始前倒數動畫). */
   const [count, setCount] = useState(3);
+  /** The rules on the blackboard; the countdown waits for 開始考試 (使用者 2026-12-22：C 教室黑板). */
+  const [intro, setIntro] = useState(true);
+  const start = (): void => { api.click(); setIntro(false); };
   const cheated = useRef(false);
   const over = useRef(false);
   const overlay = useRef<HTMLDivElement>(null);
@@ -458,13 +461,13 @@ export function Exam(): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (count < 0) return;
+    if (intro || count < 0) return;
     const id = window.setTimeout(() => {
       if (count === 0) examRoom.begin();
       setCount(count - 1);
     }, count === 0 ? 700 : 1000);
     return () => window.clearTimeout(id);
-  }, [count]);
+  }, [count, intro]);
   useEffect(() => {
     if (ended || count >= 0) return;
     const id = window.setInterval(() => setLeft((l) => {
@@ -503,6 +506,7 @@ export function Exam(): ReactNode {
   useKeys((e) => {
     // Esc let the mouse go (or closed 離開小遊戲): the next key of the exam takes it back.
     if (document.querySelector('.game-quit-ask')) return;
+    if (intro) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); start(); } return; }
     if ((e.code === 'Space' || e.code.startsWith('Digit')) && count < 0) examRoom.lockAgain();
     if (e.code === 'Space') { e.preventDefault(); if (!over.current && count < 0) examRoom.holdPhone(true); return; }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
@@ -577,15 +581,36 @@ export function Exam(): ReactNode {
       )}
       {count >= 0 && (
         <div className="ex-count">
-          <section className="card ex-rules">
-            <div className="speaker"><Icon name="clipboard" /> MB109 期中小考</div>
-            <ul>
-              <li>{TOUCH ? '點選項' : <>按 <kbd>1</kbd>–<kbd>4</kbd></>} 作答，共 {EXAM.length} 題，{EXAM_PASS} 分及格</li>
-              <li>按住 {TOUCH ? '右邊的「查手機」' : <kbd>空白鍵</kbd>} 在桌下用手機查答案</li>
-              <li>老師會巡堂、會突然回頭：被看到拿手機就扣一滴血（共 3 滴）</li>
-            </ul>
-          </section>
-          <div key={count} className="ex-count-num">{count > 0 ? count : '開始！'}</div>
+          {intro ? (
+            <section className="ex-board">
+              <header><h2>期中小考</h2><span>MB109・監考 {PROFESSOR}教授</span></header>
+              <dl className="ex-facts">
+                <div><dt>題數</dt><dd>{EXAM.length}<small>題</small></dd></div>
+                <div><dt>時間</dt><dd>{EXAM_TIME / 60}<small>分鐘</small></dd></div>
+                <div><dt>及格</dt><dd>{EXAM_PASS}<small>分</small></dd></div>
+              </dl>
+              <div className="ex-how">
+                <div>
+                  <h3>怎麼考</h3>
+                  <ul>
+                    <li><span className="ex-key">{TOUCH ? '點選項' : <><kbd>1</kbd>–<kbd>4</kbd></>}</span>作答</li>
+                    <li><span className="ex-key">{TOUCH ? '滑動畫面' : '移動滑鼠'}</span>轉頭看老師</li>
+                    <li><span className="ex-key">按住{TOUCH ? '「查手機」' : <kbd>空白鍵</kbd>}</span>偷查答案</li>
+                  </ul>
+                </div>
+                <div className="ex-beware">
+                  <h3>小心老師</h3>
+                  <ul>
+                    <li><i className="ex-cone" />紅色扇形是老師的視野</li>
+                    <li><Icon name="phone" />手機被看到，扣一滴血</li>
+                    <li><span className="ex-lives"><Icon name="heart" /><Icon name="heart" /><Icon name="heart" /></span>扣完就收卷</li>
+                  </ul>
+                </div>
+              </div>
+              <button className="ex-start" onClick={start}>開始考試{!TOUCH && <kbd>Enter</kbd>}</button>
+              <div className="ex-tray" aria-hidden="true"><i /><i /><b /></div>
+            </section>
+          ) : <div key={count} className="ex-count-num">{count > 0 ? count : '開始！'}</div>}
         </div>
       )}
       {ended && (
