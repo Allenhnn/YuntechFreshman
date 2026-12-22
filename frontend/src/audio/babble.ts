@@ -25,6 +25,9 @@ export interface Voice {
   animal?: Animal;
 }
 
+/** 使用者 2026-12-22：可愛一點、音頻再高一點. Everyone's pitch and mouth size, times these; the cast keeps its differences. */
+const CUTE = { f0: 1.45, tract: 1.16 }, CUTE_ANIMAL = { f0: 1.2, tract: 1.1 };
+
 /** First match on the speaker's name wins; anyone else gets a voice worked out from the name. */
 const CAST: readonly (readonly [RegExp, Voice])[] = [
   [/貓/, { f0: 520, tract: 1.5, breath: 0.1, animal: 'cat' }],
@@ -102,7 +105,8 @@ export function renderLine(voice: Voice, text: string): Float32Array<ArrayBuffer
     const len = Math.floor(dur * RATE), start = Math.floor(s.at * RATE);
     const vowel = VOWELS[animal ? 0 : s.h % VOWELS.length]!, from = VOWELS[animal === 'cat' ? 1 : animal ? 4 : (s.h >>> 8) % VOWELS.length]!;
     const onset: Onset = animal === 'dog' ? 'stop' : animal === 'cat' ? 'nasal' : animal ? 'none' : ONSETS[(s.h >>> 13) % ONSETS.length]!;
-    const pitch = voice.f0 * (1 + ((s.h >>> 3) % 7 - 3) * 0.035) * (0.97 + Math.random() * 0.06);
+    const cute = animal ? CUTE_ANIMAL : CUTE, tract = voice.tract * cute.tract;
+    const pitch = voice.f0 * cute.f0 * (1 + ((s.h >>> 3) % 7 - 3) * 0.05) * (0.97 + Math.random() * 0.06);
     const y = [0, 0, 0], y1 = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], g = [0, 0, 0];
     let phase = Math.random(), soft = 0, prev = 0, last = 0;
     for (let i = 0; i < len && start + i < out.length; i++) {
@@ -111,12 +115,12 @@ export function renderLine(voice: Voice, text: string): Float32Array<ArrayBuffer
         // The mouth slides from the onset into the vowel over the first third.
         const m = Math.min(1, u / (onset === 'glide' ? 0.45 : 0.2));
         for (let k = 0; k < 3; k++) {
-          const f = Math.min(RATE * 0.45, (from[k]! + (vowel[k]! - from[k]!) * m) * voice.tract);
+          const f = Math.min(RATE * 0.45, (from[k]! + (vowel[k]! - from[k]!) * m) * tract);
           const r = Math.exp((-Math.PI * (70 + k * 35)) / RATE), w = Math.cos((2 * Math.PI * f) / RATE);
           a[k] = 2 * r * w; b[k] = -r * r; g[k] = (1 - r) * [1, 2.4, 2.6][k]! * 2.6;
         }
       }
-      const bend = animal === 'cat' ? Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.45 - 0.1 : animal === 'dog' ? 0.5 - u : s.bend * u;
+      const bend = animal === 'cat' ? Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.45 - 0.1 : animal === 'dog' ? 0.5 - u : s.bend * u + 0.09 * Math.sin(Math.PI * u); // a small hop in every syllable
       const rough = animal === 'bird' ? 1 + 0.18 * Math.sin(2 * Math.PI * 58 * t) : 1;
       phase += (pitch * (1 + bend) * rough) / RATE;
       if (phase >= 1) phase -= 1;
