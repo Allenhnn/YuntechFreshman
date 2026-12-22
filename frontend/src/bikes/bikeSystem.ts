@@ -1,4 +1,4 @@
-import { createFormulaCar } from './formulaCar';
+import { createFormulaCar, FORMULA_SCALE, FORMULA_SEAT_OFFSET } from './formulaCar';
 import {
   Mesh,
   Group,
@@ -374,11 +374,12 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       if (ridden < 0) return;
       if (ridden >= bikes.length) {
         const s = vehicles[ridden - bikes.length]!;
-        s.x = x + Math.sin(yaw) * 0.3;
+        const offset = s.kind === 'formula' ? FORMULA_SEAT_OFFSET : .3;
+        s.x = x + Math.sin(yaw) * offset;
         s.y = y;
-        s.z = z + Math.cos(yaw) * 0.3;
+        s.z = z + Math.cos(yaw) * offset;
         s.yaw = yaw;
-        s.wheel = (s.wheel + (speed / (s.kind === 'formula' ? .3 : .21)) * dt) % (Math.PI * 2);
+        s.wheel = (s.wheel + (speed / (s.kind === 'formula' ? .3 * FORMULA_SCALE : .21)) * dt) % (Math.PI * 2);
         pedal = 0; // feet on the deck
         placeVehicle(s);
         return;

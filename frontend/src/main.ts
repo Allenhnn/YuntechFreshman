@@ -78,6 +78,8 @@ import { createMgmtPathSteps } from './buildings/mgmtPathSteps';
 import { MA_SHED_DEPTH, MA_SHED_SITES, createMgmtEntrance, entranceTreeFree, mgmtBikeSlots } from './buildings/mgmtEntrance';
 import { createBikeSheds, shedBikes } from './buildings/bikeSheds';
 import { addActivityCorner } from './buildings/activityCorner';
+import { FORMULA_SCALE, FORMULA_SEAT_OFFSET } from './bikes/formulaCar';
+import { addFormulaWorkshop } from './buildings/formulaWorkshop';
 import { addHealingGarden } from './buildings/healingGarden';
 import { addActivityAtrium } from './buildings/activityAtrium';
 import { addActivityEntrance } from './buildings/activityEntrance';
@@ -458,6 +460,7 @@ async function boot(): Promise<void> {
   })();
   addActivityEntrance(scene, sceneResources);
   addHealingGarden(scene,physics,sceneResources,activityPlan,lakeBank);
+  addFormulaWorkshop(scene, physics, sceneResources, activityPlan, B1_FLOOR);
   const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   if(activity){
     for(const {start,end,dir,bottom,doorX,exit} of forecourtStairs){
@@ -694,7 +697,7 @@ async function boot(): Promise<void> {
   });
   // 管一前腳踏車停車場：停著的車可以騎，騎到空格旁按 E 停好（使用者 2026-12-10）。
   const maBikes = mgmtBikeSlots(ma);
-  // Lake-facing seat of the outer picnic table. This pickup deliberately has no HUD prompt.
+  // Lake-facing seat of the outer picnic table. Use the same range for the prompt and pickup.
   const formulaKey = createItemModel('formulaKey').group;
   const [keyX,keyZ] = activity!.planToWorld(27.2,-5.48);
   formulaKey.scale.setScalar(.19);
@@ -702,6 +705,8 @@ async function boot(): Promise<void> {
   formulaKey.position.set(keyX,B1_FLOOR+.47,keyZ);
   formulaKey.visible = !actions.hasItem('formulaKey');
   scene.add(sceneResources.object(formulaKey));
+  const nearFormulaKey = () => formulaKey.visible && Math.abs(Transform.y[eid]! - B1_FLOOR) < 1 &&
+    Math.hypot(Transform.x[eid]! - keyX, Transform.z[eid]! - keyZ) <= 1.65;
   const [carX,carZ] = activity!.planToWorld(44,1);
   const [startX,startZ] = activity!.planToWorld(17.8,42);
   const carYaw = activity!.planFacing([0,1]);
@@ -1539,7 +1544,7 @@ async function boot(): Promise<void> {
           }
           if (bikes.riddenKind === 'formula') {
             const car = bikes.pose(bikes.ridden), y = Transform.y[eid]!;
-            for (const side of [-1.32,1.32]) {
+            for (const side of [-1.32 * FORMULA_SCALE, 1.32 * FORMULA_SCALE]) {
               const x = car.x + Math.cos(car.yaw)*side, z = car.z - Math.sin(car.yaw)*side;
               if (!insideBuilding(x,z) && !inPit(x,z) && freeAt(x,y,z)) {
                 teleport(x,y,z,car.yaw);
@@ -1553,9 +1558,8 @@ async function boot(): Promise<void> {
         }
         if (seat) { tryStandUp(); return; }
         if (knock) return;
-        if (formulaKey.visible && Math.abs(Transform.y[eid]! - B1_FLOOR) < 1 &&
-            Math.hypot(Transform.x[eid]! - keyX, Transform.z[eid]! - keyZ) < 1.22) {
-          actions.toast(actions.giveItem('formulaKey') ? '取得方程式賽車鑰匙' : '背包滿了');
+        if (nearFormulaKey()) {
+          actions.toast(actions.giveItem('formulaKey') ? '怎麼有車鑰匙？' : '背包滿了');
           return;
         }
         const target = nearestInteractable();
@@ -1737,8 +1741,8 @@ async function boot(): Promise<void> {
                 return;
               }
               const inOffice = Math.hypot(b.x-carX,b.z-carZ) < .1 && Transform.y[eid]! < -1;
-              const x = inOffice ? startX : b.x - Math.sin(b.yaw)*.3;
-              const z = inOffice ? startZ : b.z - Math.cos(b.yaw)*.3;
+              const x = inOffice ? startX : b.x - Math.sin(b.yaw)*FORMULA_SEAT_OFFSET;
+              const z = inOffice ? startZ : b.z - Math.cos(b.yaw)*FORMULA_SEAT_OFFSET;
               const y = inOffice ? .09 : Transform.y[eid]!;
               teleport(x,y,z,b.yaw);
               bikes.mount(bike);
@@ -2159,7 +2163,7 @@ async function boot(): Promise<void> {
       if (joints) {
         computeRidePose(bikes.pedal, time * CLOCK_RATE, ridePose);
         if (bikes.riddenKind === 'formula') {
-          ridePose.bob = .11;
+          ridePose.bob = .11 + .32 * (FORMULA_SCALE - 1);
           ridePose.legL = ridePose.legR = -1.37;
           ridePose.lean = .06;
         }
@@ -2364,6 +2368,7 @@ async function boot(): Promise<void> {
         : knock ? null
         : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : bikes.parkSlot() >= 0 ? '按 E 停車' : '按 E 下車')
           : seat ? (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
+          : nearFormulaKey() ? '按 E 拿取車鑰匙'
           : nearestInteractable()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
             ?? (sports.prompt(f.x, f.y, f.z))
