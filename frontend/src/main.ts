@@ -271,6 +271,13 @@ async function boot(): Promise<void> {
   const sceneResources = new ResourceTracker(physics);
   const palette = new ToonPalette(createToonRamp(sceneResources), sceneResources);
   const outline = createOutlineMaterial(sceneResources);
+  // Its files come in while the campus is built.
+  const assets = createAssetLoader(renderer);
+  const playerResources = new ResourceTracker(physics);
+  const modelLoad = loadCharacterModel(assets, PLAYER_MODEL_URL, palette, outline, playerResources).catch((err: unknown) => {
+    console.warn(`[assets] ${PLAYER_MODEL_URL} failed to load, using the procedural mascot`, err);
+    return null;
+  });
   const campusRes = await fetch(CAMPUS_DATA_URL);
   if (!campusRes.ok) throw new Error(`${CAMPUS_DATA_URL}: HTTP ${campusRes.status} (run npm run campus:fetch)`);
   const campus = (await campusRes.json()) as CampusData;
@@ -619,15 +626,8 @@ async function boot(): Promise<void> {
   if (isTouchDevice()) actions.setLookMode('drag');
   const coins = createCoinSystem(world, scene, sceneResources, campusCoinSpots(campus));
   const controller = createCharacterControllerSystem(physics, input);
-  const assets = createAssetLoader(renderer);
-  const playerResources = new ResourceTracker(physics);
-  let model: CharacterModel;
-  try {
-    model = await loadCharacterModel(assets, PLAYER_MODEL_URL, palette, outline, playerResources, (f) => actions.setLoadProgress(0.5 + f * 0.45));
-  } catch (err: unknown) {
-    console.warn(`[assets] ${PLAYER_MODEL_URL} failed to load, using the procedural mascot`, err);
-    model = buildProceduralCharacter(palette, outline, playerResources);
-  }
+  const model: CharacterModel = (await modelLoad) ?? buildProceduralCharacter(palette, outline, playerResources);
+  actions.setLoadProgress(0.95);
   const player = spawnPlayer(world, scene, physics, model, playerResources, spawn, spawn.facing);
   const eid = player.eid;
   const rig = createThirdPersonCamera(camera, physics);
@@ -713,6 +713,10 @@ async function boot(): Promise<void> {
     planned: handBuilt.filter((b) => !underground.has(b)),
     closed: [...PONDS.slice(1).map((p) => p.ring), ...constructionAreas],
     isPit: (x, z) => inPit(x, z),
+    pitBoxes: [dormPit.ring, gPit.ring, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
+      const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1), pad = 2;
+      return [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad] as const;
+    }),
     links: () => [...buildings().flatMap(linksOf), ...dormLinks],
   });
   // 管一前腳踏車停車場：停著的車可以騎，騎到空格旁按 E 停好（使用者 2026-12-10）。
@@ -1925,7 +1929,6 @@ async function boot(): Promise<void> {
   // Phones and tablets: the 用 button and a tap on the view stand in for the left click.
   const unbindTouchActions = bindTouchActions({ use: useHeld, tap: (x, y) => clickBooth({ clientX: x, clientY: y }) });
 
-  navigator.prepare(); // behind the loading screen, not on the first route
   actions.setLoadProgress(1);
   actions.setPhase('menu');
 
@@ -2030,6 +2033,9 @@ async function boot(): Promise<void> {
   };
   /** Time a frame may spend on building interiors and taking them down (one takes some 10–40 ms altogether). */
   const FRAME_WORK_MS = 2;
+  /** The same in the menu for the campus navigation grid. */
+  const NAV_PREPARE_MS = 5;
+  let navReady = false;
   let last = performance.now();
   let time = 0;
   let frame = 0;
@@ -2049,6 +2055,7 @@ async function boot(): Promise<void> {
 
     const ui = gameStore.getState();
     const playing = ui.phase === 'playing';
+    if (!navReady && !playing) navReady = navigator.prepare(NAV_PREPARE_MS); // not on the first route
 
     input.consumeMouse(mouse);
     if (playing) {

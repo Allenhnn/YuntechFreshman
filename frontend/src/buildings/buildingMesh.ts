@@ -1,7 +1,7 @@
 import { GeoBuilder } from '../campus/chunkBuilder';
 import type { MeshBuffers } from '../campus/campusTypes';
 import type { BuildingSource, FloorPlan, OpeningKind, Rect, Space, Stair } from './buildingTypes';
-import { CELL, OUTSIDE, applyOpenings, boundarySegments, isWalkable, rasterize, regionRects, type FloorGrid, type Segment } from './floorGrid';
+import { CELL, OUTSIDE, applyOpenings, boundarySegments, isWalkable, rasterize, rectsByRegion, regionRects, type FloorGrid, type Segment } from './floorGrid';
 import { layoutFurniture, type FurnitureItem, type KeepOut } from './furniture';
 
 /**
@@ -640,8 +640,9 @@ function buildModelledFloor(
   }
 
   // Floors, ceilings, slabs.
+  const roomRects = rectsByRegion(grid, plan.spaces.length);
   plan.spaces.forEach((s, id) => {
-    for (const r of regionRects(grid, (v) => v === id)) {
+    for (const r of roomRects[id]!) {
       const walkable = s.kind !== 'stair' && s.kind !== 'elevator' && s.kind !== 'void';
       // Stair and lift shafts on the lowest storey still get a floor finish (else the ground shows
       // under the flights); with a basement below, the shaft carries on down.

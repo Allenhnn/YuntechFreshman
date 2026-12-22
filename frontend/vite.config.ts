@@ -26,8 +26,41 @@ const phonesKeepPlaying = (): Plugin => ({
   }],
 });
 
+/**
+ * The physics engine's package has its 3 MB .wasm written into the script as text (two thirds of the game's code). Fetched as
+ * the file it is, it comes in beside the script, compiles while it downloads and stays cached when only the game changes.
+ */
+const rapierWasmFile = (): Plugin => ({
+  name: 'rapier-wasm-file',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/rapier3d-compat\/dist\/rapier\.mjs/.test(id)) return null;
+    const out = code.replace(/\w+\.toByteArray\("AGFz[\w+/=]+"\)\.buffer/, '__rapierWasm');
+    if (out === code) { this.warn('no embedded wasm found in rapier3d-compat: left as it is'); return null; }
+    return { code: `import __rapierWasm from './rapier_wasm3d_bg.wasm?url';\n${out}`, map: null };
+  },
+});
+
+/** What start-up reads, asked for with the page instead of one after the other once the script runs. */
+const PRELOAD = [
+  'data/campus.json', 'data/buildings/library.json', 'data/buildings/ma.json', 'data/buildings/mb.json',
+  'data/facades.json', 'data/buildings/traced.json', 'models/mascot.glb',
+];
+const preloadStart = (): Plugin => ({
+  name: 'preload-start',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (_html, ctx) => {
+      const built = Object.keys(ctx.bundle ?? {}).filter((f) => /rapier_wasm3d_bg.*\.wasm$|activity-centre\.source.*\.json$/.test(f));
+      return [...built, ...PRELOAD].map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'fetch', href: `/${f}`, crossorigin: true }, injectTo: 'head' as const }));
+    },
+  },
+});
+
 export default defineConfig({
-  plugins: [glsl(), facadeToolPlugin(), phonesKeepPlaying()],
+  plugins: [rapierWasmFile(), glsl(), facadeToolPlugin(), phonesKeepPlaying(), preloadStart()],
+  optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'] }, // or the dev server bundles it past rapierWasmFile
   server: {
     port: 5173,
     // The account API (backend/, FastAPI on :8000) is reached through /api so it shares the game's origin.
@@ -39,5 +72,9 @@ export default defineConfig({
       },
     },
   },
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    // Libraries apart from the game's own code: they stay cached when only the game changes.
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] } } },
+  },
 });
