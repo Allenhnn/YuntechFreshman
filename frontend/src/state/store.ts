@@ -323,6 +323,7 @@ export const actions = {
   /** Pays `price` and adds the item; returns why it could not, or null on success. */
   buy(id: ItemId, price: number): string | null {
     const { coins, inventory } = get();
+    if (id === 'coopProof' && actions.hasItem(id)) return '已經入股了，證明在背包裡';
     if (coins < price) return `錢不夠，還差 NT$ ${price - coins}`;
     const next = inventory.slice();
     const i = next.findIndex((s) => s?.id === id && s.count < ITEMS[id].maxStack);

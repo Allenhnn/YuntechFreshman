@@ -85,6 +85,8 @@ import { createMgmtPathSteps } from './buildings/mgmtPathSteps';
 import { STAIR_DOOR, MA_SHED_DEPTH, MA_SHED_SITES, createMgmtEntrance, entranceTreeFree, mgmtBikeSlots } from './buildings/mgmtEntrance';
 import { createBikeSheds, shedBikes } from './buildings/bikeSheds';
 import { addActivityCorner } from './buildings/activityCorner';
+import { FORMULA_SCALE, FORMULA_SEAT_OFFSET } from './bikes/formulaCar';
+import { addFormulaWorkshop } from './buildings/formulaWorkshop';
 import { addHealingGarden } from './buildings/healingGarden';
 import { addActivityAtrium } from './buildings/activityAtrium';
 import { addActivityEntrance } from './buildings/activityEntrance';
@@ -187,6 +189,8 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   plainNoodles: '暖暖的陽春麵。',
   bubbleTea: '珍珠好Q！',
   soyMilk: '冰豆漿，舒暢！',
+  coopProof: '聽說畢業可以把錢退回來',
+  formulaKey: '到雲科大方程式賽車隊辦公室，靠近賽車按 E 啟動。',
   studentCard: '📛 國立雲林科技大學 · 新鮮人',
   waterBottle: '咕嚕咕嚕… 補充水分！',
   bread: '吃了一個菠蘿麵包，元氣滿滿！',
@@ -481,6 +485,7 @@ async function boot(): Promise<void> {
   })();
   addActivityEntrance(scene, sceneResources);
   addHealingGarden(scene,physics,sceneResources,activityPlan,lakeBank);
+  addFormulaWorkshop(scene, physics, sceneResources, activityPlan, B1_FLOOR);
   const measureMascot=addActivityAtrium(scene, sceneResources, lakeBank.pavingEdge);
   if(activity){
     for(const {start,end,dir,bottom,doorX,exit} of forecourtStairs){
@@ -540,6 +545,11 @@ async function boot(): Promise<void> {
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F、圖書館、雲泰表演廳 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
   const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;
+  if (activity && cooperativeClerk) {
+    const [x,z] = activity.planToWorld(cooperativeStorefront.clerkX,21.08);
+    activity.interactables.push({id:'activity-centre:cooperative', x,z,y:cooperativeClerk.y,
+      radius:1.95, prompt:'按 E 與田大哥交易'});
+  }
   const hilife = activity ? createHilifeStore(scene, physics, activity, sceneResources) : null;
   const ponds = createPonds(scene, physics, sceneResources, lakeBank);
   const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT), ma ? (x, y) => ma.planToWorld(x, y) : undefined) : null;
@@ -721,7 +731,22 @@ async function boot(): Promise<void> {
   });
   // 管一前腳踏車停車場：停著的車可以騎，騎到空格旁按 E 停好（使用者 2026-12-10）。
   const maBikes = mgmtBikeSlots(ma);
-  const bikes = createBikeSystem(scene, bikeStations, sceneResources, [...dormRideables(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
+  // Lake-facing seat of the outer picnic table. Use the same range for the prompt and pickup.
+  const formulaKey = createItemModel('formulaKey').group;
+  const [keyX,keyZ] = activity!.planToWorld(27.2,-5.48);
+  formulaKey.scale.setScalar(.19);
+  formulaKey.rotation.set(-Math.PI/2,0,.82);
+  formulaKey.position.set(keyX,B1_FLOOR+.47,keyZ);
+  formulaKey.visible = !actions.hasItem('formulaKey');
+  scene.add(sceneResources.object(formulaKey));
+  const nearFormulaKey = () => formulaKey.visible && Math.abs(Transform.y[eid]! - B1_FLOOR) < 1 &&
+    Math.hypot(Transform.x[eid]! - keyX, Transform.z[eid]! - keyZ) <= 1.65;
+  const [carX,carZ] = activity!.planToWorld(44,1);
+  const [startX,startZ] = activity!.planToWorld(17.8,42);
+  const carYaw = activity!.planFacing([0,1]);
+  const bikes = createBikeSystem(scene, bikeStations, sceneResources, [
+    {kind:'formula', x:carX, z:carZ, y:B1_FLOOR, yaw:carYaw},
+    ...dormRideables(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
   const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
@@ -1375,6 +1400,7 @@ async function boot(): Promise<void> {
         const save = loadProgress();
         if (!save) return;
         actions.restoreProgress(save);
+        bikes.resetFormula();
         clockSeconds = save.gameMinutes - START_MINUTES;
         bikes.dismount();
         playground?.cancel();
@@ -1425,6 +1451,7 @@ async function boot(): Promise<void> {
         navLine.set(null);
         clockSeconds = 0;
         bikes.dismount();
+        bikes.resetFormula();
         playground?.cancel();
         sports.cancel();
         teleport(spawn.x, spawn.y, spawn.z, spawn.facing);
@@ -1550,12 +1577,32 @@ async function boot(): Promise<void> {
             actions.toast('🚲 腳踏車停好了');
             return;
           }
+          if (bikes.riddenKind === 'formula') {
+            const car = bikes.pose(bikes.ridden), y = Transform.y[eid]!;
+            for (const side of [-1.32 * FORMULA_SCALE, 1.32 * FORMULA_SCALE]) {
+              const x = car.x + Math.cos(car.yaw)*side, z = car.z - Math.sin(car.yaw)*side;
+              if (!insideBuilding(x,z) && !inPit(x,z) && freeAt(x,y,z)) {
+                teleport(x,y,z,car.yaw);
+                renderSyncSystem(world,1);
+                break;
+              }
+            }
+          }
           bikes.dismount();
           return;
         }
         if (seat) { tryStandUp(); return; }
         if (knock) return;
+        if (nearFormulaKey()) {
+          actions.toast(actions.giveItem('formulaKey') ? '怎麼有車鑰匙？' : '背包滿了');
+          return;
+        }
         const target = nearestInteractable();
+        if (target?.id === 'activity-centre:cooperative') {
+          actions.setShop({title:'田大哥・員生消費合作社',menu:'cooperative',items:STALL_MENUS.cooperative});
+          api.openModal('shop');
+          return;
+        }
         if(target?.id==='activity-centre:A6:ice'){
           const received=actions.giveItem('iceCube');
           actions.toast(received?'取得冰塊 ×1':'背包已滿');audio.play(received?'click':'close');return;
@@ -1723,6 +1770,23 @@ async function boot(): Promise<void> {
           const bike = bikes.nearest(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
           if (bike >= 0) {
             const b = bikes.pose(bike);
+            if (bikes.kindOf(bike) === 'formula') {
+              if (!actions.hasItem('formulaKey')) {
+                actions.toast('啊!需要車鑰匙才能啟動(車鑰匙會不會在活動中心裡遺失呢?)');
+                return;
+              }
+              const inOffice = Math.hypot(b.x-carX,b.z-carZ) < .1 && Transform.y[eid]! < -1;
+              const x = inOffice ? startX : b.x - Math.sin(b.yaw)*FORMULA_SEAT_OFFSET;
+              const z = inOffice ? startZ : b.z - Math.cos(b.yaw)*FORMULA_SEAT_OFFSET;
+              const y = inOffice ? .09 : Transform.y[eid]!;
+              teleport(x,y,z,b.yaw);
+              bikes.mount(bike);
+              bikes.update(0,x,y,z,b.yaw,0);
+              renderSyncSystem(world,1);
+              rig.snap(readFocus(), b.yaw+Math.PI);
+              audio.play('click');
+              return;
+            }
             teleport(b.x, Transform.y[eid]!, b.z, b.yaw);
             bikes.mount(bike);
             if (bikes.riddenKind === 'bike') storyEvents.mount();
@@ -1880,6 +1944,7 @@ async function boot(): Promise<void> {
   const unsubscribe = gameStore.subscribe((st, prev) => {
     if (prev.phase === 'playing' && st.phase !== 'playing') saveNow(); // before quitting moves the player
     if (st.settings.renderScale !== prev.settings.renderScale) autoResolution?.reset();
+    if (st.inventory !== prev.inventory) formulaKey.visible = !actions.hasItem('formulaKey');
     if (st.settings !== prev.settings) applySettings(st.settings);
     if (st.ambient !== prev.ambient) applyAmbient(st.ambient);
     if (st.settings !== prev.settings || st.phase !== prev.phase) applyDebugVisibility(st);
@@ -2079,7 +2144,7 @@ async function boot(): Promise<void> {
       // Not while a story scene (dialogue, mini-game) is on screen: you move again once it is closed.
       // 蹲下 (Ctrl held, or sneaking out of class): slow and low.
       crouching = !seat && !knock && bikes.ridden < 0 && !inWater && !sports.active && ((input.held() & Action.Crouch) !== 0 || story.forceCrouch);
-      moveMods.speed = seat || knock || storyStore.getState().scene || playground?.frozen || sports.frozen || (ui.countdown && ui.countdown.text !== '開始！') ? 0 : ui.tester.speed * story.speedFactor * sports.speedFactor * (bikes.riddenKind === 'scooter' ? SCOOTER_SPEED_FACTOR : 1) * (inWater ? 0.55 : 1) * (crouching ? 0.4 : 1);
+      moveMods.speed = seat || knock || storyStore.getState().scene || playground?.frozen || sports.frozen || (ui.countdown && ui.countdown.text !== '開始！') ? 0 : ui.tester.speed * story.speedFactor * sports.speedFactor * (bikes.riddenKind === 'formula' ? 2.1 : bikes.riddenKind === 'scooter' ? SCOOTER_SPEED_FACTOR : 1) * (inWater ? 0.55 : 1) * (crouching ? 0.4 : 1);
       moveMods.noJump = sports.active || !!knock || crouching || inCameraMode; // Space is the shutter there
       moveMods.bike = riding;
       moveMods.blocked = riding ? insideBuilding : null;
@@ -2160,7 +2225,15 @@ async function boot(): Promise<void> {
       const o = objects[eid]!;
       bikes.update(dt, o.position.x, o.position.y, o.position.z, o.rotation.y, Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!));
       // After the animation driver, so the seated pose wins over the locomotion clips.
-      if (joints) applyPose(joints, computeRidePose(bikes.pedal, time * CLOCK_RATE, ridePose));
+      if (joints) {
+        computeRidePose(bikes.pedal, time * CLOCK_RATE, ridePose);
+        if (bikes.riddenKind === 'formula') {
+          ridePose.bob = .11 + .32 * (FORMULA_SCALE - 1);
+          ridePose.legL = ridePose.legR = -1.37;
+          ridePose.lean = .06;
+        }
+        applyPose(joints, ridePose);
+      }
     } else if (joints && objects[eid] && inWater) {
       // Deep enough to swim: crawl when moving, tread water when still (hips at the water line).
       const footY = Transform.y[eid]!;
@@ -2353,17 +2426,25 @@ async function boot(): Promise<void> {
       actions.addCoins(earned);
       audio.play('coin');
     }
+    const vehiclePrompt = () => {
+      if (raceMode) return null;
+      const i = bikes.nearest(f.x,f.y,f.z);
+      if (i < 0) return null;
+      const kind = bikes.kindOf(i);
+      return kind === 'formula' ? '按 E 啟動方程式賽車' : kind === 'scooter' ? '按 E 騎機車' : '按 E 騎腳踏車';
+    };
     actions.setInteractPrompt(
       !playing || playground?.racing ? null
         : knock ? null
         : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : bikes.parkSlot() >= 0 ? '按 E 停車' : '按 E 下車')
           : seat ? (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
+          : nearFormulaKey() ? '按 E 拿取車鑰匙'
           : nearestInteractable()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
             ?? (sports.prompt(f.x, f.y, f.z))
             ?? (sports.active ? null : (() => { const st = nearestSeat(); return st ? (st.kind === 'bed' ? '按 E 躺上床' : '按 E 坐下') : null; })())
             ?? (f.y < 1.5 && traffic.cyclistNear(f.x, f.z, ROB_REACH) ? '按 E 搶走他的腳踏車' : null)
-            ?? (playground?.canStart(f.x, f.z) ? '按 E 開始跑道計時賽' : bikes.nearest(f.x, f.y, f.z) >= 0 && !raceMode ? (bikes.kindOf(bikes.nearest(f.x, f.y, f.z)) === 'scooter' ? '按 E 騎機車' : '按 E 騎腳踏車') : null),
+            ?? (playground?.canStart(f.x, f.z) ? '按 E 開始跑道計時賽' : vehiclePrompt()),
     );
 
     telemetry.x = f.x;

@@ -939,6 +939,9 @@ function corridorProps(plan: FloorPlan, grid: FloorGrid, base: number, keepOut: 
     hydrants.push([p.x, p.y]);
     // Replace a generated cabinet locally without reshuffling the rest of the floor.
     if (fixedCabinets.some(it => Math.hypot(it.x-p.x, it.z-p.y) < 18)) continue;
+    // Keep the generated spacing, but omit both cabinet and collider inside these shops.
+    if (plan.spaces.some(s => (s.name === '員生消費合作社 B131' || s.name === '雲院書城二手書店') &&
+      s.rects.some(([x0,z0,x1,z1]) => p.x >= x0 && p.x <= x1 && p.y >= z0 && p.y <= z1))) continue;
     taken.push([p.x, p.y, 0.6]);
     items.push({ kind: 'hydrant', x: p.x, y: base + 0.25, z: p.y, ry: p.ry, sx: 1, sy: 1, sz: 1, tint: 0 });
     solidBox(p.x, p.y, c.axis === 'h' ? 0.38 : 0.13, 0.8, c.axis === 'h' ? 0.13 : 0.38, 1.05);

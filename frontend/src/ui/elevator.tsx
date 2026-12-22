@@ -43,6 +43,7 @@ export function ShopModal(): ReactNode {
   const api = useApi();
   const shop = useGame((s) => s.shop);
   const coins = useGame((s) => s.coins);
+  const joined = useGame(s => s.inventory.some(item => item?.id === 'coopProof'));
   if (!shop) return null;
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && api.closeModal()}>
@@ -53,9 +54,9 @@ export function ShopModal(): ReactNode {
         </div>
         <div className="shop-items">
           {shop.items.map(({ id, price }) => (
-            <button key={id} className="shop-item" disabled={coins < price} onClick={() => api.buy(id, price)}>
+            <button key={id} className="shop-item" disabled={coins < price || (id === 'coopProof' && joined)} onClick={() => api.buy(id, price)}>
               <span className="icon"><ItemIcon id={id} /></span>
-              <span className="name">{ITEMS[id].name}</span>
+              <span className="name">{id === 'coopProof' ? (joined ? '已入會（股）' : '入會（股）') : ITEMS[id].name}</span>
               <span className="price">NT$ {price}</span>
             </button>
           ))}

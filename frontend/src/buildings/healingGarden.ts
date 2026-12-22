@@ -112,6 +112,12 @@ export function addHealingGarden(scene: Scene, physics: RAPIER.World, tracker: R
   const stone=0xaaa89c, dark=0x706f65;
   part(cube,stone,51.6,base,-8.09,23.2,-base,.09);
   part(cube,dark,51.6,base,-8.15,23.2,.29,.06);
+  // Return the window wall to the back of B05, under the overhanging wing.
+  const endX=40, endZ=-6.55, endDepth=3.1, endHeight=1.125-base;
+  part(cube,stone,endX,base+endHeight/2,endZ,.2,endHeight,endDepth);
+  part(cube,dark,endX-.108,base+.145,endZ,.026,.29,endDepth);
+  part(cube,stone,endX-.12,.93,endZ,.06,.36,endDepth);
+  block(endX,endZ,.2,endDepth,endHeight,base);
   part(cube,stone,48,.72,-9.79,16,.44,3.72);
   part(cube,dark,48,.39,-11.38,16,.24,.38);
   part(cube,0x9b9588,48,base+.006,-9.76,15.96,.04,3.45);
