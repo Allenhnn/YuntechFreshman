@@ -47,7 +47,7 @@ export function LoadingScreen(): ReactNode {
   }, []);
   return (
     <div className="screen">
-      <div className="card">
+      <div className="card loading-card">
         <Brand />
         <div className="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
           <div style={{ width: `${Math.max(4, progress * 100)}%` }} />

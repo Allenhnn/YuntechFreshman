@@ -26,7 +26,8 @@
 /* Phones and tablets: uiScale.ts lays the UI out on a larger virtual screen and scales it down to fit (--ui-s);
    --vw / --vh are a hundredth of the screen the UI is laid out on (plain vw / vh on desktop). */
 :root { --vw: 1vw; --vh: 1vh; }
-html.touch #ui-root { inset: auto; left: 0; top: 0; transform: scale(var(--ui-s, 1)); transform-origin: 0 0; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+html.touch #ui-root { inset: auto; left: 0; top: 0; width: calc(100% / var(--ui-s, 1)); height: calc(100% / var(--ui-s, 1)); --vw: calc(1vw / var(--ui-s, 1)); --vh: calc(1vh / var(--ui-s, 1)); transform: scale(var(--ui-s, 1)); transform-origin: 0 0; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+@supports (height: 1dvh) { html.touch #ui-root { --vh: calc(1dvh / var(--ui-s, 1)); } } /* without the browser's bars */
 html.touch, html.touch body { overscroll-behavior: none; touch-action: none; }
 #ui-root button, #ui-root input { font-family: inherit; color: inherit; }
 .interactive { pointer-events: auto; }

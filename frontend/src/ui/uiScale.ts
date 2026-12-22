@@ -48,11 +48,11 @@ export function installUiScale(root: HTMLElement): void {
     scale = Math.min(1, short / REF_SHORT, portrait ? 1 : long / REF_LONG);
     scale = Math.max(0.5, Math.round(scale * 1000) / 1000);
     root.style.setProperty('--ui-s', String(scale));
-    root.style.width = `${w / scale}px`;
-    root.style.height = `${h / scale}px`;
+    // The size itself comes from CSS (ui.css), so turning the phone while the game loads, when this can't run for
+    // seconds, still fits the screen (使用者 2026-12-22：載入畫面跑版). Only the keyboard needs numbers from here.
+    root.style.height = keyboard ? `${h / scale}px` : '';
     root.style.top = keyboard && vv ? `${vv.offsetTop}px` : '0px'; // iOS slides the page up under the keyboard
-    root.style.setProperty('--vw', `${w / 100 / scale}px`);
-    root.style.setProperty('--vh', `${h / 100 / scale}px`);
+    if (keyboard) root.style.setProperty('--vh', `${h / 100 / scale}px`); else root.style.removeProperty('--vh');
     html.classList.toggle('ui-portrait', portrait);
     html.classList.toggle('ui-scaled', scale < 1);
     html.classList.toggle('ui-phone', short < PHONE_BELOW);
