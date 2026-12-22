@@ -69,7 +69,7 @@ export function QuestTracker(): ReactNode {
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
                   : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
                 {live.timer && <span className="mq-timer">{live.timer}</span>}
-                {live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
+                {!TOUCH && live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
               {live.stamina !== null && <div className="mq-stamina" title="體力"><i style={{ width: `${live.stamina * 100}%` }} className={live.note ? 'tired' : ''} /></div>}
               {live.note && <div className="mq-note"><Rich t={live.note} /></div>}
@@ -324,6 +324,8 @@ export function QuestLog(): ReactNode {
             </div>
           )}
         </div>
+        {/* Navigation starts by itself at each step; this takes it up again after going somewhere else. */}
+        {TOUCH && tab === 'main' && p.day <= DAYS.length && <button className="btn primary" onClick={() => { api.closeModal(); dispatch({ type: 'storyGuide' }); }}><Icon name="compass" /> 導航到任務地點</button>}
         <button className="btn back" onClick={api.closeModal}>關閉</button>
       </div>
     </div>

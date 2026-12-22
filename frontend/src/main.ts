@@ -48,7 +48,8 @@ import {
 import { createInteriorManager } from './interiors/interiorManager';
 import { frameWork } from './core/frameWork';
 import { hideTooSmall } from './core/staticMerge';
-import { leaveOutUnseen, VIEW } from './core/phoneView';
+import { leaveOutUnseen, LIGHT_VIEW, VIEW } from './core/phoneView';
+import { createCanvasSaver } from './core/canvasSaver';
 import { hideFarInstances } from './core/instanceCulling';
 import { createAutoResolution } from './core/autoResolution';
 import type { TracedIndex } from './buildings/buildingTypes';
@@ -259,6 +260,9 @@ async function boot(): Promise<void> {
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
+  // Phones and tablets have little memory: painted textures give their canvas back, and none is larger than a phone shows.
+  if (LIGHT_VIEW) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 2048);
+  const canvasSaver = LIGHT_VIEW ? createCanvasSaver(renderer, scene) : null;
   const camera = new PerspectiveCamera(CAMERA.baseFov, window.innerWidth / window.innerHeight, CAMERA.near, VIEW.far);
 
   const physics = await initPhysics();
@@ -2357,6 +2361,7 @@ async function boot(): Promise<void> {
     bikes.showNear(camera.position.x, camera.position.z);
     leaveOutUnseen(scene, camera);
     renderer.render(scene, camera);
+    canvasSaver?.tick(performance.now());
 
     if (ui.settings.showDebug) updateDebug(dt, {
       x: f.x, y: f.y, z: f.z,
