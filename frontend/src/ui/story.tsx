@@ -333,13 +333,18 @@ const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club'])
 
 function QuitGame(): ReactNode {
   const [ask, setAsk] = useState(false);
-  useEscape(() => { setAsk((a) => !a); return true; });
-  // Closed again in the 3D exam: the mouse goes back to looking around (a key does it when the browser refuses here).
+  const lostAt = useRef(-Infinity);
+  // Some browsers send the Esc that freed the mouse to the page as well: it opened the question, it must not close it.
+  useEscape(() => { if (performance.now() - lostAt.current > 250) setAsk((a) => !a); return true; });
+  // The 3D exam captures the mouse: it is a cursor while the question is up, and turns the head again after.
   useEffect(() => {
-    if (ask) return;
-    const id = window.setTimeout(() => examRoom.lockAgain(), 120);
-    return () => window.clearTimeout(id);
+    if (ask) examRoom.releaseMouse();
+    else examRoom.lockAgain();
   }, [ask]);
+  useEffect(() => {
+    examRoom.onMouseLost = () => { lostAt.current = performance.now(); setAsk(true); };
+    return () => { examRoom.onMouseLost = () => undefined; };
+  }, []);
   return (
     <>
       <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開 <kbd>Esc</kbd></button>

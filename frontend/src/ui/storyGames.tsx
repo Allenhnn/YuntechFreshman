@@ -502,7 +502,8 @@ export function Exam(): ReactNode {
   };
   useKeys((e) => {
     // Esc let the mouse go (or closed 離開小遊戲): the next key of the exam takes it back.
-    if ((e.code === 'Space' || e.code.startsWith('Digit')) && count < 0 && !document.querySelector('.game-quit-ask')) examRoom.lockAgain();
+    if (document.querySelector('.game-quit-ask')) return;
+    if ((e.code === 'Space' || e.code.startsWith('Digit')) && count < 0) examRoom.lockAgain();
     if (e.code === 'Space') { e.preventDefault(); if (!over.current && count < 0) examRoom.holdPhone(true); return; }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (k >= 0) answer(k);

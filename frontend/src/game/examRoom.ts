@@ -166,6 +166,15 @@ let writing: { i: number; a: number; t: number; at: number } | null = null;
 let glance = 0;
 /** The mouse was captured at some point in this exam. */
 let hadLock = false;
+/** Taking the mouse back after a window: one run at a time, stopped by the next `releaseMouse`. */
+let regainRun = 0;
+let regainedAt = -Infinity;
+let escAt = -Infinity;
+let escHeld = false;
+/** A window is over the exam: the mouse is a cursor until it closes. */
+let released = false;
+const holdsMouse = (): boolean => overlay !== null && document.pointerLockElement === overlay;
+const pauseFor = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
 const penAt = new Vector3(), penGoal = new Vector3(), penRestQ = new Quaternion(), penWriteQ = new Quaternion(), grip = new Vector3();
 
 /** Writing an answer (seconds): the pencil goes to the box, writes the letter, and is put down again. */
@@ -279,11 +288,27 @@ export const examRoom = {
       turnHead(e.movementX, e.movementY);
     };
     hadLock = false;
+    let letGo = true; // the last known state was "free"
     const onLock = (): void => {
-      const locked = document.pointerLockElement !== null && document.pointerLockElement === overlay;
+      const locked = holdsMouse();
+      const lost = !locked && !letGo;
+      letGo = !locked;
       if (locked) hadLock = true;
       examHud.setState({ locked });
+      if (!lost || paused || released) return;
+      // Lost straight after taking it back: still the Esc that closed the window, so try again.
+      if (performance.now() - regainedAt < 350) { regainedAt = -Infinity; this.lockAgain(); } else this.onMouseLost();
     };
+    const onEsc = (e: KeyboardEvent): void => {
+      if (e.code !== 'Escape') return;
+      escHeld = e.type === 'keydown';
+      if (escHeld) escAt = performance.now();
+    };
+    released = false;
+    escHeld = false;
+    window.addEventListener('keydown', onEsc, true);
+    window.addEventListener('keyup', onEsc, true);
+    listeners.push(() => { regainRun++; window.removeEventListener('keydown', onEsc, true); window.removeEventListener('keyup', onEsc, true); });
     document.addEventListener('mousemove', onMove);
     document.addEventListener('pointerlockchange', onLock);
     listeners.push(() => document.removeEventListener('mousemove', onMove), () => document.removeEventListener('pointerlockchange', onLock));
@@ -310,13 +335,33 @@ export const examRoom = {
   setOverlay(el: HTMLElement | null): void {
     overlay = el;
   },
+  /** The browser took the mouse away (Esc outside fullscreen, another window): the exam asks whether to leave. */
+  onMouseLost: (): void => undefined,
+  /** Lets the mouse go for a window over the exam. In fullscreen the game keeps Esc, so the browser does not do it. */
+  releaseMouse(): void {
+    regainRun++;
+    released = true;
+    if (holdsMouse()) document.exitPointerLock();
+  },
   lockMouse(): void {
-    if (!overlay || paused || document.pointerLockElement === overlay) return;
+    if (!overlay || paused || released || holdsMouse()) return;
     void overlay.requestPointerLock?.()?.catch?.(() => undefined);
   },
-  /** Takes the mouse back if it was captured before and Esc let it go. */
+  /** Takes the mouse back if it was captured before. The browser may refuse for a second after an Esc: a few tries. */
   lockAgain(): void {
-    if (hadLock) this.lockMouse();
+    released = false;
+    if (!hadLock) return;
+    const run = ++regainRun;
+    void (async () => {
+      for (const wait of [0, 120, 300, 600, 900]) {
+        await pauseFor(wait);
+        while (escHeld && performance.now() - escAt < 1500) await pauseFor(40); // a lock taken while Esc is down is dropped
+        if (run !== regainRun || !room || paused || holdsMouse()) return;
+        this.lockMouse();
+        await pauseFor(60);
+        if (run === regainRun && holdsMouse()) { regainedAt = performance.now(); return; }
+      }
+    })();
   },
   setQuestion(i: number): void {
     qi = i;
