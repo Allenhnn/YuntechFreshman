@@ -1,0 +1,16 @@
+{
+  "name": "雲寶寶上學趣",
+  "short_name": "雲寶寶上學趣",
+  "description": "走進校園，開始你的大學第一天",
+  "lang": "zh-Hant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "background_color": "#fffdf6",
+  "theme_color": "#1f8f4a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

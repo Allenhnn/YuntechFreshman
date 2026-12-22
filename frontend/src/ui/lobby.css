@@ -1,0 +1,103 @@
+/* The lobby (title screen), the name screen and 加到主畫面 on phones and tablets (使用者 2026-12-22：重新排版大廳).
+   Desktop keeps its column on the left: the two wrappers below are not there for its layout. */
+.title-head, .title-sheet { display: contents; }
+.name-btns { display: flex; flex-direction: column; }
+.controls-btns { flex: none; display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- Lobby, both ways up ---------- */
+.touch .title-head { display: block; flex: none; }
+.touch .title-sheet { display: flex; flex-direction: column; gap: 14px; flex: none; }
+.touch .title-side { box-sizing: border-box; animation: none; }
+.touch .title-side .title { font-size: 54px; white-space: nowrap; }
+.touch .title-side .title small { font-size: 17px; }
+.touch .title-side .tagline { margin: 12px 0 0; font-size: 20px; }
+.touch .title-side .start-point { margin: 0; font-size: 16px; }
+.touch .title-side .hint { margin: 0; font-size: 16px; }
+.touch .title-side .hint:empty { display: none; }
+/* One big way in, the rest as a row of tiles. */
+.touch .title-menu { flex-flow: row wrap; gap: 12px; margin: 0; }
+.touch .title-menu .menu-item { flex: 1 1 0; width: auto; min-width: 0; flex-direction: column; gap: 8px; padding: 14px 6px 12px; border-radius: 20px; }
+.touch .title-menu .menu-item span { flex: none; align-items: center; }
+.touch .title-menu .menu-item b { font-size: 19px; white-space: nowrap; }
+.touch .title-menu .menu-item small, .touch .title-menu .menu-item em { display: none; }
+.touch .title-menu .menu-item.primary { flex: 1 0 100%; flex-direction: row; gap: 18px; padding: 18px 22px; }
+.touch .title-menu .menu-item.primary i { width: 58px; height: 58px; border-radius: 18px; font-size: 28px; }
+.touch .title-menu .menu-item.primary span { flex: 1; align-items: flex-start; }
+.touch .title-menu .menu-item.primary b { font-size: 28px; }
+.touch .title-menu .menu-item.primary small { display: block; font-size: 16px; }
+.touch .title-menu .menu-item.primary em { display: block; font-size: 34px; }
+.touch .menu-item:hover, .touch .menu-item:hover em { transform: none; }
+.touch .menu-item:active { transform: scale(0.98); }
+.touch .confirm-box { flex: 1 0 100%; box-sizing: border-box; }
+.touch .confirm-box p { font-size: 18px; }
+.touch .confirm-box .btn { padding: 16px 20px; font-size: 18px; }
+.touch .player-card .who b { font-size: 19px; }
+.touch .player-card .who small { font-size: 15px; }
+.touch .player-card .btn { padding: 12px 16px; font-size: 17px; }
+.touch .player-card.confirm p { font-size: 17px; }
+.touch .title-credit { display: none; } /* the credit is on the map itself */
+
+/* Upright: the name over the campus, everything to press on a sheet at the bottom, under the thumbs. */
+.ui-portrait.touch .title-screen { background: linear-gradient(180deg, rgba(14, 48, 30, 0.62), rgba(14, 48, 30, 0.28) 42%, rgba(14, 48, 30, 0) 60%); }
+.ui-portrait.touch .title-side { width: 100%; padding: 110px 0 0; justify-content: space-between; background: none; box-shadow: none; overflow: hidden auto; }
+.ui-portrait.touch .title-head { padding: 7% 20px 24px; text-align: center; color: #fff; text-shadow: 0 3px 14px rgba(8, 34, 20, 0.6); }
+.ui-portrait.touch .title-head .leaf-row { justify-content: center; }
+.ui-portrait.touch .title-head .title { text-align: center; font-size: 66px; }
+.ui-portrait.touch .title-head .title small { color: rgba(255, 255, 255, 0.92); }
+.ui-portrait.touch .title-head .tagline { text-align: center; font-size: 22px; }
+.ui-portrait.touch .title-sheet { box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 24px 22px 28px; border-radius: 32px 32px 0 0; background: var(--cream); box-shadow: 0 -12px 40px rgba(10, 40, 25, 0.28); animation: sheet-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ui-portrait.touch .title-side .start-point { align-self: center; }
+.ui-portrait.touch .player-card { top: 14px; left: 14px; right: 14px; }
+.ui-portrait.touch .player-card .who { flex: 1; max-width: none; }
+@keyframes sheet-up { from { opacity: 0; transform: translateY(60px); } }
+
+/* On its side: a column on the left that fits the low screen without scrolling. */
+html.touch:not(.ui-portrait) .title-side { width: min(540px, 52%); padding: 24px 30px; gap: 22px; }
+
+/* ---------- Name ---------- */
+.touch .name-card { box-sizing: border-box; width: min(520px, calc(100 * var(--vw) - 32px)); max-height: calc(100 * var(--vh) - 16px); overflow-y: auto; gap: 14px; }
+.touch .name-card h2 { font-size: 26px; }
+.touch .name-sub { font-size: 17px; }
+.touch .name-note { font-size: 15px; }
+.touch .name-row { grid-template-columns: minmax(0, 1fr) auto; }
+.touch .name-row input { min-width: 0; box-sizing: border-box; width: 100%; font-size: 26px; }
+.touch .name-row .dice { width: 72px; }
+.touch .name-btns { gap: 10px; }
+.touch .name-btns .btn { margin: 0; padding: 16px; font-size: 20px; }
+/* Keyboard up: only the question, the field and the buttons, so all of it stays in sight. */
+.ui-keyboard .name-card { padding: 14px 18px; gap: 10px; animation: none; }
+.ui-keyboard .name-card :is(.leaf-row, .title, .name-sub, .name-note) { display: none; }
+.ui-keyboard .name-card h2 { margin: 0; font-size: 22px; }
+.ui-keyboard .name-btns { flex-direction: row-reverse; }
+.ui-keyboard .name-btns .btn { padding: 13px 18px; }
+.ui-keyboard .name-btns .btn.primary { flex: 1; }
+
+/* ---------- 加到主畫面 ---------- */
+.install-tip { position: relative; display: flex; border-radius: 18px; background: #fff3d6; box-shadow: inset 0 0 0 2px #f2c230; color: #4a3300; }
+.install-tip-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 13px 4px 13px 18px; border: 0; background: none; color: inherit !important; text-align: left; }
+.install-tip-main span { display: flex; flex-direction: column; gap: 3px; }
+.install-tip-main b { font-size: 19px; font-weight: 400; }
+.install-tip-main small { font-size: 15px; opacity: 0.8; }
+.install-tip-x { flex: none; width: 56px; border: 0; background: none; color: inherit !important; opacity: 0.6; }
+.install-screen { z-index: 10; }
+.install-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; width: min(520px, calc(100 * var(--vw) - 32px)); max-height: calc(100 * var(--vh) - 24px); overflow-y: auto; }
+.install-card .modal-head { margin: 0; }
+.install-card h2 { font-size: 25px; }
+.install-card .close-x { width: 48px; height: 48px; margin: -8px -12px -8px 0; }
+.install-card .btn.primary { padding: 17px; font-size: 21px; }
+.install-why { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 17px; color: var(--green-dark); }
+.install-why li { display: flex; align-items: center; gap: 8px; }
+.install-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.install-steps li { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 16px; background: var(--green-soft); font-size: 19px; line-height: 1.45; }
+.install-steps li > b { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--green); color: #fff; font-size: 18px; }
+.install-steps span b { color: var(--green-dark); }
+.ig-share { width: 26px; height: 26px; vertical-align: -5px; color: #2c6fd6; }
+.install-note { margin: 0; font-size: 16px; line-height: 1.5; color: #a4551a; }
+html.touch:not(.ui-portrait) .install-card { width: min(760px, 92%); gap: 10px; padding: 20px 26px; }
+html.touch:not(.ui-portrait) .install-why { flex-direction: row; justify-content: space-between; }
+html.touch:not(.ui-portrait) .install-steps { display: grid; grid-template-columns: 1fr 1fr; }
+/* 操作介紹 / 設定 in the lobby: readable at arm's length. */
+.touch .menu-card h2 { font-size: 25px; }
+.touch .menu-card .controls { font-size: 17px; }
+.touch .menu-card .setting { font-size: 17px; }
+.touch .menu-card .btn { font-size: 18px; }

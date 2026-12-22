@@ -19,24 +19,48 @@ export function uiScale(): number {
   return scale;
 }
 
+/** Typing with less than this share of the screen left means the on-screen keyboard is up. */
+const KEYBOARD_BELOW = 0.8;
+
+const typing = (): boolean => {
+  const el = document.activeElement;
+  return el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !/^(range|checkbox|radio|button)$/.test(el.type));
+};
+
 export function installUiScale(root: HTMLElement): void {
   const html = document.documentElement;
+  // The screen without the keyboard. While it is up the scale and the orientation stay as they were (使用者
+  // 2026-12-22：取名字時跑版): only the space left over the keyboard gets shorter.
+  let fullW = window.innerWidth, fullH = window.innerHeight;
   const apply = (): void => {
-    const w = window.innerWidth, h = window.innerHeight;
-    const portrait = h > w;
-    const short = Math.min(w, h), long = Math.max(w, h);
+    const vv = window.visualViewport;
+    const w = window.innerWidth;
+    const seen = Math.min(window.innerHeight, vv && vv.scale < 1.01 ? vv.height : Infinity);
+    if (!typing() || seen > fullH) { fullW = w; fullH = window.innerHeight; }
+    else if (w !== fullW) { [fullW, fullH] = [w, Math.max(seen, fullW)]; } // turned over while typing
+    const keyboard = typing() && seen < fullH * KEYBOARD_BELOW;
+    const h = keyboard ? seen : fullH;
+    const portrait = fullH > fullW;
+    const short = Math.min(fullW, fullH), long = Math.max(fullW, fullH);
     scale = Math.min(1, short / REF_SHORT, portrait ? 1 : long / REF_LONG);
     scale = Math.max(0.5, Math.round(scale * 1000) / 1000);
     root.style.setProperty('--ui-s', String(scale));
     root.style.width = `${w / scale}px`;
     root.style.height = `${h / scale}px`;
+    root.style.top = keyboard && vv ? `${vv.offsetTop}px` : '0px'; // iOS slides the page up under the keyboard
     root.style.setProperty('--vw', `${w / 100 / scale}px`);
     root.style.setProperty('--vh', `${h / 100 / scale}px`);
     html.classList.toggle('ui-portrait', portrait);
     html.classList.toggle('ui-scaled', scale < 1);
+    html.classList.toggle('ui-keyboard', keyboard);
+    if (!keyboard && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); // iOS leaves the page slid up
   };
   apply();
   window.addEventListener('resize', apply);
   window.addEventListener('orientationchange', apply);
   window.visualViewport?.addEventListener('resize', apply);
+  window.visualViewport?.addEventListener('scroll', apply);
+  // The keyboard goes a moment after the field is left (and focus may only move to the next field).
+  document.addEventListener('focusin', apply);
+  document.addEventListener('focusout', () => { window.setTimeout(apply, 60); window.setTimeout(apply, 400); });
 }

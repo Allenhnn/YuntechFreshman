@@ -10,7 +10,9 @@ import { StoryAdmin } from './story';
 import { Icon, Rich } from './icons';
 import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerName';
 import { ReportPanel } from './report';
+import { CAN_INSTALL, InstallGuide, InstallTip } from './installGuide';
 import './menuCard.css';
+import './lobby.css';
 
 export function Brand(): ReactNode {
   return (
@@ -65,7 +67,8 @@ function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack
         <p className="name-sub">在雲寶寶上學趣裡，教授點名、學生證上都會用這個名字。</p>
         <div className="name-row">
           <input
-            autoFocus
+            autoFocus={!TOUCH} // phones: the keyboard comes up when the field is tapped, not over the whole card
+            enterKeyHint="done"
             value={name}
             maxLength={NAME_MAX}
             placeholder="輸入名字"
@@ -76,8 +79,10 @@ function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack
           </button>
         </div>
         <p className="name-note"><Icon name="lock" /> 名字只存在這台裝置，不會上傳或外流。骰子會挑台灣最常撞名的名字。</p>
-        <button type="submit" className="btn primary" disabled={!ok}>就是這個名字，出發！</button>
-        <button type="button" className="btn back" onClick={onBack}>返回</button>
+        <div className="name-btns">
+          <button type="submit" className="btn primary" disabled={!ok}>就是這個名字，出發！</button>
+          <button type="button" className="btn back" onClick={onBack}>返回</button>
+        </div>
       </form>
     </div>
   );
@@ -92,6 +97,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   const [confirmingNew, setConfirmingNew] = useState(false);
   /** Asking for the player's name before a new game (or a save that has none yet). */
   const [naming, setNaming] = useState<null | 'new' | 'continue'>(null);
+  const [guide, setGuide] = useState(false); // 加到主畫面
   const account = useAuth((s) => s.status);
   const startNew = (): void => { api.click(); setConfirmingNew(false); setNaming('new'); };
   const continueSave = (): void => {
@@ -109,8 +115,12 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
         <div className="card wide menu-card">
           <h2>操作介紹</h2>
           <div className="menu-card-scroll"><ControlsTable /></div>
-          <button className="btn back" onClick={() => open('root')}>返回</button>
+          <div className="controls-btns">
+            <button className="btn back" onClick={() => open('root')}>返回</button>
+            {CAN_INSTALL && <button className="btn back" onClick={() => { api.click(); setGuide(true); }}>加到主畫面的方法</button>}
+          </div>
         </div>
+        {guide && <InstallGuide onClose={() => setGuide(false)} />}
       </div>
     );
   }
@@ -143,8 +153,11 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
     return (
       <div className="title-screen">
         <aside className="title-side">
-          <Brand />
-          <p className="tagline">走進校園，開始你的大學第一天</p>
+          <div className="title-head">
+            <Brand />
+            <p className="tagline">走進校園，開始你的大學第一天</p>
+          </div>
+          <div className="title-sheet">
           <nav className="title-menu">
             {confirmingNew ? (
               <div className="confirm-box">
@@ -165,10 +178,13 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
               </>
             )}
           </nav>
+          <InstallTip onOpen={() => setGuide(true)} />
           <p className="hint">{hint}</p>
           <p className="start-point"><Rich t={hasSave ? (account === 'signedIn' ? '☁️ 進度已同步到帳號' : '💾 進度已儲存在這個瀏覽器') : '📍 起點：宿舍區道路'} /></p>
+          </div>
         </aside>
         <PlayerCard />
+        {guide && <InstallGuide onClose={() => setGuide(false)} />}
         <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors</p>
       </div>
     );

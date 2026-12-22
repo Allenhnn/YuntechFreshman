@@ -1991,7 +1991,8 @@ async function boot(): Promise<void> {
   let frame = 0;
 
   renderer.setAnimationLoop((now: number) => {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    // Never negative: a frame's timestamp can be older than `last` (slow first frame), and damping backwards blows up.
+    const dt = Math.min(Math.max(0, now - last) / 1000, 0.1);
     last = now;
     time += dt;
 
