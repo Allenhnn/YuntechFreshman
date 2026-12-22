@@ -352,7 +352,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     tutWarned = 3;
     toast('🚧 還沒完成新手教學，不能離開這裡！');
   };
-  let tut: { i: number; x: number; z: number; walked: number; jumps: number; hold: number } | null = null;
+  let tut: { i: number; x: number; z: number; walked: number; ran: number; jumps: number; hold: number } | null = null;
   /** Seconds of lecture heard in the classroom (the class gets going before drowsiness sets in). */
   let lectureT = 0;
   let bellRung = false;
@@ -1715,7 +1715,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         d.goOutsideDorm(() => { tutMoving = false; });
       } else {
         if (!tut) {
-          tut = { i: 0, x: f.x, z: f.z, walked: 0, jumps: f.jumps, hold: 0 };
+          tut = { i: 0, x: f.x, z: f.z, walked: 0, ran: 0, jumps: f.jumps, hold: 0 };
           toast('📍 先在宿舍門口完成新手教學');
         }
         // Not back in through the lobby door either.
@@ -1733,6 +1733,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         tut.hold -= dt;
         if (tut.hold <= 0) {
           tut.i++;
+          tut.jumps = f.jumps; // a jump made earlier does not count for the jump step
           if (tut.i >= TUTORIAL.length) {
             storyActions.setLive({ tutorial: null });
             toast('🎉 新手教學完成！');
@@ -1741,9 +1742,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           } else storyActions.setLive({ tutorial: { i: tut.i, done: false } });
         }
       } else {
-        const done = tut.i === 0 ? tut.walked > 4
-          : tut.i === 1 ? f.jumps > tut.jumps
-          : tut.i === 2 ? f.modal === 'phone'
+        const kind = TUTORIAL[tut.i]?.id;
+        if (kind === 'run' && f.sprinting) tut.ran += dt;
+        const done = kind === 'walk' ? tut.walked > 4
+          : kind === 'run' ? tut.ran > 1.5
+          : kind === 'jump' ? f.jumps > tut.jumps
+          : kind === 'phone' ? f.modal === 'phone'
           : f.modal === 'inventory';
         if (done) { tut.hold = 0.9; d.sound('coin'); }
         storyActions.setLive({ tutorial: { i: tut.i, done } });

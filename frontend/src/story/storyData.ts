@@ -119,11 +119,12 @@ export const RACE_ROUTE: readonly { x: number; z: number; name: string }[] = [
 ];
 
 /** 新手教學 tasks, in order. */
-export const TUTORIAL: readonly { key: string[]; text: string; touchKey: string[]; touchText: string }[] = [
-  { key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動', touchKey: ['搖桿'], touchText: '左下方拖曳搖桿走動，其他地方滑動轉視角' },
-  { key: ['Space'], text: '按空白鍵跳一下', touchKey: ['跳'], touchText: '按右下方的「跳」跳一下' },
-  { key: ['P'], text: '按 P 打開手機，看看室友傳了什麼', touchKey: ['手機'], touchText: '點右下角的手機，看看室友傳了什麼' },
-  { key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼', touchKey: ['背包'], touchText: '點畫面上方的「背包」看看帶了什麼' },
+export const TUTORIAL: readonly { id: 'walk' | 'run' | 'jump' | 'phone' | 'bag'; key: string[]; text: string; touchKey: string[]; touchText: string }[] = [
+  { id: 'walk', key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動', touchKey: ['搖桿'], touchText: '左下方拖曳搖桿走動，其他地方滑動轉視角' },
+  { id: 'run', key: ['Shift', 'W'], text: '按住 Shift 再走，就會跑起來', touchKey: ['跑', '搖桿'], touchText: '點右下方的「跑」再推搖桿，就會跑起來（搖桿推到底也會跑）' }, // 使用者 2026-12-22
+  { id: 'jump', key: ['Space'], text: '按空白鍵跳一下', touchKey: ['跳'], touchText: '按右下方的「跳」跳一下' },
+  { id: 'phone', key: ['P'], text: '按 P 打開手機，看看室友傳了什麼', touchKey: ['手機'], touchText: '點右下角的手機，看看室友傳了什麼' },
+  { id: 'bag', key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼', touchKey: ['背包'], touchText: '點畫面上方的「背包」看看帶了什麼' },
 ];
 
 /** 上課中: what the professor says while you sit in class (one line every few seconds). */
