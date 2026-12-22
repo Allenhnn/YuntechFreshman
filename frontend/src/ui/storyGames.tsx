@@ -413,7 +413,10 @@ export function Exam(): ReactNode {
   const [score, setScore] = useState(0);
   const [right, setRight] = useState(0);
   const [left, setLeft] = useState(EXAM_TIME);
-  const [ended, setEnded] = useState<null | 'done' | 'time' | 'caught'>(null);
+  const [ended, setEnded] = useState<null | 'done' | 'time'>(null);
+  /** Third catch (使用者 2026-12-22：老師臉貼螢幕，考試重來): the face, then a dark moment, then a fresh paper. */
+  const [scare, setScare] = useState<null | 'face' | 'dark'>(null);
+  const scareTimers = useRef<number[]>([]);
   /** The answer just given, shown right or wrong for a moment before the next question. */
   const [reveal, setReveal] = useState<{ k: number; ok: boolean } | null>(null);
   /** The option being written on the answer sheet; right or wrong shows once the letter stands there. */
@@ -421,6 +424,9 @@ export function Exam(): ReactNode {
   const [flash, setFlash] = useState<string | null>(null);
   /** 3, 2, 1, 0 (開始！), then -1 = the exam is on (使用者：考試開始前倒數動畫). */
   const [count, setCount] = useState(3);
+  /** The rules on the blackboard; the countdown waits for 開始考試 (使用者 2026-12-22：C 教室黑板). */
+  const [intro, setIntro] = useState(true);
+  const start = (): void => { api.click(); setIntro(false); };
   const cheated = useRef(false);
   const over = useRef(false);
   const overlay = useRef<HTMLDivElement>(null);
@@ -429,11 +435,35 @@ export function Exam(): ReactNode {
   const search = useExamHud((s) => s.search);
   const suspicion = useExamHud((s) => s.suspicion);
   const locked = useExamHud((s) => s.locked);
-  const end = (why: 'done' | 'time' | 'caught'): void => {
+  const end = (why: 'done' | 'time'): void => {
     if (over.current) return;
     over.current = true;
     examRoom.finish();
     setEnded(why);
+  };
+  const startOver = (): void => {
+    examRoom.restart();
+    over.current = false;
+    setI(0);
+    setAnswers(EXAM.map(() => null));
+    setFound(EXAM.map(() => false));
+    setScore(0);
+    setRight(0);
+    setLeft(EXAM_TIME);
+    setPen(null);
+    setReveal(null);
+    setScare(null);
+    setCount(3);
+  };
+  const caughtOut = (): void => {
+    if (over.current) return;
+    over.current = true; // an answer still being written does not count any more
+    setFlash(null);
+    setScare('face');
+    examRoom.scare();
+    api.scare();
+    storyEvents.examCaught();
+    scareTimers.current = [window.setTimeout(() => setScare('dark'), 1500), window.setTimeout(startOver, 3600)];
   };
   useEffect(() => {
     // The dialogue's button may keep focus into the exam: Space would then press it.
@@ -444,11 +474,12 @@ export function Exam(): ReactNode {
     examRoom.onSearch = () => { cheated.current = true; };
     examRoom.onFound = (k) => setFound((f) => f.map((v, j) => v || j === k));
     examRoom.onCaught = (h) => {
-      setFlash(h > 0 ? `被老師發現了！扣一滴血（剩 ${h} 滴）` : '三滴血都沒了…');
+      if (h <= 0) { caughtOut(); return; }
+      setFlash(`被老師發現了！扣一滴血（剩 ${h} 滴）`);
       window.setTimeout(() => setFlash(null), 1800);
-      if (h <= 0) window.setTimeout(() => end('caught'), 1400);
     };
     return () => {
+      scareTimers.current.forEach((id) => window.clearTimeout(id));
       examRoom.onCaught = () => undefined;
       examRoom.onFound = () => undefined;
       examRoom.onSearch = () => undefined;
@@ -458,15 +489,15 @@ export function Exam(): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (count < 0) return;
+    if (intro || count < 0) return;
     const id = window.setTimeout(() => {
       if (count === 0) examRoom.begin();
       setCount(count - 1);
     }, count === 0 ? 700 : 1000);
     return () => window.clearTimeout(id);
-  }, [count]);
+  }, [count, intro]);
   useEffect(() => {
-    if (ended || count >= 0) return;
+    if (ended || scare || count >= 0) return;
     const id = window.setInterval(() => setLeft((l) => {
       const n = l - 0.25;
       if (n <= 0) { end('time'); return 0; }
@@ -474,12 +505,12 @@ export function Exam(): ReactNode {
     }), 250);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ended, count < 0]);
+  }, [ended, scare, count < 0]);
   useEffect(() => { examRoom.setQuestion(i); }, [i]);
   useEffect(() => { examRoom.setAnswers(answers); }, [answers]);
   const q = EXAM[i];
   const answer = (k: number): void => {
-    if (ended || !q || reveal || pen !== null || phone > 0.3 || count >= 0) return;
+    if (ended || scare || !q || reveal || pen !== null || phone > 0.3 || count >= 0) return;
     api.click();
     const ok = k === q.answer;
     const s = score + (ok ? EXAM_POINTS[q.level] : 0);
@@ -502,7 +533,9 @@ export function Exam(): ReactNode {
   };
   useKeys((e) => {
     // Esc let the mouse go (or closed 離開小遊戲): the next key of the exam takes it back.
-    if ((e.code === 'Space' || e.code.startsWith('Digit')) && count < 0 && !document.querySelector('.game-quit-ask')) examRoom.lockAgain();
+    if (document.querySelector('.game-quit-ask')) return;
+    if (intro) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); start(); } return; }
+    if ((e.code === 'Space' || e.code.startsWith('Digit')) && count < 0) examRoom.lockAgain();
     if (e.code === 'Space') { e.preventDefault(); if (!over.current && count < 0) examRoom.holdPhone(true); return; }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (k >= 0) answer(k);
@@ -513,7 +546,7 @@ export function Exam(): ReactNode {
   // The score moves with the verdict, not while the answer is still being written.
   const shownScore = pen !== null && !reveal && q && pen === q.answer ? score - EXAM_POINTS[q.level] : score;
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
-  const live = !ended && count < 0;
+  const live = !ended && !scare && count < 0;
   const lookDrag = useRef<{ id: number; x: number; y: number } | null>(null);
   useTopTimer(live ? { label: '期中小考', left, total: EXAM_TIME, where: '時間到就自動交卷' } : null);
   return (
@@ -576,25 +609,51 @@ export function Exam(): ReactNode {
       )}
       {count >= 0 && (
         <div className="ex-count">
-          <section className="card ex-rules">
-            <div className="speaker"><Icon name="clipboard" /> MB109 期中小考</div>
-            <ul>
-              <li>{TOUCH ? '點選項' : <>按 <kbd>1</kbd>–<kbd>4</kbd></>} 作答，共 {EXAM.length} 題，{EXAM_PASS} 分及格</li>
-              <li>按住 {TOUCH ? '右邊的「查手機」' : <kbd>空白鍵</kbd>} 在桌下用手機查答案</li>
-              <li>老師會巡堂、會突然回頭：被看到拿手機就扣一滴血（共 3 滴）</li>
-            </ul>
-          </section>
-          <div key={count} className="ex-count-num">{count > 0 ? count : '開始！'}</div>
+          {intro ? (
+            <section className="ex-board">
+              <header><h2>期中小考</h2><span>MB109・監考 {PROFESSOR}教授</span></header>
+              <dl className="ex-facts">
+                <div><dt>題數</dt><dd>{EXAM.length}<small>題</small></dd></div>
+                <div><dt>時間</dt><dd>{EXAM_TIME / 60}<small>分鐘</small></dd></div>
+                <div><dt>及格</dt><dd>{EXAM_PASS}<small>分</small></dd></div>
+              </dl>
+              <div className="ex-how">
+                <div>
+                  <h3>怎麼考</h3>
+                  <ul>
+                    <li><span className="ex-key">{TOUCH ? '點選項' : <><kbd>1</kbd>–<kbd>4</kbd></>}</span>作答</li>
+                    <li><span className="ex-key">{TOUCH ? '滑動畫面' : '移動滑鼠'}</span>轉頭看老師</li>
+                    <li><span className="ex-key">按住{TOUCH ? '「查手機」' : <kbd>空白鍵</kbd>}</span>偷查答案</li>
+                  </ul>
+                </div>
+                <div className="ex-beware">
+                  <h3>小心老師</h3>
+                  <ul>
+                    <li><i className="ex-cone" />紅色扇形是老師的視野</li>
+                    <li><Icon name="phone" />手機被看到，扣一滴血</li>
+                    <li><span className="ex-lives"><Icon name="heart" /><Icon name="heart" /><Icon name="heart" /></span>扣完就重考</li>
+                  </ul>
+                </div>
+              </div>
+              <button className="ex-start" onClick={start}>開始考試{!TOUCH && <kbd>Enter</kbd>}</button>
+              <div className="ex-tray" aria-hidden="true"><i /><i /><b /></div>
+            </section>
+          ) : <div key={count} className="ex-count-num">{count > 0 ? count : '開始！'}</div>}
+        </div>
+      )}
+      {scare && (
+        <div className={`ex-scare ${scare}`} role="alert">
+          {scare === 'dark' && <><b>作弊被抓三次！</b><span>考卷沒收，考試重來一次</span></>}
         </div>
       )}
       {ended && (
         <div className="exam3d-endwrap"><div className="exam3d-end card">
-          <div className="speaker"><Icon name="clipboard" /> MB109 小考・{ended === 'caught' ? '被抓到了' : '交卷'}</div>
+          <div className="speaker"><Icon name="clipboard" /> MB109 小考・交卷</div>
           <p className="story-text">
-            {ended === 'caught' ? `${PROFESSOR}教授：「考試還一直滑手機？考卷收過來，下課到辦公室找我。」` : ended === 'time' ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
-            {ended !== 'caught' && <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? <><Icon name="checkCircle" /> 及格！</> : <><Icon name="closeCircle" /> 不及格（{EXAM_PASS} 分及格），要重考</>}</>}
+            {ended === 'time' ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
+            <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? <><Icon name="checkCircle" /> 及格！</> : <><Icon name="closeCircle" /> 不及格（{EXAM_PASS} 分及格），要重考</>}</>
           </p>
-          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score: ended === 'caught' ? 0 : score, cheated: cheated.current, caught: ended === 'caught' })}>{ended === 'caught' ? '完了…' : score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
+          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score, cheated: cheated.current, caught: false })}>{score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
         </div></div>
       )}
     </div>

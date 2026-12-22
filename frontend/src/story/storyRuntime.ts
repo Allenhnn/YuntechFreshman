@@ -209,6 +209,8 @@ export const storyEvents = {
   raceItem: (_item: ItemId): boolean => false,
   /** 路跑: use the item in race slot `i` (0 or 1). */
   raceSlot: (_i: number): void => undefined,
+  /** 期中小考：caught with the phone three times (the exam itself starts over in place). */
+  examCaught: (): void => undefined,
   /** The player left a mini-game before it ended: nothing counts, it can be played again. */
   quitScene: (): void => undefined,
 };
@@ -1128,6 +1130,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (lines) open({ kind: 'dialog', id, lines });
   };
 
+  storyEvents.examCaught = () => {
+    unlock('cheat');
+    setFlags({ cheated: true, badRecord: (prog().flags.badRecord ?? 0) + 1 });
+  };
   storyEvents.quitScene = () => {
     pendingScene = null;
     boothPlaying = null;
