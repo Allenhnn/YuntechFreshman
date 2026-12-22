@@ -413,7 +413,10 @@ export function Exam(): ReactNode {
   const [score, setScore] = useState(0);
   const [right, setRight] = useState(0);
   const [left, setLeft] = useState(EXAM_TIME);
-  const [ended, setEnded] = useState<null | 'done' | 'time' | 'caught'>(null);
+  const [ended, setEnded] = useState<null | 'done' | 'time'>(null);
+  /** Third catch (使用者 2026-12-22：老師臉貼螢幕，考試重來): the face, then a dark moment, then a fresh paper. */
+  const [scare, setScare] = useState<null | 'face' | 'dark'>(null);
+  const scareTimers = useRef<number[]>([]);
   /** The answer just given, shown right or wrong for a moment before the next question. */
   const [reveal, setReveal] = useState<{ k: number; ok: boolean } | null>(null);
   /** The option being written on the answer sheet; right or wrong shows once the letter stands there. */
@@ -432,11 +435,35 @@ export function Exam(): ReactNode {
   const search = useExamHud((s) => s.search);
   const suspicion = useExamHud((s) => s.suspicion);
   const locked = useExamHud((s) => s.locked);
-  const end = (why: 'done' | 'time' | 'caught'): void => {
+  const end = (why: 'done' | 'time'): void => {
     if (over.current) return;
     over.current = true;
     examRoom.finish();
     setEnded(why);
+  };
+  const startOver = (): void => {
+    examRoom.restart();
+    over.current = false;
+    setI(0);
+    setAnswers(EXAM.map(() => null));
+    setFound(EXAM.map(() => false));
+    setScore(0);
+    setRight(0);
+    setLeft(EXAM_TIME);
+    setPen(null);
+    setReveal(null);
+    setScare(null);
+    setCount(3);
+  };
+  const caughtOut = (): void => {
+    if (over.current) return;
+    over.current = true; // an answer still being written does not count any more
+    setFlash(null);
+    setScare('face');
+    examRoom.scare();
+    api.scare();
+    storyEvents.examCaught();
+    scareTimers.current = [window.setTimeout(() => setScare('dark'), 1500), window.setTimeout(startOver, 3600)];
   };
   useEffect(() => {
     // The dialogue's button may keep focus into the exam: Space would then press it.
@@ -447,11 +474,12 @@ export function Exam(): ReactNode {
     examRoom.onSearch = () => { cheated.current = true; };
     examRoom.onFound = (k) => setFound((f) => f.map((v, j) => v || j === k));
     examRoom.onCaught = (h) => {
-      setFlash(h > 0 ? `被老師發現了！扣一滴血（剩 ${h} 滴）` : '三滴血都沒了…');
+      if (h <= 0) { caughtOut(); return; }
+      setFlash(`被老師發現了！扣一滴血（剩 ${h} 滴）`);
       window.setTimeout(() => setFlash(null), 1800);
-      if (h <= 0) window.setTimeout(() => end('caught'), 1400);
     };
     return () => {
+      scareTimers.current.forEach((id) => window.clearTimeout(id));
       examRoom.onCaught = () => undefined;
       examRoom.onFound = () => undefined;
       examRoom.onSearch = () => undefined;
@@ -469,7 +497,7 @@ export function Exam(): ReactNode {
     return () => window.clearTimeout(id);
   }, [count, intro]);
   useEffect(() => {
-    if (ended || count >= 0) return;
+    if (ended || scare || count >= 0) return;
     const id = window.setInterval(() => setLeft((l) => {
       const n = l - 0.25;
       if (n <= 0) { end('time'); return 0; }
@@ -477,12 +505,12 @@ export function Exam(): ReactNode {
     }), 250);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ended, count < 0]);
+  }, [ended, scare, count < 0]);
   useEffect(() => { examRoom.setQuestion(i); }, [i]);
   useEffect(() => { examRoom.setAnswers(answers); }, [answers]);
   const q = EXAM[i];
   const answer = (k: number): void => {
-    if (ended || !q || reveal || pen !== null || phone > 0.3 || count >= 0) return;
+    if (ended || scare || !q || reveal || pen !== null || phone > 0.3 || count >= 0) return;
     api.click();
     const ok = k === q.answer;
     const s = score + (ok ? EXAM_POINTS[q.level] : 0);
@@ -518,7 +546,7 @@ export function Exam(): ReactNode {
   // The score moves with the verdict, not while the answer is still being written.
   const shownScore = pen !== null && !reveal && q && pen === q.answer ? score - EXAM_POINTS[q.level] : score;
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
-  const live = !ended && count < 0;
+  const live = !ended && !scare && count < 0;
   const lookDrag = useRef<{ id: number; x: number; y: number } | null>(null);
   useTopTimer(live ? { label: '期中小考', left, total: EXAM_TIME, where: '時間到就自動交卷' } : null);
   return (
@@ -603,7 +631,7 @@ export function Exam(): ReactNode {
                   <ul>
                     <li><i className="ex-cone" />紅色扇形是老師的視野</li>
                     <li><Icon name="phone" />手機被看到，扣一滴血</li>
-                    <li><span className="ex-lives"><Icon name="heart" /><Icon name="heart" /><Icon name="heart" /></span>扣完就收卷</li>
+                    <li><span className="ex-lives"><Icon name="heart" /><Icon name="heart" /><Icon name="heart" /></span>扣完就重考</li>
                   </ul>
                 </div>
               </div>
@@ -613,14 +641,19 @@ export function Exam(): ReactNode {
           ) : <div key={count} className="ex-count-num">{count > 0 ? count : '開始！'}</div>}
         </div>
       )}
+      {scare && (
+        <div className={`ex-scare ${scare}`} role="alert">
+          {scare === 'dark' && <><b>作弊被抓三次！</b><span>考卷沒收，考試重來一次</span></>}
+        </div>
+      )}
       {ended && (
         <div className="exam3d-endwrap"><div className="exam3d-end card">
-          <div className="speaker"><Icon name="clipboard" /> MB109 小考・{ended === 'caught' ? '被抓到了' : '交卷'}</div>
+          <div className="speaker"><Icon name="clipboard" /> MB109 小考・交卷</div>
           <p className="story-text">
-            {ended === 'caught' ? `${PROFESSOR}教授：「考試還一直滑手機？考卷收過來，下課到辦公室找我。」` : ended === 'time' ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
-            {ended !== 'caught' && <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? <><Icon name="checkCircle" /> 及格！</> : <><Icon name="closeCircle" /> 不及格（{EXAM_PASS} 分及格），要重考</>}</>}
+            {ended === 'time' ? '時間到！教授收走了考卷。' : '寫完了，交卷！'}
+            <><br />答對 {right}/{EXAM.length} 題，<b>{score} 分</b>　{score >= EXAM_PASS ? <><Icon name="checkCircle" /> 及格！</> : <><Icon name="closeCircle" /> 不及格（{EXAM_PASS} 分及格），要重考</>}</>
           </p>
-          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score: ended === 'caught' ? 0 : score, cheated: cheated.current, caught: ended === 'caught' })}>{ended === 'caught' ? '完了…' : score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
+          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score, cheated: cheated.current, caught: false })}>{score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
         </div></div>
       )}
     </div>

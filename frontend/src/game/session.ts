@@ -63,6 +63,8 @@ export interface GameApi {
   click(): void;
   /** A character speaks this line aloud (nonsense syllables in their voice); cuts off the line before. */
   say(who: string, text: string, volume?: number): void;
+  /** 考試第三次被抓：the jump scare's sound. */
+  scare(): void;
   /** Stops whoever is speaking. */
   hush(): void;
 }
@@ -362,6 +364,7 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
       audio.play('click');
     },
     say(who, text, volume) { audio.babble?.say(who, text, volume); },
+    scare() { audio.scare(); },
     hush() { audio.babble?.hush(); },
   };
 }

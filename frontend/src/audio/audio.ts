@@ -1,6 +1,6 @@
 import { createBabble, type Babble } from './babble';
 import { createFoley, type Foley } from './foley';
-import { createHeart, type Heart } from './heart';
+import { createHeart, playScare, type Heart } from './heart';
 
 export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz';
 
@@ -37,6 +37,8 @@ export interface AudioBus {
   duck(track: MusicTrack, level: number): void;
   /** The heartbeat, 0 calm … 1 panic; null = none. */
   heart(tension: number | null): void;
+  /** The jump scare's stab. */
+  scare(): void;
   play(sfx: Sfx, intensity?: number): void;
   /** Footsteps, doors and the bike; null until the first click lets sound start. */
   readonly foley: Foley | null;
@@ -207,6 +209,7 @@ export function createAudioBus(): AudioBus {
       if (ctx) d.gain?.gain.setTargetAtTime(musicLevel(d), Math.max(d.at, ctx.currentTime), 0.15);
     },
     heart(tension) { heart?.set(tension); },
+    scare() { if (ctx?.state === 'running' && sfxBus) playScare(ctx, sfxBus); },
     play(sfx, intensity = 1) {
       if (!ctx || !sfxBus || ctx.state !== 'running') return;
       const t0 = ctx.currentTime;

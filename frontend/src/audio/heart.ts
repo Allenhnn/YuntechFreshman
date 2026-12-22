@@ -46,3 +46,42 @@ export function createHeart(ctx: AudioContext, out: AudioNode): Heart {
     },
   };
 }
+
+/** 第三次被抓的驚嚇音效：a stab of clashing notes and a hiss over a low hit. Short, and held under full volume. */
+export function playScare(ctx: AudioContext, out: AudioNode): void {
+  const t = ctx.currentTime, bus = ctx.createGain(), limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -14;
+  limit.ratio.value = 12;
+  bus.gain.setValueAtTime(0.0001, t);
+  bus.gain.exponentialRampToValueAtTime(0.6, t + 0.015);
+  bus.gain.setValueAtTime(0.6, t + 0.55);
+  bus.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
+  bus.connect(limit).connect(out);
+  for (const [hz, k] of [[587, 0.3], [622, 0.3], [932, 0.22], [1319, 0.16], [1397, 0.14]] as const) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), wob = ctx.createOscillator(), depth = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(hz * 0.8, t);
+    o.frequency.exponentialRampToValueAtTime(hz * 1.12, t + 0.12);
+    wob.frequency.value = 13;
+    depth.gain.value = hz * 0.025;
+    wob.connect(depth).connect(o.frequency);
+    g.gain.value = k;
+    o.connect(g).connect(bus);
+    for (const n of [o, wob]) { n.start(t); n.stop(t + 1.4); }
+  }
+  const len = Math.floor(ctx.sampleRate * 0.5), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  const hiss = ctx.createBufferSource(), hg = ctx.createGain();
+  hiss.buffer = buf;
+  hg.gain.value = 0.5;
+  hiss.connect(hg).connect(bus);
+  hiss.start(t);
+  const low = ctx.createOscillator(), lg = ctx.createGain();
+  low.frequency.setValueAtTime(130, t);
+  low.frequency.exponentialRampToValueAtTime(38, t + 0.5);
+  lg.gain.setValueAtTime(0.9, t);
+  lg.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+  low.connect(lg).connect(bus);
+  low.start(t);
+  low.stop(t + 0.75);
+}
