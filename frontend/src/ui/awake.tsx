@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { awakeView } from '../game/awakeView';
-import { LECTURE } from '../story/storyData';
+import { TYPE_MS } from '../audio/babble';
+import { COURSE, LECTURE } from '../story/storyData';
 import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { Icon } from './icons';
 import { TOUCH } from './touch';
+import './exam3d.css';
 import './awake.css';
 
 /** The lesson, in seconds (yawns, the daydream and the stare come at set times, a little shuffled). */
@@ -15,20 +17,25 @@ const SAFE: [number, number] = [0.38, 0.72];
 const LIMIT = 2.5;
 const CLOUDS = [{ x: 24, y: 34, s: 1.1 }, { x: 74, y: 40, s: 1.25 }, { x: 48, y: 24, s: 0.9 }] as const;
 const TEACHER = LECTURE[0]!.who;
+const SCOLD = '這位同學！上課睡覺？昨天晚上是跑去夜衝了嗎？眼睛睜開，這段期末會考，我們從頭再講一次。';
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
 /**
  * 上課撐住別睡 (使用者 2026-12-22：重新設計、去除大多文字、完整體驗；選 A「眼皮」). The whole screen is your
  * eyes: hold Space (or the screen) to keep the lids up, let go and they sink; hold too long and
- * they go bloodshot. Yawns pull harder, a daydream drifts in as clouds (each press pops one), the
+ * they go bloodshot. The rules come first, on the exam's blackboard. Yawns pull harder, a daydream drifts in as clouds (each press pops one), the
  * professor falls silent and stares (nod off then and you go twice as fast). Asleep: dark, then a piece of
- * chalk, and the lesson starts over; awake to the end: the bell.
+ * chalk, the professor's scolding, and a button to start the lesson over; awake to the end: the bell.
  */
 export function StayAwake(): ReactNode {
   const api = useApi();
   const [end, setEnd] = useState<null | 'ok' | 'bad'>(null);
   const [leaving, setLeaving] = useState(false);
+  /** 規則黑板 → 3, 2, 1 → −1 the lesson runs. */
+  const [intro, setIntro] = useState(true);
+  const [count, setCount] = useState(3);
+  const game = useRef({ go: (): void => undefined, again: (): void => undefined });
   const root = useRef<HTMLDivElement>(null);
   const press = useRef<(on: boolean) => void>(() => undefined);
 
@@ -36,9 +43,9 @@ export function StayAwake(): ReactNode {
     const el = root.current!;
     const $ = <T extends Element>(s: string): T => el.querySelector<T>(s)!;
     const top = $<SVGPathElement>('.aw-top'), low = $<SVGPathElement>('.aw-low'), red = $<SVGElement>('.aw-red'), haze = $<HTMLElement>('.aw-haze');
-    const alert = $<HTMLElement>('.aw-alert'), chalk = $<HTMLElement>('.aw-chalk'), flash = $<HTMLElement>('.aw-flash'), key = $<HTMLElement>('.aw-key');
+    const alert = $<HTMLElement>('.aw-alert'), chalk = $<HTMLElement>('.aw-chalk'), bar = $<HTMLElement>('.aw-bar i'), pct = $<HTMLElement>('.aw-bar b'), flash = $<HTMLElement>('.aw-flash'), key = $<HTMLElement>('.aw-key');
     const clouds = [...el.querySelectorAll<HTMLElement>('.aw-cloud')];
-    let hold = false, raf = 0, last = performance.now(), lid = 0.5, now = 0;
+    let hold = false, waiting = true, raf = 0, last = performance.now(), lid = 0.5, now = 0;
     let t = 0, val = 0.55, vel = 0, out = 0, over: null | 'ok' | 'bad' = null, overT = 0, line = -1, wasStare = false, wasYawn = false, dreamt = false, hit = false, done = false;
     let yawnA = 0, yawnB = 0, dreamAt = 0, stareAt = 0;
     /** Per cloud: 0 away, 1 in view, then up to 2 popping. */
@@ -55,9 +62,8 @@ export function StayAwake(): ReactNode {
     };
     press.current = (on) => {
       if (on && !hold) {
-        if (over === 'bad' && overT > 1.5) start();
-        else if (over === 'ok' && overT > 0.8) finish();
-        else if (!over) {
+        if (over === 'ok' && overT > 0.8) finish();
+        else if (!over && !waiting) {
           const i = puffs.indexOf(1);
           if (i >= 0) { puffs[i] = 1.01; api.awake('pop'); }
         }
@@ -70,6 +76,7 @@ export function StayAwake(): ReactNode {
       if (!e.repeat) press.current(e.type === 'keydown');
     };
     const drop = (): void => { hold = false; };
+    game.current = { go: () => { waiting = false; }, again: start };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
     window.addEventListener('blur', drop);
@@ -86,7 +93,8 @@ export function StayAwake(): ReactNode {
       now += dt;
       const dreaming = puffs.filter((p) => p === 1).length;
       let yawning = false, staring = false;
-      if (!over) {
+      if (waiting) lid = Math.min(lid, 0.3);
+      else if (!over) {
         t += dt;
         yawning = (t > yawnA && t < yawnA + 1.7) || (t > yawnB && t < yawnB + 1.7);
         staring = t > stareAt && t < stareAt + 3;
@@ -111,8 +119,8 @@ export function StayAwake(): ReactNode {
         else if (t >= LESSON) { over = 'ok'; puffs = [0, 0, 0]; api.hush(); api.awake('bell'); setEnd('ok'); }
       } else {
         overT += dt;
-        if (over === 'bad' && !hit && overT > 0.95) { hit = true; api.awake('chalk'); }
-        if (over === 'bad' && overT > 1.3 && line !== -2) { line = -2; api.say(TEACHER, '這位同學！上課睡覺？', 1); setEnd('bad'); }
+        if (over === 'bad' && overT > 0.95) hit = true;
+        if (over === 'bad' && overT > 1.3 && line !== -2) { line = -2; setEnd('bad'); }
         if (over === 'ok' && overT > 3) { finish(); return; }
       }
       wasYawn = yawning;
@@ -138,7 +146,7 @@ export function StayAwake(): ReactNode {
         c.style.translate = `0 ${calm ? 0 : Math.sin(now * 1.6 + i * 2) * 12}px`;
       });
       key.classList.toggle('on', hold);
-      key.classList.toggle('hint', !over && !hold && (t < 3 || val < SAFE[0]));
+      key.classList.toggle('hint', !waiting && !over && !hold && (t < 3 || val < SAFE[0]));
 
       const view = awakeView;
       view.nod = calm ? 0 : view.nod + (nod - view.nod) * Math.min(1, dt * (hit ? 24 : 8));
@@ -147,6 +155,9 @@ export function StayAwake(): ReactNode {
       view.stare = staring || over === 'bad';
       view.progress = clamp(t / LESSON, 0, 1);
       view.ringing = over === 'ok' && !calm;
+      bar.style.width = `${view.progress * 100}%`;
+      const now100 = `${Math.floor(view.progress * 100)}%`;
+      if (pct.textContent !== now100) pct.textContent = now100;
 
       const hx = clamp(view.headX, 0.05, 0.95) * 100, hy = clamp(view.headY, 0.12, 0.9) * 100;
       alert.style.opacity = view.stare ? '1' : '0';
@@ -175,6 +186,23 @@ export function StayAwake(): ReactNode {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const begin = (): void => { api.click(); setIntro(false); };
+  useEffect(() => {
+    if (!intro) return;
+    const k = (e: KeyboardEvent): void => {
+      if ((e.code !== 'Space' && e.code !== 'Enter') || e.repeat) return;
+      e.preventDefault();
+      begin();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [intro]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (intro || count < 0) return;
+    const id = window.setTimeout(() => { if (count === 0) game.current.go(); setCount(count - 1); }, count > 0 ? 800 : 600);
+    return () => window.clearTimeout(id);
+  }, [intro, count]);
+
   // The way out asks once more: the first press opens it up, the second one goes.
   useEffect(() => {
     if (!leaving) return;
@@ -201,14 +229,45 @@ export function StayAwake(): ReactNode {
       </svg>
       <i className="aw-chalk" />
       <div className="aw-flash" />
-      {end && (
-        <div className={`aw-end ${end}`} role="status" aria-label={end === 'ok' ? '下課了' : '睡著了，按一下重來'}>
+      {end === 'ok' && (
+        <div className="aw-end ok" role="status" aria-label="下課了">
           <svg viewBox="-50 -50 100 100" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
-            {end === 'ok' ? <path d="M-26 16h52c-9-9-9-15-9-26a17 17 0 0 0-34 0c0 11 0 17-9 26zM-7 28a7 7 0 0 0 14 0" /> : <path d="M-22-10a25 25 0 1 1-2 22M-24-32v23h23" />}
+            <path d="M-26 16h52c-9-9-9-15-9-26a17 17 0 0 0-34 0c0 11 0 17-9 26zM-7 28a7 7 0 0 0 14 0" />
           </svg>
         </div>
       )}
-      {end !== 'ok' && (
+      <div className="aw-bar" role="progressbar" aria-label="上課進度"><Icon name="book" /><span><i /></span><b>0%</b><Icon name="bell" /></div>
+      {end === 'bad' && <Scold onAgain={() => game.current.again()} />}
+      {count >= 0 && (
+        <div className="ex-count" onPointerDown={(e) => e.stopPropagation()}>
+          {intro ? (
+            <section className="ex-board">
+              <header><h2>上課別睡著</h2><span>MA214・{COURSE}</span></header>
+              <div className="ex-how">
+                <div>
+                  <h3>怎麼撐住</h3>
+                  <ul>
+                    <li><span className="ex-key">按住{TOUCH ? '畫面' : <kbd>空白鍵</kbd>}</span>睜開眼睛</li>
+                    <li><span className="ex-key">放開</span>眼皮會慢慢垂下</li>
+                    <li><span className="ex-key">{TOUCH ? '點一下' : <>按一下<kbd>空白鍵</kbd></>}</span>戳破夢境雲</li>
+                  </ul>
+                </div>
+                <div className="ex-beware">
+                  <h3>小心睡著</h3>
+                  <ul>
+                    <li><Icon name="eyes" />按太久，眼睛會冒血絲</li>
+                    <li><Icon name="faceShock" />老師盯著你時，更容易被抓</li>
+                    <li><Icon name="bell" />進度條滿了就下課</li>
+                  </ul>
+                </div>
+              </div>
+              <button className="ex-start" onClick={begin}>開始上課{!TOUCH && <kbd>Enter</kbd>}</button>
+              <div className="ex-tray" aria-hidden="true"><i /><i /><b /></div>
+            </section>
+          ) : <div key={count} className="ex-count-num">{count > 0 ? count : '開始！'}</div>}
+        </div>
+      )}
+      {end !== 'ok' && !intro && (
         <button
           className={`aw-exit${leaving ? ' ask' : ''}`} aria-label="偷偷溜出教室（翹課）" title="偷偷溜出教室"
           onPointerDown={(e) => e.stopPropagation()}
@@ -222,6 +281,37 @@ export function StayAwake(): ReactNode {
         </button>
       )}
       <div className="aw-key">{TOUCH ? '按住' : 'Space'}</div>
+    </div>
+  );
+}
+
+/** Caught asleep: the professor says their piece (typed out as they speak), then the button to try again. */
+function Scold({ onAgain }: { onAgain: () => void }): ReactNode {
+  const api = useApi();
+  const [n, setN] = useState(0);
+  const said = n >= SCOLD.length;
+  useEffect(() => {
+    api.say(TEACHER, SCOLD, 1);
+    const id = window.setInterval(() => setN((k) => Math.min(SCOLD.length, k + 1)), TYPE_MS);
+    return () => { window.clearInterval(id); api.hush(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const next = (): void => {
+    if (said) { api.click(); onAgain(); } else { setN(SCOLD.length); api.hush(); }
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent): void => {
+      if ((e.code !== 'Space' && e.code !== 'Enter') || e.repeat) return;
+      e.preventDefault();
+      next();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [said]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="aw-say" role="alertdialog" aria-label={TEACHER} onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (!said) next(); }}>
+      <div className="speaker">{TEACHER}</div>
+      <p aria-label={SCOLD}>{SCOLD.slice(0, n)}<span aria-hidden="true">{SCOLD.slice(n)}</span></p>
+      <button className="ex-start" style={{ visibility: said ? 'visible' : 'hidden' }} onClick={(e) => { e.stopPropagation(); next(); }}><Icon name="undo" /> 重新上課{!TOUCH && <kbd>Enter</kbd>}</button>
     </div>
   );
 }

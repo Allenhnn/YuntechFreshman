@@ -21,6 +21,18 @@ body.awake-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.awake
 
 .aw-end { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; display: grid; place-items: center; animation: rps-pop 0.25s ease-out; pointer-events: none; }
 .aw-end.ok { background: #2f8a4e; }
-.aw-end.bad { background: #d23c41; }
 .aw-end svg { width: 120px; height: 120px; }
+
+.aw-bar { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(460px, calc(calc(100 * var(--vw)) - 48px)); display: flex; align-items: center; gap: 12px; padding: 9px 18px; border-radius: 99px; background: #fffdf6; color: var(--green-dark); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); pointer-events: none; }
+.aw-bar span { flex: 1; height: 14px; border-radius: 99px; background: #dfe7de; overflow: hidden; }
+.aw-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--green); }
+.aw-bar b { min-width: 44px; text-align: right; font-weight: 400; font-size: 16px; }
+
+.aw-say { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); box-sizing: border-box; width: min(680px, calc(calc(100 * var(--vw)) - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px 24px 20px; border-radius: 20px; background: #fffdf6; color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); cursor: default; }
+html.ui-phone .aw-say { bottom: 20px; } /* low screen: clear of the professor's face */
+.aw-say p { margin: 0; font-size: 19px; line-height: 1.6; }
+.aw-say p span { visibility: hidden; }
+.aw-say .ex-start { align-self: flex-end; min-height: 44px; }
+.aw:has(.aw-say) .aw-key, .aw:has(.ex-board) .aw-bar, .aw:has(.ex-board) .aw-key { visibility: hidden; }
+
 @media (prefers-reduced-motion: reduce) { .aw-key.hint { animation: none; background: #ffe9a8; } .aw-end { animation: none; } }

@@ -131,7 +131,7 @@ export function createAwakeCamera(scene: Scene, camera: PerspectiveCamera): Awak
       const half = v.setFromMatrixColumn(screen.rest, 0).length() / 2;
       const side = Math.sign((headAt.x - at.x) * across.x + (headAt.z - at.z) * across.z) || 1;
       clock.position.copy(at).addScaledVector(across, side * (half + 0.5));
-      clock.position.y = floor + 2.75;
+      clock.position.y = headAt.y - 1.53 + 2.6; // from the room's own floor: the back rows stand on tiers
       const out = new Vector3(-across.z, 0, across.x); // off the wall, toward the class
       if (out.x * (headAt.x - at.x) + out.z * (headAt.z - at.z) < 0) out.negate();
       clock.position.addScaledVector(out, 0.06);
