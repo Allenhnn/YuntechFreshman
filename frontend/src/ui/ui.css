@@ -1297,7 +1297,7 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .touch-stick { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55); pointer-events: none; }
 .touch-stick.idle { left: calc(env(safe-area-inset-left, 0px) + 120px); top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); margin: 0 0 -75px -75px; opacity: 0.5; }
 .touch-stick i { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); }
-.touch-buttons { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); width: 240px; height: 176px; pointer-events: none; }
+.touch-buttons { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: 22px; /* level with the hotbar */ width: 240px; height: 176px; pointer-events: none; }
 .tb {
   position: absolute; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; touch-action: none;
   font: inherit; font-size: 24px; color: #fff !important; background: rgba(20, 60, 38, 0.55); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.6), 0 4px 12px rgba(0, 0, 0, 0.25);
@@ -1320,7 +1320,8 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
   font: inherit; font-size: 13px; color: var(--ink) !important; background: rgba(255, 255, 255, 0.9); box-shadow: 0 3px 8px rgba(10, 30, 25, 0.28); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .touch-menu button:active { transform: scale(0.94); }
-.touch .phone-btn { width: 70px; height: 70px; }
+.touch .phone-btn { width: 70px; height: 70px; right: calc(env(safe-area-inset-right, 0px) + 14px); top: 50%; bottom: auto; margin-top: -35px; } /* the middle of the right edge (使用者 2026-12-22) */
+.touch .phone { right: calc(env(safe-area-inset-right, 0px) + 100px); bottom: max(20px, calc(50 * var(--vh) - 320px)); height: min(640px, calc(100 * var(--vh) - 40px)); } /* beside the button, which closes it */
 .touch .phone-btn kbd, .touch .minimap-wrap kbd, .touch .hotbar .slot .num, .touch .interact-prompt kbd + kbd { display: none; }
 .touch .tutorial { bottom: 300px; }
 .touch .interact-prompt { bottom: 120px; }
@@ -1334,11 +1335,11 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .ui-portrait.touch .coins { top: 206px; right: 14px; }
 .ui-portrait.touch .title-tag { top: 206px; right: 160px; }
 .ui-portrait.touch .osm-credit { display: none; }
-.ui-portrait.touch .tutorial { bottom: 340px; min-width: 0; width: calc(100% - 140px); }
-.ui-portrait.touch .hotbar { bottom: 300px; }
-.ui-portrait.touch .hotbar-name { bottom: 380px; }
-.ui-portrait.touch .interact-prompt { bottom: 400px; }
-.ui-portrait.touch .chat-log { bottom: 420px; }
+.ui-portrait.touch .tutorial { bottom: 390px; min-width: 0; width: calc(100% - 140px); }
+.ui-portrait.touch .hotbar { bottom: 226px; }
+.ui-portrait.touch .hotbar-name { bottom: 306px; }
+.ui-portrait.touch .interact-prompt { bottom: 326px; }
+.ui-portrait.touch .chat-log { bottom: 346px; }
 
 /* On-screen keys for the mini-games (TouchKey). */
 .touch-key {
@@ -1368,9 +1369,9 @@ html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
 .touch .inspect-layer { touch-action: none; }
 /* 路跑: your place moves up beside the touch buttons, the item slots clear of the stick when upright. */
 .touch .rc-place { right: 290px; bottom: 22px; }
-.ui-portrait.touch .rc-place { right: 14px; bottom: 300px; }
-.ui-portrait.touch .rc-slots { bottom: 310px; }
-.ui-portrait.touch .sneak-meter, .ui-portrait.touch .lecture-sub { bottom: 400px; }
+.ui-portrait.touch .rc-place { right: 14px; bottom: 226px; }
+.ui-portrait.touch .rc-slots { bottom: 236px; }
+.ui-portrait.touch .sneak-meter, .ui-portrait.touch .lecture-sub { bottom: 326px; }
 :where(html.touch *) { touch-action: manipulation; } /* no double-tap zoom anywhere; what sets its own keeps it */
 .touch button, .touch input { touch-action: manipulation; }
 .touch .tb, .touch .touch-key, .touch .slot, .touch .drum-pad { touch-action: none; }
