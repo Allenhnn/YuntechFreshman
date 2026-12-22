@@ -253,9 +253,14 @@ kbd {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 10px 18px; border-radius: 999px;
   background: rgba(20, 40, 30, 0.75); color: #fff; font-size: 14px; animation: fade-in 0.2s ease;
 }
+.notices {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: max-content; max-width: calc(100 * var(--vw) - 28px); pointer-events: none; transition: top 0.2s ease;
+}
+.notices.under { z-index: auto; } /* a window is open: behind it */
 .toast {
-  position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px;
-  background: rgba(20, 40, 30, 0.85); color: #fff; font-size: 14px; animation: toast-in 0.25s ease; max-width: calc(calc(100 * var(--vw)) - 420px);
+  padding: 10px 18px; border-radius: 999px; box-sizing: border-box;
+  background: rgba(20, 40, 30, 0.85); color: #fff; font-size: 14px; animation: toast-in 0.25s ease; max-width: min(560px, 100%);
 }
 
 /* ---------- Full map ---------- */
@@ -383,7 +388,7 @@ kbd {
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(0.96) translateY(6px); } }
-@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes slide-up { from { opacity: 0; transform: translateY(40px); } }
 @keyframes bump { 40% { transform: scale(1.18); } }
 
@@ -443,7 +448,7 @@ kbd {
 
 /* ---------- Area banner (entering a building / facility) ---------- */
 .area-banner {
-  position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
   color: #fff; text-shadow: 0 4px 18px rgba(10, 40, 25, 0.6), 0 1px 3px rgba(0, 0, 0, 0.35); white-space: nowrap;
   animation: area-in-out 2.8s ease forwards;
 }
@@ -664,16 +669,16 @@ kbd {
 }
 
 .ach-popup {
-  position: absolute; top: 64px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px;
+  display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px;
   border-radius: 16px; background: linear-gradient(135deg, #fff8df, #ffe9a8); box-shadow: 0 10px 30px rgba(120, 90, 10, 0.35), inset 0 0 0 2px #f2c230;
-  animation: ach-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); pointer-events: none; z-index: 30; /* above the countdown (使用者 2026-12-09：成就 > 時間倒數) */
+  animation: ach-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .ach-popup i { font-style: normal; font-size: 34px; }
 .ach-popup div { display: flex; flex-direction: column; }
 .ach-popup small { font-size: 11px; color: #9a7410; }
 .ach-popup b { font-weight: 400; font-size: 18px; }
 .ach-popup span { font-size: 12px; color: var(--ink-soft); }
-@keyframes ach-in { from { opacity: 0; transform: translate(-50%, -14px) scale(0.9); } }
+@keyframes ach-in { from { opacity: 0; transform: translateY(-14px) scale(0.9); } }
 
 /* ---------- Story: celebration, stamps, photo spot ---------- */
 .celebrate { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; }
@@ -819,12 +824,12 @@ kbd {
 .rc-keys button:disabled { opacity: 0.4; }
 .rc-ok { font-size: 24px; color: var(--green); padding: 30px 0; animation: pop-in 0.3s ease; }
 .rc-none { text-align: center; padding: 40px 0; }
-.phone-notice { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; min-width: 320px; max-width: 480px; padding: 10px 14px; border: 0; border-radius: 18px; background: rgba(255,255,255,0.96); box-shadow: var(--shadow); text-align: left; cursor: pointer; animation: notice-in 0.4s cubic-bezier(.2,1.4,.4,1); z-index: 30; }
+.phone-notice { display: flex; box-sizing: border-box; align-items: center; gap: 10px; min-width: 320px; max-width: min(480px, 100%); padding: 10px 14px; border: 0; border-radius: 18px; background: rgba(255,255,255,0.96); box-shadow: var(--shadow); text-align: left; cursor: pointer; animation: notice-in 0.4s cubic-bezier(.2,1.4,.4,1); pointer-events: auto; }
 .phone-notice i { font-size: 30px; font-style: normal; }
 .phone-notice span { flex: 1; display: flex; flex-direction: column; }
 .phone-notice small { font-size: 14px; color: var(--ink); line-height: 1.4; }
 .phone-notice em { font-size: 11px; font-style: normal; color: var(--ink-soft); }
-@keyframes notice-in { from { transform: translate(-50%, -120%); } to { transform: translate(-50%, 0); } }
+@keyframes notice-in { from { opacity: 0; transform: translateY(-16px); } }
 @keyframes pop-in { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
 
@@ -907,7 +912,6 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 @keyframes cd-in { from { transform: translate(-50%, -140%); } to { transform: translate(-50%, 0); } }
 @keyframes cd-blink { 50% { opacity: 0.15; } }
 @keyframes cd-pulse { 50% { transform: scale(1.12); } }
-.phone-notice { top: 108px; }
 
 /* ---------- Roll call (raise a hand) ---------- */
 .rollcall { display: flex; flex-direction: column; gap: 12px; }
@@ -926,7 +930,10 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 /* the top-centre countdown takes the top edge: guide bar and phone banner sit under it */
 .top-cd ~ .nav-bar, .hud:has(~ .top-cd) .nav-bar { top: 132px; }
 .top-cd.pill ~ .nav-bar, .hud:has(~ .top-cd.pill) .nav-bar { top: 74px; }
-.phone-notice { top: 168px; }
+/* the track's gate counter and the lesson's banner step down for the clock */
+.hud:has(~ .top-cd) .race-hud { top: 72px; }
+@media (max-width: 1100px) { .hud:has(~ .top-cd) .race-hud { top: 138px; } } /* the quest card reaches under it */
+.top-cd ~ .lecture-banner { top: 138px; }
 
 /* ---------- HUD quest panel v2: main quest only, green ---------- */
 .qt { width: min(330px, calc(calc(100 * var(--vw)) - 236px)); gap: 6px; }
@@ -1023,7 +1030,6 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 @media (max-width: 600px) { .vn-text { font-size: 18px; } .vn-box { padding: 30px 20px 26px; } }
 .quiz-options .btn.right { background: #2e9e3e; color: #fff !important; }
 .quiz-options .btn.wrong { background: #c62828; color: #fff !important; }
-.toast.below-cd { top: 122px; z-index: 21; }
 @media (max-height: 560px) {
   .vn-phone { top: 6%; transform: translateX(-50%); padding: 10px 10px 14px; border-radius: 22px; }
   .vn-phone-bar { padding: 2px 8px 8px; margin-bottom: 8px; }
@@ -1353,7 +1359,6 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .ex-phone-key { position: absolute; right: 22px; top: 42%; width: 120px; height: 120px; border-radius: 50%; font-size: 22px; background: #3f8f55; box-shadow: 0 4px 0 #276338, 0 6px 14px rgba(0, 0, 0, 0.25); z-index: 5; }
 /* Upright: the countdown stays at the top, between the quest card and the map; notices go under them. */
 .ui-portrait.touch .top-cd { left: max(50%, 460px); }
-.ui-portrait.touch .ach-popup, .ui-portrait.touch .phone-notice { top: 200px; }
 /* A window open: the countdown goes to the very top, off the window's contents. */
 html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
 .map-close { flex: none; order: 9; width: 48px; height: 48px; margin-left: auto; border: 0; border-radius: 50%; background: var(--green-soft); font-size: 20px; display: grid; place-items: center; pointer-events: auto; }
@@ -1387,4 +1392,3 @@ html.touch:not(.ui-portrait) #ui-root:has(.story-card) .top-cd { top: 230px; lef
 html.touch:not(.ui-portrait) .pp-canvas { width: auto; height: auto; max-width: 100%; max-height: calc(64 * var(--vh)); }
 /* The full map has the screen to itself (its search box sits where the quest card is). */
 html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-menu, .coins) { display: none; }
-.ui-portrait.touch .toast, .ui-portrait.touch .toast.below-cd { top: 200px; }

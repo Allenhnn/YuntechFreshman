@@ -199,25 +199,6 @@ export function BigCountdown(): ReactNode {
   return <div className="big-countdown"><b key={key ?? ''} className={/\d/.test(text) ? '' : 'go'}>{text}</b></div>;
 }
 
-/** Achievement unlocked: a gold card under the toast for a few seconds. */
-export function AchievementPopup(): ReactNode {
-  const queue = useStory((s) => s.unlockQueue);
-  const shown = queue[0];
-  useEffect(() => {
-    if (!shown) return;
-    const t = window.setTimeout(() => storyActions.popUnlock(), 3500);
-    return () => window.clearTimeout(t);
-  }, [shown, queue.length]);
-  const a = ACHIEVEMENTS.find((x) => x.id === shown);
-  if (!a) return null;
-  return (
-    <div className="ach-popup" key={`${shown}-${queue.length}`}>
-      <i><Rich t={a.icon} /></i>
-      <div><small><Icon name="trophy" /> 成就解鎖</small><b>{a.title}</b><span>{a.desc}</span></div>
-    </div>
-  );
-}
-
 const CONFETTI = ['#f2c230', '#1f8f4a', '#2c6fd6', '#d8553a', '#f48fb1', '#8a5bd6', '#4cc27a'];
 /** Side quest done / day over: confetti rain and a card. */
 export function Celebration(): ReactNode {
