@@ -5,6 +5,7 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
@@ -20,6 +21,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BIKE } from '../config';
 import type { ResourceTracker } from '../core/resources';
+import { PARKED_REACH } from '../core/instanceCulling';
 import type { BikeStation } from './bikeStations';
 import { drawIcon } from '../ui/icons';
 
@@ -67,6 +69,8 @@ export interface BikeSystem {
   spawnAt(x: number, z: number, yaw: number): number;
   /** Leaves the bike where it is. */
   dismount(): void;
+  /** Every frame, before drawing: keeps only the bikes near the camera at (x, z) in the meshes. */
+  showNear(x: number, z: number): void;
   /** Nearest free parking slot within reach of the ridden bike, or -1 (always -1 on a scooter or on foot). */
   parkSlot(): number;
   /** Puts the ridden bike into `slot`, gets off, and returns where the rider should stand (behind the bike). */
@@ -178,6 +182,9 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   const wheels = new InstancedMesh(wheelGeo, dark, count * 2);
   const cranks = new InstancedMesh(crankGeo, dark, count);
   const bikeMeshes = [frames, darks, wheels, cranks];
+  /** Where every bike's parts are. The meshes hold only the bikes near the camera (`showNear`). */
+  const everyFrame = new Float32Array(count * 16), everyWheel = new Float32Array(count * 32), everyCrank = new Float32Array(count * 16), everyColour = new Float32Array(count * 3);
+  let moved = true, shownX = Infinity, shownZ = Infinity;
   const statics: InstancedMesh[] = [];
   const stationMesh = (geo: BufferGeometry, mat: Material | Material[]): InstancedMesh => {
     const m = new InstancedMesh(geo, mat, stations.length);
@@ -200,18 +207,18 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     q.setFromAxisAngle(up, b.yaw);
     p.set(b.x, b.y, b.z);
     m.compose(p, q, one);
-    frames.setMatrixAt(i, m);
-    darks.setMatrixAt(i, m);
+    m.toArray(everyFrame, i * 16);
+    moved = true;
     for (const [k, az] of [[0, -AXLE_Z], [1, AXLE_Z]] as const) {
       v.set(0, WHEEL_R, az).applyQuaternion(q).add(p);
       qs.copy(q).multiply(new Quaternion().setFromAxisAngle(right, b.wheel));
       m.compose(v, qs, one);
-      wheels.setMatrixAt(i * 2 + k, m);
+      m.toArray(everyWheel, (i * 2 + k) * 16);
     }
     v.copy(CRANK).applyQuaternion(q).add(p);
     qs.copy(q).multiply(new Quaternion().setFromAxisAngle(right, b.crank));
     m.compose(v, qs, one);
-    cranks.setMatrixAt(i, m);
+    m.toArray(everyCrank, i * 16);
   };
 
   stations.forEach((s, si) => {
@@ -236,7 +243,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       const off = (k - (BIKES_PER_STATION - 1) / 2) * SLOT_SPACING;
       const i = bikes.length;
       bikes.push({ x: s.x + s.ax * off - s.nx * 0.35, y: 0, z: s.z + s.az * off - s.nz * 0.35, yaw: Math.atan2(s.nx, s.nz), wheel: 0, crank: k * 1.3 });
-      frames.setColorAt(i, FRAME_COLORS[(si + k) % FRAME_COLORS.length]!);
+      FRAME_COLORS[(si + k) % FRAME_COLORS.length]!.toArray(everyColour, i * 3);
       write(i);
     }
   });
@@ -244,7 +251,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   looseBikes.forEach((v, k) => {
     const i = bikes.length;
     bikes.push({ x: v.x, y: v.y ?? 0, z: v.z, yaw: v.yaw, wheel: 0, crank: k * 0.9 });
-    frames.setColorAt(i, FRAME_COLORS[(k + 1) % FRAME_COLORS.length]!);
+    FRAME_COLORS[(k + 1) % FRAME_COLORS.length]!.toArray(everyColour, i * 3);
     write(i);
   });
 
@@ -252,7 +259,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   for (let k = 0; k < SPARES; k++) {
     const i = bikes.length;
     bikes.push({ x: 0, y: -60, z: 0, yaw: 0, wheel: 0, crank: 0 });
-    frames.setColorAt(i, FRAME_COLORS[k % FRAME_COLORS.length]!);
+    FRAME_COLORS[k % FRAME_COLORS.length]!.toArray(everyColour, i * 3);
     write(i);
   }
   let nextSpare = 0;
@@ -288,6 +295,34 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     for (const w of s.wheels) w.rotation.x = s.wheel;
   };
   scooters.forEach(placeScooter);
+
+  frames.instanceColor = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  /** Fills the meshes with the bikes within PARKED_REACH of (x, z); only when one moved or the camera did. */
+  const showNear = (x: number, z: number): void => {
+    if (!moved && Math.hypot(x - shownX, z - shownZ) < 5) return;
+    moved = false; shownX = x; shownZ = z;
+    const f = frames.instanceMatrix.array, d = darks.instanceMatrix.array, w = wheels.instanceMatrix.array, c = cranks.instanceMatrix.array, tint = frames.instanceColor!.array;
+    let n = 0;
+    bikes.forEach((b, i) => {
+      if (Math.hypot(b.x - x, b.z - z) > PARKED_REACH) return;
+      const part = everyFrame.subarray(i * 16, i * 16 + 16);
+      f.set(part, n * 16);
+      d.set(part, n * 16);
+      w.set(everyWheel.subarray(i * 32, i * 32 + 32), n * 32);
+      c.set(everyCrank.subarray(i * 16, i * 16 + 16), n * 16);
+      tint.set(everyColour.subarray(i * 3, i * 3 + 3), n * 3);
+      n++;
+    });
+    frames.count = darks.count = cranks.count = n;
+    wheels.count = n * 2;
+    for (const mesh of bikeMeshes) {
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.visible = n > 0;
+    }
+    frames.instanceColor!.needsUpdate = true;
+  };
 
   for (const mesh of [...bikeMeshes, ...statics]) {
     mesh.instanceMatrix.needsUpdate = true;
@@ -329,10 +364,10 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       const b = bikes[i]!;
       b.x = x; b.y = 0; b.z = z; b.yaw = yaw;
       write(i);
-      for (const mesh of bikeMeshes) mesh.instanceMatrix.needsUpdate = true;
       return i;
     },
     dismount() { ridden = -1; },
+    showNear,
     parkSlot() {
       if (ridden < 0 || ridden >= bikes.length) return -1;
       const r = bikes[ridden]!;
@@ -351,7 +386,6 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       const b = bikes[ridden]!;
       b.x = s.x; b.y = s.y; b.z = s.z; b.yaw = s.yaw; b.wheel = 0;
       write(ridden);
-      for (const mesh of bikeMeshes) mesh.instanceMatrix.needsUpdate = true;
       ridden = -1;
       return { x: s.x - Math.sin(s.yaw) * 1.15, y: s.y, z: s.z - Math.cos(s.yaw) * 1.15, yaw: s.yaw }; // facing the bike just parked
     },
@@ -377,7 +411,6 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       pedal = (pedal + (speed / WHEEL_R) * dt * 0.42) % (Math.PI * 2);
       b.crank = pedal;
       write(ridden);
-      for (const mesh of bikeMeshes) mesh.instanceMatrix.needsUpdate = true;
     },
     dispose() {
       for (const s of scooters) s.group.removeFromParent();
