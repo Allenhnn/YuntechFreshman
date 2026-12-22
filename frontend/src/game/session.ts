@@ -65,6 +65,10 @@ export interface GameApi {
   say(who: string, text: string, volume?: number): void;
   /** 考試第三次被抓：the jump scare's sound. */
   scare(): void;
+  /** 打哈欠的聲音. */
+  yawn(): void;
+  /** 上課撐住別睡：a dream cloud popping, the bell. */
+  awake(what: 'pop' | 'bell'): void;
   /** Stops whoever is speaking. */
   hush(): void;
 }
@@ -365,6 +369,11 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
     },
     say(who, text, volume) { audio.babble?.say(who, text, volume); },
     scare() { audio.scare(); },
+    yawn() { audio.yawn(); },
+    awake(what) {
+      if (what === 'bell') audio.play('bell');
+      else audio.play('click', 0.7);
+    },
     hush() { audio.babble?.hush(); },
   };
 }

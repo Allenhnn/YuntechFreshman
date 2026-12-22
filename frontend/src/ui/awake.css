@@ -1,0 +1,43 @@
+/* 上課撐住別睡：the whole screen is your eyes (awake.tsx); the room behind is drawn from your seat (awakeView.ts). */
+body.awake-mode .story-screen { background: none; padding: 0; backdrop-filter: none; animation: none; }
+body.awake-mode .story-card { position: static; width: auto; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+body.awake-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.awake-mode > .nav-pointer, body.awake-mode > #debug { visibility: hidden; }
+
+.aw { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.aw-haze, .aw-lids, .aw-flash { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.aw-flash { background: #fff; opacity: 0; }
+.aw-cloud { position: absolute; margin: calc(-10 * var(--vh)) 0 0 calc(-17 * var(--vh)); opacity: 0; pointer-events: none; transition: opacity 0.35s, scale 0.35s; }
+.aw-alert { position: absolute; width: calc(6 * var(--vh)); margin: calc(-15 * var(--vh)) 0 0 calc(1 * var(--vh)); opacity: 0; pointer-events: none; }
+.aw-chalk { position: absolute; width: 54px; height: 16px; border-radius: 6px; background: #fff; box-shadow: inset 0 -4px 0 #d9dbd6; opacity: 0; pointer-events: none; }
+
+.aw-key { position: absolute; right: 28px; bottom: 26px; padding: 10px 36px; border-radius: 12px; background: #fffdf6; border-bottom: 5px solid #b9bfb4; color: var(--ink); font-size: 18px; pointer-events: none; }
+.aw-key.hint { animation: aw-tap 0.3s infinite; }
+.aw-key.on { transform: translateY(5px); border-bottom-color: transparent; background: #ffd65a; }
+@keyframes aw-tap { 0%, 55%, 100% { transform: none; } 25% { transform: translateY(5px); background: #ffe9a8; } }
+
+.aw-exit { position: absolute; left: 24px; bottom: 24px; display: flex; align-items: center; gap: 8px; min-width: 50px; height: 50px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(38, 48, 42, 0.86); color: #fff !important; font: inherit; font-size: 16px; cursor: pointer; }
+.aw-exit svg { width: 22px; height: 22px; }
+.aw-exit:hover, .aw-exit.ask { background: #b03030; }
+
+.aw-end { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; display: grid; place-items: center; animation: rps-pop 0.25s ease-out; pointer-events: none; }
+.aw-end.ok { background: #2f8a4e; }
+.aw-end svg { width: 120px; height: 120px; }
+
+.aw-bar { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(460px, calc(calc(100 * var(--vw)) - 48px)); display: flex; align-items: center; gap: 12px; padding: 9px 18px; border-radius: 99px; background: #fffdf6; color: var(--green-dark); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); pointer-events: none; }
+.aw-bar span { flex: 1; height: 14px; border-radius: 99px; background: #dfe7de; overflow: hidden; }
+.aw-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--green); }
+.aw-bar b { min-width: 44px; text-align: right; font-weight: 400; font-size: 16px; }
+
+.aw-tip { position: absolute; top: 76px; left: 50%; translate: -50% 0; padding: 10px 26px; border-radius: 99px; background: #ffd65a; color: var(--ink); font-size: 22px; white-space: nowrap; box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; }
+.aw-tip.hot { background: #c93636; color: #fff; }
+.aw-tip.on { opacity: 1; animation: aw-tip 0.28s ease-out; }
+@keyframes aw-tip { from { opacity: 0; scale: 0.6; } 60% { scale: 1.12; } }
+
+.aw-say { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); box-sizing: border-box; width: min(680px, calc(calc(100 * var(--vw)) - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px 24px 20px; border-radius: 20px; background: #fffdf6; color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); cursor: default; }
+html.ui-phone .aw-say { bottom: 20px; } /* low screen: clear of the professor's face */
+.aw-say p { margin: 0; font-size: 19px; line-height: 1.6; }
+.aw-say p span { visibility: hidden; }
+.aw-say .ex-start { align-self: flex-end; min-height: 44px; }
+.aw:has(.aw-say) .aw-key, .aw:has(.ex-board) .aw-bar, .aw:has(.ex-board) .aw-key { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) { .aw-key.hint { animation: none; background: #ffe9a8; } .aw-end, .aw-tip.on { animation: none; } }

@@ -10,6 +10,7 @@ import { hallGlazing, lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { createPhoneCamera } from './game/phoneCamera';
+import { awakeView, createAwakeCamera } from './game/awakeView';
 import { examHud, examRoom } from './game/examRoom';
 import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
@@ -916,6 +917,7 @@ async function boot(): Promise<void> {
   const isPart = (o: Object3D | null, root: Object3D): boolean => { for (; o; o = o.parent) if (o === root) return true; return false; };
   /** Yaw of the camera straight in front of you while the wardrobe is open, or null. */
   let wardrobeFront: number | null = null;
+  const awakeCam = createAwakeCamera(scene, camera);
   const unsubOutfit = storyStore.subscribe((st, prev) => {
     if (st.progress.outfit !== prev.progress.outfit) outfitter.apply(st.progress.outfit ?? {});
     const open = st.scene?.kind === 'wardrobe', was = prev.scene?.kind === 'wardrobe';
@@ -2119,6 +2121,7 @@ async function boot(): Promise<void> {
     if (playing && !streamAt && !ui.fading) updateArea(time, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
     if (playing && !streamAt && !ui.fading) updateNav(time, Transform.x[eid]!, Transform.z[eid]!);
     workOnRoute();
+    navLine.setHidden(awakeView.on);
     navLine.update(dt, time);
     const doorMoved = autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
     if (doorMoved && playing) audio.foley?.door(doorMoved.kind, doorMoved.opening, doorMoved.opening ? 0.9 : 0.6);
@@ -2315,6 +2318,11 @@ async function boot(): Promise<void> {
       phoneCam.exit();
       rig.snap(readFocus(), Transform.rotY[eid]! + Math.PI);
     }
+    // 上課撐住別睡：the lesson from your own eyes.
+    if (awakeView.on && seat && seat.s.kind === 'chair') {
+      awakeCam.frame(dt, seat.x, seat.s.base, seat.z, seat.s.yaw);
+      model.root.visible = false;
+    } else awakeCam.exit();
     if (ui.phase === 'menu') {
       // Title screen: a slow aerial orbit around the dorms behind the menu panel.
       menuOrbit += dt * MENU_ORBIT_RATE;
@@ -2371,7 +2379,9 @@ async function boot(): Promise<void> {
     if (wardrobeFront !== null) {
       rig.aim(wardrobeFront + wardrobeView.yaw);
       const w = window.innerWidth, h = window.innerHeight;
-      camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+      // An upright phone or tablet has the clothes along the bottom: you stand above them instead.
+      if (LIGHT_VIEW && h > w) camera.setViewOffset(w, h, 0, h * 0.22, w, h);
+      else camera.setViewOffset(w, h, w * 0.2, 0, w, h);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);

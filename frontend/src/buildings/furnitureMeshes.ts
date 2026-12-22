@@ -675,6 +675,7 @@ export function* instanceFurniture(items: readonly FurnitureItem[], kit: Furnitu
       if (kind === 'chair') mesh.setColorAt(i, CHAIR_TINTS[Math.floor(it.tint * CHAIR_TINTS.length) % CHAIR_TINTS.length]!);
       else if (kind === 'student' || kind === 'teacher') mesh.setColorAt(i, SHIRT_TINTS[Math.floor(it.tint * SHIRT_TINTS.length) % SHIRT_TINTS.length]!);
     });
+    mesh.name = `furniture:${kind}`;
     mesh.computeBoundingSphere();
     mesh.castShadow = false;
     mesh.receiveShadow = true;
