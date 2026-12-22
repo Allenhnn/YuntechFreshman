@@ -146,7 +146,7 @@ function SportPanel(): ReactNode {
         </div>
       )}
       {s.message && <div className="sport-msg" key={s.message}><Rich t={touchText(s.message)} /></div>}
-      <div className="sport-hint">{touchText(s.hint)}</div>
+      <div className="sport-hint"><Rich t={touchText(s.hint)} /></div>
     </div>
     </>
   );

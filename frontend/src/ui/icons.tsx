@@ -123,6 +123,10 @@ export const ICONS = {
   coin: [c(12, 12, 9), 'M15 8.5a4 2.5 0 0 0-6 1c0 3 6 2 6 5a4 2.5 0 0 1-6 1', 'M12 5.5v13'],
   tennis: [c(12, 12, 9), 'M5 6.5c4 2 4 9 0 11M19 6.5c-4 2-4 9 0 11'],
   baseball: [c(12, 12, 9), 'M6 5.5c3 4 3 9 0 13M18 5.5c-3 4-3 9 0 13', 'M7 9.5l2.2-.7M7 14.5l2.2.7M17 9.5l-2.2-.7M17 14.5l-2.2.7'],
+  // Touch buttons (使用者 2026-12-22 選的樣式：透明極簡，只有圖示).
+  jump: ['M12 3l7 8h-4v6H9v-6H5z', 'M6 21h12'],
+  crouch: ['M12 17l7-8h-4V3H9v6H5z', 'M6 21h12'],
+  point: ['M8 13V4.5a1.5 1.5 0 0 1 3 0V12', 'M11 11.5v-2a1.5 1.5 0 0 1 3 0V12', 'M14 10.5a1.5 1.5 0 0 1 3 0V12', 'M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4 14.8a1.5 1.5 0 0 1 2.6-1.5L8 15'],
   // Items.
   iceCube: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'],
   tissue: ['M3 11h18v9H3z', 'M8 11c0-3-2-4-1-7 2 1 3 0 5-1 0 2 2 3 4 3-1 2 0 3 0 5', 'M9 15h6'],
@@ -163,7 +167,7 @@ const EMOJI: Record<string, IconName> = {
   '💰': 'coin', '💸': 'coin', '🎾': 'tennis', '⚾': 'baseball', '🥎': 'baseball', '😭': 'faceSad', '😌': 'faceSmile', '❓': 'question', '✔': 'check',
   '🧊': 'iceCube', '🧻': 'tissue', '📦': 'box', '🥪': 'sandwich', '🧇': 'waffle', '🍝': 'bowl', '🥟': 'dumpling', '🥢': 'chopsticks',
   '🧹': 'broom', '🧽': 'mop', '🐟': 'fish', '🔑': 'key', '🟢': 'gel', '🍌': 'banana', '🥾': 'boot',
-  '💥': 'burst', '♿': 'accessible', '⌫': 'backspace',
+  '💥': 'burst', '♿': 'accessible', '⌫': 'backspace', '⤴': 'jump', '⤵': 'crouch', '👆': 'point',
 };
 
 /** Emoji, emoji-style symbols used as icons, their variation selector and skin-tone modifier. */
