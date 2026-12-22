@@ -217,6 +217,8 @@ export interface HandBuiltBuilding {
   readonly interiorMaterials: InteriorMaterials;
   /** True over the basement footprint, where the campus ground collider must be ignored. */
   isOverBasement(x: number, z: number): boolean;
+  /** World box [x0, z0, x1, z1] that holds everything `isOverBasement` is true for; null: no basement. */
+  readonly basementBox: readonly [number, number, number, number] | null;
   /** World rings where the visible campus ground is cut open. */
   readonly groundHoles: Ring[];
   /** Character facing (rotY) in world space for a plan direction. */
@@ -796,6 +798,12 @@ export function createHandBuiltBuilding(
     },
     interiorMaterials: imats,
     groundHoles: buildingGroundHoles(src),
+    basementBox: basementGrid && ((): [number, number, number, number] => {
+      const { x0, y0, w, h } = basementGrid, x1 = x0 + w * 0.1, y1 = y0 + h * 0.1;
+      const at = [xf.toWorld(x0, y0), xf.toWorld(x1, y0), xf.toWorld(x1, y1), xf.toWorld(x0, y1)];
+      const xs = at.map((p) => p[0]), zs = at.map((p) => p[1]);
+      return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+    })(),
     isOverBasement(x, z) {
       if (!basementGrid) return false;
       const [px, py] = xf.toPlan(x, z);

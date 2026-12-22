@@ -72,6 +72,14 @@ function pointInRing(x: number, z: number, r: Ring): boolean {
   return inside;
 }
 
+function boxAround(rings: readonly (readonly number[])[], pad: number): { x0: number; z0: number; x1: number; z1: number } {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const r of rings) for (let i = 0; i + 1 < r.length; i += 2) {
+    x0 = Math.min(x0, r[i]!); x1 = Math.max(x1, r[i]!); z0 = Math.min(z0, r[i + 1]!); z1 = Math.max(z1, r[i + 1]!);
+  }
+  return { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
+}
+
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax, dz = bz - az;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -86,16 +94,25 @@ const hash = (x: number, y: number): number => {
 export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): { dispose(): void } {
   const colliders: RAPIER.Collider[] = [];
   const meshes: Mesh[] = [];
+  // Asked for every bay and post: the roads and buildings nowhere near a lot are left out beforehand.
+  const near = boxAround(SCOOTER_LOTS.map((l) => l.ring), 45);
+  const segs = campus.roads.flatMap((r) => {
+    const p = r.points, reach = r.width / 2 + 1.1, out: { ax: number; az: number; bx: number; bz: number; reach: number }[] = [];
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const s = { ax: p[i]!, az: p[i + 1]!, bx: p[i + 2]!, bz: p[i + 3]!, reach };
+      if (Math.max(s.ax, s.bx) + reach >= near.x0 && Math.min(s.ax, s.bx) - reach <= near.x1 && Math.max(s.az, s.bz) + reach >= near.z0 && Math.min(s.az, s.bz) - reach <= near.z1) out.push(s);
+    }
+    return out;
+  });
+  const solids = campus.buildings.filter((b) => b.inCampus).map((b) => ({ ring: b.outer, box: boxAround([b.outer], 0) }));
   const blocked = (x: number, z: number): boolean => {
     if (!pointInRing(x, z, campus.boundary)) return true;
-    for (const r of campus.roads) {
-      const p = r.points;
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        if (Math.abs(p[i]! - x) > 40 && Math.abs(p[i + 2]! - x) > 40) continue;
-        if (segDist(x, z, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!) < r.width / 2 + 1.1) return true;
-      }
+    for (const s of segs) {
+      if (Math.abs(s.ax - x) > 40 && Math.abs(s.bx - x) > 40) continue;
+      if (z > Math.max(s.az, s.bz) + s.reach || z < Math.min(s.az, s.bz) - s.reach || x > Math.max(s.ax, s.bx) + s.reach || x < Math.min(s.ax, s.bx) - s.reach) continue;
+      if (segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.reach) return true;
     }
-    for (const b of campus.buildings) if (b.inCampus && pointInRing(x, z, b.outer)) return true;
+    for (const { ring, box } of solids) if (x >= box.x0 && x <= box.x1 && z >= box.z0 && z <= box.z1 && pointInRing(x, z, ring)) return true;
     return false;
   };
 
