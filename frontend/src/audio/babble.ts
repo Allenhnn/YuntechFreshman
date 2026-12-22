@@ -11,6 +11,8 @@ const SHORT = 5, SHORT_MS = 105;
 const RATE = 24000;
 /** Under the music and the footsteps' level, not over them. */
 const LEVEL = 0.6;
+/** 0 muffled … 0.95 thin and sharp. */
+const PRESENCE = 0.9;
 
 type Animal = 'cat' | 'dog' | 'bird';
 export interface Voice {
@@ -102,16 +104,16 @@ export function renderLine(voice: Voice, text: string): Float32Array<ArrayBuffer
     const onset: Onset = animal === 'dog' ? 'stop' : animal === 'cat' ? 'nasal' : animal ? 'none' : ONSETS[(s.h >>> 13) % ONSETS.length]!;
     const pitch = voice.f0 * (1 + ((s.h >>> 3) % 7 - 3) * 0.035) * (0.97 + Math.random() * 0.06);
     const y = [0, 0, 0], y1 = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], g = [0, 0, 0];
-    let phase = Math.random(), soft = 0, prev = 0;
+    let phase = Math.random(), soft = 0, prev = 0, last = 0;
     for (let i = 0; i < len && start + i < out.length; i++) {
       const u = i / len, t = i / RATE;
       if (i % 24 === 0) {
         // The mouth slides from the onset into the vowel over the first third.
-        const m = Math.min(1, u / (onset === 'glide' ? 0.55 : 0.3));
+        const m = Math.min(1, u / (onset === 'glide' ? 0.45 : 0.2));
         for (let k = 0; k < 3; k++) {
           const f = Math.min(RATE * 0.45, (from[k]! + (vowel[k]! - from[k]!) * m) * voice.tract);
-          const r = Math.exp((-Math.PI * (90 + k * 50)) / RATE), w = Math.cos((2 * Math.PI * f) / RATE);
-          a[k] = 2 * r * w; b[k] = -r * r; g[k] = (1 - r) * [1, 0.75, 0.35][k]! * 2.6;
+          const r = Math.exp((-Math.PI * (70 + k * 35)) / RATE), w = Math.cos((2 * Math.PI * f) / RATE);
+          a[k] = 2 * r * w; b[k] = -r * r; g[k] = (1 - r) * [1, 2.4, 2.6][k]! * 2.6;
         }
       }
       const bend = animal === 'cat' ? Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.45 - 0.1 : animal === 'dog' ? 0.5 - u : s.bend * u;
@@ -125,13 +127,15 @@ export function renderLine(voice: Voice, text: string): Float32Array<ArrayBuffer
       let x = buzz * (1 - voice.breath * 0.5) + noise * voice.breath * 0.35 * pulse;
       let amp = Math.min(1, t / 0.008) * Math.min(1, (dur - t) / 0.022);
       let air = 0;
-      if (onset === 'stop') { if (t < 0.012) amp = 0; else if (t < 0.02) air = noise * 0.3; }
-      else if (onset === 'hiss' && t < 0.03) { amp *= 0.15; air = noise * 0.22 * Math.sin((Math.PI * t) / 0.03); }
+      if (onset === 'stop') { if (t < 0.012) amp = 0; else { amp *= Math.min(1, (t - 0.012) / 0.006); if (t < 0.02) air = noise * 0.28; } }
+      else if (onset === 'hiss' && t < 0.03) { amp *= 0.15; air = noise * 0.34 * Math.sin((Math.PI * t) / 0.03); }
       else if (onset === 'nasal' && t < 0.028) amp *= 0.45;
       x += air;
       let v = 0;
       for (let k = 0; k < 3; k++) { const z = x * g[k]! + a[k]! * y[k]! + b[k]! * y1[k]!; y1[k] = y[k]!; y[k] = z; v += k === 1 ? -z : z; }
-      soft += (v * amp + air * 0.25 - soft) * 0.5; // the muffle: a gentle low-pass, a second one follows in the player
+      // Lifts the upper resonances, which carry the vowel: without it the voice sounds like it is behind a door.
+      const crisp = (v - PRESENCE * last) * 1.6; last = v;
+      soft += (crisp * amp + air * 0.25 - soft) * 0.78; // the muffle: a gentle low-pass, a second one follows in the player
       out[start + i]! += soft * s.loud;
     }
   }
@@ -152,7 +156,7 @@ export interface Babble {
 export function createBabble(ctx: AudioContext, out: AudioNode): Babble {
   const muffle = ctx.createBiquadFilter();
   muffle.type = 'lowpass';
-  muffle.frequency.value = 2900;
+  muffle.frequency.value = 5200; // 使用者 2026-12-22：再清晰一點 (was 2900)
   muffle.Q.value = 0.4;
   muffle.connect(out);
   let now: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
