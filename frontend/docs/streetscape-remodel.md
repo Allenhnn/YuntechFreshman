@@ -366,3 +366,17 @@
 | 管一穿廊屏牆重建模（使用者街景） | mgmtEntrance 屏牆段重寫：石材底 1.0 m、沖孔板 1.0–3.2 m、布條在柱面（PX1−0.42）、新校徽與標語，三者 keepSeparate 避免被 static merge 吃掉 | `mgmtEntrance.ts` |
 | 管一穿廊大門側柱子對齊中庭側（使用者） | mgmtEntrance PX0 那排改用 PIERS_W（拿掉舊的 4.5 m 等距 PIERS），ma.json 1F x 34.5 開口跟著改 | `mgmtEntrance.ts`、`ma.json` |
 | 管一屏牆後花圃加寬、階梯讓位（使用者街景） | mgmtEntrance 花圃 Bh 2.7→SW；中庭階梯與立面改成 [ya, MID−SW]、[MID+SW, 49.6] | `mgmtEntrance.ts` |
+| 管一南棟東北角圓角（使用者街景） | ma.json 1F MA111、2F MA211、3F MA313 切掉 3×3 m 角落並把切邊設 blankWalls；mgmtFeatures 加四分之一圓牆（1F 圓心 (10,16)、2F–3F (10,16.5)）、頂蓋與碰撞 | `ma.json`、`mgmtFeatures.ts` |
+| 管一 MA112 那角三層對齊＋圓角（使用者） | ma.json 1F MA112 x 20.5→19.5、3F MA312 x 23→19.5、y 26→25.5（MA311 y 起點 26→25.5），三層切 3×3 m 角並設 blankWalls；mgmtFeatures 圓角改成兩個角共用（圓心 (22.5,22／22.5)）；maOffice 矮櫃 x 19.62–23.0 → 22.62–26.0 | `ma.json`、`mgmtFeatures.ts`、`maOffice.ts` |
+| 管一圓角上下對齊（使用者） | mgmtFeatures 兩個圓角改成一支 0–10.8 m 的圓弧（圓心 (10,16.5)、(22.5,22.5)），1F 直牆到弧端補 0.12 m 灰封邊；ma.json 1F MA111／MA112 切角跟著改到 16.5／22.5 | `mgmtFeatures.ts`、`ma.json` |
+| 管一北棟 2F／3F 對齊＋屋頂裂縫（使用者） | ma.json 3F MA303／302／301 y 起點 53.3→52.8；MA310 y 終點 51.43→52.8 | `ma.json` |
+| 管一 2F 空橋天花板（使用者：往上看應該是空橋天花板） | mgmtFeatures 在 2F 整條（玻璃門後的穿堂、空橋、交誼區）x 34.5–41、y 14–73.8、高 6.87 m 加一片 60 cm 格子天花板（keepSeparate，不受室內顯示開關影響）；空橋東側矮牆欄杆保持原樣 | `mgmtFeatures.ts` |
+| 管一大門廣場雕塑移位（使用者截圖） | mgmtEntrance SCULPT.x 26.5→12.3，底座、銅雕、碰撞一起移 | `mgmtEntrance.ts` |
+| 管一大門四根高柱（使用者街景） | mgmtEntrance：x 26.55 起、高 6.87；外側 MID±9.96（0.7×3.8 m，對齊穿廊外側柱）、內側 MID±5.0（0.75×0.9 m） | `mgmtEntrance.ts` |
+| 管一大門磁磚（使用者街景） | mgmtEntrance pFloor 重畫：高 0.095（室內地板 0.08、導航線 0.11）、範圍 x 26.5–34.5／y 25.1–52.7 ＋ x 34.5–41／y 19–52.8，格線對齊大門中線與穿廊兩側；邊緣紅褐封邊 | `mgmtEntrance.ts` |
+| 管一穿廊北段＋MA101 騎樓磁磚（使用者紅線、街景） | mgmtEntrance floorTex 範圍到 y 73.74；騎樓另用 arcadeTex（x 41–62.63、y 52.8–55.3，沿弧牆 R 8.03），各邊加紅褐封邊 | `mgmtEntrance.ts` |
+| 管一樓梯 B 前玻璃牆＋電動門（使用者照片） | mgmtEntrance：x 34.45、y 55–60.3 固定玻璃、STAIR_DOOR y 53.1–55；autoDoors 新增 slide（單扇滑進口袋，只畫露出的部分），main.ts 加 spec slide −1；wave() 桌凳 y 56.1、58.5 | `mgmtEntrance.ts`、`autoDoors.ts`、`main.ts` |
+| 管一 MA101 騎樓牆（使用者街景） | mgmtEntrance 牆面貼 10 cm 清水模（y 55.1–55.2）、窗、海報、天花板、灰馬賽克（x 40.9–62.1、h 3.14–4.75）；ma.json 門改 x 52.1–53.9、leaf dark，blankWalls 加 y 55.3，corridor-n furnish commons；leaf 新增 dark（深色雙開） | `mgmtEntrance.ts`、`ma.json`、`buildingMesh.ts`、`buildingWorld.ts`、`buildingTypes.ts`、`floorGrid.ts` |
+| 管一地板磁磚重數（使用者：再確認） | mgmtEntrance：TILE 0.25、BAY 2.25；passTex（3 磚＋帶＋格＋寬帶，對稱 6.5 m）、foreTex、arcadeTex（自 x 41 起）＋外緣紅磚；騎樓收邊改灰 | `mgmtEntrance.ts` |
+| MA101 騎樓磁磚止於紅線（使用者） | mgmtEntrance：arcadeTex 到 TEND 58.75，以西用 washTex 灰洗石子到坡道 | `mgmtEntrance.ts` |
+| 管一正門廣場與外牆（使用者街景＋提案圖） | 新增 buildForecourt（鋪面、花圃、松樹花台、棕櫚、柱後花台、雕塑、外牆單面表層）；路燈改每側 3 支、旗子換色；entranceTreeFree 延伸到人行道 | `mgmtForecourt.ts`、`mgmtEntrance.ts` |

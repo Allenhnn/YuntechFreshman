@@ -12,6 +12,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   Quaternion,
+  PlaneGeometry,
   RepeatWrapping,
   SRGBColorSpace,
   Shape,
@@ -693,6 +694,88 @@ export function createMgmtFeatures(scene: Scene, physics: RAPIER.World, tracker:
       m.receiveShadow = true;
       g.add(m);
     }
+  }
+
+  // --- 管理一館 south block: its north-east corner (by the road, facing the entrance forecourt) is rounded, not square
+  // (街景，使用者 2026-12-22：原本直角的牆面變成圓角). ma.json cuts the corner square out of MA111 / MA211 / MA313; this
+  // quarter-round wall stands on that cut, banded grey and brick as in the photo, no windows on the curve. 1F's face is
+  // at plan y 19, the floors above at 19.5. ---
+  if (ma) {
+    const g = planGroup(scene, ma, 'MA rounded corner');
+    groups.push(g);
+    const R = 3, TOP = 3 * FH;
+    const tex = canvas(256, 1024, (c) => {
+      const px = (h: number): number => 1024 - (h / TOP) * 1024; // canvas y of height h
+      c.fillStyle = '#9d9a92'; c.fillRect(0, 0, 256, 1024);
+      const brick = (h0: number, h1: number): void => {
+        const y0 = px(h1), y1 = px(h0);
+        c.fillStyle = '#b4573e'; c.fillRect(0, y0, 256, y1 - y0);
+        c.fillStyle = '#c9b9a8';
+        for (let y = y0, row = 0; y < y1; y += 9, row++) {
+          c.fillRect(0, y, 256, 1);
+          for (let x = (row % 2) * 7; x < 256; x += 14) c.fillRect(x, y, 1, 9);
+        }
+      };
+      brick(3.5, 5.6); // 2F
+      brick(6.4, 8.7); // 3F
+      c.fillStyle = 'rgba(0,0,0,0.06)'; // weathering streaks on the grey
+      for (let x = 0; x < 256; x += 11) c.fillRect(x, 0, 2, 1024);
+    }, tracker);
+    const wallM = tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.9, side: DoubleSide }));
+    // Two corners: the north-east one (x 7, faces y 19 / 19.5), and the one where MA112 / MA213 / MA312 stand out into
+    // the forecourt (x 19.5, faces y 25 / 25.5; ma.json aligns the three floors to 2F there, 使用者 2026-12-22：三層對齊＆圓角).
+    // Each is one cylinder the whole height, on the 2F–3F face line, so the curve runs plumb top to bottom (使用者 2026-12-22：
+    // 上下沒對齊、最下面偏左). 1F's straight face stands 0.5 m in from that line; a strip closes the step where the curve ends.
+    const stepM = tracker.material(new MeshStandardMaterial({ color: 0x9d9a92, roughness: 0.9 })); // the curve's grey, untextured
+    for (const [CX, cz1, czU] of [[10, 19, 16.5], [22.5, 25, 22.5]] as const) {
+    for (const [cz, h0, h1] of [[czU, 0, TOP]] as const) {
+      const geo = new CylinderGeometry(R + 0.1, R + 0.1, h1 - h0, 40, 1, true, -Math.PI / 2, Math.PI / 2);
+      const uv = geo.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setY(i, (h0 + uv.getY(i) * (h1 - h0)) / TOP);
+      const m = new Mesh(tracker.geometry(geo), wallM);
+      m.position.set(CX, (h0 + h1) / 2, cz);
+      m.castShadow = m.receiveShadow = true;
+      m.userData.keepSeparate = true;
+      g.add(m);
+    }
+    // Caps: under the 2F overhang and on the roof, over the hollow behind the curve.
+    const capM = tracker.material(new MeshStandardMaterial({ color: 0xbdbab3, roughness: 0.95, side: DoubleSide }));
+    for (const y of [FH, TOP]) {
+      const cap = new Mesh(tracker.geometry(new CircleGeometry(R + 0.1, 40, Math.PI, Math.PI / 2).rotateX(-Math.PI / 2)), capM);
+      cap.position.set(CX, y + 0.01, czU);
+      g.add(cap);
+    }
+    // Collision: tangent boxes round the 1F curve.
+    const SEG = 8;
+    for (let i = 0; i < SEG; i++) {
+      const th = -Math.PI / 2 + ((i + 0.5) / SEG) * (Math.PI / 2);
+      solidAt(ma, CX + R * Math.sin(th), FH / 2, czU + R * Math.cos(th), ((Math.PI / 2) * R / SEG) / 2 + 0.05, FH / 2, 0.15, th);
+    }
+    // The step at the curve's end, from 1F's face (cz1) out to the curve (czU + R).
+    const step = new Mesh(tracker.geometry(new BoxGeometry(0.12, FH, czU + R + 0.1 - cz1).translate(CX + 0.06, FH / 2, (cz1 + czU + R + 0.1) / 2)), stepM);
+    step.userData.keepSeparate = true;
+    g.add(step);
+    }
+  }
+
+  // --- 管理一館 2F bridge: the ceiling over its open-sided stretch, always drawn. The building's own ceilings belong to the
+  // interior, which isn't drawn from outside, so from the entrance forecourt you looked through the open sides straight up
+  // to the sky (使用者 2026-12-22：應該看到空橋的天花板，不是天空). Just under the interior ceiling (2F 3.6 + 3.3). ---
+  if (ma) {
+    const g = planGroup(scene, ma, 'MA bridge soffit');
+    groups.push(g);
+    const tex = canvas(128, 128, (c) => {
+      c.fillStyle = '#e4e2dc'; c.fillRect(0, 0, 128, 128);
+      c.fillStyle = '#c9c6bf'; c.fillRect(0, 0, 128, 3); c.fillRect(0, 0, 3, 128); // 60 cm tile grid
+    }, tracker);
+    tex.wrapS = tex.wrapT = RepeatWrapping;
+    // The whole 2F strip the open sides look into: the hall behind the glass doors, the bridge and the commons past it.
+    const [x0, x1, y0, y1] = [34.5, 41, 14, 73.8];
+    tex.repeat.set((x1 - x0) / 0.6, (y1 - y0) / 0.6);
+    const m = new Mesh(tracker.geometry(new PlaneGeometry(x1 - x0, y1 - y0).rotateX(Math.PI / 2)), tracker.material(new MeshStandardMaterial({ map: tex, roughness: 0.9 })));
+    m.position.set((x0 + x1) / 2, FH + 3.3 - 0.03, (y0 + y1) / 2);
+    m.userData.keepSeparate = true;
+    g.add(m);
   }
 
   for (const g of groups) mergeStatic(g, tracker);

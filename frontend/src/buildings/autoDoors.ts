@@ -36,6 +36,11 @@ export interface DoorSpec {
    * wall (+1 = the (uz, −ux) side, −1 the other). 管理一館 迴廊雙開門 (使用者：是直接拉開的門，不是拉門).
    */
   swing?: 1 | -1;
+  /**
+   * One leaf the whole width of the gap, sliding away toward this end of it (+1 = along (ux, uz), −1 the other) into a
+   * pocket: only what still shows of the leaf is drawn. 管理一館 樓梯 B 前的電動門 (使用者 2026-12-22：會向右開啟).
+   */
+  slide?: 1 | -1;
 }
 
 /** A door that has just started to open or close (for its sound). */
@@ -113,6 +118,16 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
     const { d, i, yaw } = door;
     const leaf = d.width / 2;
     q.setFromAxisAngle(up, yaw);
+    if (d.slide) {
+      const w = d.width - door.open, along = d.slide * (d.width - w) / 2;
+      m4.compose(p.set(d.x + d.ux * along, d.baseY ?? 0, d.z + d.uz * along), q, s.set(w, d.height, DEPTH));
+      frames.setMatrixAt(i * 2, m4);
+      glass.setMatrixAt(i * 2, m4);
+      m4.makeScale(0, 0, 0); // the pair's other leaf is not there
+      frames.setMatrixAt(i * 2 + 1, m4);
+      glass.setMatrixAt(i * 2 + 1, m4);
+      return;
+    }
     for (const side of [-1, 1] as const) {
       // Closed: each leaf fills its half; open: it slides `open` metres outward into the wall.
       if (d.swing) {
@@ -160,7 +175,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
           door.wantOpen = false;
           if (near && dist < EARSHOT) event ??= { kind: door.d.swing ? 'swing' : 'slide', opening: false }; // not when you were taken elsewhere
         }
-        const target = door.wantOpen ? door.d.width / 2 - 0.08 : 0;
+        const target = door.wantOpen ? (door.d.slide ? door.d.width - 0.12 : door.d.width / 2 - 0.08) : 0;
         if (door.open === target) continue;
         door.open += Math.max(-SPEED * dt, Math.min(SPEED * dt, target - door.open));
         if (!door.wantOpen && door.open < 0.05) door.collider.setEnabled(true); // shut: solid again

@@ -258,8 +258,9 @@ export function createMaOffice(scene: Scene, physics: RAPIER.World, tracker: Res
       else box(steel, x0 - 0.025, x0, h * 0.55, h * 0.55 + 0.14, z0 + c - 0.01, z0 + c + 0.01);
     }
   };
-  cabinets(19.62, 23.0, 0.98, 24.98, 25.39, 4, 'x');
-  box(top, 19.61, 23.03, 0.98, 1.01, 24.95, 25.39);
+  // Past the rounded corner (使用者 2026-12-22：MA112 那角三層對齊＆圓角): the run starts where the straight window wall does.
+  cabinets(22.62, 26.0, 0.98, 24.98, 25.39, 4, 'x');
+  box(top, 22.61, 26.03, 0.98, 1.01, 24.95, 25.39);
   cabinets(33.95, 34.39, 2.05, 21.2, 24.8, 4, 'z');
   // Desks (tables and chairs are in ma.json) in two groups, one out from each long wall with an aisle between. Everyone sits
   // facing the front door (使用者：椅子都是面向門口的), monitor and screen on that side of the desk.

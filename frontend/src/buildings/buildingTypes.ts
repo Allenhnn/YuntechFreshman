@@ -81,8 +81,8 @@ export interface Opening {
   frame?: 'dark';
   /** Sensor-operated exit on a raised entrance level. */
   automatic?: boolean;
-  /** Room doors: a plain white leaf, or a frameless pane of clear glass with a long steel handle (管一 2F 資管系辦，使用者照片). */
-  leaf?: 'white' | 'glass';
+  /** Room doors: a plain white leaf, or a frameless pane of clear glass with a long steel handle (管一 2F 資管系辦，使用者照片), or a pair of dark metal leaves in a wall clad 10 cm thicker on its lower side (管一 1F MA101 騎樓). */
+  leaf?: 'white' | 'glass' | 'dark';
   /** Moving leaf height beneath a fixed transom. */
   leafHeight?: number;
 }
