@@ -1,4 +1,7 @@
+import { createBabble, type Babble } from './babble';
 import { createFoley, type Foley } from './foley';
+import { playYawn } from './yawn';
+import { createHeart, playScare, type Heart } from './heart';
 
 export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz';
 
@@ -8,13 +11,42 @@ const SAMPLES: Partial<Record<Sfx, readonly string[]>> = {
   hit: ['hit1.m4a', 'hit2.m4a', 'hit3.m4a'],
 };
 
+/** `gain` evens out how loud the files are mastered and keeps them under footsteps and voices; `from`/`to`: the part that loops. */
+interface Track { file: string; gain: number; fade: number; from?: number; to?: number; /** Goes on from where it was paused, after a breath. */ resumes?: boolean }
+/** Seconds before a paused track comes back: scenes often follow each other at once. */
+const RESUME_AFTER = 0.7;
+const TRACKS = {
+  /** From the end of the tutorial on. Its first and last moments are near silence, so it loops without a seam. */
+  bgm: { file: 'bgm.mp3', gain: 0.45, fade: 0.4, resumes: true },
+  /** 路跑（使用者 2026-12-22）: 8 dB louder than bgm; the loop skips the silence at both ends of the file. */
+  run: { file: 'run.mp3', gain: 0.2, fade: 0.08, from: 2.2, to: 120.45 },
+  /** 期中小考（使用者 2026-12-22）: fades in and out by itself; the last 5 s of the file are silent, the loop leaves them out. */
+  exam: { file: 'exam.mp3', gain: 0.27, fade: 0.2, from: 0.1, to: 24.95 },
+} satisfies Record<string, Track>;
+export type MusicTrack = keyof typeof TRACKS;
+/** `ready`: loaded but silent: waiting to start at once, or paused. */
+export type MusicWant = 'off' | 'ready' | 'on';
+interface Deck { track: Track; want: MusicWant; loading: boolean; buffer: AudioBuffer | null; src: AudioBufferSourceNode | null; gain: GainNode | null; /** Where in the file it started, and when (AudioContext time). */ pos: number; at: number; /** Turned down under another sound, 1 = not. */ duck: number }
+
 export interface AudioBus {
   /** Creates / resumes the AudioContext; call from a user gesture. */
   unlock(): void;
-  setVolumes(master: number, sfx: number): void;
+  setVolumes(master: number, sfx: number, music: number): void;
+  /** A music track on (looping for ever), paused or off. Cheap to call often. */
+  music(track: MusicTrack, want: MusicWant): void;
+  /** Turns a track down under something else (1 = full, 0.2 = far away). */
+  duck(track: MusicTrack, level: number): void;
+  /** The heartbeat, 0 calm … 1 panic; null = none. */
+  heart(tension: number | null): void;
+  /** The jump scare's stab. */
+  scare(): void;
+  /** 打哈欠. */
+  yawn(): void;
   play(sfx: Sfx, intensity?: number): void;
   /** Footsteps, doors and the bike; null until the first click lets sound start. */
   readonly foley: Foley | null;
+  /** The characters' voices; null until sound starts, like `foley`. */
+  readonly babble: Babble | null;
   dispose(): void;
 }
 
@@ -69,7 +101,11 @@ export function createAudioBus(): AudioBus {
   let master: GainNode | null = null;
   let sfxBus: GainNode | null = null;
   let foley: Foley | null = null;
-  let volumes = { master: 0.8, sfx: 0.8 };
+  let babble: Babble | null = null;
+  let heart: Heart | null = null;
+  let volumes = { master: 0.8, sfx: 0.8, music: 0.5 };
+  const deck = (track: Track): Deck => ({ track, want: 'off', loading: false, buffer: null, src: null, gain: null, pos: 0, at: 0, duck: 1 });
+  const decks: Record<MusicTrack, Deck> = { bgm: deck(TRACKS.bgm), run: deck(TRACKS.run), exam: deck(TRACKS.exam) };
   const buffers = new Map<string, AudioBuffer | null>();
   /** Last start per sound: a voice line does not restart over itself. */
   const playing = new Map<Sfx, number>();
@@ -89,10 +125,61 @@ export function createAudioBus(): AudioBus {
     if (!ctx || !master || !sfxBus) return;
     master.gain.setTargetAtTime(volumes.master, ctx.currentTime, 0.02);
     sfxBus.gain.setTargetAtTime(volumes.sfx, ctx.currentTime, 0.02);
+    for (const d of Object.values(decks)) d.gain?.gain.setTargetAtTime(musicLevel(d), ctx.currentTime, 0.02);
   };
+
+  const musicLevel = (d: Deck): number => volumes.music * d.track.gain * d.duck;
+  /** Brings one track in line with what is wanted; its file is fetched the first time it is needed. */
+  const syncDeck = (d: Deck): void => {
+    if (!ctx || !master) return;
+    if (d.want !== 'on' && d.src && d.gain) {
+      if (d.at > ctx.currentTime) d.gain.gain.cancelScheduledValues(ctx.currentTime); // still in the breath before it comes back
+      d.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
+      d.src.stop(ctx.currentTime + 1.5);
+      const { from = 0, to } = d.track, length = (to ?? d.src.buffer!.duration) - from;
+      d.pos = d.track.resumes ? from + ((d.pos - from + Math.max(0, ctx.currentTime - d.at)) % length) : 0;
+      d.src = d.gain = null;
+    }
+    if (d.want === 'off') { d.buffer = null; d.pos = 0; return; } // minutes of decoded sound are tens of MB
+    if (!d.buffer) {
+      if (d.loading) return;
+      d.loading = true;
+      const c = ctx;
+      void fetch(`${import.meta.env.BASE_URL}sounds/${d.track.file}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => c.decodeAudioData(b))
+        .then((buf) => { d.buffer = buf; d.loading = false; syncDeck(d); })
+        .catch((err: unknown) => { d.loading = false; console.warn(`[audio] ${d.track.file}`, err); });
+      return;
+    }
+    if (d.want !== 'on') return;
+    if (!d.src) {
+      const { from = 0, to = 0 } = d.track;
+      d.gain = ctx.createGain();
+      d.gain.gain.value = 0;
+      d.src = ctx.createBufferSource();
+      d.src.buffer = d.buffer;
+      d.src.loop = true;
+      d.src.loopStart = from;
+      d.src.loopEnd = to; // 0 = the end of the file
+      d.src.connect(d.gain).connect(master);
+      d.at = ctx.currentTime + (d.pos > 0 ? RESUME_AFTER : 0);
+      d.pos = Math.max(from, d.pos);
+      d.src.start(d.at, d.pos);
+    }
+    d.gain!.gain.setTargetAtTime(musicLevel(d), Math.max(d.at, ctx.currentTime), d.track.fade);
+  };
+
+  // Another tab or app in front: everything pauses, and goes on from the same spot on the way back.
+  const onVisibility = (): void => {
+    if (!ctx) return;
+    void (document.hidden ? ctx.suspend() : ctx.resume());
+  };
+  document.addEventListener('visibilitychange', onVisibility);
 
   return {
     get foley() { return ctx?.state === 'running' ? foley : null; },
+    get babble() { return ctx?.state === 'running' ? babble : null; },
     unlock() {
       if (!ctx) {
         ctx = new AudioContext();
@@ -101,14 +188,32 @@ export function createAudioBus(): AudioBus {
         sfxBus.connect(master).connect(ctx.destination);
         apply();
         foley = createFoley(ctx, sfxBus);
+        babble = createBabble(ctx, sfxBus);
+        heart = createHeart(ctx, sfxBus);
         load(ctx);
+        Object.values(decks).forEach(syncDeck);
       }
       if (ctx.state === 'suspended') void ctx.resume();
     },
-    setVolumes(m, s) {
-      volumes = { master: m, sfx: s };
+    setVolumes(m, s, mu) {
+      volumes = { master: m, sfx: s, music: mu };
       apply();
     },
+    music(track, want) {
+      const d = decks[track];
+      if (want === d.want) return;
+      d.want = want;
+      syncDeck(d);
+    },
+    duck(track, level) {
+      const d = decks[track];
+      if (level === d.duck) return;
+      d.duck = level;
+      if (ctx) d.gain?.gain.setTargetAtTime(musicLevel(d), Math.max(d.at, ctx.currentTime), 0.15);
+    },
+    heart(tension) { heart?.set(tension); },
+    yawn() { if (ctx?.state === 'running' && sfxBus) playYawn(ctx, sfxBus); },
+    scare() { if (ctx?.state === 'running' && sfxBus) playScare(ctx, sfxBus); },
     play(sfx, intensity = 1) {
       if (!ctx || !sfxBus || ctx.state !== 'running') return;
       const t0 = ctx.currentTime;
@@ -142,9 +247,14 @@ export function createAudioBus(): AudioBus {
       }
     },
     dispose() {
+      document.removeEventListener('visibilitychange', onVisibility);
+      for (const d of Object.values(decks)) { d.want = 'off'; d.src = d.gain = d.buffer = null; }
       void ctx?.close();
       ctx = null;
       foley = null;
+      babble = null;
+      heart?.set(null);
+      heart = null;
     },
   };
 }

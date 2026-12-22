@@ -10,7 +10,8 @@ import { hallGlazing, lakesideEntrances } from './buildings/lakesideEntrances';
 import { cooperativeEntrance, cooperativeStorefront } from './buildings/cooperativeEntrance';
 import { healthCenter } from './buildings/healthCenterLayout';
 import { createPhoneCamera } from './game/phoneCamera';
-import { examRoom } from './game/examRoom';
+import { awakeView, createAwakeCamera } from './game/awakeView';
+import { examHud, examRoom } from './game/examRoom';
 import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
 import { CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
@@ -131,7 +132,7 @@ import { findMascotJoints } from './character/mascot';
 import { createOutfitter } from './character/outfit';
 import { createItemModel, type ItemModel } from './items/itemModels';
 import { inspectView } from './items/inspectView';
-import { RACE_ROUTE } from './story/storyData';
+import { RACE_ROUTE, tutorialOver } from './story/storyData';
 import { addPunch, BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
 import { FX, successFx } from './ui/fx';
 import { stripEmoji } from './ui/icons';
@@ -270,6 +271,13 @@ async function boot(): Promise<void> {
   const sceneResources = new ResourceTracker(physics);
   const palette = new ToonPalette(createToonRamp(sceneResources), sceneResources);
   const outline = createOutlineMaterial(sceneResources);
+  // Its files come in while the campus is built.
+  const assets = createAssetLoader(renderer);
+  const playerResources = new ResourceTracker(physics);
+  const modelLoad = loadCharacterModel(assets, PLAYER_MODEL_URL, palette, outline, playerResources).catch((err: unknown) => {
+    console.warn(`[assets] ${PLAYER_MODEL_URL} failed to load, using the procedural mascot`, err);
+    return null;
+  });
   const campusRes = await fetch(CAMPUS_DATA_URL);
   if (!campusRes.ok) throw new Error(`${CAMPUS_DATA_URL}: HTTP ${campusRes.status} (run npm run campus:fetch)`);
   const campus = (await campusRes.json()) as CampusData;
@@ -618,15 +626,8 @@ async function boot(): Promise<void> {
   if (isTouchDevice()) actions.setLookMode('drag');
   const coins = createCoinSystem(world, scene, sceneResources, campusCoinSpots(campus));
   const controller = createCharacterControllerSystem(physics, input);
-  const assets = createAssetLoader(renderer);
-  const playerResources = new ResourceTracker(physics);
-  let model: CharacterModel;
-  try {
-    model = await loadCharacterModel(assets, PLAYER_MODEL_URL, palette, outline, playerResources, (f) => actions.setLoadProgress(0.5 + f * 0.45));
-  } catch (err: unknown) {
-    console.warn(`[assets] ${PLAYER_MODEL_URL} failed to load, using the procedural mascot`, err);
-    model = buildProceduralCharacter(palette, outline, playerResources);
-  }
+  const model: CharacterModel = (await modelLoad) ?? buildProceduralCharacter(palette, outline, playerResources);
+  actions.setLoadProgress(0.95);
   const player = spawnPlayer(world, scene, physics, model, playerResources, spawn, spawn.facing);
   const eid = player.eid;
   const rig = createThirdPersonCamera(camera, physics);
@@ -712,6 +713,10 @@ async function boot(): Promise<void> {
     planned: handBuilt.filter((b) => !underground.has(b)),
     closed: [...PONDS.slice(1).map((p) => p.ring), ...constructionAreas],
     isPit: (x, z) => inPit(x, z),
+    pitBoxes: [dormPit.ring, gPit.ring, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
+      const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1), pad = 2;
+      return [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad] as const;
+    }),
     links: () => [...buildings().flatMap(linksOf), ...dormLinks],
   });
   // 管一前腳踏車停車場：停著的車可以騎，騎到空格旁按 E 停好（使用者 2026-12-10）。
@@ -916,6 +921,7 @@ async function boot(): Promise<void> {
   const isPart = (o: Object3D | null, root: Object3D): boolean => { for (; o; o = o.parent) if (o === root) return true; return false; };
   /** Yaw of the camera straight in front of you while the wardrobe is open, or null. */
   let wardrobeFront: number | null = null;
+  const awakeCam = createAwakeCamera(scene, camera);
   const unsubOutfit = storyStore.subscribe((st, prev) => {
     if (st.progress.outfit !== prev.progress.outfit) outfitter.apply(st.progress.outfit ?? {});
     const open = st.scene?.kind === 'wardrobe', was = prev.scene?.kind === 'wardrobe';
@@ -1816,8 +1822,24 @@ async function boot(): Promise<void> {
   const applySettings = (st: Settings): void => {
     applyResolution();
     env.setShadowQuality(st.shadows);
-    audio.setVolumes(st.masterVolume, st.sfxVolume);
+    audio.setVolumes(st.masterVolume, st.sfxVolume, st.musicVolume);
   };
+  /** Background music (使用者 2026-12-22：新手教學後開始無限重複播放；遇到劇情時暫停): from the end of the tutorial on, the pause
+   *  menu included. Paused through story scenes, mini-games and lectures. 路跑 has its own track, from the start to the finish. */
+  const syncMusic = (): void => {
+    const { phase } = gameStore.getState(), { enabled, progress, scene, live } = storyStore.getState();
+    const inGame = phase === 'playing' || phase === 'paused', running = inGame && !!live.race;
+    const inStory = (scene !== null && scene.kind !== 'wardrobe') || !!live.lecture;
+    audio.music('bgm', !inGame || (enabled && !tutorialOver(progress.day, progress.step)) ? 'off' : running || inStory ? 'ready' : 'on');
+    const exam = examHud.getState(), sitting = inGame && scene?.kind === 'exam', peeking = sitting && exam.live && exam.phone > 0.3;
+    // 考試：the music drops away under your heartbeat while the phone is out.
+    audio.music('exam', sitting ? (exam.live ? 'on' : 'ready') : 'off');
+    audio.duck('exam', peeking ? 0.22 : 1);
+    audio.heart(peeking ? exam.danger : null);
+    audio.music('run', running ? 'on' : inGame && enabled && progress.day === 3 ? 'ready' : 'off');
+  };
+  syncMusic();
+  const stopMusicSync = [gameStore.subscribe(syncMusic), storyStore.subscribe(syncMusic), examHud.subscribe(syncMusic)];
   const applyDebugVisibility = (st: GameState): void => {
     debugEl.style.display = st.settings.showDebug && st.phase === 'playing' ? '' : 'none';
   };
@@ -1907,7 +1929,6 @@ async function boot(): Promise<void> {
   // Phones and tablets: the 用 button and a tap on the view stand in for the left click.
   const unbindTouchActions = bindTouchActions({ use: useHeld, tap: (x, y) => clickBooth({ clientX: x, clientY: y }) });
 
-  navigator.prepare(); // behind the loading screen, not on the first route
   actions.setLoadProgress(1);
   actions.setPhase('menu');
 
@@ -2012,6 +2033,9 @@ async function boot(): Promise<void> {
   };
   /** Time a frame may spend on building interiors and taking them down (one takes some 10–40 ms altogether). */
   const FRAME_WORK_MS = 2;
+  /** The same in the menu for the campus navigation grid. */
+  const NAV_PREPARE_MS = 5;
+  let navReady = false;
   let last = performance.now();
   let time = 0;
   let frame = 0;
@@ -2031,6 +2055,7 @@ async function boot(): Promise<void> {
 
     const ui = gameStore.getState();
     const playing = ui.phase === 'playing';
+    if (!navReady && !playing) navReady = navigator.prepare(NAV_PREPARE_MS); // not on the first route
 
     input.consumeMouse(mouse);
     if (playing) {
@@ -2103,6 +2128,7 @@ async function boot(): Promise<void> {
     if (playing && !streamAt && !ui.fading) updateArea(time, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
     if (playing && !streamAt && !ui.fading) updateNav(time, Transform.x[eid]!, Transform.z[eid]!);
     workOnRoute();
+    navLine.setHidden(awakeView.on);
     navLine.update(dt, time);
     const doorMoved = autoDoors.update(dt, Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
     if (doorMoved && playing) audio.foley?.door(doorMoved.kind, doorMoved.opening, doorMoved.opening ? 0.9 : 0.6);
@@ -2299,6 +2325,11 @@ async function boot(): Promise<void> {
       phoneCam.exit();
       rig.snap(readFocus(), Transform.rotY[eid]! + Math.PI);
     }
+    // 上課撐住別睡：the lesson from your own eyes.
+    if (awakeView.on && seat && seat.s.kind === 'chair') {
+      awakeCam.frame(dt, seat.x, seat.s.base, seat.z, seat.s.yaw);
+      model.root.visible = false;
+    } else awakeCam.exit();
     if (ui.phase === 'menu') {
       // Title screen: a slow aerial orbit around the dorms behind the menu panel.
       menuOrbit += dt * MENU_ORBIT_RATE;
@@ -2355,7 +2386,9 @@ async function boot(): Promise<void> {
     if (wardrobeFront !== null) {
       rig.aim(wardrobeFront + wardrobeView.yaw);
       const w = window.innerWidth, h = window.innerHeight;
-      camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+      // An upright phone or tablet has the clothes along the bottom: you stand above them instead.
+      if (LIGHT_VIEW && h > w) camera.setViewOffset(w, h, 0, h * 0.22, w, h);
+      else camera.setViewOffset(w, h, w * 0.2, 0, w, h);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);
@@ -2387,6 +2420,7 @@ async function boot(): Promise<void> {
     uiRoot.unmount();
     lock.dispose();
     fullscreen.dispose();
+    for (const stop of stopMusicSync) stop();
     audio.dispose();
     input.dispose();
     coins.dispose(world);

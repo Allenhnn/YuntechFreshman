@@ -151,12 +151,12 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
         <div className="touch-stick idle"><i /></div>
       )}
       {!stickOnly && <div className="touch-buttons">
-        <button type="button" className="tb tb-jump" aria-label="跳（Space）" {...holdHandlers(jump)}>跳</button>
-        <button type="button" className={`tb tb-sprint${sprintLock ? ' on' : ''}`} aria-label="跑步（Shift）" aria-pressed={sprintLock} {...press(() => setSprintLock((v) => !v))}>跑</button>
-        <button type="button" className={`tb tb-crouch${crouchLock ? ' on' : ''}`} aria-label="蹲下（Ctrl）" aria-pressed={crouchLock} {...press(() => setCrouchLock((v) => !v))}>蹲</button>
-        <button type="button" className={`tb tb-act${prompt ? ' ready' : ''}`} aria-label="互動（E）" {...press(() => api.interact())}>E</button>
+        <button type="button" className="tb tb-jump" aria-label="跳（Space）" {...holdHandlers(jump)}><Icon name="jump" size={46} /></button>
+        <button type="button" className={`tb tb-sprint${sprintLock ? ' on' : ''}`} aria-label="跑步（Shift）" aria-pressed={sprintLock} {...press(() => setSprintLock((v) => !v))}><Icon name="run" size={34} /></button>
+        <button type="button" className={`tb tb-crouch${crouchLock ? ' on' : ''}`} aria-label="蹲下（Ctrl）" aria-pressed={crouchLock} {...press(() => setCrouchLock((v) => !v))}><Icon name="crouch" size={28} /></button>
+        <button type="button" className={`tb tb-act${prompt ? ' ready' : ''}`} aria-label="互動（E）" {...press(() => api.interact())}><Icon name="point" size={34} /></button>
         <button type="button" className="tb tb-use" aria-label={race ? '使用道具 1' : held ? '使用手上的物品（左鍵）' : '出拳（左鍵）'} {...press(touchUse)}>
-          {race || held ? '用' : <Icon name="fist" size={24} />}
+          <Icon name={race || held ? 'palm' : 'fist'} size={34} />
         </button>
       </div>}
     </>

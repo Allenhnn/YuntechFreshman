@@ -303,13 +303,13 @@ const CONTROLS: readonly [string, string][] = [
 const TOUCH_CONTROLS: readonly [string, string][] = [
   ['左下搖桿', '移動；往前推到底會跑步'],
   ['滑動畫面', '旋轉視角'],
-  ['跳', '跳躍（按越久跳越高）；運動小遊戲的蓄力、揮棒'],
-  ['跑／蹲', '點一下開啟，再點一下關閉'],
-  ['E', '互動（搭電梯、騎 / 下腳踏車），也可以點畫面上的提示'],
-  ['用', '使用快捷欄選到的物品；空手時是出拳'],
+  ['⤴ 跳', '跳躍（按越久跳越高）；運動小遊戲的蓄力、揮棒'],
+  ['🏃 跑／⤵ 蹲', '點一下開啟，再點一下關閉'],
+  ['👆 互動', '搭電梯、騎 / 下腳踏車等；亮黃色時可以按，也可以點畫面上的提示'],
+  ['✋ 使用', '使用快捷欄選到的物品；空手時是出拳'],
   ['快捷欄', '點一下選擇物品'],
   ['點攤位', '開始社團博覽會的小遊戲'],
-  ['手機', '背包、地圖、任務、對話都在手機裡；主線任務會自動導航'],
+  ['📱 手機', '背包、地圖、任務、對話都在手機裡；主線任務會自動導航'],
   ['地圖', '拖曳移動、兩指縮放、點建築導航'],
 ];
 
@@ -326,7 +326,7 @@ export function ControlsTable(): ReactNode {
 function ControlRow({ keys, label }: { keys: string; label: string }): ReactNode {
   return (
     <>
-      <kbd>{keys}</kbd>
+      <kbd><Rich t={keys} /></kbd>
       <span>{label}</span>
     </>
   );
@@ -358,6 +358,7 @@ export function SettingsPanel(): ReactNode {
       </div>
       <Slider label="主音量" value={s.masterVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ masterVolume: v })} onCommit={api.click} />
       <Slider label="音效音量" value={s.sfxVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ sfxVolume: v })} onCommit={api.click} />
+      <Slider label="音樂音量" value={s.musicVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ musicVolume: v })} onCommit={api.click} />
       <Slider label={TOUCH ? '視角靈敏度' : '滑鼠靈敏度'} value={s.mouseSensitivity} {...SETTINGS_LIMITS.mouseSensitivity} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => update({ mouseSensitivity: v })} />
       <Toggle label="反轉 Y 軸" value={s.invertY} onChange={(v) => update({ invertY: v })} />
       <Toggle label="除錯資訊" value={s.showDebug} onChange={(v) => update({ showDebug: v })} />

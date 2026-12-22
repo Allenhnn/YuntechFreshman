@@ -6,6 +6,7 @@ import { useGame } from '../state/store';
 import { useApi } from './api';
 import { touchText } from './touchText';
 import { Icon } from './icons';
+import { TOUCH } from './touch';
 
 export function ElevatorModal(): ReactNode {
   const api = useApi();
@@ -79,7 +80,7 @@ export function InteractPrompt(): ReactNode {
   if (!prompt || modal !== 'none') return null;
   return (
     <button type="button" className="interact-prompt" onClick={api.interact}>
-      <kbd>E</kbd>{touchText(prompt.replace(/^按 E /, ''))}
+      <kbd>{TOUCH ? <Icon name="point" size={19} /> : 'E'}</kbd>{touchText(prompt.replace(/^按 E /, ''))}
     </button>
   );
 }

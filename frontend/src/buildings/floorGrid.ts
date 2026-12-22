@@ -144,6 +144,32 @@ export function regionRects(g: FloorGrid, test: (id: number) => boolean): Rect[]
   return rects;
 }
 
+/**
+ * `regionRects` of every region at once, by region id: the same rectangles, with one look over the grid instead of one per
+ * room (a storey is some 100 000 cells and has dozens of rooms: it was a fifth of the loading time).
+ */
+export function rectsByRegion(g: FloorGrid, count: number): Rect[][] {
+  const { w, h, ids } = g;
+  const used = new Uint8Array(w * h);
+  const out: Rect[][] = Array.from({ length: count }, () => []);
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const i = r * w + c, id = ids[i]!;
+      if (used[i] || id === OUTSIDE) continue;
+      let c1 = c + 1;
+      while (c1 < w && !used[r * w + c1] && ids[r * w + c1] === id) c1++;
+      let r1 = r + 1;
+      grow: while (r1 < h) {
+        for (let k = r1 * w + c; k < r1 * w + c1; k++) if (used[k] || ids[k] !== id) break grow;
+        r1++;
+      }
+      for (let rr = r; rr < r1; rr++) used.fill(1, rr * w + c, rr * w + c1);
+      out[id]!.push([g.x0 + c * CELL, g.y0 + r * CELL, g.x0 + c1 * CELL, g.y0 + r1 * CELL]);
+    }
+  }
+  return out;
+}
+
 export function areaOf(g: FloorGrid, id: number): number {
   let n = 0;
   for (let i = 0; i < g.ids.length; i++) if (g.ids[i] === id) n++;

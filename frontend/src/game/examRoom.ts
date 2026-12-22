@@ -25,6 +25,7 @@ import {
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  TorusGeometry,
   Vector2,
   Vector3,
   type Material,
@@ -63,13 +64,17 @@ export interface ExamHud {
   search: number;
   /** How close the teacher is to noticing the phone, 0..1. */
   suspicion: number;
+  /** How near the teacher is, 0 across the room … 1 beside you or already suspicious (the heartbeat follows it). */
+  danger: number;
   /** performance.now() of the last time the teacher caught you (red flash). */
   caughtAt: number;
   /** The mouse is captured (else: click the view to look around). */
   locked: boolean;
+  /** Between the countdown and handing in. */
+  live: boolean;
 }
 
-const HUD0: ExamHud = { hearts: 3, phone: 0, search: 0, suspicion: 0, caughtAt: 0, locked: false };
+const HUD0: ExamHud = { hearts: 3, phone: 0, search: 0, suspicion: 0, danger: 0, caughtAt: 0, locked: false, live: false };
 export const examHud = createStore<ExamHud>()(() => ({ ...HUD0 }));
 export function useExamHud<T>(sel: (s: ExamHud) => T): T {
   return useStore(examHud, sel);
@@ -125,7 +130,7 @@ interface Room {
   scene: Scene;
   camera: PerspectiveCamera;
   disposables: { dispose(): void }[];
-  teacher: { root: Group; legL: Group; legR: Group; armL: Group; armR: Group; head: Group; bubble: Sprite };
+  teacher: { scare: Group; glasses: Object3D; root: Group; legL: Group; legR: Group; armL: Group; armR: Group; head: Group; bubble: Sprite };
   cone: Mesh;
   coneMat: MeshBasicMaterial;
   students: { head: Object3D; seed: number }[];
@@ -147,6 +152,9 @@ let answers: (number | null)[] = [];
 let paused = false;
 let holding = false;
 let lockedUntil = 0;
+/** Seconds into the jump scare after the third catch, -1 = none. */
+let scareT = -1;
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 let look = { yaw: 0, pitch: -0.32 };
 let phone = 0;
 let suspicion = 0;
@@ -166,6 +174,15 @@ let writing: { i: number; a: number; t: number; at: number } | null = null;
 let glance = 0;
 /** The mouse was captured at some point in this exam. */
 let hadLock = false;
+/** Taking the mouse back after a window: one run at a time, stopped by the next `releaseMouse`. */
+let regainRun = 0;
+let regainedAt = -Infinity;
+let escAt = -Infinity;
+let escHeld = false;
+/** A window is over the exam: the mouse is a cursor until it closes. */
+let released = false;
+const holdsMouse = (): boolean => overlay !== null && document.pointerLockElement === overlay;
+const pauseFor = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
 const penAt = new Vector3(), penGoal = new Vector3(), penRestQ = new Quaternion(), penWriteQ = new Quaternion(), grip = new Vector3();
 
 /** Writing an answer (seconds): the pencil goes to the box, writes the letter, and is put down again. */
@@ -241,26 +258,8 @@ export const examRoom = {
   enter(qs: ExamQuestion[]): void {
     if (room) this.exit();
     questions = qs;
-    qi = 0;
-    progress = qs.map(() => 0);
-    answers = qs.map(() => null);
-    paused = true; // until the countdown ends (begin)
-    holding = false;
-    lockedUntil = 0;
-    look = { yaw: 0, pitch: -0.32 };
-    phone = 0;
-    suspicion = 0;
-    hearts = 3;
-    caughtAt = 0;
-    Object.assign(t, { x: -1, z: FRONT, yaw: 0, headYaw: 0, walkPhase: 0, tasks: [], cur: null, timer: 0, writing: false, stare: 0, snap: 0, snapIn: 3 + Math.random() * 3 });
-    time = 0;
-    screenKey = '';
-    hudKey = '';
-    writing = null;
-    glance = 0;
-    examHud.setState({ ...HUD0 });
     room = buildRoom();
-    drawSheet();
+    this.restart();
     this.hooks.enter();
     body = this.hooks.borrowBody();
     if (body) {
@@ -279,14 +278,61 @@ export const examRoom = {
       turnHead(e.movementX, e.movementY);
     };
     hadLock = false;
+    let letGo = true; // the last known state was "free"
     const onLock = (): void => {
-      const locked = document.pointerLockElement !== null && document.pointerLockElement === overlay;
+      const locked = holdsMouse();
+      const lost = !locked && !letGo;
+      letGo = !locked;
       if (locked) hadLock = true;
       examHud.setState({ locked });
+      if (!lost || paused || released) return;
+      // Lost straight after taking it back: still the Esc that closed the window, so try again.
+      if (performance.now() - regainedAt < 350) { regainedAt = -Infinity; this.lockAgain(); } else this.onMouseLost();
     };
+    const onEsc = (e: KeyboardEvent): void => {
+      if (e.code !== 'Escape') return;
+      escHeld = e.type === 'keydown';
+      if (escHeld) escAt = performance.now();
+    };
+    released = false;
+    escHeld = false;
+    window.addEventListener('keydown', onEsc, true);
+    window.addEventListener('keyup', onEsc, true);
+    listeners.push(() => { regainRun++; window.removeEventListener('keydown', onEsc, true); window.removeEventListener('keyup', onEsc, true); });
     document.addEventListener('mousemove', onMove);
     document.addEventListener('pointerlockchange', onLock);
     listeners.push(() => document.removeEventListener('mousemove', onMove), () => document.removeEventListener('pointerlockchange', onLock));
+  },
+  /** A fresh paper: everything back to how the exam starts, waiting for `begin`. */
+  restart(): void {
+    qi = 0;
+    progress = questions.map(() => 0);
+    answers = questions.map(() => null);
+    paused = true; // until the countdown ends (begin)
+    holding = false;
+    scareT = -1;
+    lockedUntil = 0;
+    look = { yaw: 0, pitch: -0.32 };
+    phone = 0;
+    suspicion = 0;
+    hearts = 3;
+    caughtAt = 0;
+    Object.assign(t, { x: -1, z: FRONT, yaw: 0, headYaw: 0, walkPhase: 0, tasks: [], cur: null, timer: 0, writing: false, stare: 0, snap: 0, snapIn: 3 + Math.random() * 3 });
+    time = 0;
+    screenKey = '';
+    hudKey = '';
+    writing = null;
+    glance = 0;
+    examHud.setState({ ...HUD0, locked: holdsMouse() });
+    drawSheet();
+  },
+  /** The third catch: the teacher's face is suddenly right in front of yours. */
+  scare(): void {
+    paused = true;
+    holding = false;
+    phone = 0;
+    scareT = 0;
+    examHud.setState({ hearts, suspicion: 0, live: false, phone: 0 });
   },
   exit(): void {
     if (!room) return;
@@ -300,6 +346,7 @@ export const examRoom = {
     for (const d of room.disposables) d.dispose();
     room = null;
     overlay = null;
+    examHud.setState({ ...HUD0 });
     this.hooks.exit();
   },
   /** Phones and tablets: a finger drag on the exam overlay turns the head (pixels, like mouse movement). */
@@ -310,13 +357,33 @@ export const examRoom = {
   setOverlay(el: HTMLElement | null): void {
     overlay = el;
   },
+  /** The browser took the mouse away (Esc outside fullscreen, another window): the exam asks whether to leave. */
+  onMouseLost: (): void => undefined,
+  /** Lets the mouse go for a window over the exam. In fullscreen the game keeps Esc, so the browser does not do it. */
+  releaseMouse(): void {
+    regainRun++;
+    released = true;
+    if (holdsMouse()) document.exitPointerLock();
+  },
   lockMouse(): void {
-    if (!overlay || paused || document.pointerLockElement === overlay) return;
+    if (!overlay || paused || released || holdsMouse()) return;
     void overlay.requestPointerLock?.()?.catch?.(() => undefined);
   },
-  /** Takes the mouse back if it was captured before and Esc let it go. */
+  /** Takes the mouse back if it was captured before. The browser may refuse for a second after an Esc: a few tries. */
   lockAgain(): void {
-    if (hadLock) this.lockMouse();
+    released = false;
+    if (!hadLock) return;
+    const run = ++regainRun;
+    void (async () => {
+      for (const wait of [0, 120, 300, 600, 900]) {
+        await pauseFor(wait);
+        while (escHeld && performance.now() - escAt < 1500) await pauseFor(40); // a lock taken while Esc is down is dropped
+        if (run !== regainRun || !room || paused || holdsMouse()) return;
+        this.lockMouse();
+        await pauseFor(60);
+        if (run === regainRun && holdsMouse()) { regainedAt = performance.now(); return; }
+      }
+    })();
   },
   setQuestion(i: number): void {
     qi = i;
@@ -335,10 +402,12 @@ export const examRoom = {
   /** The countdown is over: the teacher starts walking and the phone works. */
   begin(): void {
     paused = false;
+    examHud.setState({ live: true });
   },
   /** Exam over: the teacher stops, the phone goes away and the mouse is let go. */
   finish(): void {
     paused = true;
+    examHud.setState({ live: false });
     holding = false;
     if (overlay && document.pointerLockElement === overlay) document.exitPointerLock();
   },
@@ -416,6 +485,9 @@ function update(r: Room, dt: number): void {
     body.head.getWorldPosition(headPos);
     eye.set(MY.x, headPos.y + 0.1, MY.z - 0.12); // the front of the big round head
   } else eye.set(MY.x, EYE, MY.z);
+  r.teacher.scare.visible = scareT >= 0;
+  r.teacher.glasses.visible = scareT < 0;
+  if (scareT >= 0) { scareStep(r, dt); return; }
   // The phone: from the pocket to the lap, screen turned up to your eyes.
   r.phone.visible = phone > 0.01;
   r.phone.position.set(
@@ -443,12 +515,29 @@ function update(r: Room, dt: number): void {
   if (Math.abs(r.camera.fov - fov) > 0.05) { r.camera.fov = fov; r.camera.updateProjectionMatrix(); }
   drawPhone(r);
 
-  const hud: ExamHud = { hearts, phone: round(phone), search: round(progress[qi] ?? 0), suspicion: round(suspicion), caughtAt, locked: examHud.getState().locked };
-  const key = `${hud.hearts}|${hud.phone}|${hud.search}|${hud.suspicion}|${hud.caughtAt}`;
+  const hud: ExamHud = { hearts, phone: round(phone), search: round(progress[qi] ?? 0), suspicion: round(suspicion), danger: suspicion > 0 ? 1 : Math.round(clamp((7.5 - dist) / 5.5, 0, 1) * 10) / 10, caughtAt, locked: examHud.getState().locked, live: !paused };
+  const key = `${hud.hearts}|${hud.phone}|${hud.search}|${hud.suspicion}|${hud.danger}|${hud.caughtAt}`;
   if (key !== hudKey) {
     hudKey = key;
     examHud.setState(hud);
   }
+}
+
+/** The face lunges from arm's length to filling the view in a tenth of a second, and trembles there. */
+function scareStep(r: Room, dt: number): void {
+  scareT += dt;
+  const T = r.teacher, k = Math.min(1, scareT / 0.11), still = calm?.matches;
+  const shake = still ? 0 : 0.007 * Math.max(0.25, 1 - scareT / 1.4);
+  const d = 0.95 - 0.68 * k * k - Math.min(0.03, scareT * 0.02);
+  T.root.position.set(eye.x + Math.sin(time * 71) * shake, eye.y - 1.66 + 0.012 + Math.sin(time * 83) * shake, eye.z - d);
+  T.root.rotation.y = 0;
+  T.head.rotation.set(0, 0, still ? 0 : Math.sin(time * 47) * 0.05);
+  T.bubble.visible = false;
+  r.cone.visible = false;
+  r.phone.visible = false;
+  r.camera.position.copy(eye);
+  r.camera.rotation.set(0, 0, 0, 'YXZ');
+  if (r.camera.fov !== 70) { r.camera.fov = 70; r.camera.updateProjectionMatrix(); }
 }
 
 const round = (v: number): number => Math.round(v * 50) / 50;
@@ -608,6 +697,7 @@ function poseTeacher(r: Room, dt: number): void {
     T.armR.rotation.set(sw * 0.7, 0, 0);
   }
   const lookCur = t.cur?.k === 'look';
+  T.head.rotation.z = 0;
   T.head.rotation.y = t.headYaw + (lookCur ? Math.sin(time * 2.1) * 0.35 : 0);
 }
 
@@ -1005,7 +1095,33 @@ function buildRoom(): Room {
   const longHair = new Mesh(geo(new CapsuleGeometry(0.13, 0.22, 3, 10).scale(1.05, 1, 0.55)), tMat.hair);
   longHair.position.set(0, -0.12, -0.08);
   head.add(longHair);
-  box(0.22, 0.035, 0.02, 0x15181c, 0, 0.01, 0.13, head); // glasses
+  const glasses = new Mesh(geo(new BoxGeometry(0.22, 0.035, 0.02)), mat(0x15181c));
+  glasses.position.set(0, 0.01, 0.13);
+  head.add(glasses);
+  // The face you see from a hand's width away when the third heart goes (hidden until then).
+  const scare = new Group();
+  scare.visible = false;
+  head.add(scare);
+  {
+    const white = mat(0xffffff), dark = mat(0x140b0b), red = mat(0xa3242c), brow = mat(0x2c211a);
+    const part = (g: BufferGeometry, m: Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): Mesh => {
+      const o = new Mesh(geo(g), m);
+      o.position.set(x, y, z);
+      o.scale.set(sx, sy, sz);
+      scare.add(o);
+      return o;
+    };
+    for (const side of [-1, 1]) {
+      part(new SphereGeometry(0.036, 28, 20), white, side * 0.05, 0.03, 0.111);
+      part(new SphereGeometry(0.0065, 16, 12), dark, side * 0.047, 0.03, 0.144);
+      part(new TorusGeometry(0.043, 0.005, 8, 28), dark, side * 0.051, 0.03, 0.128);
+      part(new BoxGeometry(0.062, 0.013, 0.014), brow, side * 0.049, 0.085, 0.118).rotation.z = side * 0.45;
+    }
+    part(new BoxGeometry(0.018, 0.006, 0.006), dark, 0, 0.034, 0.14);
+    part(new SphereGeometry(0.05, 20, 14), dark, 0, -0.066, 0.092, 0.92, 0.98, 0.8);
+    part(new SphereGeometry(0.03, 16, 10), red, 0, -0.092, 0.107, 1, 0.55, 0.8);
+    part(new BoxGeometry(0.05, 0.012, 0.012), white, 0, -0.049, 0.131);
+  }
   const tArmGeo = geo(new CapsuleGeometry(0.055, 0.52, 2, 6).translate(0, -0.3, 0));
   const armL = new Group(); armL.position.set(-0.28, 1.48, 0);
   const armR = new Group(); armR.position.set(0.28, 1.48, 0);
@@ -1070,7 +1186,7 @@ function buildRoom(): Room {
     scene,
     camera,
     disposables,
-    teacher: { root: tRoot, legL, legR, armL, armR, head, bubble },
+    teacher: { scare, glasses, root: tRoot, legL, legR, armL, armR, head, bubble },
     cone,
     coneMat,
     students,

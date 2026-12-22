@@ -3,16 +3,18 @@ import { touchText } from './touchText';
 import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobeView';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { actions, useGame } from '../state/store';
+import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
 import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
 import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
+import { TYPE_MS } from '../audio/babble';
 import { useApi } from './api';
 import { useEscape } from './escape';
 import { examRoom } from '../game/examRoom';
 import { Icon, Rich, stripEmoji } from './icons';
+import { StayAwake } from './awake';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
@@ -33,6 +35,17 @@ const SIDE_HINTS: Record<string, string> = {
   mystery: '聽說校園裡住著三位神秘人物……',
   dance: '管理二館一樓的大鏡子前常有人在練舞',
 };
+
+/** `who` says `text` aloud when it comes up, and falls silent when it changes or closes. Null: nobody speaks. */
+function useVoice(who: string | null, text: string, volume = 1): void {
+  const api = useApi();
+  useEffect(() => {
+    if (!who) return;
+    api.say(who, text, volume);
+    return () => api.hush();
+  }, [who, text]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+const PROF = `${PROFESSOR}教授`;
 
 function sideText(id: string, p: StoryProgress): string {
   const q = SIDE_QUESTS.find((s) => s.id === id)!;
@@ -96,9 +109,9 @@ export function TutorialCard(): ReactNode {
   return (
     <div className={`tutorial${tut.done ? ' done' : ''}`} key={tut.i}>
       <div className="tut-head"><b>新手教學</b><span>{tut.i + 1} / {TUTORIAL.length}</span></div>
-      <div className="tut-keys">{(TOUCH ? cur.touchKey : cur.key).map((k) => <kbd key={k} className={k.length > 1 ? 'wide' : ''}>{k}</kbd>)}</div>
-      <p>{tut.done ? <><Icon name="check" /> 很好！</> : TOUCH ? cur.touchText : cur.text}</p>
-      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{(TOUCH ? t.touchKey : t.key).join(' ')}</li>)}</ol>
+      <div className="tut-keys">{(TOUCH ? cur.touchKey : cur.key).map((k) => <kbd key={k} className={stripEmoji(k).length > 1 ? 'wide' : ''}><Rich t={k} /></kbd>)}</div>
+      <p>{tut.done ? <><Icon name="check" /> 很好！</> : TOUCH ? <Rich t={cur.touchText} /> : cur.text}</p>
+      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}><Rich t={(TOUCH ? t.touchKey : t.key).join(' ')} /></li>)}</ol>
     </div>
   );
 }
@@ -107,6 +120,8 @@ export function TutorialCard(): ReactNode {
 export function LectureOverlay(): ReactNode {
   const lec = useStory((s) => s.live.lecture);
   const scene = useStory((s) => s.scene);
+  const said = lec && !scene ? LECTURE[lec.line] : null;
+  useVoice(said?.who ?? null, said?.text ?? '', said?.who === '同學' ? 0.45 : 0.8);
   if (!lec) return null;
   const line = LECTURE[lec.line]!;
   return (
@@ -319,13 +334,18 @@ const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club'])
 
 function QuitGame(): ReactNode {
   const [ask, setAsk] = useState(false);
-  useEscape(() => { setAsk((a) => !a); return true; });
-  // Closed again in the 3D exam: the mouse goes back to looking around (a key does it when the browser refuses here).
+  const lostAt = useRef(-Infinity);
+  // Some browsers send the Esc that freed the mouse to the page as well: it opened the question, it must not close it.
+  useEscape(() => { if (performance.now() - lostAt.current > 250) setAsk((a) => !a); return true; });
+  // The 3D exam captures the mouse: it is a cursor while the question is up, and turns the head again after.
   useEffect(() => {
-    if (ask) return;
-    const id = window.setTimeout(() => examRoom.lockAgain(), 120);
-    return () => window.clearTimeout(id);
+    if (ask) examRoom.releaseMouse();
+    else examRoom.lockAgain();
   }, [ask]);
+  useEffect(() => {
+    examRoom.onMouseLost = () => { lostAt.current = performance.now(); setAsk(true); };
+    return () => { examRoom.onMouseLost = () => undefined; };
+  }, []);
   return (
     <>
       <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開 <kbd>Esc</kbd></button>
@@ -389,12 +409,13 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
   const full = shown >= line.text.length;
   useEffect(() => {
     setShown(0);
-    const t = window.setInterval(() => setShown((n) => (n >= line.text.length ? n : n + 1)), 38);
+    const t = window.setInterval(() => setShown((n) => (n >= line.text.length ? n : n + 1)), TYPE_MS);
     return () => window.clearInterval(t);
   }, [i, line.text.length]);
+  useVoice(line.phone ? null : line.who, line.text); // a message on the phone is read, not heard
   const finish = (): void => storyEvents.finishScene({ kind: 'vn', id });
   const next = (): void => {
-    if (!full) { setShown(line.text.length); return; }
+    if (!full) { setShown(line.text.length); api.hush(); return; }
     api.click();
     if (i + 1 < lines.length) setI(i + 1);
     else finish();
@@ -441,6 +462,7 @@ function Dialog({ lines }: { lines: { who: string; text: string }[] }): ReactNod
   };
   useEnterKey(next);
   const line = lines[i]!;
+  useVoice(line.who, line.text);
   return (
     <>
       <div className="speaker"><Rich t={line.who} /></div>
@@ -519,6 +541,7 @@ function RollCall(): ReactNode {
   useTopTimer(!done && idx === mine ? { label: '舉手倒數', left, total: HAND_WINDOW, where: TOUCH ? '點「舉手」說「有」' : '按 Space 說「有」' } : null);
   const finish = (ok: boolean): void => storyEvents.finishScene({ kind: 'rollcall', ok });
   const calling = idx >= 0 && idx < list.length ? list[idx] : null;
+  useVoice(done === 'ok' ? null : PROF, done === 'late' ? `${me} 沒來嗎？……記缺席。` : !done && calling ? `${calling}？` : '');
   return (
     <div className="rollcall">
       <div className="speaker"><Icon name="book" /> 教授・MA214 點名</div>
@@ -589,6 +612,9 @@ function IdentityCheck({ me, onDone }: { me: string; onDone: (ok: boolean) => vo
       else setStage(total >= 2 ? 'pass' : 'fail');
     }, 900);
   };
+  useVoice(PROF, stage === 'doubt' ? `嗯？你確定你是${me}嗎？最近代點名的很多……那我問你幾個簡單的問題。`
+    : stage === 'pass' ? '好，看來真的是你本人，記你到。'
+      : stage === 'fail' ? `連這都答不出來？你根本不是${me}吧！代點名，記缺席！` : qs[stage]!.q);
   if (stage === 'doubt') {
     return (
       <>
@@ -768,6 +794,7 @@ function Mixer({ who }: { who: number }): ReactNode {
   const line = done
     ? matched ? `今天跟你聊得很開心！${m.name === '阿哲' ? '' : '😊 '}我們加個 LINE 吧！` : aff >= 45 ? '那…今天就先這樣囉，掰掰～' : '嗯…我先去找朋友了。'
     : reply ? reply.text : t.say;
+  useVoice(m.name, line);
   return (
     <div className="mx-scene" key={who}>
       <div className="vn-shade" />
@@ -797,97 +824,6 @@ function Mixer({ who }: { who: number }): ReactNode {
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-const AWAKE_TIME = 25;
-const SAFE: [number, number] = [0.38, 0.72];
-
-/**
- * 防睡挑戰: the 精神 marker sinks on its own (faster while yawning); hold Space or the button to
- * push it up. Keep it inside the green zone: outside it for 2.5 s, or at the bottom, you fall
- * asleep and the professor catches you. States: 清醒 → 打哈欠 (random, stronger pull) → 睡著.
- */
-function StayAwake(): ReactNode {
-  const [v, setV] = useState(0.55);
-  const [left, setLeft] = useState(AWAKE_TIME);
-  const [drowsy, setDrowsy] = useState(0); // seconds outside the zone
-  const [yawn, setYawn] = useState(false);
-  const [done, setDone] = useState<boolean | null>(null);
-  const [started, setStarted] = useState(false);
-  const hold = useRef(false);
-  useEffect(() => { actions.startCountdown(() => setStarted(true)); }, []);
-  useEffect(() => {
-    const k = (e: KeyboardEvent): void => {
-      if (e.code !== 'Space') return;
-      e.preventDefault();
-      hold.current = e.type === 'keydown';
-    };
-    window.addEventListener('keydown', k);
-    window.addEventListener('keyup', k);
-    return () => { window.removeEventListener('keydown', k); window.removeEventListener('keyup', k); };
-  }, []);
-  useEffect(() => {
-    if (!started || done !== null) return;
-    let val = 0.55, vel = 0, out = 0, t = AWAKE_TIME, yawnT = 3 + Math.random() * 3, yawning = 0, last = performance.now(), raf = 0;
-    const step = (now: number): void => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      t -= dt;
-      yawnT -= dt;
-      if (yawnT <= 0) { yawning = 1.6; yawnT = 3.5 + Math.random() * 3; }
-      yawning = Math.max(0, yawning - dt);
-      const pull = yawning > 0 ? 0.62 : 0.32 + (1 - t / AWAKE_TIME) * 0.22;
-      vel += (hold.current ? 0.95 : -pull) * dt;
-      if (yawning > 0) vel += (Math.random() - 0.5) * 0.9 * dt;
-      vel *= Math.pow(0.35, dt);
-      val += vel * dt;
-      if (val >= 1) { val = 1; vel = 0; }
-      out = val < SAFE[0] || val > SAFE[1] ? out + dt : Math.max(0, out - dt * 1.5);
-      setV(val); setLeft(t); setDrowsy(out); setYawn(yawning > 0);
-      if (val <= 0 || out >= 2.5) { setDone(false); return; }
-      if (t <= 0) { setDone(true); successFx('撐過一整堂課！', { color: FX.goal, big: true }); return; }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [started, done]);
-  useTopTimer(started && done === null ? { label: '撐到下課', left, total: AWAKE_TIME, where: '精神保持在綠色區域' } : null);
-  const lid = done === false ? 50 : Math.min(48, (drowsy / 2.5) * 40 + (v < SAFE[0] ? (SAFE[0] - v) * 40 : 0));
-  const state = done === false ? '睡著' : yawn ? '打哈欠' : drowsy > 0.3 ? '昏昏欲睡' : '清醒';
-  return (
-    <div className="awake">
-      <div className="awake-lids" style={{ ['--lid' as string]: `${lid}%` }} />
-      <div className="speaker">課堂・教授講課中</div>
-      {done === null ? (
-        <>
-          <p className="story-text">「…所以這個 UML 類別圖非常重要，期末一定會考…」{yawn ? <b className="yawn">哈～～欠～</b> : null}</p>
-          <div className={`awake-state s-${state}`}>狀態：{state}</div>
-          <div className={`awake-bar${yawn ? ' yawning' : ''}`}>
-            <span className="zone" style={{ left: `${SAFE[0] * 100}%`, width: `${(SAFE[1] - SAFE[0]) * 100}%` }} />
-            <span className="danger lo">睡著</span><span className="danger hi">太亢奮</span>
-            <i style={{ left: `${v * 100}%` }} />
-          </div>
-          <div className="awake-drowsy"><i style={{ width: `${(drowsy / 2.5) * 100}%` }} /></div>
-          <button className="btn" onPointerDown={() => { hold.current = true; }} onPointerUp={() => { hold.current = false; }} onPointerLeave={() => { hold.current = false; }}>
-            按住提神{TOUCH ? '' : '（或按住 Space）'}
-          </button>
-          <small className="awake-hint">把指針維持在綠色安全區：按住往右、放開往左；離開安全區太久或掉到最左邊就會睡著</small>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 撐不住了…偷偷溜出教室（翹課，可能被郭教授發現）</button>
-        </>
-      ) : done ? (
-        <>
-          <p className="story-text">鐘聲響了，撐過一整堂課！</p>
-          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'stayAwake', ok: true })}>下課</button>
-        </>
-      ) : (
-        <>
-          <p className="story-text">Zzz…「這位同學！上課睡覺？」（被教授抓包）</p>
-          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'stayAwake', ok: false })}>重新挑戰這堂課</button>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 不上了，偷偷溜出教室（翹課）</button>
-        </>
-      )}
     </div>
   );
 }
@@ -986,6 +922,7 @@ function Diploma(): ReactNode {
     { who: '你', text: '（雙手接過證書）謝謝教授！！' },
     { who: '', text: '從今天起，校園任你自由探索。還沒完成的支線和成就，隨時都可以繼續！' },
   ];
+  useVoice(lines[i]!.who, lines[i]!.text);
   const certOn = i >= 3;
   const last = i >= lines.length - 1;
   const next = (): void => {

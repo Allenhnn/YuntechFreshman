@@ -27,8 +27,11 @@ export interface NavRoute {
 }
 
 export interface Navigator {
-  /** Builds the campus grid ahead of the first route (about a tenth of a second). */
-  prepare(): void;
+  /**
+   * Works for about `ms` on the campus grid, ahead of the first route (done in the menu: it held up the loading screen).
+   * True once it is there. A route asked for sooner goes on from where this got to.
+   */
+  prepare(ms: number): boolean;
   /** Takes in campus ground that has loaded since; false when it stands in the way of this leg. */
   holds(leg: readonly number[]): boolean;
   route(from: Spot, to: { x: number; y?: number; z: number }, course?: readonly number[] | null): NavRoute | null;
@@ -53,6 +56,8 @@ interface Deps {
   planned: readonly HandBuiltBuilding[];
   /** Where the flat ground is cut open (sunken courts, the lake bank). */
   isPit(x: number, z: number): boolean;
+  /** World boxes [x0, z0, x1, z1] that hold every pit between them. */
+  pitBoxes: readonly (readonly [number, number, number, number])[];
   /** Water and other ground never to walk on. */
   closed: readonly Ring[];
   links(): readonly NavLink[];
@@ -167,29 +172,53 @@ export function createNavigator(d: Deps): Navigator {
   let upkeep: Steps<void> | null = null;
   /** Brings the campus grid up to date. Once per route: it must not change under one being worked out. */
   const refresh = function* (): Steps<void> {
-    if (!outGrid) { outdoor(); return; }
+    if (!outGrid) { while (!outdoorStep()) yield; return; }
     const g = outGrid;
     const go = function* (): Steps<void> { while (upkeep && !upkeep.next().done) yield; upkeep = null; };
     yield* go();
     upkeep = (function* () { yield* takeGround(g); if (stale) yield* settle(g); })();
     yield* go();
   };
+  let laying: Steps<void> | null = null;
+  /** One bit more of the campus grid; true when it is done. */
+  const outdoorStep = (): boolean => {
+    if (outGrid) return true;
+    laying ??= layOut();
+    if (!laying.next().done) return false;
+    laying = null;
+    return true;
+  };
   const outdoor = (): NavGrid => {
-    if (outGrid) return outGrid;
+    while (!outGrid) outdoorStep();
+    return outGrid;
+  };
+  const layOut = function* (): Steps<void> {
     const { x0, z0, x1, z1 } = campusWindow();
     const g = new NavGrid(x0 - 2, z0 - 2, x1 + 2, z1 + 2, OUT_CELL, 0);
     // No ground over pits and basements: there the solids below make the floor.
     pit = new Uint8Array(g.y.length);
-    for (let i = 0; i < g.y.length; i++) if (d.isPit(g.x(i), g.z(i))) pit[i] = 1;
-    for (let i = 0; i < g.y.length; i++) if (pit[i] || d.planned.some((b) => b.isOverBasement(g.x(i), g.z(i)))) g.y[i] = NaN;
+    // Only the cells around them are looked at: the campus is millions of cells.
+    const within = function* ([bx0, bz0, bx1, bz1]: readonly [number, number, number, number], each: (i: number) => void): Steps<void> {
+      const c0 = Math.max(0, Math.floor((bx0 - g.x0) / g.cell) - 1), c1 = Math.min(g.w - 1, Math.ceil((bx1 - g.x0) / g.cell) + 1);
+      const r0 = Math.max(0, Math.floor((bz0 - g.z0) / g.cell) - 1), r1 = Math.min(g.h - 1, Math.ceil((bz1 - g.z0) / g.cell) + 1);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) each(r * g.w + c);
+        if (r % 8 === 0) yield;
+      }
+    };
+    for (const box of d.pitBoxes) yield* within(box, (i) => { if (d.isPit(g.x(i), g.z(i))) { pit[i] = 1; g.y[i] = NaN; } });
+    for (const b of d.planned) if (b.basementBox) yield* within(b.basementBox, (i) => { if (b.isOverBasement(g.x(i), g.z(i))) g.y[i] = NaN; });
     const solids = fresh();
+    yield;
     // Steps and walls of the planned buildings too: the physics world only has them while you are near.
     const own = d.planned.flatMap((b) => b.navLevels.filter((l) => l.base > -6 && l.base < 2).flatMap((l) => b.navSolids(l.id)));
-    finishSteps(g.stack([...solids, ...own.filter((q) => q.y1 > -6 && q.y0 < 6)], PAD));
+    yield;
+    yield* g.stack([...solids, ...own.filter((q) => q.y1 > -6 && q.y0 < 6)], PAD);
     const SHUT = 1e6;
     for (const b of d.blocks) {
       g.fillRing(b.ring, SHUT);
       g.fillEdge(b.ring, PAD + 0.15, SHUT); // room for the body beside the wall
+      yield;
     }
     // Buildings with a floor plan: only their rooms are closed (those have grids of their own), so porches
     // and covered walks inside the outline stay open.
@@ -207,11 +236,12 @@ export function createNavigator(d: Deps): Navigator {
     for (const r of d.campus.roads) {
       const walk = r.kind === 'walkway';
       g.lowerAlong(r.points, r.width / 2 + (isLongtanMain(r) ? SIDEWALK_W : walk ? 0.25 : 0.5), ground, walk ? 1 : 0);
+      yield;
     }
     g.ground = ground;
-    finishSteps(takeGround(g));
-    finishSteps(settle(g));
-    return (outGrid = g);
+    yield* takeGround(g);
+    yield* settle(g);
+    outGrid = g;
   };
 
   // --- Storeys --------------------------------------------------------------------------------------
@@ -513,7 +543,11 @@ export function createNavigator(d: Deps): Navigator {
   let job: Steps<NavRoute | null> | null = null;
   return {
     indoors: (p) => zoneOf(p) !== null,
-    prepare: () => void outdoor(),
+    prepare(ms) {
+      const end = performance.now() + ms;
+      while (!outdoorStep()) if (performance.now() >= end) return false;
+      return true;
+    },
     holds(leg) {
       if (upkeep || job) return true; // a new route is on its way
       const had = taken.size, count = colliderCount;

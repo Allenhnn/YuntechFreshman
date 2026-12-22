@@ -53,3 +53,5 @@
 
 @media (max-width: 720px) { .key-hints { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hotbar .slot { transition: none; } }
+/* Phones and tablets: the same hand and yellow as the on-screen 互動 button. */
+.touch .interact-prompt kbd { background: #f2c230; color: #4a3300; }

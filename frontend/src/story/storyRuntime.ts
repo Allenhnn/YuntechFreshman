@@ -11,6 +11,7 @@ import {
   STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
+import { awakeView } from '../game/awakeView';
 import { createBeacons, type Beacon } from './beacons';
 import { B1_FLOOR, BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
 import { createNpcs, type NpcSpec } from './npcs';
@@ -209,6 +210,8 @@ export const storyEvents = {
   raceItem: (_item: ItemId): boolean => false,
   /** 路跑: use the item in race slot `i` (0 or 1). */
   raceSlot: (_i: number): void => undefined,
+  /** 期中小考：caught with the phone three times (the exam itself starts over in place). */
+  examCaught: (): void => undefined,
   /** The player left a mini-game before it ended: nothing counts, it can be played again. */
   quitScene: (): void => undefined,
 };
@@ -1128,6 +1131,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (lines) open({ kind: 'dialog', id, lines });
   };
 
+  storyEvents.examCaught = () => {
+    unlock('cheat');
+    setFlags({ cheated: true, badRecord: (prog().flags.badRecord ?? 0) + 1 });
+  };
   storyEvents.quitScene = () => {
     pendingScene = null;
     boothPlaying = null;
@@ -1601,7 +1608,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (tgt && far && (cur.room || tgt.y !== undefined || !inPlace(f, cur.place))) d.navigate(tgt.x, tgt.z, navName(cur), true, false, tgt.y);
       }
       const list = beaconList(f);
-      beacons.set(list);
+      beacons.set(awakeView.on ? [] : list);
       storyActions.setPins(list.filter((b) => b.key !== 'nav' && b.key !== 'card'));
       npcs.set(lastNpcs);
       lastCritters = critterSpecs();
