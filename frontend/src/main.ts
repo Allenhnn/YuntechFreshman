@@ -1818,12 +1818,14 @@ async function boot(): Promise<void> {
     env.setShadowQuality(st.shadows);
     audio.setVolumes(st.masterVolume, st.sfxVolume, st.musicVolume);
   };
-  /** Background music (使用者 2026-12-22：新手教學後開始無限重複播放): from the end of the tutorial on, the pause menu
-   *  included; silent during the mini-games that play a beat of their own. */
+  /** Background music (使用者 2026-12-22：新手教學後開始無限重複播放；遇到劇情時暫停): from the end of the tutorial on, the pause
+   *  menu included. Paused through story scenes, mini-games and lectures. 路跑 has its own track, from the start to the finish. */
   const syncMusic = (): void => {
-    const { phase } = gameStore.getState(), { enabled, progress, scene } = storyStore.getState();
-    const beat = scene?.kind === 'drums' || scene?.kind === 'dance' || (scene?.kind === 'club' && scene.club === 'guitar');
-    audio.music((phase === 'playing' || phase === 'paused') && (!enabled || tutorialOver(progress.day, progress.step)), beat);
+    const { phase } = gameStore.getState(), { enabled, progress, scene, live } = storyStore.getState();
+    const inGame = phase === 'playing' || phase === 'paused', running = inGame && !!live.race;
+    const inStory = (scene !== null && scene.kind !== 'wardrobe') || !!live.lecture;
+    audio.music('bgm', !inGame || (enabled && !tutorialOver(progress.day, progress.step)) ? 'off' : running || inStory ? 'ready' : 'on');
+    audio.music('run', running ? 'on' : inGame && enabled && progress.day === 3 ? 'ready' : 'off');
   };
   syncMusic();
   const stopMusicSync = [gameStore.subscribe(syncMusic), storyStore.subscribe(syncMusic)];
