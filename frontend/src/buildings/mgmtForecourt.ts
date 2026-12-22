@@ -12,6 +12,7 @@ import {
   Shape,
   ShapeGeometry,
   SphereGeometry,
+  TorusGeometry,
   Vector2,
   Vector3,
   type CanvasTexture,
@@ -45,7 +46,10 @@ export interface ForecourtCtx {
 
 type P2 = [number, number];
 const BED_END = 21.1; // the user's red lines
-const PAVE_S = -11.9, PAVE_N = -12.75; // the sidewalk's edge, not quite square to the building
+/** The road's near kerb (its back edge) at plan y: not quite square to the building, with a slight bend at y 29.7. */
+const kerbAt = (y: number): number => -24.7 + (y > 29.7 ? (29.7 - y) * 0.0451 : (29.7 - y) * 0.0434) + 4.15;
+/** Grey concrete band between the pavers and the kerb. */
+const BAND = 1.9, SIDE_S = 24.2, SIDE_N = 53.6;
 
 function lcg(seed: number): () => number {
   let s = seed;
@@ -93,8 +97,47 @@ export function buildForecourt(ctx: ForecourtCtx): void {
   paver.wrapS = paver.wrapT = RepeatWrapping;
   paver.anisotropy = 8;
   paver.repeat.set(1 / 2.4, 1 / 2.4);
-  add(flat([[PAVE_S, 24.2], [5, 24.2], [5, 26.7], [BED_END - 0.1, 26.7], [BED_END - 0.1, ys], [fx - 0.1, ys], [fx - 0.1, yn], [BED_END - 0.1, yn], [BED_END - 0.1, 51.1], [5, 51.1], [5, 53.6], [PAVE_N, 53.6]], 0.062),
-    mat({ map: paver, roughness: 0.9 }), false);
+  add(flat([[kerbAt(SIDE_S) + BAND, SIDE_S], [5, 24.2], [5, 26.7], [BED_END - 0.1, 26.7], [BED_END - 0.1, ys], [fx - 0.1, ys], [fx - 0.1, yn], [BED_END - 0.1, yn], [BED_END - 0.1, 51.1], [5, 51.1], [5, SIDE_N], [kerbAt(SIDE_N) + BAND, SIDE_N], [kerbAt(29.7) + BAND, 29.7]], 0.075), // over the footpath that crosses it
+    mat({ map: paver, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), false);
+
+  // --- The road side (街景 2024-06，使用者 2026-12-23): the pavers end at a pale edging, then a grey concrete band with a row of
+  // stainless hoops to the kerb. Open to the road: no hedge, no trees; a notice board at either end and a traffic mirror. ---
+  {
+    const strip = (a: number, b: number, y: number): BufferGeometry =>
+      flat([[kerbAt(SIDE_S) + a, SIDE_S], [kerbAt(SIDE_S) + b, SIDE_S], [kerbAt(29.7) + b, 29.7], [kerbAt(SIDE_N) + b, SIDE_N], [kerbAt(SIDE_N) + a, SIDE_N], [kerbAt(29.7) + a, 29.7]], y);
+    const over = { polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 };
+    add(strip(0, BAND, 0.077), mat({ color: 0x9a968d, roughness: 1, ...over }), false);
+    add(strip(BAND - 0.08, BAND + 0.08, 0.079), mat({ color: 0xd9d4c8, roughness: 0.95, ...over, polygonOffsetFactor: -8 }), false);
+    const steel = mat({ color: 0xc9ccce, roughness: 0.25, metalness: 0.85 });
+    const hoops: BufferGeometry[] = [];
+    for (let y = SIDE_S + 1.6; y < SIDE_N - 1; y += 2.62) {
+      if (Math.abs(y - 29.8) < 1.5) continue; // the zebra crossing
+      const x = kerbAt(y) + 0.75, w = 0.55, h = 0.5, r = 0.14, T = 0.03;
+      for (const s of [-1, 1]) {
+        hoops.push(new CylinderGeometry(T, T, h - r, 8).translate(x, (h - r) / 2 + 0.07, y + s * w));
+        hoops.push(new TorusGeometry(r, T, 6, 8, Math.PI / 2).rotateY(s > 0 ? -Math.PI / 2 : Math.PI / 2).translate(x, h - r + 0.07, y + s * (w - r)));
+      }
+      hoops.push(new CylinderGeometry(T, T, 2 * (w - r), 8).rotateX(Math.PI / 2).translate(x, h + 0.07, y));
+      solid(x, 0.3, y, 0.05, 0.3, w + 0.03);
+    }
+    addAll(hoops, steel);
+    // North end: a white-framed board with two sheets. South end: a plain dark one. Both face the forecourt.
+    const frame = mat({ color: 0xe8e8e4, roughness: 0.6 }), sheet = mat({ color: 0xa9adab, roughness: 0.8 }), dark = mat({ color: 0x3f4144, roughness: 0.7 });
+    const nb = { x: kerbAt(52.3) + 2.9, y: 52.3 }, sb = { x: kerbAt(25.4) + 2.6, y: 25.4 };
+    for (const s of [-0.65, 0.65]) box(frame, nb.x - 0.04, nb.x + 0.04, 0, 2, nb.y + s - 0.04, nb.y + s + 0.04);
+    for (const h of [0.35, 1.13, 1.92]) box(frame, nb.x - 0.04, nb.x + 0.04, h, h + 0.08, nb.y - 0.61, nb.y + 0.61);
+    for (const h of [0.43, 1.21]) box(sheet, nb.x - 0.02, nb.x + 0.02, h, h + 0.71, nb.y - 0.61, nb.y + 0.61);
+    solid(nb.x, 1, nb.y, 0.05, 1, 0.7);
+    box(dark, sb.x - 0.05, sb.x + 0.05, 0.12, 1.75, sb.y - 0.95, sb.y + 0.95);
+    for (const s of [-0.8, 0.8]) box(dark, sb.x - 0.04, sb.x + 0.04, 0, 0.12, sb.y + s - 0.05, sb.y + s + 0.05);
+    solid(sb.x, 0.9, sb.y, 0.06, 0.9, 0.95);
+    // Convex traffic mirror on a pole beside it.
+    const mx = kerbAt(23.4) + 0.7, mz = 23.4;
+    add(new CylinderGeometry(0.035, 0.035, 2.6, 8).translate(mx, 1.3, mz), steel);
+    add(new CylinderGeometry(0.42, 0.42, 0.05, 28).rotateZ(Math.PI / 2).translate(mx + 0.06, 2.45, mz), mat({ color: 0xf2f0ea, roughness: 0.6 }));
+    add(new CylinderGeometry(0.36, 0.36, 0.05, 28).rotateZ(Math.PI / 2).translate(mx + 0.08, 2.45, mz), mat({ color: 0x8fa9b8, roughness: 0.15, metalness: 0.5 }));
+    solidCyl(mx, 1.3, mz, 1.3, 0.05);
+  }
 
   // --- The two raised beds: a grey kerb wall, a clipped hedge behind it, grass in the rest. ---
   const KERB = 0.48;

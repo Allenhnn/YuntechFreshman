@@ -1,6 +1,6 @@
 import { query, type World } from 'bitecs';
 import { RAPIER } from '../../physics/physics';
-import { BIKE, CHARACTER } from '../../config';
+import { BIKE, CHARACTER, MAX_ENTITIES } from '../../config';
 import { DEG2RAD, dampAngle } from '../../core/math';
 import { Action, type Input } from '../../input/input';
 import { CharacterMotor, PhysicsBody, Player, Transform, Velocity } from '../components';
@@ -51,6 +51,29 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
   kcc.enableSnapToGround(C.snapToGround);
   kcc.setSlideEnabled(true);
   kcc.setApplyImpulsesToDynamicBodies(true);
+
+  // Rapier's sweep is a little imprecise: on a dead level floor it lifts or drops the capsule a few mm to 2 cm and halts
+  // it for a frame now and then (使用者：活動中心地下室走路卡卡的，像在走樓梯). While the floor all round the feet is level the
+  // height is therefore set from the floor itself. Anything in the way (step, wall, ramp) hands back to Rapier for HOLD
+  // steps, so climbing is as before.
+  const FLAT_R = 0.2, FLAT_TOL = 0.002, FLAT_FIX = 0.04, HOLD = 10;
+  const flat = new Uint8Array(MAX_ENTITIES), hold = new Uint8Array(MAX_ENTITIES);
+  const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+  type Filter = ((collider: RAPIER.Collider) => boolean) | undefined;
+  const floorUnder = (x: number, y: number, z: number, self: RAPIER.Collider, filter: Filter): number => {
+    ray.origin.x = x; ray.origin.y = y; ray.origin.z = z;
+    const hit = physics.castRay(ray, CAPSULE_CENTER_OFFSET + 0.3, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, self, undefined, filter);
+    return hit ? y - hit.timeOfImpact : NaN;
+  };
+  /** Height of the floor under a capsule centred there, NaN unless it is level all round. */
+  const levelFloor = (x: number, y: number, z: number, self: RAPIER.Collider, filter: Filter): number => {
+    const f = floorUnder(x, y, z, self, filter);
+    for (let k = 0; k < 4; k++) {
+      const e = floorUnder(x + (k === 0 ? FLAT_R : k === 1 ? -FLAT_R : 0), y, z + (k === 2 ? FLAT_R : k === 3 ? -FLAT_R : 0), self, filter);
+      if (!(Math.abs(e - f) <= FLAT_TOL)) return NaN;
+    }
+    return f;
+  };
 
   const desired = { x: 0, y: 0, z: 0 };
   const next = { x: 0, y: 0, z: 0 };
@@ -150,9 +173,30 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
           // Snapping would pull a hovering flyer back down onto the floor.
           if (mods.fly) kcc.disableSnapToGround();
           else kcc.enableSnapToGround(C.snapToGround);
+          const want = Math.hypot(desired.x, desired.z);
+          const level = flat[eid] === 1 && grounded && vy <= 0 && !mods.fly;
+          flat[eid] = 0;
+          if (level) desired.y = 0; // no pressing into the floor: that is what stops it for a frame
           kcc.computeColliderMovement(collider, desired, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, filter);
           moved = kcc.computedMovement();
+          const blocked = Math.hypot(moved.x, moved.z) < want * (level ? 0.98 : 0.9);
+          if (level) {
+            desired.y = vy * dt;
+            if (blocked) {
+              kcc.computeColliderMovement(collider, desired, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, filter);
+              moved = kcc.computedMovement();
+            }
+          }
           nowGrounded = kcc.computedGrounded();
+          if (blocked) hold[eid] = HOLD;
+          else if (hold[eid]) hold[eid]!--;
+          if (nowGrounded && vy <= 0 && !hold[eid] && !mods.fly) {
+            const at = levelFloor(cur.x + moved.x, cur.y + moved.y, cur.z + moved.z, collider, filter) + CAPSULE_CENTER_OFFSET + C.skinOffset;
+            if (Math.abs(at - cur.y - moved.y) < FLAT_FIX) {
+              moved = { x: moved.x, y: at - cur.y, z: moved.z };
+              flat[eid] = 1;
+            }
+          }
         }
         next.x = cur.x + moved.x;
         next.y = cur.y + moved.y;

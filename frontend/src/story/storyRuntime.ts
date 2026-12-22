@@ -17,6 +17,7 @@ import { B1_FLOOR, BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBoot
 import { createNpcs, type NpcSpec } from './npcs';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
 import { gateGuardSpot } from '../campus/mainGate';
+import type { RAPIER } from '../physics/physics';
 import { FX, successFx } from '../ui/fx';
 import { topTimer } from '../ui/topTimer';
 import { pathAhead } from '../game/navGraph';
@@ -29,6 +30,7 @@ import { pathAhead } from '../game/navGraph';
  */
 export interface StoryDeps {
   scene: Scene;
+  physics: RAPIER.World;
   tracker: ResourceTracker;
   campus: CampusData;
   /** Where a named place is (building centre, court, start line), or null. */
@@ -835,7 +837,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
 
   // --- Beacons and characters -----------------------------------------------------------------
   const beacons = createBeacons(d.scene, d.tracker);
-  const booths = createClubBooths(d.scene, d.tracker);
+  const booths = createClubBooths(d.scene, d.tracker, d.physics);
   const npcs = createNpcs(d.scene, d.tracker);
   const insideCache = new Map<string, { x: number; z: number } | null>();
   const insidePoint = (name: string): { x: number; z: number } | null => {

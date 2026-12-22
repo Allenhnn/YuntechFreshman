@@ -1,6 +1,7 @@
 import { drawRich } from '../ui/icons';
 import { mergeStatic } from '../core/staticMerge';
 import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, type Object3D, type Scene } from 'three';
+import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import { CLUB_BOOTHS, type ClubId } from './storyData';
 
@@ -43,7 +44,7 @@ export const FAIR_CENTRE = toWorld(14, 13);
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
-export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root: Group; dispose(): void } {
+export function createClubBooths(scene: Scene, tracker: ResourceTracker, physics: RAPIER.World): { root: Group; dispose(): void } {
   const root = new Group();
   root.name = 'club-booths';
   const mat = (color: number, rough = 0.7): MeshStandardMaterial => tracker.material(new MeshStandardMaterial({ color, roughness: rough }));
@@ -55,9 +56,18 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
     g.add(mesh);
     return mesh;
   };
-  const tableTop = box(2.6, 0.06, 0.9), tableLeg = box(0.06, 0.74, 0.06), cloth = box(2.64, 0.6, 0.94);
+  // The cloth is the table's surface: a white top under it lay in the very same plane and flickered through.
+  const tableLeg = box(0.06, 0.74, 0.06), cloth = box(2.64, 0.6, 0.94);
   const pole = tracker.geometry(new CylinderGeometry(0.035, 0.035, 2.5, 8));
   const white = mat(0xf3f3f0), metal = mat(0x8c9196, 0.4), dark = mat(0x26282c);
+  // The table and what stands on the floor are solid (使用者：社團的桌子會直接穿過去).
+  const colliders: RAPIER.Collider[] = [];
+  const solid = (g: Group, hx: number, hy: number, hz: number, x: number, y: number, z: number): void => {
+    const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
+    colliders.push(physics.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz)
+      .setTranslation(g.position.x + x * c + z * s, g.position.y + y, g.position.z - x * s + z * c)
+      .setRotation({ x: 0, y: Math.sin(g.rotation.y / 2), z: 0, w: Math.cos(g.rotation.y / 2) })));
+  };
   CLUB_BOOTHS.forEach((b, i) => {
     const s = SPOTS[i]!;
     const g = new Group();
@@ -66,11 +76,11 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
     // Local +z faces the hall's middle (where you stand).
     g.rotation.y = ROT + (s.face > 0 ? 0 : Math.PI);
     g.userData.clubBooth = b.id;
-    add(g, tableTop, white, 0, 0.77, 0.4);
     for (const lx of [-1.2, 1.2]) for (const lz of [0.05, 0.75]) add(g, tableLeg, metal, lx, 0.37, lz);
     add(g, cloth, mat(b.color, 0.9), 0, 0.5, 0.4);
+    solid(g, 1.32, 0.4, 0.47, 0, 0.4, 0.4);
     // Banner board on two poles behind the host.
-    for (const lx of [-1.3, 1.3]) add(g, pole, metal, lx, 1.25, -0.7);
+    for (const lx of [-1.3, 1.3]) { add(g, pole, metal, lx, 1.25, -0.7); solid(g, 0.035, 1.25, 0.035, lx, 1.25, -0.7); }
     const c = document.createElement('canvas');
     c.width = 512; c.height = 160;
     const x = c.getContext('2d')!;
@@ -110,6 +120,7 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
       // A punching bag beside the booth.
       add(g, tracker.geometry(new CylinderGeometry(0.24, 0.24, 1.0, 14)), mat(0x7b1e1e, 0.6), 1.75, 1.1, 0.5);
       add(g, tracker.geometry(new CylinderGeometry(0.02, 0.02, 1.0, 6)), metal, 1.75, 2.1, 0.5);
+      solid(g, 0.2, 0.8, 0.2, 1.75, 0.8, 0.5);
     } else if (b.id === 'poker') {
       add(g, box(1.4, 0.015, 0.6), mat(0x1b6e3d, 0.9), 0, top + 0.008, 0.4);
       for (let k = 0; k < 5; k++) add(g, box(0.1, 0.004, 0.14), white, -0.4 + k * 0.17, top + 0.02, 0.4);
@@ -124,7 +135,7 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker): { root
   });
   scene.add(root);
   for (const g of root.children) mergeStatic(g, tracker, { within: 70 }); // each on its own: a click finds its booth by its group. In the B1 hall
-  return { root, dispose: () => { scene.remove(root); } };
+  return { root, dispose: () => { scene.remove(root); for (const c of colliders) physics.removeCollider(c, false); } };
 }
 
 /** The booth an object belongs to (a raycast hit), or null. */

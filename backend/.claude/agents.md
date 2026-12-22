@@ -257,6 +257,7 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 - 停車棚腳踏車少一半（使用者）：`bikeSheds.ts` `shedBikes()` 空位機率 0.3 → 0.65 → 0.84（使用者再說「在少一半」），四組車棚從 127 台減到 58 台再到 30 台，排法、可騎都不變。
 - 設計學院前南北路重做（使用者 2026-12-22 提案圖）：平面尺寸、路網在 `frontend/src/campus/designRoadPlan.ts`（`relayDesignRoad` 在 streetscapeFixes 之後改 `campus.roads`，地圖／導航／車流跟著變；手工鋪的那幾段標 hidden），看得到的路面、樹、仙丹花在 `designRoad.ts`。停車格只畫格線、不放車；`campus.bays` 給地圖和腳步聲用。路燈由 `designRoadLamps` 指定。
 - **技職大樓旁的龍潭路口（使用者 2026-12-22 確認的提案圖）**：`campus/longtanJunction.ts` 一支檔案做完：`relayLongtanJunction(campus)` 在所有道路修正之後把四條路切在路口邊緣、路口內標 `hidden`（地圖、導航、車流照讀），`createLongtanJunction` 手工鋪柏油、三個弧形轉角（灰色大方磚，10 cm 高、有碰撞）、南北白色斑馬線、東西綠白斑馬線、網狀線。柵欄位置是 `JUNCTION_BOOMS`，`sensorGates.ts` 讀它（`bare`：不畫舊的黃框和綠白線）；順序是龍潭路 → 柵欄 → 斑馬線 → 校園。東南角仍是 `humanitiesCorner.ts`。平面鋪面共用的 `band`、`poly`、石板貼圖在 `campus/groundMesh.ts`。
+- 2026-12-23（前端，main）走路平順＋社團桌碰撞＋管一門前路側：`characterController.ts` 腳下四周是平地時，高度直接取地板射線（Rapier 掃掠在平地會上下跳 3–17 mm、偶爾停一幀），碰到台階／牆／斜坡後 10 步內照舊交給 Rapier；`clubBooths.ts` 桌子、看板柱、沙包加碰撞，桌面只留桌布（原本白桌板同高、閃爍重疊）（`StoryDeps` 多了 `physics`）；`mgmtForecourt.ts` 廣場鋪面一路到路緣，加水泥帶、不鏽鋼 ㄇ 型欄、兩塊看板、圓鏡，`HEDGE_ROADS` 拿掉管院東側路的長綠籬，`entranceTreeFree` 延到路緣。
 
 ### 2026-12-09（前端：管理二館 1F 大廳照平面圖重排——方案 A）— 分支 `businese-a-to-b`
 - 使用者（平面圖截圖：綠框門、紅框樓梯、藍框電梯）：大廳大小不符平面圖，先做方案 A（完全照平面圖）。

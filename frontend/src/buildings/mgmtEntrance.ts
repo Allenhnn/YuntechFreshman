@@ -74,8 +74,8 @@ const WC = { axis: MID, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
   const xf = createPlanTransform(src);
-  // The arm to x −12.6: the forecourt's paving runs out to the sidewalk.
-  return [[0, 19], [80.5, 19], [80.5, 73 + MA_NORTH_SHIFT], [0, 73 + MA_NORTH_SHIFT], [0, 54.2], [-12.6, 54.2], [-12.6, 23.6], [0, 23.6]].flatMap(([x, y]) => xf.toWorld(x!, y!));
+  // The arm to x −20.6: the forecourt is open right to the kerb (使用者 2026-12-23：大門口被草叢擋住).
+  return [[0, 19], [80.5, 19], [80.5, 73 + MA_NORTH_SHIFT], [0, 73 + MA_NORTH_SHIFT], [0, 54.2], [-20.6, 54.2], [-20.6, 23.6], [0, 23.6]].flatMap(([x, y]) => xf.toWorld(x!, y!));
 }
 
 function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {

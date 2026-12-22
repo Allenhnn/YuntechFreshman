@@ -779,7 +779,7 @@ async function boot(): Promise<void> {
     return best;
   };
   const story = createStoryRuntime({
-    scene, tracker: sceneResources, campus,
+    scene, physics, tracker: sceneResources, campus,
     placeOf: (name) => {
       if (name === '籃球場') { const h = courts.hoops[0]; return h ? { x: h.x, z: h.z } : null; }
       if (name === '排球場') { const v = courts.volley[0]; return v ? { x: v.x, z: v.z } : null; }

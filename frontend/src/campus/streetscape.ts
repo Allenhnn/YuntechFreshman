@@ -50,7 +50,6 @@ const PALM_STEP = 8;
 const AXIS_LAMP_STEP = 16;
 /** Roads with a clipped hedge between the carriageway and the footpath beside it (first OSM vertex). */
 const HEDGE_ROADS: readonly [number, number][] = [
-  [-87.04, -303.02], // 4: central N–S road
   [-47.75, -77.03], // 198: 龍潭路 – 雲泰 road
 ];
 
