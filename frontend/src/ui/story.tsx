@@ -85,7 +85,7 @@ export function QuestTracker(): ReactNode {
   );
 }
 
-/** 新手教學: the current task with its keys, a checklist of all four, centred low on screen. */
+/** 新手教學: the current task with its keys, a checklist of all the tasks, centred low on screen. */
 export function TutorialCard(): ReactNode {
   const tut = useStory((s) => s.live.tutorial);
   if (!tut) return null;

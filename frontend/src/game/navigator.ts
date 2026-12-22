@@ -2,6 +2,7 @@ import { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from '../campus/campusTypes';
 import type { HandBuiltBuilding } from '../buildings/buildingWorld';
 import { finishSteps, type Steps } from '../core/steps';
+import { SIDEWALK_W, isLongtanMain } from '../campus/longtanConst';
 import { NavGrid, meshSolids, solidsFromPhysics, type NavField, type NavSolid } from './navGrid';
 
 /**
@@ -201,6 +202,13 @@ export function createNavigator(d: Deps): Navigator {
     for (let i = 0; i < shut.length; i++) if (g.y[i] === SHUT) { shut[i] = 1; g.y[i] = NaN; }
     doors = solids.filter((s) => s.door && s.y0 > -4 && s.y0 < 1.5);
     g.carve(doors, 1);
+    // Kinds of ground: the roads (with 龍潭路's sidewalks), then the footpaths, over the rest.
+    const ground = new Uint8Array(g.y.length).fill(2);
+    for (const r of d.campus.roads) {
+      const walk = r.kind === 'walkway';
+      g.lowerAlong(r.points, r.width / 2 + (isLongtanMain(r) ? SIDEWALK_W : walk ? 0.25 : 0.5), ground, walk ? 1 : 0);
+    }
+    g.ground = ground;
     finishSteps(takeGround(g));
     finishSteps(settle(g));
     return (outGrid = g);

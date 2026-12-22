@@ -151,6 +151,8 @@ export function solidsFromPhysics(world: RAPIER.World, win?: { x0: number; z0: n
 const STEP = 0.38;
 /** How much more a step costs away from the course a walk should follow. */
 const OFF_COURSE = 2.5;
+/** What a step costs on each kind of ground (`NavGrid.ground`): roads first, then footpaths, then the rest. */
+export const GROUND_COST = [1, 1.35, 2.2] as const;
 /** Clear height needed above the floor. */
 const HEADROOM = 1.25;
 
@@ -159,6 +161,12 @@ export class NavGrid {
   readonly h: number;
   /** Height of the surface stood on, per cell; NaN: no floor. */
   readonly y: Float32Array;
+  /**
+   * Kind of ground per cell, an index into GROUND_COST: 0 road, 1 footpath, 2 anything else (lawns, plazas). Without it every
+   * cell costs the same. Walks keep to the roads, cutting across the grass only where that saves a lot
+   * (使用者 2026-12-22：導航以馬路主幹道為主，草地、步道為輔).
+   */
+  ground: Uint8Array | null = null;
   /** 1 beside a wall or a drop (walkable, but routes keep off it where they can). */
   private near: Uint8Array;
   /** Arrays of the last search with a goal, and the cells it wrote to. */
@@ -358,7 +366,7 @@ export class NavGrid {
    * `off` (from `offCourse`): cells that cost more to walk.
    */
   *search(from: number, to: number, stop?: (i: number) => boolean, off?: Uint8Array | null): Steps<NavField> {
-    const { w, h, y, near, cell } = this;
+    const { w, h, y, near, cell, ground } = this;
     let m = to < 0 ? null : this.scratch;
     if (!m) {
       m = { g: new Float32Array(w * h).fill(Infinity), prev: new Int32Array(w * h).fill(-1), closed: new Uint8Array(w * h), used: [] };
@@ -398,7 +406,7 @@ export class NavGrid {
         if (closed[j] || !(Math.abs(y[j]! - yi) <= STEP)) continue;
         // No cutting a corner diagonally.
         if (dr && dc && (!(Math.abs(y[r * w + cc]! - yi) <= STEP) || !(Math.abs(y[rr * w + c]! - yi) <= STEP))) continue;
-        const ng = g[i]! + (dr && dc ? 1.4142 : 1) * cell * (near[j] ? 2 : 1) * (off?.[j] ? OFF_COURSE : 1);
+        const ng = g[i]! + (dr && dc ? 1.4142 : 1) * cell * (near[j] ? 2 : 1) * (off?.[j] ? OFF_COURSE : 1) * (ground ? GROUND_COST[ground[j]! as 0 | 1 | 2] : 1);
         if (ng < g[j]!) { if (g[j] === Infinity) used.push(j); g[j] = ng; prev[j] = i; heap.push(ng + est(j), j); }
       }
     }
@@ -416,8 +424,13 @@ export class NavGrid {
     // Likewise no straight cut off the course the walk keeps to.
     const strays = [0];
     if (off) for (const c of cells) strays.push(strays[strays.length - 1]! + off[c]!);
+    // …nor onto rougher ground than the walk went over (across the grass instead of round by the road).
+    const ground = this.ground, rough: number[][] = [[0], [0]];
+    if (ground) for (const c of cells) for (const k of [0, 1]) rough[k]!.push(rough[k]![rough[k]!.length - 1]! + (ground[c]! > k ? 1 : 0));
+    const worst = (a: number, b: number): number => (rough[1]![b + 1]! - rough[1]![a]! > 0 ? 2 : rough[0]![b + 1]! - rough[0]![a]! > 0 ? 1 : 0);
     const cut = (a: number, b: number): boolean => this.sight(cells[a]!, cells[b]!) <= beside[b + 1]! - beside[a]!
-      && (!off || strays[b + 1]! - strays[a]! > 0 || this.keeps(cells[a]!, cells[b]!, off));
+      && (!off || strays[b + 1]! - strays[a]! > 0 || this.keeps(cells[a]!, cells[b]!, off))
+      && (!ground || this.smooth(cells[a]!, cells[b]!, worst(a, b)));
     const pts = [cells[0]!];
     for (let i = 0; i < cells.length - 1;) {
       // Doubling, then backing off: the longest straight cut from i that stays clear.
@@ -461,6 +474,29 @@ export class NavGrid {
       }
     }
     return true;
+  }
+
+  /** Whether the straight line from cell a to cell b stays on ground no rougher than `level`. */
+  private smooth(a: number, b: number, level: number): boolean {
+    const g = this.ground;
+    if (!g || level >= 2) return true;
+    const ax = this.x(a), az = this.z(a), dx = this.x(b) - ax, dz = this.z(b) - az, n = Math.ceil(Math.hypot(dx, dz) / this.cell);
+    for (let s = 1; s < n; s++) if (g[this.at(ax + (dx * s) / n, az + (dz * s) / n)]! > level) return false;
+    return true;
+  }
+
+  /** Sets `into` to at most `v` on every cell within `reach` metres of the line [x, z, …]. */
+  lowerAlong(line: readonly number[], reach: number, into: Uint8Array, v: number): void {
+    const { w, h, cell } = this;
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const seg = [line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!] as const;
+      const c0 = Math.max(0, Math.floor((Math.min(seg[0], seg[2]) - reach - this.x0) / cell)), c1 = Math.min(w - 1, Math.floor((Math.max(seg[0], seg[2]) + reach - this.x0) / cell));
+      const r0 = Math.max(0, Math.floor((Math.min(seg[1], seg[3]) - reach - this.z0) / cell)), r1 = Math.min(h - 1, Math.floor((Math.max(seg[1], seg[3]) + reach - this.z0) / cell));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const q = r * w + c;
+        if (into[q]! > v && nearestIn(seg, this.x(q), this.z(q))[2] <= reach) into[q] = v;
+      }
+    }
   }
 
   /** Whether the straight line from cell a to cell b stays on course. */
