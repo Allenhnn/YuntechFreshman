@@ -1,3 +1,5 @@
+import { uiScale } from './uiScale';
+import { isTouchDevice } from '../input/touchBridge';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CampusData, Ring } from '../campus/campusTypes';
 import { telemetry } from '../state/telemetry';
@@ -286,7 +288,7 @@ const SINGLE_LABEL = new Set(['學生宿舍D']);
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 14;
 /** Pointer travel (CSS px) below which a press counts as a click rather than a pan. */
-const CLICK_SLOP = 5;
+const CLICK_SLOP = isTouchDevice() ? 12 : 5; // a finger is less steady
 /** Click distance (CSS px) that counts as hitting a pin. */
 const PIN_HIT_PX = 16;
 /** How far outside a building's wall a map destination (navigation goal) lies (m). */
@@ -613,12 +615,11 @@ export function FullMap(): ReactNode {
   const onCustomSpawnPin = (x: number, z: number, reach: number): boolean =>
     !!customSpawn && Math.hypot(customSpawn.x - x, customSpawn.z - z) < reach;
 
-  const onWheel = (e: React.WheelEvent<HTMLCanvasElement>): void => {
+  /** Zooms with the world point `at` (under the cursor or between two fingers) kept in place. */
+  const zoomAt = (at: { x: number; z: number }, to: number): void => {
     const v = view.current;
-    const at = locate(e);
-    if (!v || !at) return;
-    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.zoom * Math.exp(-e.deltaY * 0.0018)));
-    // Keep the world point under the cursor fixed.
+    if (!v) return;
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, to));
     const f = v.zoom / zoom;
     v.cx = at.x - (at.x - v.cx) * f;
     v.cz = at.z - (at.z - v.cz) * f;
@@ -627,14 +628,35 @@ export function FullMap(): ReactNode {
     setMenu(null);
   };
 
+  const onWheel = (e: React.WheelEvent<HTMLCanvasElement>): void => {
+    const v = view.current, at = locate(e);
+    if (v && at) zoomAt(at, v.zoom * Math.exp(-e.deltaY * 0.0018));
+  };
+
+  const fingers = useRef(new Map<number, { x: number; y: number }>()); // touches on the map: two = pinch
   const drag = useRef<{ x: number; y: number; moved: number; id: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* already released */ }
+    if (e.pointerType === 'touch') {
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.current.size > 1) { drag.current = null; return; } // the second finger starts a pinch
+    }
     drag.current = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId };
   };
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     const d = drag.current, v = view.current, c = canvasRef.current;
+    const f = fingers.current.get(e.pointerId);
+    if (f) {
+      const other = [...fingers.current].find(([id]) => id !== e.pointerId)?.[1];
+      const was = other ? Math.hypot(f.x - other.x, f.y - other.y) : 0;
+      f.x = e.clientX; f.y = e.clientY;
+      if (other) {
+        const at = locate({ clientX: (f.x + other.x) / 2, clientY: (f.y + other.y) / 2 });
+        if (v && at && was > 0) zoomAt(at, v.zoom * (Math.hypot(f.x - other.x, f.y - other.y) / was));
+        return;
+      }
+    }
     if (!d && c && base && v) {
       const at = locate(e);
       const reach = PIN_HIT_PX * metresPerCssPx(c);
@@ -658,6 +680,7 @@ export function FullMap(): ReactNode {
     setMenu(null);
   };
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+    fingers.current.delete(e.pointerId);
     const d = drag.current;
     drag.current = null;
     if (!d || d.moved >= CLICK_SLOP) return;
@@ -672,8 +695,9 @@ export function FullMap(): ReactNode {
       return;
     }
     // Beside the click, kept inside the map so it never gets cut off.
-    const left = Math.min(e.clientX - frame.left + 12, frame.width - 192);
-    const top = Math.max(8, Math.min(e.clientY - frame.top - 90, frame.height - 208));
+    const k = uiScale(); // screen px → UI px (phones scale the UI down)
+    const left = Math.min((e.clientX - frame.left) / k + 12, frame.width / k - 192);
+    const top = Math.max(8, Math.min((e.clientY - frame.top) / k - 90, frame.height / k - 208));
     setMenu({ left, top, x: at.x, z: at.z, place, onCustomSpawn });
   };
 
@@ -709,7 +733,7 @@ export function FullMap(): ReactNode {
     if (!c || !v) return;
     glide.current = { cx: p.x, cz: p.z, zoom: Math.max(v.zoom, 6) };
     const r = c.getBoundingClientRect();
-    setMenu({ left: Math.min(r.width / 2 + 12, r.width - 192), top: Math.max(8, r.height / 2 - 90), x: p.x, z: p.z, place: p, onCustomSpawn: false });
+    setMenu({ left: Math.min(r.width / uiScale() / 2 + 12, r.width / uiScale() - 192), top: Math.max(8, r.height / uiScale() / 2 - 90), x: p.x, z: p.z, place: p, onCustomSpawn: false });
     setQuery('');
     setSearchOpen(false);
     c.focus();
@@ -793,6 +817,7 @@ export function FullMap(): ReactNode {
             <span><i style={{ background: '#1f8f4a' }} />支線目標</span>
           </div>
           <span className="map-keys"><kbd>＋</kbd><kbd>－</kbd> 縮放　<kbd>←↑→↓</kbd> 移動　<kbd>M</kbd> 關閉</span>
+          {isTouchDevice() && <button type="button" className="map-close" aria-label="關閉地圖" onClick={api.toggleMap}><Icon name="close" /></button>}
         </header>
         <div className="map-body">
         <div className="map-area">
@@ -803,6 +828,7 @@ export function FullMap(): ReactNode {
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
+            onPointerCancel={(e) => { fingers.current.delete(e.pointerId); drag.current = null; }}
             onPointerLeave={() => { hover.current = null; }}
             onDoubleClick={onDoubleClick}
             tabIndex={-1}

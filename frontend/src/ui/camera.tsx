@@ -4,6 +4,7 @@ import { CAMERA_ZOOMS, useGame } from '../state/store';
 import { useStory } from '../state/story';
 import { useApi } from './api';
 import { Icon } from './icons';
+import { TOUCH } from './touch';
 
 /**
  * Phone camera mode overlay: drag anywhere to turn,  WASD walks, shutter (or Space), flip lens (or R), zoom ×0.5 / ×1 / ×2 (1 2 3 or the wheel), album
@@ -86,7 +87,7 @@ export function CameraOverlay(): ReactNode {
       {flash > 0 && <div key={flash} className="camera-flash" />}
       <div className="camera-top">
         <span className="camera-mode-name">{selfie ? <><Icon name="selfie" /> 自拍</> : <><Icon name="camera" /> 拍照</>}</span>
-        <span className="camera-hint"><kbd>WASD</kbd> 移動 · 拖曳轉視角 · 滾輪調倍率 · <kbd>Space</kbd> 拍照 · <kbd>R</kbd> 切換鏡頭 · <kbd>Esc</kbd> 離開</span>
+        <span className="camera-hint">{TOUCH ? '左下搖桿移動 · 拖曳轉視角 · 白色按鈕拍照' : <><kbd>WASD</kbd> 移動 · 拖曳轉視角 · 滾輪調倍率 · <kbd>Space</kbd> 拍照 · <kbd>R</kbd> 切換鏡頭 · <kbd>Esc</kbd> 離開</>}</span>
         <button className="camera-close" aria-label="離開相機" onClick={api.closeModal}><Icon name="close" /></button>
       </div>
       <div className="camera-zoom" role="group" aria-label="倍率">

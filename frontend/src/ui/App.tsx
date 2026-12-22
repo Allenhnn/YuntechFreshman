@@ -15,6 +15,8 @@ import { ElevatorModal, Fade, InteractPrompt, ShopModal } from './elevator';
 import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
 import { SneakMeter, AchievementPopup, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
+import { TOUCH, TouchControls } from './touch';
+import { installUiScale } from './uiScale';
 import './ui.css';
 import './stickerHud.css';
 
@@ -25,10 +27,13 @@ function App(): ReactNode {
   // A visual-novel scene or the wardrobe takes the whole screen: the HUD steps aside.
   const vn = useStory((s) => s.scene?.kind === 'vn' || s.scene?.kind === 'wardrobe' || s.scene?.kind === 'mixer');
   const hud = phase === 'playing' && !vn;
+  const mapMode = useGame((s) => s.mapMode);
   return (
     <>
+      {TOUCH && hud && modal === 'none' && mapMode === 'mini' && <TouchControls />}
       {hud && modal !== 'camera' && <Hud />}
       {phase === 'playing' && modal === 'camera' && <CameraOverlay />}
+      {TOUCH && phase === 'playing' && modal === 'camera' && <TouchControls stickOnly />}
       {phase === 'playing' && modal === 'inventory' && <InventoryModal />}
       {phase === 'playing' && modal === 'inspect' && <InspectView />}
       {phase === 'playing' && modal === 'phone' && <PhoneDrawer />}
@@ -59,6 +64,7 @@ function App(): ReactNode {
 /** Mounts the DOM UI layer above the canvas. The UI only talks to the game through `api` and the store. */
 export function mountUI(container: HTMLElement, api: GameApi): Root {
   void auth.init();
+  if (TOUCH) installUiScale(container);
   const root = createRoot(container);
   root.render(
     <StrictMode>

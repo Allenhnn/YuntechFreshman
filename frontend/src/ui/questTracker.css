@@ -1,6 +1,6 @@
 /* HUD top-left main quest (使用者 2026-12-10 sketch): a green band on the left with 主線 and the
    day number, the white card on the right with the day's title, the objective, and where to go. */
-div.qt { width: min(370px, calc(100vw - 236px)); }
+div.qt { width: min(370px, calc(calc(100 * var(--vw)) - 236px)); }
 .qt section.mq {
   display: flex; align-items: stretch; border-radius: 18px; background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); overflow: hidden;

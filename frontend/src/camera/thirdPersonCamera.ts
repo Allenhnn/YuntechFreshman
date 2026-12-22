@@ -166,7 +166,9 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
       place();
       pivot.y = pivotY;
 
-      const targetFov = focus.sprinting ? CAMERA.sprintFov : CAMERA.baseFov;
+      // An upright phone or tablet sees a narrow strip: a wider angle gives back some of the sides.
+      const upright = camera.aspect < 1 ? (1 - camera.aspect) * 36 : 0;
+      const targetFov = (focus.sprinting ? CAMERA.sprintFov : CAMERA.baseFov) + upright;
       fov = damp(fov, targetFov, CAMERA.fovSharpness, dt);
       if (Math.abs(camera.fov - fov) > 0.01) {
         camera.fov = fov;

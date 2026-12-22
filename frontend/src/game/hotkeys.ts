@@ -2,6 +2,7 @@ import { dispatch } from '../state/commands';
 import { HOTBAR_SIZE } from '../state/items';
 import { TESTER_AVAILABLE, TESTER_SPEEDS, actions, gameStore } from '../state/store';
 import type { GameApi } from './session';
+import type { Fullscreen } from '../input/fullscreen';
 import type { PointerLock } from '../input/pointerLock';
 import { runEscape } from '../ui/escape';
 import { storyStore } from '../state/story';
@@ -48,7 +49,7 @@ function testerKey(code: string): boolean {
   return false;
 }
 
-export function installHotkeys(api: GameApi, lock: PointerLock): () => void {
+export function installHotkeys(api: GameApi, lock: PointerLock, fullscreen: Fullscreen): () => void {
   const onKeyDown = (e: KeyboardEvent): void => {
     const s = gameStore.getState();
     // Pause menu: Esc steps back out of 操作介紹 / 設定, then returns to the game.
@@ -108,7 +109,8 @@ export function installHotkeys(api: GameApi, lock: PointerLock): () => void {
         if (s.modal !== 'none' && runEscape()) return;
         if (s.modal !== 'none') api.closeModalByEsc();
         else if (s.mapMode === 'full') api.toggleMap();
-        else if (!lock.isLocked()) api.pause();
+        // Normally Esc also frees a captured mouse, which pauses by itself; kept for the game in fullscreen it does not.
+        else if (!lock.isLocked() || fullscreen.keepsEsc()) api.pause();
         return;
     }
     if (e.code.startsWith('Digit') && s.modal !== 'story' && s.modal !== 'camera') { // story games and the phone camera use the number keys

@@ -1,6 +1,6 @@
 /* 設定 / 操作介紹 cards: never taller than the window. The title and 返回 stay put, the middle scrolls
    (使用者：開啟管理員模式後介面爆版). */
-.card.menu-card { box-sizing: border-box; width: min(620px, calc(100vw - 32px)); display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.card.menu-card { box-sizing: border-box; width: min(620px, calc(calc(100 * var(--vw)) - 32px)); display: flex; flex-direction: column; max-height: calc(calc(100 * var(--vh)) - 32px); max-height: calc(calc(100 * var(--vh)) - 32px); }
 .menu-card > h2, .menu-card > .btn.back { flex: none; }
 .menu-card > .btn.back { align-self: flex-start; }
 .menu-card-scroll { flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; margin-right: -18px; padding: 2px 18px 2px 2px; scrollbar-width: thin; scrollbar-color: #b9cfc0 transparent; }

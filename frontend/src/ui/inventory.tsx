@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { uiScale } from './uiScale';
 import { ItemIcon } from './itemIcon';
 import { HOTBAR_SIZE, ITEMS } from '../state/items';
 import { useGame } from '../state/store';
@@ -17,12 +18,12 @@ function Ghost({ icon }: { icon: ReactNode }): ReactNode {
     const move = (e: PointerEvent): void => {
       pointer.x = e.clientX;
       pointer.y = e.clientY;
-      if (ref.current) ref.current.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+      if (ref.current) ref.current.style.transform = `translate(${e.clientX / uiScale()}px, ${e.clientY / uiScale()}px)`;
     };
     window.addEventListener('pointermove', move);
     return () => window.removeEventListener('pointermove', move);
   }, []);
-  return <div ref={ref} className="slot-ghost" style={{ transform: `translate(${pointer.x}px, ${pointer.y}px)` }}>{icon}</div>;
+  return <div ref={ref} className="slot-ghost" style={{ transform: `translate(${pointer.x / uiScale()}px, ${pointer.y / uiScale()}px)` }}>{icon}</div>;
 }
 
 export function InventoryModal(): ReactNode {

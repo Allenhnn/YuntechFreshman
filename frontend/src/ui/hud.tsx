@@ -1,3 +1,4 @@
+import { TOUCH, TouchMenu } from './touch';
 import { useEffect, type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
@@ -11,6 +12,7 @@ import { FullMap, Minimap } from './minimap';
 import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
 import { useTopTimer } from './topTimer';
+import { touchText } from './touchText';
 
 /** The 稱號 you hold, beside the money. */
 function TitleTag(): ReactNode {
@@ -99,7 +101,7 @@ function Toast(): ReactNode {
     const id = window.setTimeout(() => actions.clearToast(toast.id), 2600);
     return () => window.clearTimeout(id);
   }, [toast]);
-  return toast ? <div key={toast.id} className={`toast${countdown ? ' below-cd' : ''}`}><Rich t={toast.text} /></div> : null;
+  return toast ? <div key={toast.id} className={`toast${countdown ? ' below-cd' : ''}`}><Rich t={touchText(toast.text)} /></div> : null;
 }
 
 function RaceHud(): ReactNode {
@@ -174,8 +176,8 @@ function SportPanel(): ReactNode {
           <div className="fill" style={{ width: `${s.charge * 100}%` }} />
         </div>
       )}
-      {s.message && <div className="sport-msg" key={s.message}><Rich t={s.message} /></div>}
-      <div className="sport-hint">{s.hint}</div>
+      {s.message && <div className="sport-msg" key={s.message}><Rich t={touchText(s.message)} /></div>}
+      <div className="sport-hint">{touchText(s.hint)}</div>
     </div>
     </>
   );
@@ -202,14 +204,16 @@ export function Hud(): ReactNode {
       <button className="phone-btn interactive" aria-label="手機" onClick={() => api.toggleModal('phone')}>
         <Icon name="phone" size={30} /><kbd>P</kbd>
       </button>
-      <div className="key-hints">
-        <span><kbd>Tab</kbd>背包</span>
-        <span><kbd>P</kbd>手機</span>
-        <span><kbd>M</kbd>地圖</span>
-        <span><kbd>J</kbd>任務</span>
-        <span><kbd>Enter</kbd>對話</span>
-        {strong && <span><kbd>F</kbd>出拳</span>}
-      </div>
+      {TOUCH ? <TouchMenu strong={strong} /> : (
+        <div className="key-hints">
+          <span><kbd>Tab</kbd>背包</span>
+          <span><kbd>P</kbd>手機</span>
+          <span><kbd>M</kbd>地圖</span>
+          <span><kbd>J</kbd>任務</span>
+          <span><kbd>Enter</kbd>對話</span>
+          {strong && <span><kbd>F</kbd>出拳</span>}
+        </div>
+      )}
       <ChatLog />
       {mapMode === 'full' && <FullMap />}
       {needsRelock && modal === 'none' && <div className="relock">按任意遊戲鍵或點一下畫面，繼續控制視角</div>}

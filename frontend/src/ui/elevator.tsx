@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ITEMS } from '../state/items';
 import { useGame } from '../state/store';
 import { useApi } from './api';
+import { touchText } from './touchText';
 import { Icon } from './icons';
 
 export function ElevatorModal(): ReactNode {
@@ -78,7 +79,7 @@ export function InteractPrompt(): ReactNode {
   if (!prompt || modal !== 'none') return null;
   return (
     <button type="button" className="interact-prompt" onClick={api.interact}>
-      <kbd>E</kbd>{prompt.replace(/^按 E /, '')}
+      <kbd>E</kbd>{touchText(prompt.replace(/^按 E /, ''))}
     </button>
   );
 }

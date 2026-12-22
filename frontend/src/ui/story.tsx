@@ -1,3 +1,5 @@
+import { TOUCH } from './touch';
+import { touchText } from './touchText';
 import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobeView';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -94,9 +96,9 @@ export function TutorialCard(): ReactNode {
   return (
     <div className={`tutorial${tut.done ? ' done' : ''}`} key={tut.i}>
       <div className="tut-head"><b>新手教學</b><span>{tut.i + 1} / {TUTORIAL.length}</span></div>
-      <div className="tut-keys">{cur.key.map((k) => <kbd key={k} className={k.length > 1 ? 'wide' : ''}>{k}</kbd>)}</div>
-      <p>{tut.done ? <><Icon name="check" /> 很好！</> : cur.text}</p>
-      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{t.key.join(' ')}</li>)}</ol>
+      <div className="tut-keys">{(TOUCH ? cur.touchKey : cur.key).map((k) => <kbd key={k} className={k.length > 1 ? 'wide' : ''}>{k}</kbd>)}</div>
+      <p>{tut.done ? <><Icon name="check" /> 很好！</> : TOUCH ? cur.touchText : cur.text}</p>
+      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{(TOUCH ? t.touchKey : t.key).join(' ')}</li>)}</ol>
     </div>
   );
 }
@@ -239,7 +241,7 @@ export function Celebration(): ReactNode {
       ))}
       <div className="celebrate-card">
         <b><Icon name="party" /> {stripEmoji(c.title)}</b>
-        {c.sub && <span><Rich t={c.sub} /></span>}
+        {c.sub && <span><Rich t={touchText(c.sub)} /></span>}
       </div>
     </div>
   );
@@ -306,7 +308,7 @@ export function QuestLog(): ReactNode {
                 <i><Icon name="fist" /></i>
                 <div>
                   <b>稱號「{STRONG_TITLE}」</b>
-                  <span>{p.flags.strong ? '達成所有成就！按 F 出拳打人（快捷欄選空格時，左鍵也可以）' : `達成所有成就就能獲得，還可以出拳打人（${got}/${ACHIEVEMENTS.length}）`}</span>
+                  <span>{p.flags.strong ? touchText('達成所有成就！按 F 出拳打人（快捷欄選空格時，左鍵也可以）') : `達成所有成就就能獲得，還可以出拳打人（${got}/${ACHIEVEMENTS.length}）`}</span>
                 </div>
               </div>
               {ACHIEVEMENTS.map((a) => {
@@ -400,7 +402,7 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
   const api = useApi();
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
-  const line = lines[i]!;
+  const line = { ...lines[i]!, text: touchText(lines[i]!.text) };
   const full = shown >= line.text.length;
   useEffect(() => {
     setShown(0);
@@ -439,7 +441,7 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
       <div className="vn-box">
         {(line.phone ? '手機' : line.who) && <div className={`vn-name${line.who === '你' ? ' me' : ''}`}>{line.phone ? '手機' : line.who}</div>}
         <p className={`vn-text${line.who ? '' : ' narration'}`}>{line.phone ? `「${line.who}」傳來一則訊息。` : <Rich t={text} />}<span className={`vn-caret${full ? ' done' : ''}`} /></p>
-        <div className="vn-hint">{full ? (i + 1 < lines.length ? '點擊或按 Space 繼續 ▼' : '點擊或按 Space 開始') : ''}</div>
+        <div className="vn-hint">{full ? (i + 1 < lines.length ? (TOUCH ? '點一下繼續 ▼' : '點擊或按 Space 繼續 ▼') : (TOUCH ? '點一下開始' : '點擊或按 Space 開始')) : ''}</div>
       </div>
       <button className="vn-skip" onClick={(e) => { e.stopPropagation(); api.click(); finish(); }}>略過 ≫</button>
     </div>
@@ -531,7 +533,7 @@ function RollCall(): ReactNode {
     const t = window.setTimeout(() => setIdx((n) => n + 1), idx < 0 ? 900 : 1400);
     return () => window.clearTimeout(t);
   }, [idx, done, mine]);
-  useTopTimer(!done && idx === mine ? { label: '舉手倒數', left, total: HAND_WINDOW, where: '按 Space 說「有」' } : null);
+  useTopTimer(!done && idx === mine ? { label: '舉手倒數', left, total: HAND_WINDOW, where: TOUCH ? '點「舉手」說「有」' : '按 Space 說「有」' } : null);
   const finish = (ok: boolean): void => storyEvents.finishScene({ kind: 'rollcall', ok });
   const calling = idx >= 0 && idx < list.length ? list[idx] : null;
   return (
@@ -551,7 +553,7 @@ function RollCall(): ReactNode {
       )}
       {!done && idx === mine && (
         <div className="rc-hand">
-          <div className="rc-hand-msg"><Icon name="bolt" /> 輪到你了！按 <kbd>Space</kbd> 舉手說「有」</div>
+          <div className="rc-hand-msg"><Icon name="bolt" /> 輪到你了！{TOUCH ? '點下面的「舉手」說「有」' : <>按 <kbd>Space</kbd> 舉手說「有」</>}</div>
         </div>
       )}
       {!done && idx !== mine && <div className={`rc-wait${early ? ' early' : ''}`}>{early ? '還沒叫到你！' : '等教授叫到你的名字…'}</div>}
@@ -562,7 +564,7 @@ function RollCall(): ReactNode {
           <button className="btn primary" onClick={() => finish(false)}>糟了</button>
         </>
       )}
-      {!done && <button className="btn" onClick={raise}>舉手（Space）</button>}
+      {!done && <button className="btn" onClick={raise}>舉手{TOUCH ? '' : '（Space）'}</button>}
     </div>
   );
 }
@@ -886,7 +888,7 @@ function StayAwake(): ReactNode {
           </div>
           <div className="awake-drowsy"><i style={{ width: `${(drowsy / 2.5) * 100}%` }} /></div>
           <button className="btn" onPointerDown={() => { hold.current = true; }} onPointerUp={() => { hold.current = false; }} onPointerLeave={() => { hold.current = false; }}>
-            按住提神（或按住 Space）
+            按住提神{TOUCH ? '' : '（或按住 Space）'}
           </button>
           <small className="awake-hint">把指針維持在綠色安全區：按住往右、放開往左；離開安全區太久或掉到最左邊就會睡著</small>
           <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 撐不住了…偷偷溜出教室（翹課，可能被郭教授發現）</button>

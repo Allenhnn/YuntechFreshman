@@ -6,6 +6,7 @@ import { FRIEND, ROOMMATE, ROOMMATE2 } from '../story/storyData';
 import { CONTACTS, FRIEND_AVATAR } from '../story/chatData';
 import { deletePhoto, listPhotos, type Photo } from '../state/album';
 import { useApi } from './api';
+import { touchText } from './touchText';
 import { useEscape } from './escape';
 import { SettingsPanel } from './menus';
 import { Icon, Rich } from './icons';
@@ -195,7 +196,7 @@ export function PhoneNotice(): ReactNode {
     <button className="phone-notice interactive" key={note.at} onClick={() => { api.click(); actions.setPhonePage('chat'); api.toggleModal('phone'); }}>
       <i><Rich t={AVATAR[note.from] ?? '💬'} /></i>
       <span><b>{note.from}</b><small><Rich t={note.text} /></small></span>
-      <em>按 P 查看</em>
+      <em>{touchText('按 P 查看')}</em>
     </button>
   );
 }

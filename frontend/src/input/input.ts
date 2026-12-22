@@ -43,6 +43,10 @@ export interface Input {
   setEnabled(enabled: boolean): void;
   /** Fallback when Pointer Lock is unavailable (sandboxed iframes): look by dragging with the left button. */
   setDragLook(enabled: boolean): void;
+  /** Touch controls: the bits the on-screen stick and buttons hold (replaces the previous set). */
+  setVirtual(bits: number): void;
+  /** Touch controls: a look drag (pixels), added to the mouse movement. */
+  addLook(dx: number, dy: number): void;
   dispose(): void;
 }
 
@@ -50,6 +54,7 @@ export function createInput(target: HTMLElement, bindings: Readonly<Record<strin
   let enabled = false;
   let dragLook = false;
   let held = 0;
+  let virtual = 0;
   let pressed = 0;
   let mouseDX = 0;
   let mouseDY = 0;
@@ -76,6 +81,7 @@ export function createInput(target: HTMLElement, bindings: Readonly<Record<strin
   };
   const reset = (): void => {
     held = 0;
+    virtual = 0;
     pressed = 0;
     mouseDX = 0;
     mouseDY = 0;
@@ -87,7 +93,7 @@ export function createInput(target: HTMLElement, bindings: Readonly<Record<strin
   document.addEventListener('mousemove', onMouseMove);
 
   return {
-    held: () => held,
+    held: () => held | virtual,
     consumePressed() {
       const p = pressed;
       pressed = 0;
@@ -105,6 +111,16 @@ export function createInput(target: HTMLElement, bindings: Readonly<Record<strin
     },
     setDragLook(value) {
       dragLook = value;
+    },
+    setVirtual(bits) {
+      if (!enabled) { virtual = 0; return; }
+      pressed |= bits & ~virtual & ~held;
+      virtual = bits;
+    },
+    addLook(dx, dy) {
+      if (!enabled) return;
+      mouseDX += dx;
+      mouseDY += dy;
     },
     dispose() {
       window.removeEventListener('keydown', onKeyDown);

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { SETTINGS_LIMITS, type Settings } from '../state/settings';
 import { TESTER_AVAILABLE, useGame, actions } from '../state/store';
 import { useApi } from './api';
+import { TOUCH } from './touch';
 import { auth, useAuth } from '../state/auth';
 import { storyActions, useStory } from '../state/story';
 import { dispatch } from '../state/commands';
@@ -160,7 +161,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
                   : <MenuItem primary icon="▶" label="開始遊戲" sub="從宿舍區的道路出發" onClick={startNew} />}
                 {hasSave && <MenuItem icon="✦" label="新遊戲" sub="清除進度重新開始" onClick={() => { api.click(); setConfirmingNew(true); }} />}
                 <MenuItem icon="⌨" label="操作介紹" sub="移動、互動與快捷鍵" onClick={() => open('controls')} />
-                <MenuItem icon="⚙" label="設定" sub="畫質、音量、滑鼠" onClick={() => open('settings')} />
+                <MenuItem icon="⚙" label="設定" sub={TOUCH ? '畫質、音量、視角' : '畫質、音量、滑鼠'} onClick={() => open('settings')} />
               </>
             )}
           </nav>
@@ -268,10 +269,23 @@ const CONTROLS: readonly [string, string][] = [
   ...(TESTER_AVAILABLE ? [['`', '測試員模式：F 飛行、N 穿牆、+/- 速度'] as [string, string]] : []),
 ];
 
+const TOUCH_CONTROLS: readonly [string, string][] = [
+  ['左下搖桿', '移動；往前推到底會跑步'],
+  ['滑動畫面', '旋轉視角'],
+  ['跳', '跳躍（按越久跳越高）；運動小遊戲的蓄力、揮棒'],
+  ['跑／蹲', '點一下開啟，再點一下關閉'],
+  ['E', '互動（搭電梯、騎 / 下腳踏車），也可以點畫面上的提示'],
+  ['用', '使用快捷欄選到的物品；空手時是出拳'],
+  ['快捷欄', '點一下選擇物品'],
+  ['點攤位', '開始社團博覽會的小遊戲'],
+  ['上方／右側按鈕', '暫停、背包、地圖、任務、導航、對話'],
+  ['地圖', '拖曳移動、兩指縮放、點建築導航'],
+];
+
 export function ControlsTable(): ReactNode {
   return (
     <div className="controls">
-      {CONTROLS.map(([k, v]) => (
+      {(TOUCH ? TOUCH_CONTROLS : CONTROLS).map(([k, v]) => (
         <ControlRow key={k} keys={k} label={v} />
       ))}
     </div>
@@ -313,7 +327,7 @@ export function SettingsPanel(): ReactNode {
       </div>
       <Slider label="主音量" value={s.masterVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ masterVolume: v })} onCommit={api.click} />
       <Slider label="音效音量" value={s.sfxVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ sfxVolume: v })} onCommit={api.click} />
-      <Slider label="滑鼠靈敏度" value={s.mouseSensitivity} {...SETTINGS_LIMITS.mouseSensitivity} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => update({ mouseSensitivity: v })} />
+      <Slider label={TOUCH ? '視角靈敏度' : '滑鼠靈敏度'} value={s.mouseSensitivity} {...SETTINGS_LIMITS.mouseSensitivity} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => update({ mouseSensitivity: v })} />
       <Toggle label="反轉 Y 軸" value={s.invertY} onChange={(v) => update({ invertY: v })} />
       <Toggle label="除錯資訊" value={s.showDebug} onChange={(v) => update({ showDebug: v })} />
       {TESTER_AVAILABLE && <Toggle label="管理員模式（開發版）" value={tester.enabled} onChange={(v) => actions.setTester({ enabled: v })} />}
