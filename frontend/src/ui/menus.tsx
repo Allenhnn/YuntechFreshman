@@ -358,6 +358,7 @@ export function SettingsPanel(): ReactNode {
       </div>
       <Slider label="主音量" value={s.masterVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ masterVolume: v })} onCommit={api.click} />
       <Slider label="音效音量" value={s.sfxVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ sfxVolume: v })} onCommit={api.click} />
+      <Slider label="音樂音量" value={s.musicVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ musicVolume: v })} onCommit={api.click} />
       <Slider label={TOUCH ? '視角靈敏度' : '滑鼠靈敏度'} value={s.mouseSensitivity} {...SETTINGS_LIMITS.mouseSensitivity} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => update({ mouseSensitivity: v })} />
       <Toggle label="反轉 Y 軸" value={s.invertY} onChange={(v) => update({ invertY: v })} />
       <Toggle label="除錯資訊" value={s.showDebug} onChange={(v) => update({ showDebug: v })} />

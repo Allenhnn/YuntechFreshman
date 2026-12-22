@@ -8,10 +8,17 @@ const SAMPLES: Partial<Record<Sfx, readonly string[]>> = {
   hit: ['hit1.m4a', 'hit2.m4a', 'hit3.m4a'],
 };
 
+/** Background music: its first and last moments are near silence, so it loops without a seam. */
+const MUSIC = 'bgm.mp3';
+/** The clip is mastered loud (-15 LUFS): this puts it under the footsteps and voices at the default volumes. */
+const MUSIC_GAIN = 0.45;
+
 export interface AudioBus {
   /** Creates / resumes the AudioContext; call from a user gesture. */
   unlock(): void;
-  setVolumes(master: number, sfx: number): void;
+  setVolumes(master: number, sfx: number, music: number): void;
+  /** Background music on (looping for ever) or off; `hush` fades it out but keeps it running. Cheap to call often. */
+  music(on: boolean, hush?: boolean): void;
   play(sfx: Sfx, intensity?: number): void;
   /** Footsteps, doors and the bike; null until the first click lets sound start. */
   readonly foley: Foley | null;
@@ -69,7 +76,8 @@ export function createAudioBus(): AudioBus {
   let master: GainNode | null = null;
   let sfxBus: GainNode | null = null;
   let foley: Foley | null = null;
-  let volumes = { master: 0.8, sfx: 0.8 };
+  let volumes = { master: 0.8, sfx: 0.8, music: 0.5 };
+  const music = { on: false, hush: false, loading: false, buffer: null as AudioBuffer | null, src: null as AudioBufferSourceNode | null, gain: null as GainNode | null };
   const buffers = new Map<string, AudioBuffer | null>();
   /** Last start per sound: a voice line does not restart over itself. */
   const playing = new Map<Sfx, number>();
@@ -89,7 +97,48 @@ export function createAudioBus(): AudioBus {
     if (!ctx || !master || !sfxBus) return;
     master.gain.setTargetAtTime(volumes.master, ctx.currentTime, 0.02);
     sfxBus.gain.setTargetAtTime(volumes.sfx, ctx.currentTime, 0.02);
+    music.gain?.gain.setTargetAtTime(music.hush ? 0 : volumes.music * MUSIC_GAIN, ctx.currentTime, 0.02);
   };
+
+  /** Brings the music in line with what is wanted; the file is fetched the first time it is needed. */
+  const syncMusic = (): void => {
+    if (!ctx || !master) return;
+    if (!music.on) {
+      if (!music.src || !music.gain) return;
+      music.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
+      music.src.stop(ctx.currentTime + 1.5);
+      music.src = music.gain = null;
+      return;
+    }
+    if (!music.buffer) {
+      if (music.loading) return;
+      music.loading = true;
+      const c = ctx;
+      void fetch(`${import.meta.env.BASE_URL}sounds/${MUSIC}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => c.decodeAudioData(b))
+        .then((buf) => { music.buffer = buf; music.loading = false; syncMusic(); })
+        .catch((err: unknown) => { music.loading = false; console.warn(`[audio] ${MUSIC}`, err); });
+      return;
+    }
+    if (!music.src) {
+      music.gain = ctx.createGain();
+      music.gain.gain.value = 0;
+      music.src = ctx.createBufferSource();
+      music.src.buffer = music.buffer;
+      music.src.loop = true;
+      music.src.connect(music.gain).connect(master);
+      music.src.start();
+    }
+    music.gain!.gain.setTargetAtTime(music.hush ? 0 : volumes.music * MUSIC_GAIN, ctx.currentTime, 0.4);
+  };
+
+  // Another tab or app in front: everything pauses, and goes on from the same spot on the way back.
+  const onVisibility = (): void => {
+    if (!ctx) return;
+    void (document.hidden ? ctx.suspend() : ctx.resume());
+  };
+  document.addEventListener('visibilitychange', onVisibility);
 
   return {
     get foley() { return ctx?.state === 'running' ? foley : null; },
@@ -102,12 +151,19 @@ export function createAudioBus(): AudioBus {
         apply();
         foley = createFoley(ctx, sfxBus);
         load(ctx);
+        syncMusic();
       }
       if (ctx.state === 'suspended') void ctx.resume();
     },
-    setVolumes(m, s) {
-      volumes = { master: m, sfx: s };
+    setVolumes(m, s, mu) {
+      volumes = { master: m, sfx: s, music: mu };
       apply();
+    },
+    music(on, hush = false) {
+      if (on === music.on && hush === music.hush) return;
+      music.on = on;
+      music.hush = hush;
+      syncMusic();
     },
     play(sfx, intensity = 1) {
       if (!ctx || !sfxBus || ctx.state !== 'running') return;
@@ -142,6 +198,9 @@ export function createAudioBus(): AudioBus {
       }
     },
     dispose() {
+      document.removeEventListener('visibilitychange', onVisibility);
+      music.on = false;
+      music.src = music.gain = null;
       void ctx?.close();
       ctx = null;
       foley = null;

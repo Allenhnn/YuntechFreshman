@@ -131,7 +131,7 @@ import { findMascotJoints } from './character/mascot';
 import { createOutfitter } from './character/outfit';
 import { createItemModel, type ItemModel } from './items/itemModels';
 import { inspectView } from './items/inspectView';
-import { RACE_ROUTE } from './story/storyData';
+import { RACE_ROUTE, tutorialOver } from './story/storyData';
 import { addPunch, BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
 import { FX, successFx } from './ui/fx';
 import { stripEmoji } from './ui/icons';
@@ -1816,8 +1816,17 @@ async function boot(): Promise<void> {
   const applySettings = (st: Settings): void => {
     applyResolution();
     env.setShadowQuality(st.shadows);
-    audio.setVolumes(st.masterVolume, st.sfxVolume);
+    audio.setVolumes(st.masterVolume, st.sfxVolume, st.musicVolume);
   };
+  /** Background music (使用者 2026-12-22：新手教學後開始無限重複播放): from the end of the tutorial on, the pause menu
+   *  included; silent during the mini-games that play a beat of their own. */
+  const syncMusic = (): void => {
+    const { phase } = gameStore.getState(), { enabled, progress, scene } = storyStore.getState();
+    const beat = scene?.kind === 'drums' || scene?.kind === 'dance' || (scene?.kind === 'club' && scene.club === 'guitar');
+    audio.music((phase === 'playing' || phase === 'paused') && (!enabled || tutorialOver(progress.day, progress.step)), beat);
+  };
+  syncMusic();
+  const stopMusicSync = [gameStore.subscribe(syncMusic), storyStore.subscribe(syncMusic)];
   const applyDebugVisibility = (st: GameState): void => {
     debugEl.style.display = st.settings.showDebug && st.phase === 'playing' ? '' : 'none';
   };
@@ -2387,6 +2396,7 @@ async function boot(): Promise<void> {
     uiRoot.unmount();
     lock.dispose();
     fullscreen.dispose();
+    for (const stop of stopMusicSync) stop();
     audio.dispose();
     input.dispose();
     coins.dispose(world);

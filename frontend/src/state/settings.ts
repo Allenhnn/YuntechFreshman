@@ -9,6 +9,8 @@ export interface Settings {
   masterVolume: number;
   /** 0..1 */
   sfxVolume: number;
+  /** 0..1, background music */
+  musicVolume: number;
   /** Multiplier on CAMERA.sensitivity. */
   mouseSensitivity: number;
   invertY: boolean;
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   shadows: 'off',
   masterVolume: 0.8,
   sfxVolume: 0.8,
+  musicVolume: 0.5,
   mouseSensitivity: 1,
   invertY: false,
   showDebug: import.meta.env.DEV,
@@ -53,6 +56,7 @@ export function loadSettings(): Settings {
     shadows: isShadow(r.shadows) ? r.shadows : d.shadows,
     masterVolume: num(r.masterVolume, 0, 1, d.masterVolume),
     sfxVolume: num(r.sfxVolume, 0, 1, d.sfxVolume),
+    musicVolume: num(r.musicVolume, 0, 1, d.musicVolume),
     mouseSensitivity: num(r.mouseSensitivity, SETTINGS_LIMITS.mouseSensitivity.min, SETTINGS_LIMITS.mouseSensitivity.max, d.mouseSensitivity),
     invertY: bool(r.invertY, d.invertY),
     showDebug: bool(r.showDebug, d.showDebug),

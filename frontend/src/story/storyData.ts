@@ -217,6 +217,9 @@ export const EXAM_PASS = 60;
  */
 const MAIN_ROAD_TO_MA: readonly number[] = [36, 335, 27, 281, 23, 258, 13, 210, -4, 139, -27, 41, -45, -60, -49, -84, -59, -143, -69, -141, -144, -126];
 
+/** 新手教學 is behind you (day 1's tutorial step is over). */
+export const tutorialOver = (day: number, step: number): boolean => day > 1 || step > DAYS[0]!.steps.findIndex((s) => s.cond.t === 'tutorial');
+
 export const DAYS: Day[] = [
   {
     title: '遲到危機與學餐猜拳',
