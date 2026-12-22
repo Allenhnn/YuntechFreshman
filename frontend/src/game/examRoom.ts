@@ -63,6 +63,8 @@ export interface ExamHud {
   search: number;
   /** How close the teacher is to noticing the phone, 0..1. */
   suspicion: number;
+  /** How near the teacher is, 0 across the room … 1 beside you or already suspicious (the heartbeat follows it). */
+  danger: number;
   /** performance.now() of the last time the teacher caught you (red flash). */
   caughtAt: number;
   /** The mouse is captured (else: click the view to look around). */
@@ -71,7 +73,7 @@ export interface ExamHud {
   live: boolean;
 }
 
-const HUD0: ExamHud = { hearts: 3, phone: 0, search: 0, suspicion: 0, caughtAt: 0, locked: false, live: false };
+const HUD0: ExamHud = { hearts: 3, phone: 0, search: 0, suspicion: 0, danger: 0, caughtAt: 0, locked: false, live: false };
 export const examHud = createStore<ExamHud>()(() => ({ ...HUD0 }));
 export function useExamHud<T>(sel: (s: ExamHud) => T): T {
   return useStore(examHud, sel);
@@ -493,8 +495,8 @@ function update(r: Room, dt: number): void {
   if (Math.abs(r.camera.fov - fov) > 0.05) { r.camera.fov = fov; r.camera.updateProjectionMatrix(); }
   drawPhone(r);
 
-  const hud: ExamHud = { hearts, phone: round(phone), search: round(progress[qi] ?? 0), suspicion: round(suspicion), caughtAt, locked: examHud.getState().locked, live: !paused };
-  const key = `${hud.hearts}|${hud.phone}|${hud.search}|${hud.suspicion}|${hud.caughtAt}`;
+  const hud: ExamHud = { hearts, phone: round(phone), search: round(progress[qi] ?? 0), suspicion: round(suspicion), danger: suspicion > 0 ? 1 : Math.round(clamp((7.5 - dist) / 5.5, 0, 1) * 10) / 10, caughtAt, locked: examHud.getState().locked, live: !paused };
+  const key = `${hud.hearts}|${hud.phone}|${hud.search}|${hud.suspicion}|${hud.danger}|${hud.caughtAt}`;
   if (key !== hudKey) {
     hudKey = key;
     examHud.setState(hud);

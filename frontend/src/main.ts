@@ -1829,7 +1829,7 @@ async function boot(): Promise<void> {
     // 考試：the music drops away under your heartbeat while the phone is out.
     audio.music('exam', sitting ? (exam.live ? 'on' : 'ready') : 'off');
     audio.duck('exam', peeking ? 0.22 : 1);
-    audio.heart(peeking ? exam.suspicion : null);
+    audio.heart(peeking ? exam.danger : null);
     audio.music('run', running ? 'on' : inGame && enabled && progress.day === 3 ? 'ready' : 'off');
   };
   syncMusic();
