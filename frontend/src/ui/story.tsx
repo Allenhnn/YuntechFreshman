@@ -9,6 +9,7 @@ import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIX
 import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
+import { TYPE_MS } from '../audio/babble';
 import { useApi } from './api';
 import { useEscape } from './escape';
 import { examRoom } from '../game/examRoom';
@@ -33,6 +34,17 @@ const SIDE_HINTS: Record<string, string> = {
   mystery: '聽說校園裡住著三位神秘人物……',
   dance: '管理二館一樓的大鏡子前常有人在練舞',
 };
+
+/** `who` says `text` aloud when it comes up, and falls silent when it changes or closes. Null: nobody speaks. */
+function useVoice(who: string | null, text: string, volume = 1): void {
+  const api = useApi();
+  useEffect(() => {
+    if (!who) return;
+    api.say(who, text, volume);
+    return () => api.hush();
+  }, [who, text]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+const PROF = `${PROFESSOR}教授`;
 
 function sideText(id: string, p: StoryProgress): string {
   const q = SIDE_QUESTS.find((s) => s.id === id)!;
@@ -107,6 +119,8 @@ export function TutorialCard(): ReactNode {
 export function LectureOverlay(): ReactNode {
   const lec = useStory((s) => s.live.lecture);
   const scene = useStory((s) => s.scene);
+  const said = lec && !scene ? LECTURE[lec.line] : null;
+  useVoice(said?.who ?? null, said?.text ?? '', said?.who === '同學' ? 0.45 : 0.8);
   if (!lec) return null;
   const line = LECTURE[lec.line]!;
   return (
@@ -389,12 +403,13 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
   const full = shown >= line.text.length;
   useEffect(() => {
     setShown(0);
-    const t = window.setInterval(() => setShown((n) => (n >= line.text.length ? n : n + 1)), 38);
+    const t = window.setInterval(() => setShown((n) => (n >= line.text.length ? n : n + 1)), TYPE_MS);
     return () => window.clearInterval(t);
   }, [i, line.text.length]);
+  useVoice(line.phone ? null : line.who, line.text); // a message on the phone is read, not heard
   const finish = (): void => storyEvents.finishScene({ kind: 'vn', id });
   const next = (): void => {
-    if (!full) { setShown(line.text.length); return; }
+    if (!full) { setShown(line.text.length); api.hush(); return; }
     api.click();
     if (i + 1 < lines.length) setI(i + 1);
     else finish();
@@ -441,6 +456,7 @@ function Dialog({ lines }: { lines: { who: string; text: string }[] }): ReactNod
   };
   useEnterKey(next);
   const line = lines[i]!;
+  useVoice(line.who, line.text);
   return (
     <>
       <div className="speaker"><Rich t={line.who} /></div>
@@ -519,6 +535,7 @@ function RollCall(): ReactNode {
   useTopTimer(!done && idx === mine ? { label: '舉手倒數', left, total: HAND_WINDOW, where: TOUCH ? '點「舉手」說「有」' : '按 Space 說「有」' } : null);
   const finish = (ok: boolean): void => storyEvents.finishScene({ kind: 'rollcall', ok });
   const calling = idx >= 0 && idx < list.length ? list[idx] : null;
+  useVoice(done === 'ok' ? null : PROF, done === 'late' ? `${me} 沒來嗎？……記缺席。` : !done && calling ? `${calling}？` : '');
   return (
     <div className="rollcall">
       <div className="speaker"><Icon name="book" /> 教授・MA214 點名</div>
@@ -589,6 +606,9 @@ function IdentityCheck({ me, onDone }: { me: string; onDone: (ok: boolean) => vo
       else setStage(total >= 2 ? 'pass' : 'fail');
     }, 900);
   };
+  useVoice(PROF, stage === 'doubt' ? `嗯？你確定你是${me}嗎？最近代點名的很多……那我問你幾個簡單的問題。`
+    : stage === 'pass' ? '好，看來真的是你本人，記你到。'
+      : stage === 'fail' ? `連這都答不出來？你根本不是${me}吧！代點名，記缺席！` : qs[stage]!.q);
   if (stage === 'doubt') {
     return (
       <>
@@ -768,6 +788,7 @@ function Mixer({ who }: { who: number }): ReactNode {
   const line = done
     ? matched ? `今天跟你聊得很開心！${m.name === '阿哲' ? '' : '😊 '}我們加個 LINE 吧！` : aff >= 45 ? '那…今天就先這樣囉，掰掰～' : '嗯…我先去找朋友了。'
     : reply ? reply.text : t.say;
+  useVoice(m.name, line);
   return (
     <div className="mx-scene" key={who}>
       <div className="vn-shade" />
@@ -986,6 +1007,7 @@ function Diploma(): ReactNode {
     { who: '你', text: '（雙手接過證書）謝謝教授！！' },
     { who: '', text: '從今天起，校園任你自由探索。還沒完成的支線和成就，隨時都可以繼續！' },
   ];
+  useVoice(lines[i]!.who, lines[i]!.text);
   const certOn = i >= 3;
   const last = i >= lines.length - 1;
   const next = (): void => {

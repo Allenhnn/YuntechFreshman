@@ -1,3 +1,4 @@
+import { createBabble, type Babble } from './babble';
 import { createFoley, type Foley } from './foley';
 
 export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz';
@@ -22,6 +23,8 @@ export interface AudioBus {
   play(sfx: Sfx, intensity?: number): void;
   /** Footsteps, doors and the bike; null until the first click lets sound start. */
   readonly foley: Foley | null;
+  /** The characters' voices; null until sound starts, like `foley`. */
+  readonly babble: Babble | null;
   dispose(): void;
 }
 
@@ -76,6 +79,7 @@ export function createAudioBus(): AudioBus {
   let master: GainNode | null = null;
   let sfxBus: GainNode | null = null;
   let foley: Foley | null = null;
+  let babble: Babble | null = null;
   let volumes = { master: 0.8, sfx: 0.8, music: 0.5 };
   const music = { on: false, hush: false, loading: false, buffer: null as AudioBuffer | null, src: null as AudioBufferSourceNode | null, gain: null as GainNode | null };
   const buffers = new Map<string, AudioBuffer | null>();
@@ -142,6 +146,7 @@ export function createAudioBus(): AudioBus {
 
   return {
     get foley() { return ctx?.state === 'running' ? foley : null; },
+    get babble() { return ctx?.state === 'running' ? babble : null; },
     unlock() {
       if (!ctx) {
         ctx = new AudioContext();
@@ -150,6 +155,7 @@ export function createAudioBus(): AudioBus {
         sfxBus.connect(master).connect(ctx.destination);
         apply();
         foley = createFoley(ctx, sfxBus);
+        babble = createBabble(ctx, sfxBus);
         load(ctx);
         syncMusic();
       }
@@ -204,6 +210,7 @@ export function createAudioBus(): AudioBus {
       void ctx?.close();
       ctx = null;
       foley = null;
+      babble = null;
     },
   };
 }

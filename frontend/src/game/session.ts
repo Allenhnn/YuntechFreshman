@@ -61,6 +61,10 @@ export interface GameApi {
   /** Canvas click while playing without pointer lock. */
   relock(): void;
   click(): void;
+  /** A character speaks this line aloud (nonsense syllables in their voice); cuts off the line before. */
+  say(who: string, text: string, volume?: number): void;
+  /** Stops whoever is speaking. */
+  hush(): void;
 }
 
 export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fullscreen): GameApi {
@@ -357,5 +361,7 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
       audio.unlock();
       audio.play('click');
     },
+    say(who, text, volume) { audio.babble?.say(who, text, volume); },
+    hush() { audio.babble?.hush(); },
   };
 }
