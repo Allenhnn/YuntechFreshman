@@ -58,7 +58,7 @@ export interface DoorPanel {
   pair?: boolean;
   doubleLeaf?: boolean;
   /** swing: finish of the leaf (Opening.leaf) instead of the building's usual door. */
-  leaf?: 'white' | 'glass';
+  leaf?: 'white' | 'glass' | 'dark';
 }
 
 export interface PlateSpot {
@@ -414,7 +414,7 @@ function buildModelledFloor(
     if (kind === 'door' && (isRoom(A) || isRoom(B))) {
       const aIn = A?.kind === 'room' || (isRoom(A) && B?.kind !== 'room'); // a real room wins over a walled corridor
       const room = aIn ? A! : B!;
-      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, doubleLeaf: room.doubleLeaf, axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(p.leaf ? { leaf: p.leaf } : {}), ...(room.name.includes('實驗室') ? { locked: true } : {}) });
+      doors.push({ kind: 'swing', glazed: !!room.glazedDoor, doubleLeaf: room.doubleLeaf || p.leaf === 'dark', axis: p.axis, at: p.at, from: p.from, to: p.to, base, room: aIn ? -1 : 1, roomId: room.code ?? room.id, ...(p.leaf ? { leaf: p.leaf } : {}), ...(room.name.includes('實驗室') ? { locked: true } : {}) });
     }
 
     // Walls stop under a mezzanine floor that passes over them (checked per ~1 m so partial overlaps split).
@@ -592,7 +592,7 @@ function buildModelledFloor(
         const text = p.label ?? there?.name ?? (kind === 'exit' ? '出口' : '');
         if (!text) continue;
         const along = p.to + 0.45;
-        const off = side * (WALL_T / 2 + 0.02);
+        const off = side * (WALL_T / 2 + 0.02 + (p.leaf === 'dark' && side < 0 ? 0.1 : 0)); // proud of the concrete cladding
         const pos: V3 = p.axis === 'h' ? [along, base + 1.75, p.at + off] : [p.at + off, base + 1.75, along];
         const n: [number, number] = p.axis === 'h' ? [0, side] : [side, 0];
         plates.push({ p: pos, n, ...(there?.code && !p.label ? { code: there.code } : {}), text: !there && kind === 'exit' ? '出口 EXIT' : text });

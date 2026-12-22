@@ -1,6 +1,7 @@
 import { keepSeparate, mergeStatic } from '../core/staticMerge';
 import { markNavPassable } from '../game/navGrid';
 import { COURT_LOW, LOW_N, YARD } from './mgmtCourtyard';
+import { buildForecourt } from './mgmtForecourt';
 import {
   BoxGeometry,
   CanvasTexture,
@@ -48,22 +49,20 @@ import type { LooseVehicle, ParkingSlot } from '../bikes/bikeSystem';
  *  - shrubs in planters by the passage's piers.
  * Laid out in 管理一館's plan frame: plan +X runs west, plan +Y north.
  */
-const X0 = 2.5; // where the paving meets the road (east)
-const X1 = 34.4; // the 中央穿廊's east face
 const YS = 25.1, YN = 45.4 + MA_NORTH_SHIFT; // the south and north blocks' faces by the passage (the south one steps; see below)
 /** Middle of the passage between the two blocks: the sign, the sculpture, the screen and the west court's planting line up on it
  * (使用者 2026-12-17：北翼移開後要重新置中). ma.json's 1F open bays are spaced from it too. */
 const MID = (YS + YN) / 2;
-const SCULPT = { x: 26.5, y: MID };
+const SCULPT = { x: 12.3, y: MID }; // out in the forecourt toward the road (使用者 2026-12-22 截圖紅圈；原本 x 26.5)
 
 /** Department banners, in pairs on each lamp post: [label, colour]. */
-const BANNERS: readonly [string, string][] = [
-  ['國際管理學士學位學程', '#2f5fb3'], ['資訊管理系', '#2f5fb3'],
-  ['工業工程與管理系', '#7a3aa0'], ['財務金融系', '#7a3aa0'],
-  ['會計系', '#d9472f'], ['企業管理系', '#d9472f'],
-  ['管理學院', '#2f8f4e'], ['國際管理學士學位學程', '#2f8f4e'],
-  ['工商管理學士學位學程', '#c43a6a'], ['高階管理碩士學位學程', '#c43a6a'],
-  ['資訊管理系', '#7a3aa0'], ['財務金融系', '#2f5fb3'],
+const BANNERS: readonly [string, string][] = [ // road end first, south then north; colours run top to bottom (街景 2024-06)
+  ['國際管理學士學位學程', '#1c4f9c,#3aa7d6'], ['資訊管理系所博士班', '#1c4f9c,#3aa7d6'],
+  ['管理學院', '#0f8a4a,#b4d63a'], ['國際人工智慧管理研究所', '#0f8a4a,#b4d63a'],
+  ['工商管理學士學位學程', '#7b2a94,#a45cc0'], ['財務金融系所博士班', '#7b2a94,#a45cc0'],
+  ['工業工程與管理系所博士班', '#b01f6b,#4a2391'], ['高階管理碩士學位學程', '#b01f6b,#4a2391'],
+  ['會計系所', '#d8402a,#f08a2c'], ['企業管理系', '#d8402a,#f08a2c'],
+  ['企業管理系所博士班', '#e0501f,#f5a02e'], ['創業管理碩士學位學程', '#e0501f,#f5a02e'],
 ];
 
 /**
@@ -75,7 +74,8 @@ const WC = { axis: MID, bed: [48, 64] as const, bedHalf: 1.4, palms: [50.5, 54.5
 /** No campus trees in the entrance courts (world ring, for the tree scatter). */
 export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
   const xf = createPlanTransform(src);
-  return [[0, 19], [80.5, 19], [80.5, 73 + MA_NORTH_SHIFT], [0, 73 + MA_NORTH_SHIFT]].flatMap(([x, y]) => xf.toWorld(x!, y!));
+  // The arm to x −12.6: the forecourt's paving runs out to the sidewalk.
+  return [[0, 19], [80.5, 19], [80.5, 73 + MA_NORTH_SHIFT], [0, 73 + MA_NORTH_SHIFT], [0, 54.2], [-12.6, 54.2], [-12.6, 23.6], [0, 23.6]].flatMap(([x, y]) => xf.toWorld(x!, y!));
 }
 
 function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -127,6 +127,9 @@ const CABIN = { x0: 71.5, x1: 74.5, yn: -0.15, ys: -2.4, hn: 2.45, hs: 2.2 } as 
 
 /** bikeSystem 的車：前輪軸在車身中心前 0.46 m。 */
 const AXLE_TO_CENTRE = 0.46;
+
+/** The automatic door in front of stair B: its gap in the black glass wall (plan x PX0 − 0.05), from the corner pier north. */
+export const STAIR_DOOR = { x: 34.45, y0: 53.1, y1: 55.0 } as const;
 
 export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, ma: HandBuiltBuilding | undefined): { toggle(id: string): boolean; dispose(): void } {
   if (!ma) return { toggle: () => false, dispose() { /* nothing built */ } };
@@ -195,23 +198,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     }
   });
   paverTex.wrapS = paverTex.wrapT = RepeatWrapping;
-  const pW = X1 - X0, pD = YN - YS;
-  paverTex.repeat.set(pW / 3.2, pD / 3.2); // 256 px = 3.2 m: 20 × 10 cm blocks
-  const paving = new Mesh(tracker.geometry(new PlaneGeometry(pW, pD).rotateX(-Math.PI / 2)), mat({ map: paverTex, roughness: 0.9 }));
-  paving.position.set((X0 + X1) / 2, 0.035, (YS + YN) / 2);
-  paving.receiveShadow = true;
-  g.add(paving);
-  // The south block's face steps back towards the road: fill those strips too.
-  for (const [x0, x1, y0] of [[X0, 20.5, 20.1]] as [number, number, number][]) {
-    const t = paverTex.clone();
-    tracker.texture(t);
-    t.needsUpdate = true;
-    t.repeat.set((x1 - x0) / 3.2, (YS - y0) / 3.2);
-    const m = new Mesh(tracker.geometry(new PlaneGeometry(x1 - x0, YS - y0).rotateX(-Math.PI / 2)), mat({ map: t, roughness: 0.9 }));
-    m.position.set((x0 + x1) / 2, 0.035, (y0 + YS) / 2);
-    m.receiveShadow = true;
-    g.add(m);
-  }
+  // The entrance forecourt's own pavers, beds and facades are in mgmtForecourt.ts (使用者 2026-12-22 提案圖).
 
   /** Plan X of the second ring's west edge (79.4, 72.6) → (79.8, 46.2 + shift) at plan Y. */
   const wellEdgeX = (y: number): number => 79.4 + ((79.8 - 79.4) * (72.6 - y)) / (72.6 - (46.2 + MA_NORTH_SHIFT));
@@ -371,54 +358,10 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     solid((x0 - 0.3 + x1) / 2, (COURT_LOW + 1.0) / 2, y0 - 0.15, (x1 - x0 + 0.3) / 2, (1.0 - COURT_LOW) / 2, 0.15);
   }
 
-  // --- Hedges in concrete curbs along both wings (a gap at the connecting wing for the doors). ---
+  // --- The forecourt: beds, planters, sculpture, wall faces. ---
   const curb = mat({ color: 0xb9b6ae, roughness: 0.9 });
   const hedge = mat({ color: 0x3f7a35, roughness: 0.95 });
-  const hedgeRun = (x0: number, x1: number, y0: number, y1: number): void => {
-    box(curb, x0, x1, 0, 0.42, y0, y1);
-    box(hedge, x0 + 0.12, x1 - 0.12, 0.42, 1.05, y0 + 0.14, y1 - 0.14);
-    solid((x0 + x1) / 2, 0.52, (y0 + y1) / 2, (x1 - x0) / 2, 0.52, (y1 - y0) / 2);
-  };
-  hedgeRun(21.2, 31.6, YS, YS + 1.5);
-  hedgeRun(7.5, 20.2, 20.1, 21.6);
-  hedgeRun(7.5, 31.6, YN - 1.5, YN);
-  // Planters with shrubs either side of the passage, by its outer piers (photo).
-  for (const y of [YS + 2.2, YN - 2.2]) {
-    box(curb, X1 - 1.9, X1 - 0.5, 0, 0.75, y - 0.7, y + 0.7);
-    box(hedge, X1 - 1.8, X1 - 0.6, 0.75, 1.5, y - 0.6, y + 0.6);
-    solid(X1 - 1.2, 0.75, y, 0.7, 0.75, 0.7);
-  }
-  // A low concrete planter block by the road on the north side.
-  box(curb, X0 + 1, X0 + 5, 0, 0.55, YN - 3.2, YN - 0.6);
-  box(hedge, X0 + 1.2, X0 + 4.8, 0.55, 0.62, YN - 3, YN - 0.8);
-  solid(X0 + 3, 0.3, YN - 1.9, 2, 0.3, 1.3);
-
-  // --- The sculpture on its round base. ---
-  const stone = mat({ color: 0xc9c5bc, roughness: 0.8 });
-  for (const [r, y0, h] of [[3.4, 0, 0.16], [2.75, 0.16, 0.16], [1.9, 0.32, 0.22]] as [number, number, number][]) {
-    const c = new Mesh(tracker.geometry(new CylinderGeometry(r, r, h, 48)), stone);
-    c.position.set(SCULPT.x, y0 + h / 2 + 0.035, SCULPT.y);
-    c.castShadow = c.receiveShadow = true;
-    g.add(c);
-  }
-  solidCyl(SCULPT.x, 0.3, SCULPT.y, 0.3, 3.4);
-  solidCyl(SCULPT.x, 1.4, SCULPT.y, 1.1, 1.5);
-  // Bronze ribbons: two sweeping arcs and a curl, dark and glossy.
-  const bronze = mat({ color: 0x3d3a36, roughness: 0.3, metalness: 0.85 });
-  const sc = new Group();
-  sc.position.set(SCULPT.x, 0.57, SCULPT.y);
-  const ribbon = (R: number, t: number, arc: number, x: number, y: number, rz: number, ry: number, sx = 1): void => {
-    const m = new Mesh(tracker.geometry(new TorusGeometry(R, t, 10, 40, arc)), bronze);
-    m.position.set(x, y, 0);
-    m.rotation.set(0, ry, rz);
-    m.scale.set(sx, 1, 2.6); // flattened tube → a ribbon
-    m.castShadow = true;
-    sc.add(m);
-  };
-  ribbon(1.05, 0.12, Math.PI * 1.25, -0.4, 1.05, -0.3, 0.25);
-  ribbon(0.75, 0.11, Math.PI * 1.1, 0.75, 0.75, 2.2, -0.35, 1.15);
-  ribbon(0.45, 0.09, Math.PI * 1.5, -0.95, 0.55, 3.6, 0.6);
-  g.add(sc);
+  buildForecourt({ g, tracker, mat, canvasTex: (w, h, paint) => canvasTex(tracker, w, h, paint), box, solid, solidCyl, curb, hedge, mid: MID, ys: YS, yn: YN, fx: 26.5, sculpt: SCULPT });
 
   // --- Lamp posts with banners. ---
   const pole = mat({ color: 0x2a2d31, roughness: 0.5, metalness: 0.6 });
@@ -426,11 +369,14 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   const poleGeo = tracker.geometry(new CylinderGeometry(0.07, 0.1, 6.2, 10));
   const armGeo = tracker.geometry(new BoxGeometry(1.0, 0.06, 0.06));
   const globeGeo = tracker.geometry(new SphereGeometry(0.3, 16, 12));
-  const bannerGeo = tracker.geometry(new PlaneGeometry(0.62, 2.3));
+  const bannerGeo = tracker.geometry(new PlaneGeometry(0.75, 2.9));
   let bi = 0;
   const bannerMat = (label: string, color: string): MeshStandardMaterial => {
     const t = canvasTex(tracker, 64, 256, (c) => {
-      c.fillStyle = color;
+      const [c0, c1] = color.split(',') as [string, string];
+      const gr = c.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0.35, c0); gr.addColorStop(1, c1);
+      c.fillStyle = gr;
       c.fillRect(0, 0, 64, 256);
       c.fillStyle = 'rgba(255,255,255,0.18)';
       c.fillRect(0, 0, 64, 26);
@@ -466,40 +412,124 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
       const [label, color] = BANNERS[bi++ % BANNERS.length]!;
       const b = new Mesh(bannerGeo, bannerMat(label, color));
       // Banners hang either side of the pole, their faces towards the court's middle.
-      b.position.set(x + s * 0.36, 4.1, y + face * 0.08);
+      b.position.set(x + s * 0.44, 3.75, y + face * 0.08);
       if (face < 0) b.rotation.y = Math.PI;
       b.castShadow = true;
       g.add(b);
     }
     solidCyl(x, 3.1, y, 3.1, 0.12);
   };
-  for (const x of [29.5, 23, 16.5, 10]) {
-    lamp(x, x > 20.5 ? YS + 2.1 : 22.7, 1);
-    lamp(x, YN - 2.1, -1);
+  for (const x of [7, 13.5, 20]) { // in the beds' hedges, three a side (提案圖)
+    lamp(x, 26.1, 1);
+    lamp(x, 51.7, -1);
   }
 
   // --- Inside the 中央穿廊 (街景 2024-07, 門口正面 / 門口背面): white tiles in a red-brown grid, a ceiling of
   // white slats running through, the piers clad in brown mosaic with dark bands, and in the middle a planter
   // wall carrying a lattice screen between two red banners, the college emblem on its east face. ---
   const PX0 = 34.5, PX1 = 41, PY0 = 24.5, PY1 = 47.7 + MA_NORTH_SHIFT; // the open stretch of the passage
-  const floorTex = canvasTex(tracker, 256, 256, (c) => {
-    c.fillStyle = '#e9e4dc';
-    c.fillRect(0, 0, 256, 256);
-    c.fillStyle = '#d6cfc4'; // tile joints, 50 cm
-    for (let k = 0; k <= 256; k += 32) { c.fillRect(k - 1, 0, 2, 256); c.fillRect(0, k - 1, 256, 2); }
-    c.fillStyle = '#a5533c'; // a red-brown band round every 2 m square, a darker square at the crossings
-    c.fillRect(0, 0, 256, 18); c.fillRect(0, 0, 18, 256);
-    c.fillStyle = '#7e3c2b';
-    c.fillRect(0, 0, 18, 18);
-    c.fillStyle = '#c98a72';
-    c.fillRect(96, 96, 64, 64);
+  // The tiles, counted off the photos (街景 2024-07＋使用者 2026-12-22 夜間照片：地板磁磚再確認): 25 cm pale tiles in squares of
+  // 8 × 8 with a red-brown block of four in the middle, between bands two rows of 12.5 cm red-brown tiles wide. Across the
+  // passage: 3 plain tiles, a band, a square, a double band with an expansion joint down it, and the same again (6.5 m).
+  // Laid over the building's own grey floor (0.08), which hid them whenever the interior was drawn.
+  const FLOOR = 0.095, TILE = 0.25, BAY = 9 * TILE; // a square and its band
+  const PXM = 320; // canvas pixels per metre
+  type Lay = (x: number, y: number, w: number, h: number, kind: 'pale' | 'red' | 'band') => void; // metres on the canvas
+  const tileTex = (w: number, h: number, seed: number, paint: (lay: Lay, c: CanvasRenderingContext2D) => void): CanvasTexture => {
+    const t = canvasTex(tracker, w * PXM, h * PXM, (c) => {
+      let sd = seed;
+      const rnd = (): number => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      c.fillStyle = '#7d706a'; c.fillRect(0, 0, w * PXM, h * PXM); // joints
+      paint((x, y, tw, th, kind) => {
+        const [hue, sat, light] = kind === 'pale' ? [16, 10, 69] : kind === 'red' ? [12, 31, 36] : [11, 34, 33];
+        c.fillStyle = `hsl(${hue},${sat}%,${light! + (rnd() - 0.5) * 5}%)`;
+        c.fillRect(x * PXM + 1.3, y * PXM + 1.3, tw * PXM - 2.6, th * PXM - 2.6);
+      }, c);
+    });
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.anisotropy = 8;
+    t.repeat.set(1 / w, 1 / h); // ShapeGeometry's UVs are its coordinates in metres (x, −y)
+    return t;
+  };
+  const HT = TILE / 2;
+  // One 2.25 m row of squares: half a band at top and bottom; `cols` are the stretches across it from x 0.
+  const gridRow = (lay: Lay, cols: readonly (readonly ['plain' | 'square' | 'band', number])[]): void => {
+    let x = 0;
+    for (const [kind, w] of cols) {
+      if (kind === 'band') {
+        for (let a = 0; a < w - 1e-6; a += HT) for (let y = 0; y < BAY - 1e-6; y += HT) lay(x + a, y, HT, HT, 'band');
+      } else for (let i = 0; i < Math.round(w / TILE); i++) {
+        for (const y of [0, BAY - HT]) for (const a of [0, HT]) lay(x + i * TILE + a, y, HT, HT, 'band');
+        for (let r = 0; r < 8; r++) lay(x + i * TILE, HT + r * TILE, TILE, TILE, kind === 'square' && (i === 3 || i === 4) && (r === 3 || r === 4) ? 'red' : 'pale');
+      }
+      x += w;
+    }
+  };
+  const passTex = tileTex(PX1 - PX0, BAY, 5, (lay, c) => {
+    gridRow(lay, [['plain', 0.75], ['band', 0.25], ['square', 2], ['band', 0.5], ['square', 2], ['band', 0.25], ['plain', 0.75]]);
+    c.fillStyle = '#3b302b'; c.fillRect(3.25 * PXM - 3, 0, 6, BAY * PXM); // the expansion joint
   });
-  floorTex.wrapS = floorTex.wrapT = RepeatWrapping;
-  floorTex.repeat.set((PX1 - PX0) / 2, (PY1 - PY0) / 2);
-  const pFloor = new Mesh(tracker.geometry(new PlaneGeometry(PX1 - PX0, PY1 - PY0).rotateX(-Math.PI / 2)), mat({ map: floorTex, roughness: 0.55 }));
-  pFloor.position.set((PX0 + PX1) / 2, 0.06, (PY0 + PY1) / 2);
-  pFloor.receiveShadow = true;
-  g.add(pFloor);
+  passTex.offset.set(-PX0 / (PX1 - PX0), (MID + BAY / 2) / BAY); // one row of squares centred on the entrance
+  const foreTex = tileTex(BAY, BAY, 7, (lay) => gridRow(lay, [['square', 2], ['band', 0.25]])); // out under the 3F rooms, a band along the piers
+  foreTex.offset.set(-PX0 / BAY, (MID + BAY / 2) / BAY);
+  const FX = 26.5; // the 3F rooms' front edge
+  // On north (使用者 2026-12-22 紅線：這個範圍的地板樣式一樣): the passage right through to its north doors, and the arcade in
+  // front of MA101 out to its west end, along the block's curved wall (centre 55, 56 + shift, R 8; the room's own floor is inside it).
+  const AEND = LOW_N.x0 + 0.33, CV = { x: 55, y: 56 + MA_NORTH_SHIFT, r: 8.03 };
+  const curve = Array.from({ length: 17 }, (_, i): [number, number] => {
+    const th = Math.asin(6.9 / CV.r) * (1 - i / 16);
+    return [CV.x + CV.r * Math.sin(th), CV.y - CV.r * Math.cos(th)];
+  });
+  const tiled = (ring: [number, number][], map: CanvasTexture): Mesh => {
+    const m = new Mesh(tracker.geometry(new ShapeGeometry(new Shape(ring.map(([x, y]) => new Vector2(x, -y)))).rotateX(-Math.PI / 2)),
+      mat({ map, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    m.position.y = FLOOR;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+  // The arcade (街景 2024-07): the same squares, but bands only across it, the first at the passage corner; the block of four
+  // is midway between the wall and the open side.
+  const AW = 2.5; // 52.8 to the wall at 55.3: ten tiles
+  const arcadeTex = tileTex(BAY, AW, 9, (lay) => {
+    for (let y = 0; y < AW - 1e-6; y += HT) for (const x of [0, HT]) lay(x, y, HT, HT, 'band');
+    for (let r = 0; r < 10; r++) for (let i = 0; i < 8; i++) lay(TILE + i * TILE, r * TILE, TILE, TILE, (i === 3 || i === 4) && (r === 4 || r === 5) ? 'red' : 'pale');
+  });
+  arcadeTex.offset.set(-PX1 / BAY, 52.8 / AW); // v 0 (= the canvas's top row, wrapped) at the open side
+  const AX = PX1 - 3 * TILE; // the three plain tiles beside the passage's outer band run on with the arcade's
+  // The tiles stop at TEND, by the head of the steps (使用者 2026-12-22 紅線：磁磚只到紅線右半邊); on to the ramp it is plain grey
+  // washed stone, as in the photo.
+  const TEND = 58.75, cut: [number, number] = [TEND, CV.y - Math.sqrt(CV.r ** 2 - (TEND - CV.x) ** 2)];
+  tiled([[AX, 52.8], [TEND, 52.8], cut, ...curve.filter(([x]) => x < TEND), [PX1, 55.3], [AX, 55.3]], arcadeTex);
+  const washTex = canvasTex(tracker, 512, 512, (c) => {
+    let k = 17;
+    const r = (): number => ((k = (k * 16807) % 2147483647) / 2147483647);
+    c.fillStyle = '#a9aaa8'; c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 9000; i++) { const v = 130 + r() * 75; c.fillStyle = `rgb(${v},${v + 1},${v + 2})`; c.fillRect(r() * 512, r() * 512, 1 + r() * 2.5, 1 + r() * 2.5); }
+  });
+  washTex.wrapS = washTex.wrapT = RepeatWrapping;
+  washTex.anisotropy = 8;
+  washTex.repeat.set(0.5, 0.5);
+  tiled([[TEND, 52.8], [58.8, 52.8], [58.8, 52.55], [AEND, 52.55], [AEND, 59.9], ...curve.filter(([x]) => x > TEND), cut], washTex);
+  // Odd red tiles along the open side, bay by bay from the passage corner (tile numbers from that end), as in the photo.
+  const oddM = mat({ color: 0x8d5a4c, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  [[0, 1, 2, 7], [3, 4, 6, 7], [1, 3, 4], [5], [2, 3, 5, 6]].forEach((bay, k) => {
+    for (const t of bay) {
+      const m = new Mesh(tracker.geometry(new PlaneGeometry(TILE - 0.008, TILE - 0.008).rotateX(-Math.PI / 2).translate(PX1 + k * BAY + TILE * (t + 1.5), FLOOR + 0.002, 52.8 + TILE / 2)), oddM);
+      m.receiveShadow = true;
+      g.add(m);
+    }
+  });
+  tiled([[PX1, 19.06], [PX1, 52.8], [AX, 52.8], [AX, 55.3], [PX1, 55.3], [PX1, 73.74], [PX0, 73.74], [PX0, 19.06]], passTex);
+  tiled([[PX0, YS], [PX0, YN], [FX, YN], [FX, YS]], foreTex);
+  const tileEdge = mat({ color: 0x743d32, roughness: 0.7 });
+  box(tileEdge, FX - 0.12, FX + 0.01, 0, FLOOR, YS, YN); // its edge against the forecourt's pavers
+  for (const [y0, y1] of [[24.5, 28.05], [48.5, 52.8]] as const) box(tileEdge, PX1 - 0.08, PX1 + 0.012, 0, FLOOR - 0.002, y0, y1); // and on the ramp's and the north landing's side, where grass showed under it
+  const greyEdge = mat({ color: 0xc4c3bd, roughness: 0.9 }); // the arcade's tiles meet the grey paving with no red edge (街景)
+  box(greyEdge, PX1, 58.8, 0, FLOOR - 0.002, 52.788, 52.88); // along the arcade, against the strip at the flight's head
+  box(greyEdge, 58.8, AEND, 0, FLOOR - 0.002, 52.538, 52.63);
+  box(greyEdge, 58.788, 58.88, 0, FLOOR - 0.002, 52.538, 52.81);
+  box(greyEdge, AEND - 0.08, AEND + 0.012, 0, FLOOR - 0.002, 52.538, 59.9); // its west end, at the ramp
   const slatTex = canvasTex(tracker, 64, 64, (c) => {
     c.fillStyle = '#f2f1ec';
     c.fillRect(0, 0, 64, 64);
@@ -515,6 +545,143 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   // them showed the sky from beside the passage (使用者 2026-12-21：上方空橋的地方破圖).
   const fasciaM = mat({ color: 0xc9c7c1, roughness: 0.8 });
   for (const x of [PX0, PX1]) box(fasciaM, x - 0.14, x + 0.14, 3.2, 3.62, PY0 - 0.1, PY1);
+  // --- MA101 前騎樓的牆（街景 2024-07，使用者 2026-12-22：同一個視角幫我修）: fair-faced concrete with a low plinth, two long
+  // black-framed windows of hexagon lattice with a poster in the 2nd and 4th panes, a dark double door (ma.json leaf
+  // 'dark'), fire extinguishers at the passage corner; the same white slats overhead. The wall's face is y 55.2.
+  {
+    const F = 55.1, W0 = 40.89, W1 = 55, TOP = 3.3, DOOR0 = 52.1, DOOR1 = 53.9, SILL = 0.95, HEAD = 2.3;
+    const concTex = canvasTex(tracker, 512, 512, (c) => { // 3.6 × 3.6 m: formwork joints and tie holes
+      c.fillStyle = '#857f75';
+      c.fillRect(0, 0, 512, 512);
+      let k = 23;
+      const r = (): number => ((k = (k * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 260; i++) { // cloudy patches
+        c.fillStyle = r() < 0.5 ? 'rgba(255,250,240,0.02)' : 'rgba(50,45,40,0.02)';
+        c.beginPath(); c.ellipse(r() * 512, r() * 512, 15 + r() * 60, 8 + r() * 30, r() * 3, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = 'rgba(70,64,56,0.35)';
+      for (const v of [0, 256]) { c.fillRect(v, 0, 1.5, 512); c.fillRect(0, v, 512, 1.5); }
+      c.fillStyle = 'rgba(60,54,48,0.7)';
+      for (let y = 43; y < 512; y += 85.3) for (let x = 43; x < 512; x += 85.3) { c.beginPath(); c.arc(x, y, 2, 0, Math.PI * 2); c.fill(); }
+    });
+    concTex.wrapS = concTex.wrapT = RepeatWrapping;
+    concTex.anisotropy = 8;
+    const conc = mat({ map: concTex, roughness: 0.85 });
+    const slab = (x0: number, x1: number, y0: number, y1: number, z0 = F, z1 = 55.21): void => { // UVs in metres, so the joints run on
+      const geo = new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      const pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), uv = geo.getAttribute('uv');
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.abs(nor.getX(i)) > 0.5 ? pos.getZ(i) : pos.getX(i)) / 3.6, pos.getY(i) / 3.6);
+      put(conc, geo);
+    };
+    const frame = mat({ color: 0x1d1d1f, roughness: 0.55 }), dark = mat({ color: 0x3f4448, roughness: 0.35 });
+    const PW = 0.78, PH = HEAD - SILL;
+    const hexTex = canvasTex(tracker, 256, 448, (c) => { // black plate, hexagons punched out, half ones at the edges
+      c.fillStyle = '#1d1d1f';
+      c.fillRect(0, 0, 256, 448);
+      c.globalCompositeOperation = 'destination-out';
+      const R = 44, DX = 80, DY = 88;
+      for (let i = -1; i < 5; i++) for (let j = -1; j < 7; j++) {
+        const cx = 8 + i * DX, cy = 6 + j * DY + (i & 1 ? DY / 2 : 0);
+        c.beginPath();
+        for (let v = 0; v < 6; v++) c.lineTo(cx + R * Math.cos((v * Math.PI) / 3), cy + R * Math.sin((v * Math.PI) / 3));
+        c.fill();
+      }
+    });
+    const hexM = mat({ map: hexTex, alphaTest: 0.5, roughness: 0.55 });
+    const flat = (m: Material, x0: number, x1: number, y0: number, y1: number, z: number): void => // a picture facing the court
+      put(m, new PlaneGeometry(x1 - x0, y1 - y0).rotateY(Math.PI).translate((x0 + x1) / 2, (y0 + y1) / 2, z));
+    const poster = (bg: string, inks: string[], seed: number): MeshStandardMaterial => mat({
+      map: canvasTex(tracker, 256, 256, (c) => { // isometric blocks and links, as the business-school posters
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 256, 256);
+        let k = seed;
+        const r = (): number => ((k = (k * 16807) % 2147483647) / 2147483647);
+        const quad = (col: string, pts: number[][]): void => { c.fillStyle = col; c.beginPath(); for (const [x, y] of pts) c.lineTo(x!, y!); c.closePath(); c.fill(); };
+        for (let i = 0; i < 9; i++) {
+          const x = 60 + (i % 3) * 62 + r() * 16, y = 165 - Math.floor(i / 3) * 42 - (i % 3) * 18 + r() * 12, w = 16 + r() * 16, h = 8 + r() * 26;
+          const ink = inks[i % inks.length]!;
+          quad('rgba(0,0,0,0.12)', [[x - w, y + 6], [x, y + w / 2 + 6], [x + w, y + 6], [x, y - w / 2 + 6]]);
+          quad(ink, [[x - w, y - h], [x, y - h - w / 2], [x + w, y - h], [x, y - h + w / 2]]);
+          quad('rgba(255,255,255,0.75)', [[x - w, y - h], [x, y - h + w / 2], [x, y + w / 2], [x - w, y]]);
+          quad(inks[(i + 1) % inks.length]!, [[x + w, y - h], [x, y - h + w / 2], [x, y + w / 2], [x + w, y]]);
+        }
+        c.fillStyle = '#ffffff'; c.fillRect(104, 226, 48, 5);
+      }), roughness: 0.6,
+    });
+    // Window [x0, x1]; posters from its east pane on (the viewer's right first).
+    const win = (x0: number, x1: number, arts: MeshStandardMaterial[]): void => {
+      const T = 0.05, wide = (x1 - x0 - 3 * PW) / 2;
+      box(dark, x0, x1, SILL, HEAD, 55.18, 55.205);
+      for (const y of [SILL, HEAD - T]) box(frame, x0, x1, y, y + T, F - 0.015, 55.19);
+      const cuts = [x0, x0 + PW, x0 + PW + wide, x0 + 2 * PW + wide, x1 - PW, x1];
+      cuts.forEach((x, i) => { const c = i === 0 ? x + T / 2 : i === 5 ? x - T / 2 : x; box(frame, c - T / 2, c + T / 2, SILL, HEAD, F - 0.015, 55.19); });
+      for (const i of [0, 2, 4]) flat(hexM, cuts[i]!, cuts[i + 1]!, SILL, SILL + PH, 55.13);
+      arts.forEach((m, k) => {
+        const a = cuts[1 + 2 * k]!, b = cuts[2 + 2 * k]!, half = Math.min(b - a - 0.1, PH - 0.3) / 2, cx = (a + b) / 2, cy = (SILL + HEAD) / 2;
+        for (let x = a + 0.09; x < b - 0.05; x += 0.12) box(frame, x, x + 0.05, SILL, HEAD, 55.16, 55.18); // louvres behind
+        flat(m, cx - half, cx + half, cy - half, cy + half, 55.12);
+      });
+    };
+    const WA = [42, 46.4] as const, WB = [47.1, 51.5] as const;
+    win(WA[0], WA[1], [poster('#e2482a', ['#f3b9a4', '#f7dccf', '#c23a5a'], 7), poster('#62a9d8', ['#f0803c', '#2f5fa8', '#f5c9a8'], 19)]);
+    win(WB[0], WB[1], [poster('#ee6b2d', ['#8f8fc8', '#f6d9c6', '#4a5fa5'], 31), poster('#bcd58a', ['#7fb0cf', '#f2f2ea', '#6d8fc0'], 43)]);
+    slab(W0, DOOR0, HEAD, TOP); slab(DOOR0, DOOR1, 2.4, TOP); slab(DOOR1, W1, 0, TOP);
+    slab(W0, DOOR0, 0, SILL);
+    for (const [a, b] of [[W0, WA[0]], [WA[1], WB[0]], [WB[1], DOOR0]]) slab(a!, b!, SILL, HEAD);
+    slab(W0, DOOR0 - 0.12, 0, 0.36, F - 0.1, F + 0.01); // the plinth, a dark groove over it
+    box(mat({ color: 0x5b564e, roughness: 0.9 }), W0, DOOR0 - 0.12, 0.36, 0.385, F - 0.03, F + 0.01);
+    solid((W0 + DOOR0) / 2, TOP / 2, (F - 0.1 + 55.2) / 2, (DOOR0 - W0) / 2, TOP / 2, (55.2 - F + 0.1) / 2);
+    solid((DOOR1 + W1) / 2, TOP / 2, (F + 55.2) / 2, (W1 - DOOR1) / 2, TOP / 2, 0.05);
+    const jamb = mat({ color: 0x3a322c, roughness: 0.6 });
+    for (const x of [DOOR0, DOOR1 - 0.05]) box(jamb, x, x + 0.05, 0, 2.4, F - 0.01, 55.265); // back to the leaves
+    box(jamb, DOOR0, DOOR1, 2.36, 2.41, F - 0.01, 55.265);
+    // Small brass plates by the windows, a black spotlight on the ceiling over the door side.
+    const brass = mat({ color: 0xc9b774, roughness: 0.5 });
+    for (const x of [41.6, 46.75]) box(brass, x - 0.07, x + 0.07, 1.18, 1.26, F - 0.012, F);
+    box(frame, 48.6, 48.68, 2.95, 3.27, F - 0.2, F - 0.12);
+    put(frame, new CylinderGeometry(0.06, 0.07, 0.2, 10).rotateX(1).translate(48.64, 2.93, F - 0.2));
+    // Fire extinguishers standing on the floor at the passage corner, their sign above.
+    const red = mat({ color: 0xc0262d, roughness: 0.45 });
+    for (const x of [41.22, 41.48]) {
+      put(red, new CylinderGeometry(0.085, 0.085, 0.46, 14).translate(x, FLOOR + 0.23, F - 0.2));
+      put(red, new CylinderGeometry(0.03, 0.085, 0.07, 14).translate(x, FLOOR + 0.495, F - 0.2));
+      put(frame, new CylinderGeometry(0.025, 0.025, 0.09, 8).translate(x, FLOOR + 0.57, F - 0.2));
+    }
+    const sign = mat({ roughness: 0.6, map: canvasTex(tracker, 256, 128, (c) => {
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 128);
+      c.fillStyle = '#c8202a'; c.fillRect(0, 0, 256, 62);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 46px sans-serif';
+      c.fillStyle = '#ffffff'; c.fillText('滅火器', 128, 33);
+      c.fillStyle = '#c8202a'; c.font = 'bold 26px sans-serif'; c.fillText('Fire Extinguisher', 128, 96);
+    }) });
+    flat(sign, 41.13, 41.57, 0.78, 1.0, F - 0.006);
+    // White slats overhead, running from the wall out to the open side.
+    const pl = new PlaneGeometry(62 - PX1, 55.3 - 52.8).rotateX(Math.PI / 2).translate((62 + PX1) / 2, 3.27, (55.3 + 52.8) / 2);
+    const pp = pl.getAttribute('position'), pu = pl.getAttribute('uv');
+    const rep = (PY1 - PY0) / 0.8; // slatTex's own repeat
+    for (let i = 0; i < pp.count; i++) pu.setXY(i, 0.5, pp.getX(i) / 0.8 / rep);
+    put(mat({ map: slatTex, roughness: 0.7, emissive: 0xffffff, emissiveMap: slatTex, emissiveIntensity: 0.3 }), pl); // white in the shade, as in the photo
+    // Over the open side the photo has plain grey mosaic, not brick: clad the 2F corridor's edge up to its window sills.
+    const greyTex = canvasTex(tracker, 512, 512, (c) => { // 2.4 × 2.4 m: 5 cm tiles
+      let k = 41;
+      const r = (): number => ((k = (k * 16807) % 2147483647) / 2147483647);
+      c.fillStyle = '#8b8b88';
+      c.fillRect(0, 0, 512, 512);
+      const S = 512 / 48;
+      for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
+        c.fillStyle = `hsl(${200 + r() * 30},${3 + r() * 5}%,${56 + r() * 12}%)`;
+        c.fillRect(x * S + 0.7, y * S + 0.7, S - 1.4, S - 1.4);
+      }
+      c.fillStyle = '#6f7274'; c.fillRect(0, 0, 3, 512); // expansion joint
+    });
+    greyTex.wrapS = greyTex.wrapT = RepeatWrapping;
+    greyTex.anisotropy = 8;
+    const G0 = 40.9, G1 = 62.1, GB = 3.14, GT = 4.75;
+    const gg = new BoxGeometry(G1 - G0, GT - GB, 0.09).translate((G0 + G1) / 2, (GB + GT) / 2, 52.65);
+    const gp = gg.getAttribute('position'), gu = gg.getAttribute('uv');
+    for (let i = 0; i < gp.count; i++) gu.setXY(i, gp.getX(i) / 2.4, gp.getY(i) / 2.4);
+    put(mat({ map: greyTex, roughness: 0.75 }), gg);
+  }
   // Pier cladding: brown mosaic, three dark bands at shoulder height.
   const mosaicTex = canvasTex(tracker, 64, 256, (c) => {
     c.fillStyle = '#7b6a5c';
@@ -545,6 +712,54 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
       g.add(p);
     }
   }
+  // --- The four tall supports under the front edge of the 3F rooms that stand out over the forecourt (街景 2024-07，使用者
+  // 2026-12-22 圈的四根): the outer two are walls end-on, running back toward the passage in line with its outer piers;
+  // the inner two are plain columns. Washed grey stone from the ground to the 3F soffit, panel joints every ~2 m,
+  // three dark grooves at waist height, and the building's name on the outer two. ---
+  {
+    const X = 26.55, TOP = 6.87; // just inside the 3F face (x 26.5), up to its soffit
+    const stoneTex = canvasTex(tracker, 128, 1024, (c) => {
+      const row = (h: number): number => 1024 - (h / TOP) * 1024;
+      c.fillStyle = '#a5a199'; c.fillRect(0, 0, 128, 1024);
+      let sd = 11;
+      const rnd = (): number => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 9000; i++) {
+        c.fillStyle = rnd() < 0.5 ? 'rgba(70,66,60,0.16)' : 'rgba(235,232,224,0.18)';
+        c.fillRect(rnd() * 128, rnd() * 1024, 2, 2);
+      }
+      c.fillStyle = '#827e76';
+      for (const h of [2.2, 4.0, 5.6]) c.fillRect(0, row(h), 128, 2);
+      c.fillStyle = '#35322e';
+      for (const h of [1.05, 1.22, 1.39]) c.fillRect(0, row(h) - 3, 128, 6);
+    });
+    stoneTex.wrapS = RepeatWrapping;
+    const stoneM = mat({ map: stoneTex, roughness: 0.9 });
+    const plateTex = canvasTex(tracker, 128, 256, (c) => {
+      c.fillStyle = '#f1f0ea'; c.fillRect(0, 0, 128, 256);
+      c.fillStyle = '#2b2b2b'; c.textAlign = 'center';
+      c.font = 'bold 26px "PingFang TC","Noto Sans TC",sans-serif'; c.fillText('管理一館', 64, 48);
+      c.font = '12px sans-serif'; c.fillText('Management Building 1', 64, 74, 116);
+    });
+    const plateM = mat({ map: plateTex, roughness: 0.6 });
+    // [offset from the middle, width across, depth back from the front edge]
+    for (const [d, w, depth] of [[9.96, 0.7, 3.8], [5.0, 0.75, 0.9]] as const) for (const side of [-1, 1]) {
+      const y = MID + side * d;
+      const geo = new BoxGeometry(depth, TOP, w);
+      const uv = geo.getAttribute('uv'), n = geo.getAttribute('normal');
+      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (Math.abs(n.getX(i)) > 0.5 ? w : depth)); // one tile a metre
+      const m = new Mesh(tracker.geometry(geo), stoneM);
+      m.position.set(X + depth / 2, TOP / 2, y);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+      solid(X + depth / 2, TOP / 2, y, depth / 2, TOP / 2, w / 2);
+      if (depth < 2) continue;
+      const plate = new Mesh(tracker.geometry(new PlaneGeometry(0.5, 1.0)), plateM);
+      plate.position.set(X - 0.012, 2.05, y);
+      plate.rotation.y = -Math.PI / 2; // faces the road
+      g.add(plate);
+    }
+  }
+
   // The screen wall fills the middle bay of the passage's west face, flush with its piers (使用者 2026-12-04).
   const SY = MID, SW = 5.87, SXc = PX1; // centre, half-width: right out to the faces of the piers either side (2MID−45.18, 45.18) (使用者 2026-12-21：延伸到兩邊的柱子)
   // As in 街景 (使用者 2026-12-21：中間框框再調整、紅色是布條掛在柱子上): a low granite wall, above it a rust-brown
@@ -625,7 +840,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const soilTop = new Mesh(tracker.geometry(new CylinderGeometry(Bh - 0.15, Bh - 0.15, 0.04, 40, 1, false, 0, Math.PI).scale((A - 0.15) / (Bh - 0.15), 1, 1).translate(cx, rimTop - 0.04, cy)), mat({ color: 0x3e2f24, roughness: 1 }));
     for (const m of [rim, cap, soilTop]) { m.receiveShadow = true; g.add(m); }
     // A wall closing the back between the planter and the steps' top (the passage floor's edge).
-    box(rimM, cx - 0.2, cx, COURT_LOW, 0.06, cy - Bh, cy + Bh);
+    box(rimM, cx - 0.2, cx, COURT_LOW, 0.093, cy - Bh, cy + Bh);
     // Colliders: three boxes approximating the half-ellipse.
     for (const [x0, x1, hy] of [[0, A * 0.45, Bh], [A * 0.45, A * 0.8, Bh * 0.85], [A * 0.8, A, Bh * 0.55]] as const)
       solid(cx + (x0 + x1) / 2, (COURT_LOW + rimTop) / 2 + 0.15, cy, (x1 - x0) / 2, (rimTop - COURT_LOW) / 2 + 0.15, hy);
@@ -655,7 +870,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     const N = 9, T = 0.3, rise = (0.06 - COURT_LOW) / N, ya = 28.05, yb = northY(41); // the ramp takes the south end
     const nose = mat({ color: 0xd8b84a, roughness: 0.8 }), stoneStep = mat({ color: 0xd9d8d3, roughness: 0.75 });
     // The riser from the 穿廊's floor (0.08) down to the top tread: the ground's green edge showed there (使用者 2026-12-19).
-    for (const [y0, y1] of [[ya, MID - SW], [MID + SW, Math.min(yb, 49.6)]] as const) box(stoneStep, PX1 - 0.25, PX1, COURT_LOW, 0.07, y0, y1);
+    for (const [y0, y1] of [[ya, MID - SW], [MID + SW, Math.min(yb, 49.6)]] as const) box(stoneStep, PX1 - 0.25, PX1, COURT_LOW, 0.093, y0, y1);
     for (let k = 0; k < N - 1; k++) {
       const x0 = PX1 + k * T, h = 0.06 - (k + 1) * rise;
       for (const [y0, y1] of [[ya, MID - SW], [MID + SW, Math.min(yb, 49.6)]] as const) { // either side of the fern planter
@@ -1303,7 +1518,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   const alu = mat({ color: 0x9aa3a8, roughness: 0.35, metalness: 0.8 });
   const DH = 2.4, TOPY = 3.27;
   const doors: { pivots: { p: Group; sign: number; base: number }[]; colliders: RAPIER.Collider[]; open: boolean; t: number; it: Interactable }[] = [];
-  const glassDoor = (id: string, axis: 'x' | 'y', at: number, u0: number, u1: number, LEAF: number, toOpen: 1 | -1): void => {
+  const glassDoor = (id: string, axis: 'x' | 'y', at: number, u0: number, u1: number, LEAF: number, toOpen: 1 | -1, frameM = alu): void => {
     const toPlan = (u: number, v: number): [number, number] => (axis === 'x' ? [u, at + v] : [at - v, u]);
     const dbox = (m: Material, a0: number, a1: number, y0: number, y1: number, v0: number, v1: number): void => {
       const geo = new BoxGeometry(a1 - a0, y1 - y0, v1 - v0).translate((a0 + a1) / 2, (y0 + y1) / 2, (v0 + v1) / 2);
@@ -1319,13 +1534,13 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     for (const [a0, a1] of [[u0, L0], [L1, u1]] as const) {
       dbox(glassM, a0, a1, 0.05, TOPY, -0.012, 0.012);
       dsolid((a0 + a1) / 2, TOPY / 2, (a1 - a0) / 2, TOPY / 2, 0.06);
-      for (const a of [a0 + 0.04, a1 - 0.04]) dbox(alu, a - 0.04, a + 0.04, 0, TOPY, -0.05, 0.05);
-      if (a1 - a0 > 0.6) dbox(alu, (a0 + a1) / 2 - 0.04, (a0 + a1) / 2 + 0.04, 0, TOPY, -0.05, 0.05);
+      for (const a of [a0 + 0.04, a1 - 0.04]) dbox(frameM, a - 0.04, a + 0.04, 0, TOPY, -0.05, 0.05);
+      if (a1 - a0 > 0.6) dbox(frameM, (a0 + a1) / 2 - 0.04, (a0 + a1) / 2 + 0.04, 0, TOPY, -0.05, 0.05);
     }
     dbox(glassM, L0, L1, DH + 0.06, TOPY, -0.012, 0.012);
-    dbox(alu, u0, u1, DH, DH + 0.08, -0.05, 0.05); // transom bar
-    dbox(alu, u0, u1, TOPY - 0.06, TOPY, -0.05, 0.05);
-    dbox(alu, u0, u1, 0, 0.05, -0.05, 0.05);
+    dbox(frameM, u0, u1, DH, DH + 0.08, -0.05, 0.05); // transom bar
+    dbox(frameM, u0, u1, TOPY - 0.06, TOPY, -0.05, 0.05);
+    dbox(frameM, u0, u1, 0, 0.05, -0.05, 0.05);
     // The two leaves, hinged at the outer edges of the doorway, in a frame group placed like the boxes above.
     const frame = new Group();
     if (axis === 'x') frame.position.set(0, 0, at); else { frame.position.set(at, 0, 0); frame.rotation.y = -Math.PI / 2; }
@@ -1340,8 +1555,8 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
       p.position.set(side < 0 ? L0 : L1, 0, 0);
       p.rotation.y = side < 0 ? 0 : Math.PI; // local +x runs from the hinge towards the middle
       const leaf = new Mesh(leafGeo, glassM);
-      const stile = new Mesh(stileGeo, alu), rail = new Mesh(edgeGeo, alu), pull = new Mesh(pullGeo, alu);
-      const stile2 = new Mesh(stileGeo, alu);
+      const stile = new Mesh(stileGeo, frameM), rail = new Mesh(edgeGeo, frameM), pull = new Mesh(pullGeo, frameM);
+      const stile2 = new Mesh(stileGeo, frameM);
       stile2.position.x = LEAF - 0.07;
       p.add(leaf, stile, stile2, rail, pull);
       frame.add(p);
@@ -1362,7 +1577,38 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
   glassDoor('mgmt-glass:1', 'x', 19, PX0, PX1, 0.95, 1);
   // The whole opening on the 穿廊's east side where the stair-B lobby and the south corridor both leave it (plan
   // X 34.5, Y 53–58.75 before MA_NORTH_SHIFT), sealed wall to wall (使用者: 全封門), opening out into the 穿廊 (+X = −v).
-  glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 53 + MA_NORTH_SHIFT, 58.75 + MA_NORTH_SHIFT, 0.9, -1);
+  const blackM = mat({ color: 0x1b1c1e, roughness: 0.45, metalness: 0.5 });
+  glassDoor('mgmt-glass:0', 'y', PX0 - 0.05, 53 + MA_NORTH_SHIFT, 58.75 + MA_NORTH_SHIFT, 0.9, -1, blackM);
+  // The same black-framed glass goes on south to the corner pier (使用者照片 2026-12-22), closing the stair hall off from the
+  // passage; its last bay, straight in front of stair B, is the automatic door (STAIR_DOOR, moved by autoDoors.ts).
+  {
+    const X = PX0 - 0.05, { y0: D0, y1: D1 } = STAIR_DOOR, E = 53 + MA_NORTH_SHIFT, N = 4;
+    box(glassM, X - 0.012, X + 0.012, 0.05, TOPY, D1, E);
+    box(glassM, X - 0.012, X + 0.012, DH + 0.08, TOPY, D0, D1); // over the door
+    for (let k = 0; k <= N; k++) { const y = D1 + ((E - D1) * k) / N; box(blackM, X - 0.05, X + 0.05, 0, TOPY, y - 0.04, y + 0.04); }
+    box(blackM, X - 0.05, X + 0.05, 0, TOPY, D0 - 0.08, D0);
+    box(blackM, X - 0.05, X + 0.05, DH, DH + 0.08, D0, E);
+    box(blackM, X - 0.05, X + 0.05, TOPY - 0.06, TOPY, D0, E);
+    box(blackM, X - 0.05, X + 0.05, 0, 0.1, D1, E);
+    box(blackM, X - 0.09, X + 0.09, DH - 0.04, DH + 0.12, D0, D1); // the door's track and sensor housing
+    solid(X, TOPY / 2, (D1 + E) / 2, 0.06, TOPY / 2, (E - D1) / 2);
+    // Inside, by the glass: black tables and benches, each one bent sheet that runs down to the floor at both ends.
+    const wave = (x0: number, x1: number, y: number, w: number, h: number): void => {
+      const T = 0.07, R = 0.16, sh = new Shape(), r = R - T;
+      sh.moveTo(x0, 0); sh.lineTo(x0, h - R); sh.absarc(x0 + R, h - R, R, Math.PI, Math.PI / 2, true);
+      sh.lineTo(x1 - R, h); sh.absarc(x1 - R, h - R, R, Math.PI / 2, 0, true); sh.lineTo(x1, 0);
+      sh.lineTo(x1 - T, 0); sh.lineTo(x1 - T, h - R); sh.absarc(x1 - R, h - R, r, 0, Math.PI / 2, false);
+      sh.lineTo(x0 + R, h - T); sh.absarc(x0 + R, h - R, r, Math.PI / 2, Math.PI, false); sh.lineTo(x0 + T, 0); sh.closePath();
+      const m = new Mesh(tracker.geometry(new ExtrudeGeometry(sh, { depth: w, bevelEnabled: false, curveSegments: 6 }).translate(0, 0.08, y - w / 2)), blackM);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+      solid((x0 + x1) / 2, 0.08 + h / 2, y, (x1 - x0) / 2, h / 2, w / 2);
+    };
+    for (const y of [56.1, 58.5]) {
+      wave(31.75, 33.35, y, 0.75, 0.74);
+      for (const s of [-1, 1]) wave(31.75, 33.35, y + s * 0.78, 0.4, 0.43);
+    }
+  }
   let raf = 0, last = 0;
   const animate = (now: number): void => {
     const dt = Math.min(0.1, (now - last) / 1000);

@@ -52,7 +52,7 @@ export interface Segment {
   /** Set when this piece of boundary is an opening. */
   opening?: OpeningKind;
   label?: string;
-  leaf?: 'white' | 'glass';
+  leaf?: 'white' | 'glass' | 'dark';
 }
 
 export function boundarySegments(g: FloorGrid): Segment[] {

@@ -77,7 +77,7 @@ import { DOOR_HEIGHT, DOOR_WIDTH, buildingEntrance, hasInterior } from './campus
 import { SHELL_WALL } from './interiors/generateInterior';
 import { createMgmtFeatures } from './buildings/mgmtFeatures';
 import { createMgmtPathSteps } from './buildings/mgmtPathSteps';
-import { MA_SHED_DEPTH, MA_SHED_SITES, createMgmtEntrance, entranceTreeFree, mgmtBikeSlots } from './buildings/mgmtEntrance';
+import { STAIR_DOOR, MA_SHED_DEPTH, MA_SHED_SITES, createMgmtEntrance, entranceTreeFree, mgmtBikeSlots } from './buildings/mgmtEntrance';
 import { createBikeSheds, shedBikes } from './buildings/bikeSheds';
 import { addActivityCorner } from './buildings/activityCorner';
 import { addHealingGarden } from './buildings/healingGarden';
@@ -564,6 +564,12 @@ async function boot(): Promise<void> {
     const [ax, az] = ma.planToWorld(62, 45.9 + MA_NORTH_SHIFT), [bx, bz] = ma.planToWorld(62, 47.6 + MA_NORTH_SHIFT);
     const len = Math.hypot(bx - ax, bz - az);
     doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.25, dark: true, swing: 1, baseY: 3.6 });
+  }
+  // 管一 1F 樓梯 B 前、黑框玻璃牆最右邊的電動門（使用者 2026-12-22 照片）：單扇，從穿廊看往右收進轉角柱。
+  if (ma) {
+    const [ax, az] = ma.planToWorld(STAIR_DOOR.x, STAIR_DOOR.y0), [bx, bz] = ma.planToWorld(STAIR_DOOR.x, STAIR_DOOR.y1);
+    const len = Math.hypot(bx - ax, bz - az);
+    doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.36, dark: true, slide: -1 });
   }
   if (mgmtCourtyard) doorSpecs.push(...mgmtCourtyard.doors); // 雲鄉's front door (使用者 2026-12-19：感應門)
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
