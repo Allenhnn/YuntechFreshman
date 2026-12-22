@@ -7,6 +7,7 @@ import { WRITE_MS, examRoom, useExamHud } from '../game/examRoom';
 import './exam3d.css';
 import { Hearts, Icon, type IconName } from './icons';
 import { useTopTimer } from './topTimer';
+import { TOUCH, TouchKey } from './touch';
 
 /**
  * Story mini-games shown in the story modal:
@@ -513,9 +514,16 @@ export function Exam(): ReactNode {
   const shownScore = pen !== null && !reveal && q && pen === q.answer ? score - EXAM_POINTS[q.level] : score;
   const lvl = q ? ({ easy: '簡單', mid: '適中', hard: '困難' } as const)[q.level] : '';
   const live = !ended && count < 0;
+  const lookDrag = useRef<{ id: number; x: number; y: number } | null>(null);
   useTopTimer(live ? { label: '期中小考', left, total: EXAM_TIME, where: '時間到就自動交卷' } : null);
   return (
-    <div className="exam3d" ref={overlay} onMouseDown={() => { if (count < 0) examRoom.lockMouse(); }}>
+    <div
+      className="exam3d" ref={overlay} onMouseDown={() => { if (count < 0 && !TOUCH) examRoom.lockMouse(); }}
+      onPointerDown={(e) => { if (e.pointerType !== 'mouse' && e.target === e.currentTarget) lookDrag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; }}
+      onPointerMove={(e) => { const d = lookDrag.current; if (!d || d.id !== e.pointerId) return; examRoom.addLook((e.clientX - d.x) * 1.6, (e.clientY - d.y) * 1.6); d.x = e.clientX; d.y = e.clientY; }}
+      onPointerUp={() => { lookDrag.current = null; }}
+      onPointerCancel={() => { lookDrag.current = null; }}
+    >
       <section className="ex-card ex-status">
         <aside className="ex-band"><span className="ex-tag">小考</span><span className="ex-small">已作答</span><b className="ex-num">{answered}</b><span className="ex-small">/ {EXAM.length} 題</span></aside>
         <div className="ex-body">
@@ -549,13 +557,20 @@ export function Exam(): ReactNode {
         </section>
       )}
       {live && phone >= 0.3 && (
-        <div className="ex-pill ex-searching">{search >= 1 ? <>找到答案了！放開 <kbd>空白鍵</kbd> 去作答</> : <>查詢中… {Math.round(search * 100)}%<span><i style={{ width: `${search * 100}%` }} /></span></>}</div>
+        <div className="ex-pill ex-searching">{search >= 1 ? <>找到答案了！放開 {TOUCH ? '「查手機」' : <kbd>空白鍵</kbd>} 去作答</> : <>查詢中… {Math.round(search * 100)}%<span><i style={{ width: `${search * 100}%` }} /></span></>}</div>
       )}
+      {live && <TouchKey code="Space" className="ex-phone-key">查手機</TouchKey>}
       {live && phone < 0.3 && (
         <div className="ex-keys">
+          {TOUCH ? <>
+            <span className="ex-pill">按住右邊「查手機」：拿手機查答案</span>
+            <span className="ex-pill">點選項作答</span>
+            <span className="ex-pill">在畫面上滑動：轉頭看老師</span>
+          </> : <>
           <span className="ex-pill"><kbd>空白鍵</kbd>按住：拿手機查答案</span>
           <span className="ex-pill"><kbd>1</kbd><kbd>4</kbd>作答</span>
           <span className="ex-pill">{locked ? '滑鼠：轉頭看老師' : '點一下畫面：用滑鼠轉頭'}</span>
+          </>}
           <span className="ex-pill warn">紅色扇形＝老師的視野，躲在盲區再拿手機</span>
         </div>
       )}
@@ -564,8 +579,8 @@ export function Exam(): ReactNode {
           <section className="card ex-rules">
             <div className="speaker"><Icon name="clipboard" /> MB109 期中小考</div>
             <ul>
-              <li>按 <kbd>1</kbd>–<kbd>4</kbd> 作答，共 {EXAM.length} 題，{EXAM_PASS} 分及格</li>
-              <li>按住 <kbd>空白鍵</kbd> 在桌下用手機查答案</li>
+              <li>{TOUCH ? '點選項' : <>按 <kbd>1</kbd>–<kbd>4</kbd></>} 作答，共 {EXAM.length} 題，{EXAM_PASS} 分及格</li>
+              <li>按住 {TOUCH ? '右邊的「查手機」' : <kbd>空白鍵</kbd>} 在桌下用手機查答案</li>
               <li>老師會巡堂、會突然回頭：被看到拿手機就扣一滴血（共 3 滴）</li>
             </ul>
           </section>
@@ -683,7 +698,7 @@ export function Dance(): ReactNode {
     return (
       <div className="dance game-intro">
         <div className="speaker"><Icon name="dance" /> 熱舞社・鏡子前的方向鍵舞</div>
-        <p className="story-text">社員：「來跳一首！畫面上出現方向鍵就照著按，按完後在節拍跑到<b>黃色標記</b>時按 Space。按錯方向會從頭來喔！」</p>
+        <p className="story-text">社員：「來跳一首！畫面上出現方向鍵就照著按，按完後在節拍跑到<b>黃色標記</b>時{TOUCH ? '點「踏！」' : '按 Space'}。按錯方向會從頭來喔！」</p>
         <IntroBtns label="開始跳舞" onStart={() => { audio(); begin(0); }} />
       </div>
     );
@@ -709,7 +724,13 @@ export function Dance(): ReactNode {
         <i className="cursor" style={{ left: `${cursor * 100}%` }} />
       </div>
       <div className={`dance-judge ${judge?.cls ?? ''}`} key={`${round}-${judge?.text ?? ''}`}>{judge?.text ?? ''}</div>
-      <small className="awake-hint">方向鍵照著按（按錯會重來），再在游標碰到黃色標記時按 Space。</small>
+      {TOUCH && (
+        <div className="touch-keys dance-keys">
+          {ARROWS.map((a) => <TouchKey key={a.code} code={a.code}>{a.ch}</TouchKey>)}
+          <TouchKey code="Space" className="wide">踏！</TouchKey>
+        </div>
+      )}
+      <small className="awake-hint">{TOUCH ? '照著點方向鍵（點錯會重來），再在游標碰到黃色標記時點「踏！」。' : '方向鍵照著按（按錯會重來），再在游標碰到黃色標記時按 Space。'}</small>
     </div>
   );
 }

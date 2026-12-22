@@ -181,7 +181,7 @@ html.touch, html.touch body { overscroll-behavior: none; touch-action: none; }
   .login-hero { padding: 26px 24px; }
   .login-perks { display: none; }
   .login-form { min-height: 0; padding: 24px; }
-  .title-side { padding: 86px 22px 44px; width: 100%; }
+  .title-side { box-sizing: border-box; padding: 86px 22px 44px; width: 100%; }
   .title-side .title { font-size: 34px; }
   .player-card { top: 12px; right: 12px; left: 12px; }
   .player-card .who { flex: 1; max-width: none; }
@@ -1309,7 +1309,8 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .tb-crouch { right: 184px; bottom: 6px; width: 56px; height: 56px; font-size: 20px; }
 .tb-use { right: 8px; bottom: 108px; width: 68px; height: 68px; }
 .tb-act { right: 96px; bottom: 86px; width: 68px; height: 68px; font-size: 26px; opacity: 0.6; }
-.tb-act.ready { opacity: 1; background: rgba(216, 67, 47, 0.92); animation: bob 1.2s ease-in-out infinite; }
+.tb-act.ready { opacity: 1; background: rgba(216, 67, 47, 0.92); animation: tb-ready 1.2s ease-in-out infinite; }
+@keyframes tb-ready { 50% { box-shadow: inset 0 0 0 3px #fff, 0 0 0 8px rgba(216, 67, 47, 0.3); } }
 
 /* HUD keys as buttons: a row along the top between the quest card and the money (landscape). */
 .touch-menu { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 372px; right: 380px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -1349,3 +1350,52 @@ html.touch:not(.ui-portrait) .top-cd.pill ~ .nav-bar,
 html.touch:not(.ui-portrait) .hud:has(~ .top-cd.pill) .nav-bar { top: 136px; }
 html.touch:not(.ui-portrait) .ach-popup { top: 150px; }
 html.touch:not(.ui-portrait) .phone-notice { top: 150px; }
+
+/* On-screen keys for the mini-games (TouchKey). */
+.touch-key {
+  display: grid; place-items: center; min-width: 72px; height: 72px; padding: 0 14px; border: 0; border-radius: 18px; pointer-events: auto; touch-action: none;
+  font: inherit; font-size: 30px; color: #fff !important; background: #2c6fd6; box-shadow: 0 4px 0 #1b4d9c, 0 6px 14px rgba(0, 0, 0, 0.2);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.touch-key:active { transform: translateY(3px); box-shadow: 0 1px 0 #1b4d9c; }
+.touch-key.wide { min-width: 150px; background: #e08a1e; box-shadow: 0 4px 0 #a35f0c, 0 6px 14px rgba(0, 0, 0, 0.2); font-size: 26px; }
+.touch-keys { display: flex; justify-content: center; gap: 10px; margin: 8px 0 4px; }
+.ex-phone-key { position: absolute; right: 22px; top: 42%; width: 120px; height: 120px; border-radius: 50%; font-size: 22px; background: #3f8f55; box-shadow: 0 4px 0 #276338, 0 6px 14px rgba(0, 0, 0, 0.25); z-index: 5; }
+/* Upright: the countdown and notices sit under the quest card, not on it. */
+.ui-portrait.touch .top-cd { top: 200px; }
+.ui-portrait.touch .nav-bar, .ui-portrait.touch .hud:has(~ .top-cd) .nav-bar { top: 330px; }
+.ui-portrait.touch .ach-popup, .ui-portrait.touch .phone-notice { top: 200px; }
+/* A window open: the countdown goes to the very top, off the window's contents. */
+html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
+.map-close { flex: none; order: 9; width: 48px; height: 48px; margin-left: auto; border: 0; border-radius: 50%; background: var(--green-soft); font-size: 20px; display: grid; place-items: center; pointer-events: auto; }
+/* The phone camera: only the stick, over the lower left of the viewfinder. */
+.touch-pad.stick-only { right: auto; top: auto; width: 45%; height: 330px; }
+.ui-portrait .touch-pad.stick-only { bottom: 190px; }
+.ui-portrait .camera-mode ~ .touch-stick.idle { bottom: 320px; }
+/* What you type is at the top, clear of the on-screen keyboard. */
+.touch .chat-box { top: 96px; bottom: auto; z-index: 40; }
+.touch .chat-log.open { top: 150px; bottom: auto; }
+.ui-portrait.touch .chat-box { top: 190px; }
+.ui-portrait.touch .chat-log.open { top: 250px; bottom: auto; }
+.touch .inspect-layer { touch-action: none; }
+/* 路跑: your place moves up beside the touch buttons, the item slots clear of the stick when upright. */
+.touch .rc-place { right: 290px; bottom: 22px; }
+.ui-portrait.touch .rc-place { right: 14px; bottom: 300px; }
+.ui-portrait.touch .rc-slots { bottom: 310px; }
+.ui-portrait.touch .sneak-meter, .ui-portrait.touch .lecture-sub { bottom: 400px; }
+.touch button, .touch input { touch-action: manipulation; }
+.touch .tb, .touch .touch-key, .touch .slot, .touch .drum-pad { touch-action: none; }
+/* Ball games: the score card on the left, clear of the touch buttons. */
+.touch .sport-hud { right: auto; left: 14px; top: 200px; }
+/* 聯誼 upright: the two portraits stand on the dialog box, not behind it. */
+.ui-portrait.touch .mx-pt { bottom: calc(27 * var(--vh)); height: calc(36 * var(--vh)); }
+.ui-portrait.touch .mx-pt.me { height: calc(28 * var(--vh)); }
+html.touch #ui-root:has(.exam3d) .top-cd { top: 156px; }
+/* Mini-games on a wide, low screen: 離開 in the screen corner, the clock beside the card, the table fits the height. */
+html.touch:not(.ui-portrait) .story-card .game-quit { position: fixed; inset: 12px 14px auto auto; transform: none; z-index: 5; }
+html.touch:not(.ui-portrait) #ui-root:has(.story-card) .top-cd { top: 230px; left: calc((100 * var(--vw) - 620px) / 4); }
+html.touch:not(.ui-portrait) .pp-canvas { width: auto; height: auto; max-width: 100%; max-height: calc(64 * var(--vh)); }
+/* The full map has the screen to itself (its search box sits where the quest card is). */
+html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-menu, .coins) { display: none; }
+html.touch:not(.ui-portrait) .toast.below-cd { top: 196px; }
+.ui-portrait.touch .toast.below-cd { top: 326px; }

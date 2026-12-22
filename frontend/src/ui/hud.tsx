@@ -12,6 +12,7 @@ import { FullMap, Minimap } from './minimap';
 import { PhoneNotice } from './phone';
 import { Icon, Rich } from './icons';
 import { useTopTimer } from './topTimer';
+import { touchText } from './touchText';
 
 /** The 稱號 you hold, beside the money. */
 function TitleTag(): ReactNode {
@@ -100,7 +101,7 @@ function Toast(): ReactNode {
     const id = window.setTimeout(() => actions.clearToast(toast.id), 2600);
     return () => window.clearTimeout(id);
   }, [toast]);
-  return toast ? <div key={toast.id} className={`toast${countdown ? ' below-cd' : ''}`}><Rich t={toast.text} /></div> : null;
+  return toast ? <div key={toast.id} className={`toast${countdown ? ' below-cd' : ''}`}><Rich t={touchText(toast.text)} /></div> : null;
 }
 
 function RaceHud(): ReactNode {
@@ -175,8 +176,8 @@ function SportPanel(): ReactNode {
           <div className="fill" style={{ width: `${s.charge * 100}%` }} />
         </div>
       )}
-      {s.message && <div className="sport-msg" key={s.message}><Rich t={s.message} /></div>}
-      <div className="sport-hint">{s.hint}</div>
+      {s.message && <div className="sport-msg" key={s.message}><Rich t={touchText(s.message)} /></div>}
+      <div className="sport-hint">{touchText(s.hint)}</div>
     </div>
     </>
   );

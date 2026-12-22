@@ -5,6 +5,7 @@ import { FX, successFx } from './fx';
 import { audio, drum, IntroBtns, useKeys } from './storyGames';
 import { Hearts, Icon } from './icons';
 import { useTopTimer } from './topTimer';
+import { TOUCH } from './touch';
 
 /**
  * 社團博覽會 booth games (Day 4, 活動中心 B1); 熱舞社 and 熱音社 reuse the dance and drum games.
@@ -110,7 +111,7 @@ export function Guitar(): ReactNode {
     return (
       <div className="club-game guitar game-intro">
         <div className="speaker"><Icon name="guitar" /> 吉他社・刷弦節奏</div>
-        <p className="story-text">社長：「音符會沿著四條弦滑下來，碰到底下的白線時按對應的鍵（D F J K）刷下去。同時出現兩顆就一起按！命中七成以上就算過關。」</p>
+        <p className="story-text">社長：「音符會沿著四條弦滑下來，碰到底下的白線時{TOUCH ? '點那條弦' : '按對應的鍵（D F J K）'}刷下去。同時出現兩顆就一起按！命中七成以上就算過關。」</p>
         <IntroBtns label="開始彈奏" onStart={() => { audio(); t0.current = performance.now() / 1000; setPhase('play'); }} />
       </div>
     );
@@ -130,7 +131,7 @@ export function Guitar(): ReactNode {
       <div className="speaker"><Icon name="guitar" /> 吉他社　分數 {score}　{combo > 1 ? `${combo} COMBO` : ''}</div>
       <div className="gt-neck">
         {STRINGS.map((s, k) => (
-          <div key={k} className={`gt-string${lit === k ? ' lit' : ''}`} style={{ ['--c' as string]: s.color }}>
+          <div key={k} className={`gt-string${lit === k ? ' lit' : ''}`} style={{ ['--c' as string]: s.color }} onPointerDown={(e) => { e.preventDefault(); strum(k); }}>
             {notes.map((n, i) => {
               if (n.lane !== k || n.hit !== 0) return null;
               const u = 1 - (n.t - t) / GUITAR_SPAN;
@@ -143,7 +144,7 @@ export function Guitar(): ReactNode {
         <div className="gt-line" />
       </div>
       <div className={`dance-judge ${judge?.cls ?? ''}`} key={judge?.n ?? 0}>{judge?.text ?? ''}</div>
-      <small className="awake-hint">音符碰到白線時按 D F J K（或點弦）。</small>
+      <small className="awake-hint">{TOUCH ? '音符碰到白線時點那條弦。' : '音符碰到白線時按 D F J K（或點弦）。'}</small>
     </div>
   );
 }
@@ -502,6 +503,7 @@ export function PingPong(): ReactNode {
     serve(true);
     const move = (e: PointerEvent): void => { const r = c.getBoundingClientRect(); s.mouse = ((e.clientX - r.left) / r.width) * PP_W; };
     c.addEventListener('pointermove', move);
+    c.addEventListener('pointerdown', move); // a finger lands where the paddle should go
     let raf = 0, last = performance.now();
     const point = (me: boolean): void => {
       if (me) s.pts.me++; else s.pts.ai++;
@@ -550,14 +552,14 @@ export function PingPong(): ReactNode {
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); };
+    return () => { cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); c.removeEventListener('pointerdown', move); };
   }, [phase]);
   const win = score.me > score.ai;
   if (phase === 'intro') {
     return (
       <div className="club-game pingpong game-intro">
         <div className="speaker"><Icon name="paddle" /> 桌球社・和社長對打</div>
-        <p className="story-text">社長：「你是下面的紅色球拍，用滑鼠或 ← → 移動。球打在拍子的邊邊會斜斜飛出去，越打越快。先拿 {PP_WIN} 分（領先 2 分）的人贏！」</p>
+        <p className="story-text">社長：「你是下面的紅色球拍，用滑鼠、手指或 ← → 移動。球打在拍子的邊邊會斜斜飛出去，越打越快。先拿 {PP_WIN} 分（領先 2 分）的人贏！」</p>
         <IntroBtns label="開打" onStart={() => { audio(); setScore({ me: 0, ai: 0 }); setPhase('play'); }} />
       </div>
     );
@@ -575,7 +577,7 @@ export function PingPong(): ReactNode {
     <div className="club-game pingpong">
       <div className="speaker"><Icon name="paddle" /> 你 {score.me} : {score.ai} 社長</div>
       <canvas ref={cv} width={PP_W} height={PP_H} className="pp-canvas" />
-      <small className="awake-hint">滑鼠左右移動，或按 ← →（A D）。</small>
+      <small className="awake-hint">{TOUCH ? '手指在球桌上左右滑動移動球拍。' : '滑鼠左右移動，或按 ← →（A D）。'}</small>
     </div>
   );
 }

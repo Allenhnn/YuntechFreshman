@@ -1,3 +1,4 @@
+import { isTouchDevice } from '../input/touchBridge';
 export type ShadowQuality = 'off' | 'low' | 'high';
 
 export interface Settings {
@@ -15,7 +16,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  renderScale: 1,
+  renderScale: isTouchDevice() ? 0.75 : 1, // phones and tablets start lighter
   shadows: 'off',
   masterVolume: 0.8,
   sfxVolume: 0.8,

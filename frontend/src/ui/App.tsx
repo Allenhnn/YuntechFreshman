@@ -33,6 +33,7 @@ function App(): ReactNode {
       {TOUCH && hud && modal === 'none' && mapMode === 'mini' && <TouchControls />}
       {hud && modal !== 'camera' && <Hud />}
       {phase === 'playing' && modal === 'camera' && <CameraOverlay />}
+      {TOUCH && phase === 'playing' && modal === 'camera' && <TouchControls stickOnly />}
       {phase === 'playing' && modal === 'inventory' && <InventoryModal />}
       {phase === 'playing' && modal === 'inspect' && <InspectView />}
       {phase === 'playing' && modal === 'phone' && <PhoneDrawer />}

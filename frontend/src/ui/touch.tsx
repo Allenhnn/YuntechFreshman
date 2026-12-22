@@ -50,15 +50,14 @@ export function holdHandlers(on: (down: boolean) => void): {
  * On-screen controls for phones and tablets (使用者 2026-12-09：手機版本；2026-12-22：所有按鍵都有觸控按鈕):
  * a floating stick on the lower left, drag anywhere else to look, a tap clicks the view (社團博覽會 booths),
  * and buttons for jump, sprint, crouch, use (left click) and interact (E). Rendered under the HUD so its
- * buttons, the hotbar and the minimap still take their own taps.
+ * buttons, the hotbar and the minimap still take their own taps. `stickOnly` (phone camera): just the stick.
  */
-export function TouchControls(): ReactNode {
+export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): ReactNode {
   const api = useApi();
   const prompt = useGame((s) => s.interactPrompt);
   const held = useGame((s) => s.inventory[s.hotbarIndex]);
   const race = useStory((s) => !!s.live.race);
   const stickBits = useRef(0);
-  const btnBits = useRef(0);
   const stickId = useRef<number | null>(null);
   const lookId = useRef<number | null>(null);
   const lookLast = useRef({ x: 0, y: 0 });
@@ -68,7 +67,7 @@ export function TouchControls(): ReactNode {
   const [sprintLock, setSprintLock] = useState(false);
   const [crouchLock, setCrouchLock] = useState(false);
 
-  const push = (): void => touchSetBits(stickBits.current | btnBits.current | (sprintLock ? Action.Sprint : 0) | (crouchLock ? Action.Crouch : 0));
+  const push = (): void => touchSetBits(stickBits.current | (sprintLock ? Action.Sprint : 0) | (crouchLock ? Action.Crouch : 0));
   useEffect(push);
   useEffect(() => () => touchSetBits(0), []);
 
@@ -80,7 +79,7 @@ export function TouchControls(): ReactNode {
       stickId.current = e.pointerId;
       origin.current = { x: e.clientX / s, y: e.clientY / s };
       setStick({ ox: origin.current.x, oy: origin.current.y, dx: 0, dy: 0 });
-    } else if (lookId.current === null) {
+    } else if (lookId.current === null && !stickOnly) {
       lookId.current = e.pointerId;
       lookLast.current = { x: e.clientX, y: e.clientY };
       tap.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
@@ -128,10 +127,14 @@ export function TouchControls(): ReactNode {
       if (e.type === 'pointerup' && t && !t.moved && performance.now() - t.t < TAP_MS) touchTap(e.clientX, e.clientY);
     }
   };
-  const hold = (bit: number) => holdHandlers((down) => {
-    if (down) btnBits.current |= bit; else btnBits.current &= ~bit;
-    push();
-  });
+  // Jump is a real Space key: the sports games listen for the key itself (charge, swing, serve).
+  const jumping = useRef(false);
+  const jump = (down: boolean): void => {
+    if (down === jumping.current) return;
+    jumping.current = down;
+    sendKey('Space', down ? 'keydown' : 'keyup');
+  };
+  useEffect(() => () => { if (jumping.current) sendKey('Space', 'keyup'); }, []);
   const press = (fn: () => void) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => { e.stopPropagation(); e.preventDefault(); fn(); },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
@@ -139,7 +142,7 @@ export function TouchControls(): ReactNode {
 
   return (
     <>
-      <div className="touch-pad" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={(e) => e.preventDefault()} />
+      <div className={`touch-pad${stickOnly ? ' stick-only' : ''}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={(e) => e.preventDefault()} />
       {stick ? (
         <div className="touch-stick" style={{ left: stick.ox, top: stick.oy }}>
           <i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }} />
@@ -147,15 +150,15 @@ export function TouchControls(): ReactNode {
       ) : (
         <div className="touch-stick idle"><i /></div>
       )}
-      <div className="touch-buttons">
-        <button type="button" className="tb tb-jump" aria-label="跳（Space）" {...hold(Action.Jump)}>跳</button>
+      {!stickOnly && <div className="touch-buttons">
+        <button type="button" className="tb tb-jump" aria-label="跳（Space）" {...holdHandlers(jump)}>跳</button>
         <button type="button" className={`tb tb-sprint${sprintLock ? ' on' : ''}`} aria-label="跑步（Shift）" aria-pressed={sprintLock} {...press(() => setSprintLock((v) => !v))}>跑</button>
         <button type="button" className={`tb tb-crouch${crouchLock ? ' on' : ''}`} aria-label="蹲下（Ctrl）" aria-pressed={crouchLock} {...press(() => setCrouchLock((v) => !v))}>蹲</button>
         <button type="button" className={`tb tb-act${prompt ? ' ready' : ''}`} aria-label="互動（E）" {...press(() => api.interact())}>E</button>
         <button type="button" className="tb tb-use" aria-label={race ? '使用道具 1' : held ? '使用手上的物品（左鍵）' : '出拳（左鍵）'} {...press(touchUse)}>
           {race || held ? '用' : <Icon name="fist" size={24} />}
         </button>
-      </div>
+      </div>}
     </>
   );
 }
@@ -180,5 +183,27 @@ export function TouchMenu({ strong }: { strong: boolean }): ReactNode {
       <button type="button" aria-label="對話（Enter）" onClick={() => api.openModal('chat')}><Icon name="message" size={20} /><span>對話</span></button>
       {strong && <button type="button" aria-label="出拳（F）" onClick={() => dispatch({ type: 'punch' })}><Icon name="fist" size={20} /><span>出拳</span></button>}
     </div>
+  );
+}
+
+/** Sends a key to the window as if typed, so touch buttons drive the same handlers as the keyboard. */
+export function sendKey(code: string, type: 'keydown' | 'keyup' = 'keydown'): void {
+  window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true }));
+}
+
+/**
+ * An on-screen key for the mini-games on phones and tablets: pressing it sends `code` down, lifting it
+ * sends it up (held keys such as Space in the exam work too). Renders nothing on desktop.
+ */
+export function TouchKey({ code, children, className }: { code: string; children: ReactNode; className?: string }): ReactNode {
+  const down = useRef(false);
+  useEffect(() => () => { if (down.current) sendKey(code, 'keyup'); }, [code]);
+  if (!TOUCH) return null;
+  return (
+    <button type="button" className={`touch-key${className ? ` ${className}` : ''}`} {...holdHandlers((on) => {
+      if (on === down.current) return;
+      down.current = on;
+      sendKey(code, on ? 'keydown' : 'keyup');
+    })}>{children}</button>
   );
 }

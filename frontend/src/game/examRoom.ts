@@ -1,3 +1,4 @@
+import { isTouchDevice } from '../input/touchBridge';
 import { drawIcon } from '../ui/icons';
 import {
   BackSide,
@@ -672,7 +673,7 @@ function drawPhone(r: Room): void {
     wrapText(g, q.options[q.answer] ?? '', 34, 336, W - 68, 26, 2);
     g.fillStyle = '#7a8799';
     g.font = '19px system-ui, "PingFang TC", sans-serif';
-    g.fillText('放開空白鍵，按對應數字作答', 22, 418);
+    g.fillText(isTouchDevice() ? '放開「查手機」，點選項作答' : '放開空白鍵，按對應數字作答', 22, 418);
   }
   // Nav bar.
   g.fillStyle = '#c9d3df';

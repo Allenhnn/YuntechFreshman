@@ -1,5 +1,7 @@
 import { Vector3, type Camera } from 'three';
+import { isTouchDevice } from '../input/touchBridge';
 import { iconHtml } from '../ui/icons';
+import { uiScale } from '../ui/uiScale';
 
 /**
  * On-screen guide to the current target (navigation goal, else the main story objective): a tag
@@ -24,6 +26,7 @@ export function createNavPointer(): NavPointer {
   const v = new Vector3();
   const dials = document.getElementsByClassName('top-cd dial'); // the countdown at the top centre (live list)
   const DIAL_BOTTOM = 130, DIAL_REACH = 180; // px: kept clear below it, and to each side of the centre
+  const touch = isTouchDevice();
   let lastName = '', lastColor = '';
   return {
     update(camera, target, px, pz, visible) {
@@ -34,6 +37,9 @@ export function createNavPointer(): NavPointer {
       const d = target.dist ?? Math.hypot(target.x - px, target.z - pz);
       dist.textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       const W = window.innerWidth, H = window.innerHeight;
+      const size = touch ? ` scale(${uiScale()})` : ''; // sized like the rest of the UI (this lives outside #ui-root)
+      // Touch: the lower part of the screen belongs to the stick, the buttons and (upright) the hotbar.
+      const floor = touch ? H - (H > W ? 400 : 310) * uiScale() : H;
       v.set(target.x, (target.y ?? 0) + (target.y ? 2.2 : 3.2), target.z).project(camera);
       const behind = v.z > 1;
       let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
@@ -43,7 +49,7 @@ export function createNavPointer(): NavPointer {
         el.classList.remove('edge');
         arrow.style.transform = '';
         if (dials.length && Math.abs(sx - W / 2) < DIAL_REACH) sy = Math.max(sy, DIAL_BOTTOM + el.offsetHeight);
-        el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
+        el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)${size}`;
         return;
       }
       // Clamp onto the screen edge along the direction from the centre.
@@ -53,9 +59,10 @@ export function createNavPointer(): NavPointer {
       const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m - 50) / Math.max(1e-3, Math.abs(dy)));
       dx *= k; dy *= k;
       if (dials.length && Math.abs(dx) < DIAL_REACH) dy = Math.max(dy, DIAL_BOTTOM + el.offsetHeight / 2 - cy);
+      dy = Math.min(dy, floor - cy);
       el.classList.add('edge');
       arrow.style.transform = `rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
-      el.style.transform = `translate(${cx + dx}px, ${cy + dy}px) translate(-50%, -50%)`;
+      el.style.transform = `translate(${cx + dx}px, ${cy + dy}px) translate(-50%, -50%)${size}`;
     },
     dispose() {
       el.remove();
