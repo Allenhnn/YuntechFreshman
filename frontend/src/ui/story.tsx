@@ -3,7 +3,7 @@ import { touchText } from './touchText';
 import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobeView';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { actions, useGame } from '../state/store';
+import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
 import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
 import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
@@ -14,6 +14,7 @@ import { useApi } from './api';
 import { useEscape } from './escape';
 import { examRoom } from '../game/examRoom';
 import { Icon, Rich, stripEmoji } from './icons';
+import { StayAwake } from './awake';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
@@ -823,99 +824,6 @@ function Mixer({ who }: { who: number }): ReactNode {
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-const AWAKE_TIME = 25;
-const SAFE: [number, number] = [0.38, 0.72];
-
-/**
- * 防睡挑戰: the 精神 marker sinks on its own (faster while yawning); hold Space or the button to
- * push it up. Keep it inside the green zone: outside it for 2.5 s, or at the bottom, you fall
- * asleep and the professor catches you. States: 清醒 → 打哈欠 (random, stronger pull) → 睡著.
- */
-function StayAwake(): ReactNode {
-  const api = useApi();
-  const [v, setV] = useState(0.55);
-  const [left, setLeft] = useState(AWAKE_TIME);
-  const [drowsy, setDrowsy] = useState(0); // seconds outside the zone
-  const [yawn, setYawn] = useState(false);
-  const [done, setDone] = useState<boolean | null>(null);
-  const [started, setStarted] = useState(false);
-  useEffect(() => { if (yawn && done === null) api.yawn(); }, [yawn]);
-  const hold = useRef(false);
-  useEffect(() => { actions.startCountdown(() => setStarted(true)); }, []);
-  useEffect(() => {
-    const k = (e: KeyboardEvent): void => {
-      if (e.code !== 'Space') return;
-      e.preventDefault();
-      hold.current = e.type === 'keydown';
-    };
-    window.addEventListener('keydown', k);
-    window.addEventListener('keyup', k);
-    return () => { window.removeEventListener('keydown', k); window.removeEventListener('keyup', k); };
-  }, []);
-  useEffect(() => {
-    if (!started || done !== null) return;
-    let val = 0.55, vel = 0, out = 0, t = AWAKE_TIME, yawnT = 3 + Math.random() * 3, yawning = 0, last = performance.now(), raf = 0;
-    const step = (now: number): void => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      t -= dt;
-      yawnT -= dt;
-      if (yawnT <= 0) { yawning = 1.6; yawnT = 3.5 + Math.random() * 3; }
-      yawning = Math.max(0, yawning - dt);
-      const pull = yawning > 0 ? 0.62 : 0.32 + (1 - t / AWAKE_TIME) * 0.22;
-      vel += (hold.current ? 0.95 : -pull) * dt;
-      if (yawning > 0) vel += (Math.random() - 0.5) * 0.9 * dt;
-      vel *= Math.pow(0.35, dt);
-      val += vel * dt;
-      if (val >= 1) { val = 1; vel = 0; }
-      out = val < SAFE[0] || val > SAFE[1] ? out + dt : Math.max(0, out - dt * 1.5);
-      setV(val); setLeft(t); setDrowsy(out); setYawn(yawning > 0);
-      if (val <= 0 || out >= 2.5) { setDone(false); return; }
-      if (t <= 0) { setDone(true); successFx('撐過一整堂課！', { color: FX.goal, big: true }); return; }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [started, done]);
-  useTopTimer(started && done === null ? { label: '撐到下課', left, total: AWAKE_TIME, where: '精神保持在綠色區域' } : null);
-  const lid = done === false ? 50 : Math.min(48, (drowsy / 2.5) * 40 + (v < SAFE[0] ? (SAFE[0] - v) * 40 : 0));
-  const state = done === false ? '睡著' : yawn ? '打哈欠' : drowsy > 0.3 ? '昏昏欲睡' : '清醒';
-  return (
-    <div className="awake">
-      <div className="awake-lids" style={{ ['--lid' as string]: `${lid}%` }} />
-      <div className="speaker">課堂・教授講課中</div>
-      {done === null ? (
-        <>
-          <p className="story-text">「…所以這個 UML 類別圖非常重要，期末一定會考…」{yawn ? <b className="yawn">哈～～欠～</b> : null}</p>
-          <div className={`awake-state s-${state}`}>狀態：{state}</div>
-          <div className={`awake-bar${yawn ? ' yawning' : ''}`}>
-            <span className="zone" style={{ left: `${SAFE[0] * 100}%`, width: `${(SAFE[1] - SAFE[0]) * 100}%` }} />
-            <span className="danger lo">睡著</span><span className="danger hi">太亢奮</span>
-            <i style={{ left: `${v * 100}%` }} />
-          </div>
-          <div className="awake-drowsy"><i style={{ width: `${(drowsy / 2.5) * 100}%` }} /></div>
-          <button className="btn" onPointerDown={() => { hold.current = true; }} onPointerUp={() => { hold.current = false; }} onPointerLeave={() => { hold.current = false; }}>
-            按住提神{TOUCH ? '' : '（或按住 Space）'}
-          </button>
-          <small className="awake-hint">把指針維持在綠色安全區：按住往右、放開往左；離開安全區太久或掉到最左邊就會睡著</small>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 撐不住了…偷偷溜出教室（翹課，可能被郭教授發現）</button>
-        </>
-      ) : done ? (
-        <>
-          <p className="story-text">鐘聲響了，撐過一整堂課！</p>
-          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'stayAwake', ok: true })}>下課</button>
-        </>
-      ) : (
-        <>
-          <p className="story-text">Zzz…「這位同學！上課睡覺？」（被教授抓包）</p>
-          <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'stayAwake', ok: false })}>重新挑戰這堂課</button>
-          <button className="btn link awake-skip" onClick={() => storyEvents.finishScene({ kind: 'sneakOut' })}><Icon name="hush" /> 不上了，偷偷溜出教室（翹課）</button>
-        </>
-      )}
     </div>
   );
 }

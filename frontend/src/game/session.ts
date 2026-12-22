@@ -67,6 +67,8 @@ export interface GameApi {
   scare(): void;
   /** 打哈欠的聲音. */
   yawn(): void;
+  /** 上課撐住別睡：a dream cloud popping, the chalk hitting you, the bell. */
+  awake(what: 'pop' | 'chalk' | 'bell'): void;
   /** Stops whoever is speaking. */
   hush(): void;
 }
@@ -368,6 +370,11 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
     say(who, text, volume) { audio.babble?.say(who, text, volume); },
     scare() { audio.scare(); },
     yawn() { audio.yawn(); },
+    awake(what) {
+      if (what === 'bell') audio.play('bell');
+      else if (what === 'pop') audio.play('click', 0.7);
+      else { audio.play('thud'); audio.play('hit', 0.6); }
+    },
     hush() { audio.babble?.hush(); },
   };
 }

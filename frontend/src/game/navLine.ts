@@ -17,6 +17,8 @@ import type { ResourceTracker } from '../core/resources';
 export interface NavLine {
   /** Shows `path` (flat x, y, z) ending at the goal, or hides everything with null. */
   set(path: readonly number[] | null): void;
+  /** Out of sight without losing the route. */
+  setHidden(hidden: boolean): void;
   update(dt: number, time: number): void;
   dispose(): void;
 }
@@ -50,7 +52,9 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
   ribbon.renderOrder = 2;
   ribbon.frustumCulled = false;
   ribbon.visible = false;
-  scene.add(ribbon);
+  const all = new Group(); // hidden as a whole while a scene looks through your eyes
+  scene.add(all);
+  all.add(ribbon);
 
   const pin = new Group();
   const pinMat = tracker.material(new MeshBasicMaterial({ color: 0x2f6fd0 }));
@@ -60,9 +64,10 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
   ring.position.y = 0.15;
   pin.add(cone, ring);
   pin.visible = false;
-  scene.add(pin);
+  all.add(pin);
 
   return {
+    setHidden(hidden) { all.visible = !hidden; },
     set(path) {
       if (!path || path.length < 6) {
         ribbon.visible = pin.visible = false;
@@ -100,8 +105,7 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
     },
     dispose() {
       ribbon.geometry.dispose();
-      ribbon.removeFromParent();
-      pin.removeFromParent();
+      all.removeFromParent();
     },
   };
 }
