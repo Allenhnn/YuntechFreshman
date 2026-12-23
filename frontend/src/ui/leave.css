@@ -1,0 +1,31 @@
+/* 隱藏劇情「休學」(leave.tsx), on top of the visual-novel styles (.vn in ui.css). */
+.leave .vn-shade { transition: background-color 1.2s ease; }
+.leave.away .vn-shade { background-color: #14231b; }
+.lv-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 6px; }
+.lv-opts .btn { padding: 12px 16px; text-align: left; font-size: 16px; }
+.lv-opts.two .btn { text-align: center; }
+/* The form: paper, a line to sign on, the red stamp. */
+.lv-form { position: absolute; left: 50%; top: 50%; width: min(520px, calc(100 * var(--vw) - 32px)); box-sizing: border-box; padding: 26px 34px 22px; transform: translate(-50%, -50%); border-radius: 6px; background: #fffdf6; color: #26352c; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); cursor: default; animation: lv-in 0.35s ease-out; }
+@keyframes lv-in { from { opacity: 0; transform: translate(-50%, -44%); } }
+.lv-form h2 { margin: 0 0 14px; font-size: 26px; font-weight: 400; text-align: center; letter-spacing: 6px; }
+.lv-form dl { display: grid; grid-template-columns: 76px 1fr; margin: 0; border: 2px solid #26352c; font-size: 16px; }
+.lv-form dt, .lv-form dd { margin: 0; padding: 8px 12px; border-bottom: 1px solid #26352c; }
+.lv-form dt { border-right: 1px solid #26352c; background: #eef3ef; }
+.lv-form dt:last-of-type, .lv-form dd:last-of-type { border-bottom: 0; }
+.lv-sign { display: flex; align-items: flex-end; gap: 14px; margin: 18px 0; font-size: 15px; }
+.lv-sign b { flex: 1; height: 52px; border-bottom: 2px solid #26352c; color: #1d3f8f; font: 400 38px/50px "Kaiti TC", "BiauKai", "DFKai-SB", "KaiTi", cursive; letter-spacing: 8px; clip-path: inset(0 0 -4px 0); }
+.lv-sign b:not(.on) { color: transparent; }
+.lv-sign b.on { -webkit-mask: linear-gradient(90deg, #000 50%, transparent 55%) 100% 0 / 220% 100%; mask: linear-gradient(90deg, #000 50%, transparent 55%) 100% 0 / 220% 100%; animation: lv-write 1.4s ease-in-out forwards; }
+@keyframes lv-write { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+.lv-stamp { position: absolute; right: 40px; bottom: 74px; padding: 8px 12px; border: 5px solid #c62828; border-radius: 10px; color: #c62828; font-size: 28px; line-height: 1.15; text-align: center; transform: rotate(-12deg); animation: lv-stamp 0.25s ease-in; }
+@keyframes lv-stamp { from { opacity: 0; transform: rotate(-12deg) scale(2.6); } }
+.lv-btns { display: flex; justify-content: flex-end; align-items: center; gap: 10px; min-height: 46px; }
+.lv-btns small { font-size: 14px; color: var(--ink-soft); }
+/* The ending. */
+.lv-door { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); color: #f2c230; }
+.lv-card { position: absolute; left: 50%; top: 50%; width: min(560px, calc(100 * var(--vw) - 32px)); box-sizing: border-box; transform: translate(-50%, -50%); color: #fff; text-align: center; cursor: default; animation: lv-in 0.8s ease-out; }
+.lv-card small { font-size: 18px; color: #f2c230; }
+.lv-card h2 { margin: 6px 0 14px; font-size: 64px; font-weight: 400; letter-spacing: 16px; text-indent: 16px; }
+.lv-card p { margin: 0 0 26px; font-size: 18px; line-height: 1.9; }
+.lv-card .btn { font-size: 18px; padding: 14px 26px; }
+@media (prefers-reduced-motion: reduce) { .lv-form, .lv-card, .lv-stamp { animation: none; } }
