@@ -2050,6 +2050,8 @@ async function boot(): Promise<void> {
   const mouse = { dx: 0, dy: 0 };
   let accumulator = 0;
   let lastBoundaryWarning = -Infinity;
+  /** Where you last stood on something (taken every half second): the way back if you fall off the map. */
+  const stood = { at: -Infinity, x: 0, y: 0, z: 0 };
   let menuOrbit = 0.6;
   let lentBody: (() => void) | null = null;
   // While the exam runs, the streamed building interiors are unloaded (使用者：考試模式不要載入其他建築) and come back after.
@@ -2172,6 +2174,17 @@ async function boot(): Promise<void> {
         if (c.knock) knockDown(c.knock);
       }
       // Safety net: anything that drops the player out of the world (a missed collider) respawns them.
+      // First back to where you last stood, as soon as there is nothing at all below you.
+      if (playing && !seat && !ui.tester.noclip && !ui.tester.fly) {
+        const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+        if (CharacterMotor.grounded[eid] === 1) {
+          if (time - stood.at > 0.5) { stood.at = time; stood.x = x; stood.y = y; stood.z = z; }
+        } else if (stood.at > -1 && y < stood.y - 4 && y < -4 && y > -40
+          && !physics.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 60, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid], undefined, groundFilter)) {
+          if (bikes.ridden >= 0) bikes.dismount();
+          teleport(stood.x, stood.y, stood.z, Transform.rotY[eid]!);
+        }
+      }
       if (playing && Transform.y[eid]! < -40) {
         handleCommand({ type: 'respawn' });
         actions.toast('已回到重生點');

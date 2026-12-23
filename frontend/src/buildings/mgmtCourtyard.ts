@@ -1792,6 +1792,10 @@ export function createMgmtCourtyard(scene: Scene, physics: RAPIER.World, tracker
         wadd(ramp.geometry(1), pale, false);
         wadd(side.geometry(1), concrete, false);
         wtrimeshGeo(ramp.geometry(1));
+        // Its sides are solid, and so is the bank under its head as far as 管一's skirt wall: without them you walked in
+        // under the ramp and out below the campus ground, and fell off the map (使用者 2026-12-23).
+        wtrimeshGeo(side.geometry(1));
+        wbox(concrete, xa - 0.1, POCK.rx1 + 0.25, d, 0.02, AMPH.z - 0.3, AMPH.z, true);
         wbeam(steel, xa - 0.05, RZ1, h(RZ1) + 1.0, xa - 0.05, AMPH.z, h(AMPH.z) + 1.0, 0.05); // pocket-side rail
         wbeam(steel, xb + 0.05, RZ1, h(RZ1) + 1.0, xb + 0.05, AMPH.z, h(AMPH.z) + 1.0, 0.05); // lawn side
         for (let k = 0; k <= 5; k++) {
