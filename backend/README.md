@@ -20,7 +20,12 @@ uv run python -m app.main       # API → http://127.0.0.1:8000（文件 /docs�
 
 ### Dashboard
 
-網址是前端的 `/admin.html`（本機 <http://localhost:5173/admin.html>）。可以篩選、搜尋、改狀態、寫內部備註、刪除、用 Gmail 回覆。
+網址是前端的 `/admin.html`（本機 <http://localhost:5173/admin.html>）。分成兩個分頁：
+
+- **問題回報**：篩選、搜尋、改狀態、寫內部備註、刪除、用 Gmail 回覆。
+- **玩家總覽**（`#players`）：玩家總數、帳號類型比例、近 7 天有玩的人數、每日新增與登入人數（近 7／30／90 天，台灣時間）。保持登入直接回來玩的人不會留下登入紀錄，所以每日登入人數會偏低；離線遊玩的人不會算進來。
+
+設定方式：
 
 1. 設定環境變數 `ADMIN_USERNAME`、`ADMIN_PASSWORD`（本機寫在 `backend/.env`，正式環境在 Render → 服務 → Environment）。全組共用，不要放進版控；網頁是公開的，密碼請用夠長的隨機字串。
 2. 重啟後端。任一個沒設定時 dashboard 關閉。

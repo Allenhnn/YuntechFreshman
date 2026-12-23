@@ -1,13 +1,15 @@
 import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ApiError, OfflineError } from '../net/authApi';
+import { ApiError } from '../net/authApi';
 import {
   KINDS, deleteReport, listReports, login, setToken, signedIn, updateReport,
   type AdminReport, type Filter, type ReportPage, type Show, type Status,
 } from './adminApi';
+import { Players } from './players';
+import { Header, errorText, useSlow, type PageProps, type Tab } from './shared';
 import './admin.css';
 
-/** 問題回報 dashboard (/admin.html): a page of its own, so none of the game is loaded. */
+/** The team's dashboard (/admin.html), 問題回報 and 玩家總覽: a page of its own, so none of the game is loaded. */
 const STATUS: Record<Status, string> = { open: '未處理', doing: '處理中', done: '已解決' };
 const STATUSES = Object.keys(STATUS) as Status[];
 /** The count cards are the status filter; pressing the chosen one again goes back to 'active' (未處理＋處理中). */
@@ -19,25 +21,9 @@ const when = new Intl.DateTimeFormat('zh-TW', {
 });
 const time = (iso: string): string => when.format(new Date(iso));
 
-function errorText(e: unknown): string {
-  if (e instanceof OfflineError) return '連不上伺服器，請稍後再試';
-  return e instanceof ApiError ? e.message : '發生錯誤，請再試一次';
-}
-
 function gmailReply(r: AdminReport): string {
   const q = new URLSearchParams({ view: 'cm', fs: '1', to: r.reply_email ?? '', su: `[雲寶寶上學趣] 回覆你的問題回報：${r.kind}` });
   return `https://mail.google.com/mail/?${q.toString()}`;
-}
-
-/** True once `busy` has lasted a few seconds: the free server was asleep and takes about a minute to wake. */
-function useSlow(busy: boolean): boolean {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    if (!busy) { setSlow(false); return; }
-    const id = window.setTimeout(() => setSlow(true), 5000);
-    return () => window.clearTimeout(id);
-  }, [busy]);
-  return slow;
 }
 
 function Login({ notice, onDone }: { notice: string; onDone: () => void }): ReactNode {
@@ -62,7 +48,7 @@ function Login({ notice, onDone }: { notice: string; onDone: () => void }): Reac
   return (
     <main className="login">
       <form className="panel" onSubmit={(e) => void submit(e)}>
-        <h1>問題回報</h1>
+        <h1>遊戲後台</h1>
         <p className="soft">雲寶寶上學趣・組員專用</p>
         <label>帳號<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required autoFocus /></label>
         <label>密碼<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
@@ -154,7 +140,7 @@ function Row({ report: r, open, onToggle, onChanged, onDeleted, expired }: RowPr
   );
 }
 
-function Dashboard({ onSignOut }: { onSignOut: (notice: string) => void }): ReactNode {
+function Reports({ onSignOut }: PageProps): ReactNode {
   const [filter, setFilter] = useState<Filter>({ show: 'active', kind: '', q: '', page: 1 });
   const [search, setSearch] = useState('');
   const [data, setData] = useState<ReportPage | null>(null);
@@ -213,11 +199,7 @@ function Dashboard({ onSignOut }: { onSignOut: (notice: string) => void }): Reac
   const filtered = filter.show !== 'active' || !!filter.kind || !!filter.q;
   return (
     <main className="dash">
-      <header>
-        <h1>問題回報</h1>
-        <button disabled={busy} onClick={() => void load()}>{busy ? '讀取中…' : '重新整理'}</button>
-        <button onClick={() => onSignOut('')}>登出</button>
-      </header>
+      <Header tab="reports" busy={busy} onReload={() => void load()} onSignOut={onSignOut} />
       <section className="counts" aria-label="各狀態數量">
         {CARDS.map(([s, label]) => (
           <button key={s} className="panel" aria-pressed={filter.show === s} onClick={() => change({ show: filter.show === s ? 'active' : s })}>
@@ -259,11 +241,20 @@ function Dashboard({ onSignOut }: { onSignOut: (notice: string) => void }): Reac
   );
 }
 
+const tabNow = (): Tab => (location.hash === '#players' ? 'players' : 'reports');
+
 function App(): ReactNode {
   const [inside, setInside] = useState(signedIn);
   const [notice, setNotice] = useState('');
+  const [tab, setTab] = useState(tabNow);
+  useEffect(() => {
+    const go = (): void => setTab(tabNow());
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, []);
   const signOut = useCallback((why: string): void => { setToken(null); setNotice(why); setInside(false); }, []);
-  return inside ? <Dashboard onSignOut={signOut} /> : <Login notice={notice} onDone={() => { setNotice(''); setInside(true); }} />;
+  if (!inside) return <Login notice={notice} onDone={() => { setNotice(''); setInside(true); }} />;
+  return tab === 'players' ? <Players onSignOut={signOut} /> : <Reports onSignOut={signOut} />;
 }
 
 createRoot(document.getElementById('admin-root')!).render(<StrictMode><App /></StrictMode>);
