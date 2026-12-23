@@ -77,6 +77,8 @@ export interface Step {
   give?: ItemId;
   /** Toast when the step begins. */
   say?: string;
+  /** The objective once you are late for it (`flags.late`). */
+  lateText?: string;
   /** The exact room (space code) the step happens in, e.g. 管理一館 2F MA214. */
   room?: string;
   /** Roads [x, z, …] the navigation to this step keeps to, though there are shorter ways. */
@@ -166,8 +168,6 @@ export const LUNCH_EACH = 60;
 export const MY_BED = '你的床';
 export const MY_ROOM = { label: '寢室 4', number: 'C3214' } as const;
 export const FRIEND = '同學小芳';
-/** Fine for missing a roll call (NT$). */
-export const ABSENT_FINE = 50;
 
 /** Day 1 morning, in bed: the phone, the roommate's message, the panic. */
 export const WAKE_VN: VnLine[] = [
@@ -177,6 +177,19 @@ export const WAKE_VN: VnLine[] = [
   { who: ROOMMATE, text: '老師在點名了！你人咧？？', phone: true },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
+];
+/** Day 1: the roll call ended before you sat down. You still go to class, and make it up there. */
+export const LATE_VN: VnLine[] = [
+  { who: ROOMMATE, text: '老師點完名了，你沒到！快點來，跟老師說一聲還可以補點名！', phone: true, buzz: true },
+  { who: '你', text: '完了，遲到了……', shake: true },
+  { who: '你', text: '還可以補點名？那還有救，趕快去 MA214！' },
+];
+/** Sitting down late in MA214, before the make-up roll call. */
+export const MAKEUP_VN: VnLine[] = [
+  { who: '', text: '你壓低身子走進教室，找了個空位坐下。全班都轉過頭來看你。' },
+  { who: `${PROFESSOR}教授`, text: '那位剛進來的同學，點名都點完了，你現在才到？' },
+  { who: '你', text: '教授對不起，我睡過頭了……可以補點名嗎？' },
+  { who: `${PROFESSOR}教授`, text: '……好吧，第一週，給你一次機會。叫到你的時候，舉手說「有」。' },
 ];
 /** Out of the dorm on Day 1: the bikes outside (the clock stops while it is read). */
 export const BIKE_VN: VnLine[] = [
@@ -207,8 +220,8 @@ export const CLUB_BOOTHS: readonly ClubBooth[] = [
 export const CLUB_NEED = 3;
 
 /** 期中小考: the pass mark (out of 100); below it you sit the quiz again. */
-/** Day 1: seconds to get from the dorm to your seat in MA214 before the roll call is over (使用者：2 分鐘). */
-export const CLASS_LIMIT = 120;
+/** Day 1: seconds to get from the dorm to your seat in MA214 before the roll call is over (使用者 2026-12-23：5 分鐘). */
+export const CLASS_LIMIT = 300;
 export const EXAM_PASS = 60;
 
 /**
@@ -226,7 +239,7 @@ export const DAYS: Day[] = [
     steps: [
       { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '老師正準備點名！你人咧？？快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
       { id: '1-T', text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
-      { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' } },
+      { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' }, lateText: '點名已經結束了…快到管理一館 2F 的 MA214 找空位坐下，跟教授補點名' },
       { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'scene', scene: 'stayAwake' } },
       { id: '1-4', text: '下課了，到學生餐廳和室友同一桌吃飯：猜拳輸的人請客！', place: CAFETERIA, cond: { t: 'talk', prompt: '按 E 和室友一起吃飯（猜拳）', scene: 'lunch' }, at: hm(12, 0), msg: { from: ROOMMATE, text: '我跟小胖在學餐佔好位子了，快來！今天老規矩，猜拳輸的請客 ✊✌️🖐', replies: [{ text: '馬上到！', answer: '快喔，飯要冷了 🍛' }, { text: '今天換我贏 ✊', answer: '哈哈你上次連輸三把耶，等著請客吧 😏' }, { text: '可以不要猜拳嗎…', answer: '不行！老規矩就是老規矩 🤣 不過輸了可以上訴一次' }] } },
       { id: '1-5', text: '吃飽了，回宿舍 C3214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },

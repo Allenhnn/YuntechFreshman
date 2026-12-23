@@ -28,6 +28,8 @@ export interface StoryProgress {
   flags: {
     skipped?: number;
     absent?: number;
+    /** Late for the class of the current step: the roll call is over and waits to be made up. */
+    late?: boolean;
     cheated?: boolean;
     caught?: boolean;
     quizScore?: number;
@@ -78,7 +80,7 @@ export interface PhoneState {
 
 export type StoryScene =
   | { kind: 'dialog'; id: string; lines: { who: string; text: string }[] }
-  | { kind: 'rollcall'; advanced: boolean; sudden: boolean }
+  | { kind: 'rollcall'; advanced: boolean; sudden: boolean; makeup?: boolean }
   | { kind: 'quiz' }
   | { kind: 'mixer'; who: number }
   | { kind: 'wake' }

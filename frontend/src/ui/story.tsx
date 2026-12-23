@@ -79,7 +79,7 @@ export function QuestTracker(): ReactNode {
           {day && step ? (
             <>
               <div className="mq-title">{day.title}<span>・{p.step + 1}/{day.steps.length}</span></div>
-              <div className="mq-goal">{step.text}</div>
+              <div className="mq-goal">{(p.flags.late && step.lateText) || step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
                   : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
@@ -380,7 +380,7 @@ export function StoryModal(): ReactNode {
     <div className="screen story-screen">
       <div className="card story-card">
         {scene.kind === 'dialog' && <Dialog lines={scene.lines} />}
-        {scene.kind === 'rollcall' && <RollCall />}
+        {scene.kind === 'rollcall' && <RollCall makeup={scene.makeup} />}
         {scene.kind === 'quiz' && <Quiz />}
 
         {scene.kind === 'clubFair' && <ClubFair />}
@@ -492,19 +492,21 @@ function useEnterKey(fn: () => void): void {
  * 點名 (in MA214, seated): the professor reads out student numbers one by one; when it is yours,
  * press Space to raise your hand and answer 「有」 before the 3.5 s window closes. Raising it early
  * (before your number) only earns a glare. The seated character lifts an arm.
+ * `makeup`: you came late and the list is done, so yours is the only name read.
  */
 const HAND_WINDOW = 3.5;
-function RollCall(): ReactNode {
+function RollCall({ makeup = false }: { makeup?: boolean }): ReactNode {
   const api = useApi();
   const me = usePlayerName();
   const list = useMemo(() => {
+    if (makeup) return [me];
     const others = new Set<string>();
     while (others.size < 5) { const n = randomName(); if (n !== me) others.add(n); }
     const arr = [...others];
     arr.splice(3, 0, me); // you are fourth
     return arr;
-  }, [me]);
-  const mine = 3;
+  }, [me, makeup]);
+  const mine = makeup ? 0 : 3;
   const [idx, setIdx] = useState(-1); // the number being read, -1 = about to start
   const [left, setLeft] = useState(HAND_WINDOW);
   const [done, setDone] = useState<'ok' | 'late' | null>(null);
@@ -548,7 +550,7 @@ function RollCall(): ReactNode {
   useVoice(done === 'ok' ? null : PROF, done === 'late' ? `${me} 沒來嗎？……記缺席。` : !done && calling ? `${calling}？` : '');
   return (
     <div className="rollcall">
-      <div className="speaker"><Icon name="book" /> 教授・MA214 點名</div>
+      <div className="speaker"><Icon name="book" /> 教授・MA214 {makeup ? '補點名' : '點名'}</div>
       <div className="rc-board">
         {list.map((n, i) => (
           <span key={i} className={`rc-no${i === idx ? ' now' : ''}${i < idx ? ' past' : ''}${i === mine ? ' me' : ''}`}>
@@ -558,7 +560,7 @@ function RollCall(): ReactNode {
       </div>
       {!done && (
         <p className="story-text">
-          {idx < 0 ? '教授翻開點名簿…' : <>教授：「<b className="rc-call">{calling}</b>？」{idx !== mine && i18nOther(idx)}</>}
+          {idx < 0 ? makeup ? '教授又翻開點名簿…' : '教授翻開點名簿…' : <>教授：「<b className="rc-call">{calling}</b>？」{idx !== mine && i18nOther(idx)}</>}
         </p>
       )}
       {!done && idx === mine && (
