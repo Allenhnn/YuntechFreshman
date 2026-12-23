@@ -14,6 +14,9 @@ export interface Settings {
   /** Multiplier on CAMERA.sensitivity. */
   mouseSensitivity: number;
   invertY: boolean;
+  /** Phones and tablets: size of the round buttons, and the gap between them (multipliers). */
+  touchSize: number;
+  touchGap: number;
   showDebug: boolean;
 }
 
@@ -25,12 +28,17 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   musicVolume: 0.5,
   mouseSensitivity: 1,
   invertY: false,
+  touchSize: 1,
+  touchGap: 1,
   showDebug: import.meta.env.DEV,
 };
 
 export const SETTINGS_LIMITS = {
   renderScale: { min: 0.5, max: 1, step: 0.05 },
   mouseSensitivity: { min: 0.2, max: 3, step: 0.1 },
+  // The most that fits a phone held sideways between the minimap and the hotbar (ui.css `.tb`).
+  touchSize: { min: 0.8, max: 1.3, step: 0.05 },
+  touchGap: { min: 0.4, max: 2.5, step: 0.1 },
 } as const;
 
 const STORAGE_KEY = 'yfm.settings.v1';
@@ -58,6 +66,8 @@ export function loadSettings(): Settings {
     sfxVolume: num(r.sfxVolume, 0, 1, d.sfxVolume),
     musicVolume: num(r.musicVolume, 0, 1, d.musicVolume),
     mouseSensitivity: num(r.mouseSensitivity, SETTINGS_LIMITS.mouseSensitivity.min, SETTINGS_LIMITS.mouseSensitivity.max, d.mouseSensitivity),
+    touchSize: num(r.touchSize, SETTINGS_LIMITS.touchSize.min, SETTINGS_LIMITS.touchSize.max, d.touchSize),
+    touchGap: num(r.touchGap, SETTINGS_LIMITS.touchGap.min, SETTINGS_LIMITS.touchGap.max, d.touchGap),
     invertY: bool(r.invertY, d.invertY),
     showDebug: bool(r.showDebug, d.showDebug),
   };

@@ -6,7 +6,7 @@ import { FRIEND, ROOMMATE, ROOMMATE2 } from '../story/storyData';
 import { CONTACTS, FRIEND_AVATAR } from '../story/chatData';
 import { deletePhoto, listPhotos, type Photo } from '../state/album';
 import { useApi } from './api';
-import { TOUCH } from './touch';
+import { TapHint, TOUCH, useTutTask } from './touch';
 import { useEscape } from './escape';
 import { SettingsPanel } from './menus';
 import { Icon, Rich } from './icons';
@@ -176,6 +176,7 @@ export function PhoneDrawer(): ReactNode {
   const page = useGame((s) => s.phonePage);
   const unread = useStory((s) => Object.values(s.phone.unread).reduce((a, b) => a + b, 0));
   useEscape(() => { if (page === 'home') return false; actions.setPhonePage('home'); return true; }); // Esc: app → home
+  const toBag = useTutTask() === 'bag';
   const rcOpen = useStory((s) => !!s.phone.rollcall);
   const sport = useGame((s) => !!s.sport);
   const setPage = (p: typeof page): void => {
@@ -197,6 +198,7 @@ export function PhoneDrawer(): ReactNode {
     // Phones and tablets have no keys for these (使用者 2026-12-22：HUD 按鈕移進手機).
     ...(TOUCH && !sport ? [{ id: 'quests', label: '任務', icon: '📋', color: '#ffe9a8', run: () => api.toggleModal('quests') }] : []),
     ...(TOUCH ? [{ id: 'say', label: '對話', icon: '⌨️', color: '#d9f3ef', run: () => api.openModal('chat') }] : []),
+    ...(TOUCH ? [{ id: 'pause', label: '暫停', icon: '⏸', color: '#ffd6c9', run: () => { api.closeModal(); api.pause(); } }] : []), // 使用者 2026-12-23
     { id: 'cam', label: '相機', icon: '📷', color: '#ffd9e0', run: api.openCamera },
     { id: 'album', label: '相簿', icon: '🖼️', color: '#fff1b8', run: () => setPage('album') },
     { id: 'settings', label: '設定', icon: '⚙️', color: '#e5e5e5', run: () => setPage('settings') },
@@ -219,6 +221,7 @@ export function PhoneDrawer(): ReactNode {
               <button key={a.id} className="app" disabled={!a.run} onClick={a.run} title={a.run ? a.label : '即將推出'}>
                 <span className="ico" style={{ background: a.color }}><Rich t={a.icon} />{a.id === 'msg' && unread > 0 && <em className="badge">{unread}</em>}{a.id === 'rollcall' && rcOpen && <em className="badge">!</em>}</span>
                 {a.label}
+                {toBag && a.id === 'bag' && <TapHint text="點背包" side="bottom" />}
               </button>
             ))}
           </div>
@@ -226,7 +229,7 @@ export function PhoneDrawer(): ReactNode {
           <div className="page">
             <div className="modal-head">
               <h2 style={{ fontSize: 17 }}>{page === 'album' ? '相簿' : page === 'chat' ? '聊天室' : page === 'rollcall' ? '點名系統' : '設定'}</h2>
-              <button className="btn small" onClick={() => setPage('home')}>返回</button>
+              <button className="btn small" onClick={() => setPage('home')}>返回{toBag && <TapHint text="先返回" side="left" />}</button>
             </div>
             {page === 'album' ? <Album /> : page === 'chat' ? <Chat /> : page === 'rollcall' ? <Rollcall /> : <SettingsPanel />}
           </div>

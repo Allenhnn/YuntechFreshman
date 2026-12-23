@@ -1,4 +1,4 @@
-import { TOUCH, TouchMenu } from './touch';
+import { TapHint, TOUCH, TouchMenu, useTutTask } from './touch';
 import { type ReactNode } from 'react';
 import { ItemIcon } from './itemIcon';
 import { useStory } from '../state/story';
@@ -158,6 +158,7 @@ export function Hud(): ReactNode {
   const modal = useGame((s) => s.modal);
   const needsRelock = useGame((s) => s.needsRelock);
   const strong = useStory((s) => !!s.progress.flags.strong);
+  const task = useTutTask();
   return (
     <div className="hud">
       <Coins />
@@ -170,6 +171,7 @@ export function Hud(): ReactNode {
       <Hotbar />
       <button className="phone-btn interactive" aria-label="手機" onClick={() => api.toggleModal('phone')}>
         <Icon name="phone" size={30} /><kbd>P</kbd>
+        {modal === 'none' && (task === 'phone' || task === 'bag') && <TapHint text={task === 'phone' ? '點開手機' : '背包在手機裡'} side="left" />}
       </button>
       {TOUCH ? <TouchMenu strong={strong} /> : (
         <div className="key-hints">

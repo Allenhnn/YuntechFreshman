@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { SETTINGS_LIMITS, type Settings } from '../state/settings';
 import { TESTER_AVAILABLE, useGame, actions } from '../state/store';
 import { useApi } from './api';
-import { TOUCH } from './touch';
+import { TOUCH, TouchPreview } from './touch';
 import { auth, useAuth } from '../state/auth';
 import { storyActions, useStory } from '../state/story';
 import { dispatch } from '../state/commands';
@@ -313,7 +313,7 @@ const TOUCH_CONTROLS: readonly [string, string][] = [
   ['✋ 使用', '使用快捷欄選到的物品；空手時是出拳'],
   ['快捷欄', '點一下選擇物品'],
   ['點攤位', '開始社團博覽會的小遊戲'],
-  ['📱 手機', '背包、地圖、任務、對話都在手機裡；主線任務會自動導航'],
+  ['📱 手機', '背包、地圖、任務、對話、暫停都在手機裡；主線任務會自動導航'],
   ['地圖', '拖曳移動、兩指縮放、點建築導航'],
 ];
 
@@ -364,6 +364,14 @@ export function SettingsPanel(): ReactNode {
       <Slider label="音效音量" value={s.sfxVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ sfxVolume: v })} onCommit={api.click} />
       <Slider label="音樂音量" value={s.musicVolume} min={0} max={1} step={0.05} format={pct} onChange={(v) => update({ musicVolume: v })} onCommit={api.click} />
       <Slider label={TOUCH ? '視角靈敏度' : '滑鼠靈敏度'} value={s.mouseSensitivity} {...SETTINGS_LIMITS.mouseSensitivity} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => update({ mouseSensitivity: v })} />
+      {TOUCH && (
+        <>
+          <Slider label="按鈕大小" value={s.touchSize} {...SETTINGS_LIMITS.touchSize} format={pct} onChange={(v) => update({ touchSize: v })} />
+          <Slider label="按鈕間距" value={s.touchGap} {...SETTINGS_LIMITS.touchGap} format={pct} onChange={(v) => update({ touchGap: v })} />
+          <TouchPreview />
+          <button type="button" className="btn small tb-reset" disabled={s.touchSize === 1 && s.touchGap === 1} onClick={() => { api.click(); update({ touchSize: 1, touchGap: 1 }); }}>按鈕恢復預設</button>
+        </>
+      )}
       <Toggle label="反轉 Y 軸" value={s.invertY} onChange={(v) => update({ invertY: v })} />
       <Toggle label="除錯資訊" value={s.showDebug} onChange={(v) => update({ showDebug: v })} />
       {TESTER_AVAILABLE && <Toggle label="管理員模式（開發版）" value={tester.enabled} onChange={(v) => actions.setTester({ enabled: v })} />}

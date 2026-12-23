@@ -16,13 +16,14 @@ import { ElevatorModal, Fade, InteractPrompt, ShopModal } from './elevator';
 import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
 import { SneakMeter, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
-import { TOUCH, TouchControls } from './touch';
+import { TOUCH, TouchControls, useTouchLayout } from './touch';
 import { installUiScale } from './uiScale';
 import { TurnPhone } from './turnPhone';
 import './ui.css';
 import './stickerHud.css';
 
 function App(): ReactNode {
+  useTouchLayout();
   const phase = useGame((s) => s.phase);
   const modal = useGame((s) => s.modal);
   const account = useAuth((s) => s.status);

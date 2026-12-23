@@ -25,6 +25,7 @@ export const ICONS = {
   close: ['M6 6l12 12M18 6L6 18'],
   closeCircle: [c(12, 12, 9), 'M9 9l6 6M15 9l-6 6'],
   play: ['M7 5v14l12-7z'],
+  pause: ['M7 5h3.5v14H7z', 'M13.5 5H17v14h-3.5z'],
   sparkle: ['M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z'],
   keyboard: ['M3 7h18v10H3z', dot(7, 11), dot(11, 11), dot(15, 11), dot(19, 11), 'M7 14h10'],
   gear: [c(12, 12, 3), 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1'],
@@ -151,7 +152,7 @@ export type IconName = keyof typeof ICONS;
 const EMOJI: Record<string, IconName> = {
   '🚲': 'bike', '🎒': 'bag', '☁': 'cloud', '📍': 'pin', '📌': 'pin', '⌂': 'home', '🏠': 'home', '🏁': 'flag', '🚩': 'flag',
   '🧭': 'compass', '🚀': 'rocket', '🔍': 'search', '↺': 'undo', '◎': 'target', '✓': 'check', '✅': 'checkCircle',
-  '✕': 'close', '❌': 'closeCircle', '▶': 'play', '✦': 'sparkle', '✨': 'sparkle', '💫': 'sparkle', '⌨': 'keyboard', '⚙': 'gear',
+  '✕': 'close', '❌': 'closeCircle', '▶': 'play', '⏸': 'pause', '✦': 'sparkle', '✨': 'sparkle', '💫': 'sparkle', '⌨': 'keyboard', '⚙': 'gear',
   '💾': 'save', '🔌': 'usb', '📷': 'camera', '📸': 'camera', '🤳': 'selfie', '🖼': 'image', '🗺': 'map', '🔄': 'flip', '🧪': 'flask',
   '📱': 'phone', '📚': 'book', '📓': 'book', '🧢': 'hat', '👕': 'shirt', '🧥': 'jacket', '👖': 'pants', '🧦': 'socks', '👟': 'shoes',
   '🪪': 'idcard', '📛': 'idcard', '📋': 'clipboard', '📝': 'clipboard', '🎽': 'bib', '🍞': 'bread', '🍱': 'bento',

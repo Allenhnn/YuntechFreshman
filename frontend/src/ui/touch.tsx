@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { Action } from '../input/input';
 import { isTouchDevice, touchLook, touchSetBits, touchTap, touchUse } from '../input/touchBridge';
 import { dispatch } from '../state/commands';
+import { TUTORIAL } from '../story/storyData';
 import { useStory } from '../state/story';
 import { useGame } from '../state/store';
 import { useApi } from './api';
@@ -29,6 +30,42 @@ const TAP_MS = 300;
 /** Whether this device gets the on-screen controls (fixed for the session). */
 export const TOUCH = isTouchDevice();
 if (TOUCH && typeof document !== 'undefined') document.documentElement.classList.add('touch');
+
+/** Puts the button size and gap settings where ui.css reads them (`.tb`, `.phone-btn`). Used once, in App. */
+export function useTouchLayout(): void {
+  const size = useGame((s) => s.settings.touchSize);
+  const gap = useGame((s) => s.settings.touchGap);
+  useEffect(() => {
+    if (!TOUCH) return;
+    const st = document.documentElement.style;
+    st.setProperty('--tb-k', String(size));
+    st.setProperty('--tb-g', `${12 * gap}px`);
+  }, [size, gap]);
+}
+
+/** The settings page's picture of the buttons at the chosen size and gap (they are hidden behind the page itself). */
+export function TouchPreview(): ReactNode {
+  return (
+    <div className="tb-preview" aria-hidden>
+      <div className="touch-buttons">
+        <span className="tb tb-jump"><Icon name="jump" /></span>
+        <span className="tb tb-crouch"><Icon name="crouch" /></span>
+        <span className="tb tb-act"><Icon name="point" /></span>
+        <span className="tb tb-use"><Icon name="palm" /></span>
+      </div>
+    </div>
+  );
+}
+
+/** 新手教學 on touch (使用者 2026-12-23：按鈕視覺指示): the task being taught, null when none is or it was just done. */
+export function useTutTask(): (typeof TUTORIAL)[number]['id'] | null {
+  return useStory((s) => (TOUCH && s.live.tutorial && !s.live.tutorial.done ? TUTORIAL[s.live.tutorial.i]?.id ?? null : null));
+}
+
+/** "Press this": a pulsing ring around the button it is put in, and a bubble pointing at it from `side`. */
+export function TapHint({ text, side }: { text: string; side: 'left' | 'top' | 'bottom' }): ReactNode {
+  return <span className={`tap-hint ${side}`} aria-hidden><b>{text}</b></span>;
+}
 
 /**
  * Hold-to-act button for touch: `on` while a finger is on it (pointer capture keeps it pressed when the
@@ -64,6 +101,7 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
   const prompt = useGame((s) => s.interactPrompt);
   const held = useGame((s) => s.inventory[s.hotbarIndex]);
   const race = useStory((s) => !!s.live.race);
+  const task = useTutTask();
   const stickBits = useRef(0);
   const stickId = useRef<number | null>(null);
   const lookId = useRef<number | null>(null);
@@ -161,10 +199,14 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
           <i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }}>{stick.run && <Icon name="run" size={38} />}</i>
         </div>
       ) : (
-        <div className="touch-stick idle"><i /></div>
+        <div className={`touch-stick idle${task === 'walk' || task === 'run' ? ` teach ${task}` : ''}`}>
+          {task === 'run' && <span className="run-ring" style={{ width: RUN_AT * 2, height: RUN_AT * 2 }} />}
+          <i />
+          {(task === 'walk' || task === 'run') && <><em><Icon name="point" size={46} /></em><b>{task === 'walk' ? '拖曳走動' : '拖到虛線圈外'}</b></>}
+        </div>
       )}
-      {!stickOnly && <div className="touch-buttons">
-        <button type="button" className="tb tb-jump" aria-label="跳（Space）" {...holdHandlers(jump)}><Icon name="jump" size={46} /></button>
+      {!stickOnly && <div className={`touch-buttons${task ? ' teach' : ''}`}>
+        <button type="button" className={`tb tb-jump${task === 'jump' ? ' target' : ''}`} aria-label="跳（Space）" {...holdHandlers(jump)}><Icon name="jump" size={46} />{task === 'jump' && <TapHint text="按這裡跳" side="top" />}</button>
         <button type="button" className={`tb tb-crouch${crouchLock ? ' on' : ''}`} aria-label="蹲下（Ctrl）" aria-pressed={crouchLock} {...press(() => setCrouchLock((v) => !v))}><Icon name="crouch" size={34} /></button>
         <button type="button" className={`tb tb-act${prompt ? ' ready' : ''}`} aria-label="互動（E）" {...press(() => api.interact())}><Icon name="point" size={34} /></button>
         <button type="button" className="tb tb-use" aria-label={race ? '使用道具 1' : held ? '使用手上的物品（左鍵）' : '出拳（左鍵）'} {...press(touchUse)}>
@@ -176,14 +218,14 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
 }
 
 /**
- * The keyboard-only HUD keys that stay on the screen as buttons (Esc 暫停、F 出拳). 背包、地圖、任務、對話 are apps on the phone (使用者 2026-12-22).
+ * The keyboard-only HUD key that stays on the screen as a button: F 出拳, once you have it. 背包、地圖、任務、對話、暫停 are apps on the
+ * phone (使用者 2026-12-22、2026-12-23).
  */
 export function TouchMenu({ strong }: { strong: boolean }): ReactNode {
-  const api = useApi();
+  if (!strong) return null;
   return (
     <div className="touch-menu interactive">
-      <button type="button" aria-label="暫停（Esc）" onClick={api.pause}><Icon name="gear" size={20} /><span>暫停</span></button>
-      {strong && <button type="button" aria-label="出拳（F）" onClick={() => dispatch({ type: 'punch' })}><Icon name="fist" size={20} /><span>出拳</span></button>}
+      <button type="button" aria-label="出拳（F）" onClick={() => dispatch({ type: 'punch' })}><Icon name="fist" size={20} /><span>出拳</span></button>
     </div>
   );
 }
