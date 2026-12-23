@@ -343,7 +343,7 @@ kbd {
 /* ---------- Phone ---------- */
 .phone {
   /* Titanium frame, black bezel, dynamic island, side buttons (after the reference iPhone mock-up). */
-  position: absolute; right: 24px; bottom: 90px; height: min(600px, calc(calc(100 * var(--vh)) - 110px)); aspect-ratio: 292 / 600; padding: 4px;
+  position: absolute; right: 24px; bottom: 90px; height: min(600px, calc(calc(100 * var(--vh)) - 110px)); aspect-ratio: 292 / 600; min-width: 0; /* or a long one-line message widens it */ padding: 4px;
   border-radius: 52px; pointer-events: auto;
   background: linear-gradient(140deg, #ebe0cf 0%, #c6b59b 28%, #e2d5c2 52%, #ab9a80 78%, #d6c8b2 100%);
   box-shadow: 0 0 0 1px #8d7e69, inset 0 0 0 1px rgba(255, 255, 255, 0.55), var(--shadow);

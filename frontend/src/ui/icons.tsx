@@ -163,7 +163,7 @@ const EMOJI: Record<string, IconName> = {
   '🚧': 'cone', '👀': 'eyes', '🫣': 'eyes', '🛏': 'bed', '🛒': 'cart', '🏃': 'run', '🏀': 'basketball', '🏐': 'volleyball',
   '⚽': 'soccer', '🎨': 'palette', '🎸': 'guitar', '💻': 'laptop', '📊': 'chart', '📅': 'calendar', '🐦': 'bird',
   '🦺': 'shield', '🦹': 'mask', '👍': 'thumbs', '🙏': 'pray', '💬': 'message', '📶': 'signal', '🔋': 'battery',
-  '🎉': 'party', '🎓': 'grad', '🚪': 'door', '🧑': 'user', '👩': 'user', '🤝': 'handshake', '⚡': 'bolt', '❔': 'question',
+  '🎉': 'party', '🎓': 'grad', '🚪': 'door', '🧑': 'user', '👩': 'user', '👦': 'user', '🤝': 'handshake', '⚡': 'bolt', '❔': 'question',
   '✊': 'fist', '👊': 'fist', '✌': 'scissorsHand', '🖐': 'palm', '✋': 'palm', '🥊': 'glove', '🃏': 'cards', '🏓': 'paddle', '🥁': 'drum',
   '💃': 'dance', '🕺': 'dance', '⚖': 'scales', '🤫': 'hush', '🎧': 'headphones', '📣': 'megaphone', '🎪': 'tent', '🎲': 'dice', '🎁': 'gift',
   '💰': 'coin', '💸': 'coin', '🎾': 'tennis', '⚾': 'baseball', '🥎': 'baseball', '😭': 'faceSad', '😌': 'faceSmile', '❓': 'question', '✔': 'check',
