@@ -46,6 +46,8 @@ export interface StoryProgress {
     clubs?: string[];
     /** Holds the 稱號「強者」 (all achievements): kept once earned. */
     strong?: boolean;
+    /** Times the hidden 休學 ending was reached. */
+    left?: number;
     /** Bike metres ridden since the last hit. */
     safeMetres?: number;
   };
@@ -98,6 +100,8 @@ export type StoryScene =
   | { kind: 'diploma' }
   /** 換天轉場: day `from` is over, eyes shut, and open on the next morning; `say` is the last thought. */
   | { kind: 'night'; from: number; say: string }
+  /** 隱藏劇情：休學 at the 資管系辦 (the player called 陳家豪). */
+  | { kind: 'leave' }
   /** Visual-novel scene (full screen, click through); ends like a dialog with its id. */
   | { kind: 'vn'; id: string; lines: VnLine[] };
 

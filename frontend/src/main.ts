@@ -786,6 +786,7 @@ async function boot(): Promise<void> {
       if (name === '足球場' && playground) { const [x, z] = playground.pitch.toWorld(playground.pitch.halfLength - 11, 0); return { x, z }; }
       if (name === '路跑起點') return snapToRoad(RACE_ROUTE[0]!.x, RACE_ROUTE[0]!.z, true);
       if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z, y: 3.6 }; }
+      if (name === '資管系辦' && ma) { const [x, z] = ma.planToWorld(23.75, 22.5); return { x, z, y: 3.6 }; } // the end of the counter
       if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(26, 49); return { x, z }; }
       if (name === '熱舞社' && mb) { const [x, z] = mb.planToWorld(44.6, 50.15); return { x, z }; }
       if (name === '學餐餐桌') return { ...CAFETERIA_TABLE };
@@ -2128,7 +2129,7 @@ async function boot(): Promise<void> {
       rig.rotate(mouse.dx * k, mouse.dy * k * (ui.settings.invertY ? -1 : 1));
       // Game clock: one real second = one game minute, frozen in menus.
       // …and stopped while a visual-novel scene is on screen.
-      if (storyStore.getState().scene?.kind !== 'vn') clockSeconds += dt;
+      { const k = storyStore.getState().scene?.kind; if (k !== 'vn' && k !== 'leave') clockSeconds += dt; }
       actions.setGameMinutes(START_MINUTES + Math.floor(clockSeconds));
     }
 

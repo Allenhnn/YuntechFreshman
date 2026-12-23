@@ -1,6 +1,7 @@
 import { createItemModel } from '../items/itemModels';
 import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, SRGBColorSpace, type Object3D, type Scene } from 'three';
 import { playerName, studentId } from '../state/playerName';
+import { LEAVE_CLERK, LEAVE_ROOM, mayLeave } from './leaveStory';
 import type { CampusData } from '../campus/campusTypes';
 import type { ResourceTracker } from '../core/resources';
 import { ITEMS, type ItemId } from '../state/items';
@@ -45,7 +46,7 @@ export interface StoryDeps {
   navigate(x: number, z: number, name: string, quiet?: boolean, roads?: boolean, y?: number): void;
   openStoryModal(): void;
   closeStoryModal(): void;
-  sound(name: 'coin' | 'open' | 'close' | 'click' | 'bell' | 'buzz'): void;
+  sound(name: 'coin' | 'open' | 'close' | 'click' | 'bell' | 'buzz' | 'thud'): void;
   /** Gets the player off a seat or out of bed (where they would step off). */
   standUp(): void;
   /** Code of the room the player stands in ('MA214'), or null. */
@@ -115,6 +116,8 @@ export type SceneResult =
   | { kind: 'stayAwake'; ok: boolean }
   | { kind: 'vn'; id: string }
   | { kind: 'night' }
+  /** 休學: signed (the hidden ending was seen), or changed your mind. */
+  | { kind: 'leave'; done: boolean }
   /** 撐住別睡著 abandoned to sneak out of class (翹課). */
   | { kind: 'sneakOut' }
   | { kind: 'wardrobe' }
@@ -213,6 +216,9 @@ export const storyEvents = {
   nightPass: (): void => undefined,
   /** You are lying in your bed (or there is none to wait for): the eyes may open. */
   nightReady: (): boolean => true,
+  /** 休學: the stamp comes down; whether you have left (and come back) before. */
+  leaveStamp: (): void => undefined,
+  leftBefore: (): boolean => false,
   /** Used a 路跑道具; false when it does nothing right now (kept). */
   raceItem: (_item: ItemId): boolean => false,
   /** 路跑: use the item in race slot `i` (0 or 1). */
@@ -914,6 +920,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       add('cl3', '🏀 籃球社', near(c, 3, 3), { shirt: 0xf08a24, pants: 0x1f1f24, hair: 0x1c1a19 }, true);
     }
     if (step && step.cond.t === 'quiz') add('teacher', `${PROFESSOR}教授`, near(step.room ? d.placeOf(step.room) : insidePoint(step.place), 0, 0), LOOKS.teacher);
+    // 隱藏劇情「休學」: only 陳家豪 meets the clerk, once near the office (name tags show through walls).
+    const office = on() && mayLeave(playerName()) ? d.placeOf('資管系辦') : null;
+    if (office && lastFrame && Math.abs(lastFrame.y - office.y!) < 1.5 && Math.hypot(office.x - lastFrame.x, office.z - lastFrame.z) < 30) {
+      out.push({ key: 'leave', name: LEAVE_CLERK, x: office.x, y: office.y!, z: office.z, look: LOOKS.staff, talk: !prog().flags.left });
+    }
     if (d.cooperativeClerk) out.push({ key: 'cooperative-clerk', name: '田大哥', ...d.cooperativeClerk, look: LOOKS.staff });
     if (d.hilife) out.push({ key: 'clerk', name: '萊爾富店員', ...d.hilife.clerk, look: LOOKS.clerk });
     if (side('lostFound')?.state === 'active' && actions.hasItem('lostCard')) {
@@ -957,6 +968,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     for (const n of lastNpcs) {
       if (Math.hypot(n.x - f.x, n.z - f.z) > TALK_R || Math.abs((n.y ?? 0) - f.y) > 1.5) continue;
       if (n.key === 'dance') return { id: 'dance', prompt: '按 E 跟熱舞社一起跳舞（方向鍵＋Space）' };
+      if (n.key === 'leave') return { id: 'leave', prompt: '按 E 找系辦助理辦理休學' };
       if (n.key === 'promo') return { id: 'promo', prompt: '按 E 和街宣學長聊聊' };
     }
     return null;
@@ -997,6 +1009,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const playFree = (id: string): void => {
     if (id.startsWith('club:')) { playBooth(id.slice(5) as ClubId); return; }
     if (id === 'dance') { pendingScene = 'dance' as SceneId; open({ kind: 'dance' }); return; }
+    if (id === 'leave') { pendingScene = null; open({ kind: 'leave' }); return; }
     if (id === 'promo') { pendingScene = 'promo' as SceneId; open({ kind: 'dialog', id: 'promo', lines: PROMO_LINES }); return; }
     const m = MYSTERY.find((x) => `mystery:${x.id}` === id);
     if (m) { pendingScene = id as SceneId; open({ kind: 'dialog', id, lines: m.lines.map((text) => ({ who: m.name, text })) }); }
@@ -1159,6 +1172,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     toast('已離開小遊戲，隨時可以再回來挑戰');
   };
 
+  storyEvents.leaveStamp = () => d.sound('thud');
+  storyEvents.leftBefore = () => !!prog().flags.left;
   storyEvents.finishScene = (r) => {
     const id = pendingScene;
     pendingScene = null;
@@ -1283,6 +1298,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           sneak = null;
           storyActions.setLive({ sneak: null });
           if (!d.seatIn(step.place, step.room)) toast(`回到 ${step.room} 坐好`);
+        }
+        return;
+      case 'leave':
+        if (r.done) {
+          setFlags({ left: (prog().flags.left ?? 0) + 1 });
+          toast('🎒 復學手續完成，歡迎回來！進度都還在');
         }
         return;
       case 'wardrobe':
@@ -2086,7 +2107,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const step = currentStep();
       if (!st().enabled || prog().day !== 1 || !step?.room || (step.cond.t !== 'class' && step.cond.t !== 'scene')) return null;
       if (building !== 'ma' && building !== 'mb') return null;
-      if (!room || room === step.room) return null;
+      if (!room || room === step.room || (room === LEAVE_ROOM && mayLeave(playerName()))) return null;
       return `🚫 快遲到了，別亂跑！要上課的教室是 ${step.room}（管理一館 2 樓）`;
     },
     booths: booths.root,
