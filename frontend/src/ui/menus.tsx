@@ -10,7 +10,8 @@ import { StoryAdmin } from './story';
 import { Icon, Rich } from './icons';
 import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerName';
 import { ReportPanel } from './report';
-import { CAN_INSTALL, InstallGuide, InstallTip } from './installGuide';
+import { CAN_INSTALL, InstallGuide } from './installGuide';
+import { IdLobby } from './idCard';
 import './menuCard.css';
 import './lobby.css';
 
@@ -164,15 +165,21 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
       />
     );
   }
+  if (!paused && TOUCH) {
+    return (
+      <>
+        <IdLobby hasSave={hasSave} hint={hint} onContinue={continueSave} onNew={startNew}
+          onControls={() => open('controls')} onSettings={() => open('settings')} onInstall={() => { api.click(); setGuide(true); }} />
+        {guide && <InstallGuide onClose={() => setGuide(false)} />}
+      </>
+    );
+  }
   if (!paused) {
     return (
       <div className="title-screen">
         <aside className="title-side">
-          <div className="title-head">
-            <Brand />
-            <p className="tagline">走進校園，開始你的大學第一天</p>
-          </div>
-          <div className="title-sheet">
+          <Brand />
+          <p className="tagline">走進校園，開始你的大學第一天</p>
           <nav className="title-menu">
             {confirmingNew ? (
               <div className="confirm-box">
@@ -189,17 +196,14 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
                   : <MenuItem primary icon="▶" label="開始遊戲" sub="從宿舍區的道路出發" onClick={startNew} />}
                 {hasSave && <MenuItem icon="✦" label="新遊戲" sub="清除進度重新開始" onClick={() => { api.click(); setConfirmingNew(true); }} />}
                 <MenuItem icon="⌨" label="操作介紹" sub="移動、互動與快捷鍵" onClick={() => open('controls')} />
-                <MenuItem icon="⚙" label="設定" sub={TOUCH ? '畫質、音量、視角' : '畫質、音量、滑鼠'} onClick={() => open('settings')} />
+                <MenuItem icon="⚙" label="設定" sub="畫質、音量、滑鼠" onClick={() => open('settings')} />
               </>
             )}
           </nav>
-          <InstallTip onOpen={() => setGuide(true)} />
           <p className="hint">{hint}</p>
           <p className="start-point"><Rich t={hasSave ? (account === 'signedIn' ? '☁️ 進度已同步到帳號' : '💾 進度已儲存在這個瀏覽器') : '📍 起點：宿舍區道路'} /></p>
-          </div>
         </aside>
         <PlayerCard />
-        {guide && <InstallGuide onClose={() => setGuide(false)} />}
         <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors</p>
       </div>
     );
