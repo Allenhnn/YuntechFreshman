@@ -8,7 +8,7 @@ import { ITEMS, type ItemId } from '../state/items';
 import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
-  ABSENT_FINE, ACTIVITY, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
+  ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
   STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
@@ -292,7 +292,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (p.step === 1 && gameStore.getState().gameMinutes % 1440 < 8 * 60 + 30) unlock('earlyBird');
     const day = DAYS[p.day - 1]!;
     const last = p.step + 1 >= day.steps.length;
-    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1 }));
+    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined } }));
     if (st().scene?.kind !== 'night') d.sound('coin'); // the night has its own sounds, and says which day it is
     if (!quiet && on()) {
       const next = last ? undefined : day.steps[p.step + 1];
@@ -336,8 +336,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   storyEvents.nightReady = () => wakeFor <= 0;
 
   // --- Transient state (not saved: a reload restarts the step) --------------------------------
-  /** Roll call: `timed` counts down until you sit in the classroom. */
-  let cls: { phase: 'idle' | 'timed' | 'done'; t: number; limit: number } = { phase: 'idle', t: 0, limit: 0 };
+  /** Roll call: `timed` counts down until you sit in the classroom; `late`: it ran out, sit down to make it up. */
+  let cls: { phase: 'idle' | 'timed' | 'late' | 'done'; t: number; limit: number } = { phase: 'idle', t: 0, limit: 0 };
   /** Seconds left to find the dorm bed to wake up in (it streams in), 0 when not waking. */
   let wakeFor = 0;
   let wasLying = false;
@@ -1183,8 +1183,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     switch (r.kind) {
       case 'rollcall': {
         storyActions.update((p) => ({ ...p, rollcalls: { ok: p.rollcalls.ok + (r.ok ? 1 : 0), total: p.rollcalls.total + 1 }, flags: r.ok ? p.flags : { ...p.flags, absent: (p.flags.absent ?? 0) + 1 } }));
+        const word = prog().flags.late ? '補點名' : '點名'; // `advance` clears the flag
         if (step?.cond.t === 'class') advance();
-        toast(r.ok ? '✅ 點名成功' : '❌ 點名失敗，記一次缺席');
+        toast(r.ok ? `✅ ${word}成功` : `❌ ${word}失敗，記一次缺席`);
         return;
       }
       case 'quiz': {
@@ -1291,6 +1292,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (r.id === 'lunchVn' && step?.cond.t === 'talk' && step.cond.scene === 'lunch') {
           d.setClock(gameStore.getState().gameMinutes + 50);
           advance();
+        }
+        if (r.id === 'makeupVn' && step?.cond.t === 'class') {
+          pendingScene = 'rollcall';
+          open({ kind: 'rollcall', advanced: false, sudden: false, makeup: true });
         }
         if (r.id === 'skipVn' && step?.cond.t === 'scene') advance(true);
         if (r.id === 'retakeVn' && step?.cond.t === 'quiz') { pendingScene = 'quiz'; open({ kind: 'exam' }); }
@@ -1722,10 +1727,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     // Roll call: be in your seat in the classroom (MA214) before the time is up.
     if (step?.cond.t === 'class' && !st().scene) {
       if (cls.phase === 'idle') {
-        cls = { phase: 'timed', t: CLASS_LIMIT, limit: CLASS_LIMIT };
-        toast(`老師在點名了！${CLASS_LIMIT / 60} 分鐘內到 ${step.room ?? step.place} 坐下`);
-      } else if (cls.phase === 'timed') {
-        cls.t -= dt;
+        // Loaded a save made after the time ran out: still late.
+        cls = { phase: prog().flags.late ? 'late' : 'timed', t: CLASS_LIMIT, limit: CLASS_LIMIT };
+        if (cls.phase === 'timed') toast(`老師在點名了！${CLASS_LIMIT / 60} 分鐘內到 ${step.room ?? step.place} 坐下`);
+      } else if (cls.phase === 'timed' || cls.phase === 'late') {
+        const late = cls.phase === 'late';
+        if (!late) cls.t -= dt;
         if (!floorHint && step.room && inPlace(f, step.place) && f.y < 2) {
           floorHint = true;
           toast(`📍 上課教室是 ${step.room}，在 2 樓！搭電梯或走樓梯上 2F`);
@@ -1736,16 +1743,18 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         } else if (here) {
           // In the right room: the professor calls the roll, raise your hand when it is your number.
           cls.phase = 'done';
-          pendingScene = 'rollcall';
-          open({ kind: 'rollcall', advanced: false, sudden: false });
+          if (late) open({ kind: 'vn', id: 'makeupVn', lines: MAKEUP_VN }); // then the roll call, for you alone
+          else {
+            pendingScene = 'rollcall';
+            open({ kind: 'rollcall', advanced: false, sudden: false });
+          }
         }
         if (cls.phase === 'timed' && cls.t <= 0) {
-          cls.phase = 'done';
-          actions.addCoins(-Math.min(ABSENT_FINE, gameStore.getState().coins));
-          storyActions.update((p) => ({ ...p, rollcalls: { ok: p.rollcalls.ok, total: p.rollcalls.total + 1 }, flags: { ...p.flags, absent: (p.flags.absent ?? 0) + 1 } }));
-          d.sound('close');
-          toast(`點名結束，你缺席了！扣 NT$ ${ABSENT_FINE}`);
-          advance();
+          // Too late (使用者 2026-12-23): the class is not lost, the roll call is made up once you sit in it.
+          cls.phase = 'late';
+          setFlags({ late: true });
+          d.sound('buzz');
+          open({ kind: 'vn', id: 'lateVn', lines: LATE_VN });
         }
       }
     }
@@ -2108,7 +2117,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (!st().enabled || prog().day !== 1 || !step?.room || (step.cond.t !== 'class' && step.cond.t !== 'scene')) return null;
       if (building !== 'ma' && building !== 'mb') return null;
       if (!room || room === step.room || (room === LEAVE_ROOM && mayLeave(playerName()))) return null;
-      return `🚫 快遲到了，別亂跑！要上課的教室是 ${step.room}（管理一館 2 樓）`;
+      return `🚫 ${prog().flags.late ? '已經遲到了' : '快遲到了'}，別亂跑！要上課的教室是 ${step.room}（管理一館 2 樓）`;
     },
     booths: booths.root,
     clickBooth(id) {
@@ -2135,7 +2144,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     },
     jump(day, step) {
       autoNavFor = null;
-      storyActions.update((p) => ({ ...p, day, step }));
+      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined } }));
       storyActions.openScene(null);
       begin();
     },
