@@ -1420,10 +1420,15 @@ html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
 /* 聯誼 upright: the two portraits stand on the dialog box, not behind it. */
 .ui-portrait.touch .mx-pt { bottom: calc(27 * var(--vh)); height: calc(36 * var(--vh)); }
 .ui-portrait.touch .mx-pt.me { height: calc(28 * var(--vh)); }
-html.touch #ui-root:has(.exam3d) .top-cd { top: 156px; }
+/* 5-2 小考: the clock at the top centre (使用者 2026-12-23), the suspicion meter under it. exam3d.css moves both to the left on
+   narrow windows; here the virtual screen is always wide enough. Upright, beside the status card. */
+html.touch #ui-root:has(.exam3d) .top-cd { top: 8px; left: 50%; transform: translateX(-50%); }
+html.touch .exam3d .ex-sus { top: 138px; left: 50%; transform: translateX(-50%); }
+html.touch.ui-portrait #ui-root:has(.exam3d) .top-cd { left: max(50%, 410px); }
+html.touch.ui-portrait .exam3d .ex-sus { top: 220px; }
 /* Mini-games on a wide, low screen: 離開 in the screen corner, the clock beside the card, the table fits the height. */
 html.touch:not(.ui-portrait) .story-card .game-quit { position: fixed; inset: 12px 14px auto auto; transform: none; z-index: 5; }
-html.touch:not(.ui-portrait) #ui-root:has(.story-card) .top-cd { top: 230px; left: calc((100 * var(--vw) - 620px) / 4); }
+html.touch:not(.ui-portrait) #ui-root:has(.story-card):not(:has(.exam3d)) .top-cd { top: 230px; left: calc((100 * var(--vw) - 620px) / 4); }
 html.touch:not(.ui-portrait) .pp-canvas { width: auto; height: auto; max-width: 100%; max-height: calc(64 * var(--vh)); }
 /* The full map has the screen to itself (its search box sits where the quest card is). */
 html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-menu, .coins) { display: none; }
