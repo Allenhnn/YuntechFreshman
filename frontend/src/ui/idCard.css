@@ -57,6 +57,7 @@ button.idc:active { transform: rotate(-1deg) scale(0.98); }
 
 /* ---------- Right side ---------- */
 .idl-menu { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.idl-menu-layout{ display: flex ; justify-content: center; align-items: center; gap: 2rem; margin: 1rem 0;}
 .idl-tiles { display: flex; gap: 14px; }
 .idl-menu .install-tip { min-height: 78px; border-radius: 20px; }
 .idl-hint { margin: 0; padding: 10px 16px; border-radius: 14px; background: #fff3d6; color: #a4551a; font-size: 18px; text-align: center; }

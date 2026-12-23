@@ -139,7 +139,7 @@ export function LoginScreen(): ReactNode {
   );
 
   if (TOUCH) {
-    const guest = <button className="idb yellow" disabled={busy} onClick={() => { tap(); void auth.guest(); }}><Icon name="play" size={28} />先用訪客證入校</button>;
+    const guest = <button className="idb yellow" disabled={busy} onClick={() => { tap(); void auth.guest(); }}><Icon name="play" size={28} />訪客登入</button>;
     return (
       <div className="idl">
         {!serverUp ? (
@@ -174,8 +174,10 @@ export function LoginScreen(): ReactNode {
             </section>
             <div className="idl-menu">
               <h2>還沒有學生證？</h2>
+              <div className='idl-menu-layout'>
               {guest}
-              <button className="idb" onClick={() => { tap(); setTab('register'); auth.setError(''); }}>註冊，領一張學生證</button>
+              <button className="idb" onClick={() => { tap(); setTab('register'); auth.setError(''); }}>註冊學生證</button>
+              </div>
               <GoogleButton key="in" text="signin_with" onCredential={onGoogle} />
               <p>訪客之後再註冊，進度也會保留</p>
             </div>
