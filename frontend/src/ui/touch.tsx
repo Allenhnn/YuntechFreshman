@@ -10,9 +10,16 @@ import { uiScale } from './uiScale';
 
 /** Stick travel (UI px) from the centre to full deflection. */
 const STICK_R = 62;
-/** Deflection (0–1) past which a direction counts, and past which the stick sprints. */
+/** Deflection (0–1) past which a direction counts. */
 const DEAD = 0.3;
-const SPRINT_AT = 0.92;
+/**
+ * 拖得夠遠就跑（使用者 2026-12-23，取代「跑」按鈕）: dragging the finger this far (UI px) from where it landed runs, any
+ * way; it walks again a little closer in, so a thumb resting on the line does not flicker. `.touch-stick .run-ring` shows it.
+ */
+const RUN_AT = 100;
+const RUN_OFF = 86;
+/** A finger this close (screen px) to the edge can go no further: that counts as far enough. */
+const EDGE = 12;
 /** Look drag gain on top of the mouse sensitivity setting (a finger moves less than a mouse). */
 const LOOK_GAIN = 1.6;
 /** A touch that moves less than this (screen px) and lifts within TAP_MS is a tap (clicks the view). */
@@ -49,7 +56,7 @@ export function holdHandlers(on: (down: boolean) => void): {
 /**
  * On-screen controls for phones and tablets (使用者 2026-12-09：手機版本；2026-12-22：所有按鍵都有觸控按鈕):
  * a floating stick on the lower left, drag anywhere else to look, a tap clicks the view (社團博覽會 booths),
- * and buttons for jump, sprint, crouch, use (left click) and interact (E). Rendered under the HUD so its
+ * a longer drag on the stick to run, and buttons for jump, crouch, use (left click) and interact (E). Rendered under the HUD so its
  * buttons, the hotbar and the minimap still take their own taps. `stickOnly` (phone camera): just the stick.
  */
 export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): ReactNode {
@@ -63,11 +70,11 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
   const lookLast = useRef({ x: 0, y: 0 });
   const tap = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
   const origin = useRef({ x: 0, y: 0 });
-  const [stick, setStick] = useState<{ ox: number; oy: number; dx: number; dy: number } | null>(null);
-  const [sprintLock, setSprintLock] = useState(false);
+  const [stick, setStick] = useState<{ ox: number; oy: number; dx: number; dy: number; run: boolean } | null>(null);
+  const running = useRef(false);
   const [crouchLock, setCrouchLock] = useState(false);
 
-  const push = (): void => touchSetBits(stickBits.current | (sprintLock ? Action.Sprint : 0) | (crouchLock ? Action.Crouch : 0));
+  const push = (): void => touchSetBits(stickBits.current | (crouchLock ? Action.Crouch : 0));
   useEffect(push);
   useEffect(() => () => touchSetBits(0), []);
 
@@ -78,7 +85,7 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
       const s = uiScale();
       stickId.current = e.pointerId;
       origin.current = { x: e.clientX / s, y: e.clientY / s };
-      setStick({ ox: origin.current.x, oy: origin.current.y, dx: 0, dy: 0 });
+      setStick({ ox: origin.current.x, oy: origin.current.y, dx: 0, dy: 0, run: false });
     } else if (lookId.current === null && !stickOnly) {
       lookId.current = e.pointerId;
       lookLast.current = { x: e.clientX, y: e.clientY };
@@ -91,8 +98,12 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
       const o = origin.current, s = uiScale();
       let dx = e.clientX / s - o.x, dy = e.clientY / s - o.y;
       const len = Math.hypot(dx, dy);
+      const edge = Math.min(e.clientX, e.clientY, window.innerWidth - e.clientX, window.innerHeight - e.clientY) < EDGE;
+      const run = len > (running.current ? RUN_OFF : RUN_AT) || (edge && len > STICK_R * 0.75);
+      if (run && !running.current) { try { navigator.vibrate?.(12); } catch { /* not supported */ } }
+      running.current = run;
       if (len > STICK_R) { dx = (dx / len) * STICK_R; dy = (dy / len) * STICK_R; }
-      setStick({ ox: o.x, oy: o.y, dx, dy });
+      setStick({ ox: o.x, oy: o.y, dx, dy, run });
       const x = dx / STICK_R, y = dy / STICK_R, m = Math.min(1, len / STICK_R);
       let bits = 0;
       if (m > DEAD) {
@@ -100,7 +111,7 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
         if (y > DEAD * 0.9) bits |= Action.Back;
         if (x < -DEAD * 0.9) bits |= Action.Left;
         if (x > DEAD * 0.9) bits |= Action.Right;
-        if (m > SPRINT_AT && y < -0.5) bits |= Action.Sprint;
+        if (run) bits |= Action.Sprint;
       }
       stickBits.current = bits;
       push();
@@ -117,6 +128,7 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
     if (e.pointerId === stickId.current) {
       stickId.current = null;
       stickBits.current = 0;
+      running.current = false;
       setStick(null);
       push();
     }
@@ -144,16 +156,16 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
     <>
       <div className={`touch-pad${stickOnly ? ' stick-only' : ''}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={(e) => e.preventDefault()} />
       {stick ? (
-        <div className="touch-stick" style={{ left: stick.ox, top: stick.oy }}>
-          <i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }} />
+        <div className={`touch-stick${stick.run ? ' running' : ''}`} style={{ left: stick.ox, top: stick.oy }}>
+          <span className="run-ring" style={{ width: RUN_AT * 2, height: RUN_AT * 2 }} />
+          <i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }}>{stick.run && <Icon name="run" size={38} />}</i>
         </div>
       ) : (
         <div className="touch-stick idle"><i /></div>
       )}
       {!stickOnly && <div className="touch-buttons">
         <button type="button" className="tb tb-jump" aria-label="跳（Space）" {...holdHandlers(jump)}><Icon name="jump" size={46} /></button>
-        <button type="button" className={`tb tb-sprint${sprintLock ? ' on' : ''}`} aria-label="跑步（Shift）" aria-pressed={sprintLock} {...press(() => setSprintLock((v) => !v))}><Icon name="run" size={34} /></button>
-        <button type="button" className={`tb tb-crouch${crouchLock ? ' on' : ''}`} aria-label="蹲下（Ctrl）" aria-pressed={crouchLock} {...press(() => setCrouchLock((v) => !v))}><Icon name="crouch" size={28} /></button>
+        <button type="button" className={`tb tb-crouch${crouchLock ? ' on' : ''}`} aria-label="蹲下（Ctrl）" aria-pressed={crouchLock} {...press(() => setCrouchLock((v) => !v))}><Icon name="crouch" size={34} /></button>
         <button type="button" className={`tb tb-act${prompt ? ' ready' : ''}`} aria-label="互動（E）" {...press(() => api.interact())}><Icon name="point" size={34} /></button>
         <button type="button" className="tb tb-use" aria-label={race ? '使用道具 1' : held ? '使用手上的物品（左鍵）' : '出拳（左鍵）'} {...press(touchUse)}>
           <Icon name={race || held ? 'palm' : 'fist'} size={34} />
