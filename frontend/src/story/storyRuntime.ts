@@ -341,8 +341,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   let sleepT = 0;
   /** 翹課: crouch-walking out of the lecture; `risk` 0–1 of the professor noticing. */
   let sneak: { risk: number; x: number; z: number; caught: boolean } | null = null;
-  /** Seated in the class's room during the lecture (last frame). */
-  let wasInClass = false;
+  /** Chose to slip out of class (the button in 撐住別睡): the sneak starts once you are off the chair. */
+  let slipping = false;
   let sleeping = false;
   let bedNag = false;
   /** Day 1: told once that the class is upstairs, on entering 管理一館 on the ground floor. */
@@ -452,7 +452,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     wakeVnT = 0;
     wakeVnDone = false;
     sneak = null;
-    wasInClass = false;
+    slipping = false;
     storyActions.setLive({ sneak: null });
     tut = null;
     tutMoving = false;
@@ -1262,8 +1262,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         }
         return;
       case 'sneakOut':
-        // Off the chair, crouched: the sneak starts next frame (seated last frame, not now).
-        wasInClass = true;
+        // Off the chair, crouched: the sneak starts next frame.
+        slipping = true;
         d.standUp();
         return;
       case 'vn':
@@ -1777,15 +1777,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         storyActions.setLive({ tutorial: { i: tut.i, done } });
       }
     }
-    // 翹課: getting up during the lecture starts sneaking out (crouched). Moving fills the professor's
+    // 翹課: only from the 撐住別睡 game (使用者 2026-12-23；before it starts you stay in your seat, see seatLock), crouched. Moving fills the professor's
     // attention; out of the room unseen = skipped (the lecture step is over); seen = back to the seat.
     if (step?.cond.t === 'scene' && step.room && !st().scene) {
       const seated = f.seatedIn === step.place && f.seatedRoom === step.room;
-      if (wasInClass && !seated && !sneak) {
+      if (slipping && !seated && !sneak) {
         sneak = { risk: 0, x: f.x, z: f.z, caught: false };
         toast('🤫 偷偷溜出教室…只能蹲著走，別被郭教授發現！');
       }
-      wasInClass = seated;
+      slipping = false;
       if (sneak && seated) { sneak = null; storyActions.setLive({ sneak: null }); }
       if (sneak && !sneak.caught) {
         const moved = Math.hypot(f.x - sneak.x, f.z - sneak.z);
@@ -2064,6 +2064,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const f = lastFrame;
       if (!step || !f) return null;
       if (step.id === '1-1' && !wakeVnDone) return '';
+      if (step.cond.t === 'scene' && step.room && f.seatedIn === step.place && f.seatedRoom === step.room) return '上課中，先坐好聽課';
       return null;
     },
     refuseLeave,

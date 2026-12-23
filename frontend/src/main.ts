@@ -2437,7 +2437,7 @@ async function boot(): Promise<void> {
       !playing || playground?.racing ? null
         : knock ? null
         : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : bikes.parkSlot() >= 0 ? '按 E 停車' : '按 E 下車')
-          : seat ? (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
+          : seat ? story.seatLock() !== null ? null : (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
           : nearFormulaKey() ? '按 E 拿取車鑰匙'
           : nearestInteractable()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))

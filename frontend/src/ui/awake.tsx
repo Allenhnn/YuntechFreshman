@@ -17,20 +17,18 @@ const DROWSY = 0.38;
 const LIMIT = 2.5;
 /** What one press gives. The drains below are in presses a second: what it takes to stay level. */
 const TAP = 0.065;
-/** Presses to pop one daydream cloud. */
-const CLOUD_TAPS = 4;
 /** 過程中跳出的提示, most urgent first. */
 const TIPS = {
   sleepy: '快睡著了！快點連點！',
   stare: '老師在看你！別睡著！',
   yawn: '打哈欠了！點快一點！',
-  dream: '連點戳破夢境雲！',
+  dream: TOUCH ? '點雲戳破夢境！' : '用滑鼠戳破夢境雲！',
   start: '快速連點，保持清醒！',
   soon: '快下課了，再撐一下！',
 } as const;
 type Tip = keyof typeof TIPS;
 const TIP_ORDER = Object.keys(TIPS) as Tip[];
-const CLOUDS = [{ x: 24, y: 34, s: 1.1 }, { x: 74, y: 40, s: 1.25 }, { x: 48, y: 24, s: 0.9 }] as const;
+const CLOUDS = [{ x: 24, y: 34, s: 1.1 }, { x: 74, y: 40, s: 1.25 }, { x: 48, y: 40, s: 0.9 }] as const;
 const TEACHER = LECTURE[0]!.who;
 const SCOLD = '這位同學！上課睡覺？昨天晚上是跑去夜衝了嗎？眼睛睜開，這段期末會考，我們從頭再講一次。';
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +38,7 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
  * 上課撐住別睡 (使用者 2026-12-22：重新設計、去除大多文字、完整體驗；選 A「眼皮」). The whole screen is your
  * eyes: tap Space (or the screen) fast to keep the lids up (使用者：長按改為快速連點，過程有提示跳出); stop and
  * they sink. Holding the key does nothing. The rules come first, on the exam's blackboard. Yawns pull harder, a daydream drifts in as
- * clouds (a few presses pop one), the professor falls silent and stares (nod off then and you go twice as fast);
+ * clouds (they stay, and pull you under, until you poke each one: 使用者 2026-12-23), the professor falls silent and stares (nod off then and you go twice as fast);
  * a short tip pops up at each of these. Asleep: dark, then a piece of
  * chalk, the professor's scolding, and a button to start the lesson over; awake to the end: the bell.
  */
@@ -54,6 +52,7 @@ export function StayAwake(): ReactNode {
   const game = useRef({ go: (): void => undefined, again: (): void => undefined });
   const root = useRef<HTMLDivElement>(null);
   const press = useRef<() => void>(() => undefined);
+  const poke = useRef<(i: number) => void>(() => undefined);
 
   useEffect(() => {
     const el = root.current!;
@@ -62,13 +61,13 @@ export function StayAwake(): ReactNode {
     const alert = $<HTMLElement>('.aw-alert'), chalk = $<HTMLElement>('.aw-chalk'), bar = $<HTMLElement>('.aw-bar i'), pct = $<HTMLElement>('.aw-bar b'), flash = $<HTMLElement>('.aw-flash'), key = $<HTMLElement>('.aw-key'), tipEl = $<HTMLElement>('.aw-tip');
     const clouds = [...el.querySelectorAll<HTMLElement>('.aw-cloud')];
     let waiting = true, raf = 0, last = performance.now(), lid = 0.5, now = 0;
-    let t = 0, val = 0.7, tapped = -1, pokes = 0, out = 0, over: null | 'ok' | 'bad' = null, overT = 0, line = -1, wasStare = false, wasYawn = false, dreamt = false, hit = false, done = false;
+    let t = 0, val = 0.7, tapped = -1, out = 0, over: null | 'ok' | 'bad' = null, overT = 0, line = -1, wasStare = false, wasYawn = false, dreamt = false, hit = false, done = false;
     let yawnA = 0, yawnB = 0, dreamAt = 0, stareAt = 0;
     let tip: Tip | null = null, tipAt = 0;
     /** Per cloud: 0 away, 1 in view, then up to 2 popping. */
     let puffs = [0, 0, 0];
     const start = (): void => {
-      t = 0; val = 0.7; pokes = 0; out = 0; over = null; overT = 0; line = -1; wasStare = wasYawn = dreamt = hit = false; puffs = [0, 0, 0];
+      t = 0; val = 0.7; out = 0; over = null; overT = 0; line = -1; wasStare = wasYawn = dreamt = hit = false; puffs = [0, 0, 0];
       yawnA = 4.5 + Math.random(); yawnB = 20 + Math.random(); dreamAt = 8.5 + Math.random(); stareAt = 15 + Math.random();
       setEnd(null);
     };
@@ -81,8 +80,12 @@ export function StayAwake(): ReactNode {
       if (over || waiting) return;
       val = Math.min(1, val + TAP);
       tapped = now;
-      const i = puffs.indexOf(1);
-      if (i >= 0 && ++pokes >= CLOUD_TAPS) { pokes = 0; puffs[i] = 1.01; api.awake('pop'); }
+    };
+    // The press itself still counts: it goes on to the screen behind.
+    poke.current = (i) => {
+      if (over || waiting || puffs[i] !== 1) return;
+      puffs[i] = 1.01;
+      api.awake('pop');
     };
     const onKey = (e: KeyboardEvent): void => {
       if (e.code !== 'Space') return;
@@ -159,8 +162,9 @@ export function StayAwake(): ReactNode {
       clouds.forEach((c, i) => {
         const p = puffs[i]!;
         if (p > 1) puffs[i] = p + dt * 5 >= 2 ? 0 : p + dt * 5;
+        c.style.pointerEvents = p === 1 ? 'auto' : 'none';
         c.style.opacity = p === 1 ? '1' : p > 1 ? String(2 - p) : '0';
-        c.style.scale = String(p === 1 ? 1 - (i === puffs.indexOf(1) ? pokes * 0.08 : 0) : p > 1 ? 1 + (p - 1) * 0.5 : 0.6);
+        c.style.scale = String(p === 1 ? 1 : p > 1 ? 1 + (p - 1) * 0.5 : 0.6);
         c.style.translate = `0 ${calm ? 0 : Math.sin(now * 1.6 + i * 2) * 12}px`;
       });
       key.classList.toggle('on', tapped >= 0 && now - tapped < 0.07);
@@ -228,7 +232,7 @@ export function StayAwake(): ReactNode {
     <div className="aw" ref={root} onPointerDown={(e) => { if (e.button === 0) press.current(); }} onContextMenu={(e) => e.preventDefault()}>
       <div className="aw-haze" />
       {CLOUDS.map((c, i) => (
-        <svg key={i} className="aw-cloud" viewBox="-86 -62 164 90" style={{ left: `${c.x}%`, top: `${c.y}%`, width: `calc(${c.s * 34} * var(--vh))` }} aria-hidden="true">
+        <svg key={i} className="aw-cloud" onPointerDown={(e) => { if (e.button === 0) poke.current(i); }} viewBox="-86 -62 164 90" style={{ left: `${c.x}%`, top: `${c.y}%`, width: `calc(${c.s * 34} * var(--vh))` }} aria-hidden="true">
           <path d="M-54 20a26 26 0 0 1-2-51a40 40 0 0 1 74-6a30 30 0 0 1 34 57z" fill="#f4eefc" />
           <g fill="#5a4a78"><circle cx="-18" cy="-8" r="4" /><circle cx="12" cy="-8" r="4" /></g>
           <path d="M-10 2q7 7 14 0" stroke="#5a4a78" strokeWidth="3" strokeLinecap="round" fill="none" />
@@ -261,7 +265,7 @@ export function StayAwake(): ReactNode {
                   <ul>
                     <li><span className="ex-key">快速連點{TOUCH ? '畫面' : <kbd>空白鍵</kbd>}</span>保持清醒</li>
                     <li><span className="ex-key">停下來</span>眼皮會慢慢垂下</li>
-                    <li><span className="ex-key">多點幾下</span>戳破夢境雲</li>
+                    <li><span className="ex-key">{TOUCH ? '點雲' : '滑鼠點雲'}</span>戳破夢境雲</li>
                   </ul>
                 </div>
                 <div className="ex-beware">
