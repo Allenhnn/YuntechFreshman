@@ -1,4 +1,4 @@
-"""回報 dashboard 的登入與資料存取。
+"""後台 dashboard 的登入、問題回報與玩家統計。
 
 全組共用一組帳密（環境變數 ADMIN_USERNAME / ADMIN_PASSWORD），和玩家帳號完全分開；沒設定就整個關閉。
 """
@@ -9,14 +9,15 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
-from sqlalchemy import func, select
+from sqlalchemy import Date, case, cast, func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.models import Report
+from app.models import GameSave, LoginLog, OAuthAccount, Report, User
 from app.schemas.admin import ReportUpdate
 
 PAGE_SIZE = 50
+_TAIPEI = timezone(timedelta(hours=8))  # 台灣沒有夏令時間；不用 zoneinfo，免得映像沒裝時區資料
 
 
 def _enabled() -> Settings:
@@ -101,3 +102,29 @@ async def update_report(db: AsyncSession, report_id: int, body: ReportUpdate) ->
 async def delete_report(db: AsyncSession, report_id: int) -> None:
     await db.delete(await _get(db, report_id))
     await db.commit()
+
+
+async def player_stats(db: AsyncSession, days: int) -> dict:
+    now = datetime.now(_TAIPEI)
+    first = now.date() - timedelta(days=days - 1)
+    start = datetime(first.year, first.month, first.day, tzinfo=_TAIPEI)
+
+    has_google = select(OAuthAccount.id).where(
+        OAuthAccount.user_id == User.id, OAuthAccount.provider == "google").exists()
+    kind = case((has_google, "google"), (User.is_guest, "guest"), else_="password").label("kind")
+    each = select(kind).subquery()
+    kinds = dict((await db.execute(select(each.c.kind, func.count()).group_by(each.c.kind))).tuples().all())
+
+    async def per_day(when, count, *where) -> dict:
+        # 時區寫成常數：若用綁定參數，SELECT 和 GROUP BY 會被 PostgreSQL 當成兩個不同的運算式
+        day = cast(func.timezone(literal_column("'Asia/Taipei'"), when), Date)
+        return dict((await db.execute(select(day, count).where(when >= start, *where).group_by(day))).tuples().all())
+
+    new = await per_day(User.created_at, func.count())
+    # 註冊和建立訪客也會直接登入，所以都算
+    logins = await per_day(LoginLog.created_at, func.count(LoginLog.user_id.distinct()), LoginLog.success)
+    played = await db.scalar(
+        select(func.count()).select_from(GameSave).where(GameSave.updated_at >= now - timedelta(days=7)))
+    dates = [first + timedelta(days=i) for i in range(days)]
+    return {**{k: kinds.get(k, 0) for k in ("password", "google", "guest")}, "played_7d": played,
+            "days": [{"day": d, "new": new.get(d, 0), "logins": logins.get(d, 0)} for d in dates]}

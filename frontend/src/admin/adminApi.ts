@@ -47,3 +47,14 @@ export function listReports(f: Filter): Promise<ReportPage> {
 export const updateReport = (id: number, change: { status?: Status; note?: string }): Promise<AdminReport> =>
   request('PATCH', `/admin/reports/${id}`, change, token);
 export const deleteReport = (id: number): Promise<void> => request('DELETE', `/admin/reports/${id}`, undefined, token);
+
+export interface PlayerDay { day: string; new: number; logins: number }
+export interface PlayerStats {
+  password: number;
+  google: number;
+  guest: number;
+  played_7d: number;
+  /** Oldest first, today last; every day is there. */
+  days: PlayerDay[];
+}
+export const playerStats = (days: number): Promise<PlayerStats> => request('GET', `/admin/players?days=${days}`, undefined, token);

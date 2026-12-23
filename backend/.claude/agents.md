@@ -159,6 +159,7 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | POST | `/admin/login` | `{username, password}` → `{token}`（12 小時，和玩家 token 不互通） |
 | GET | `/admin/reports` | `show`（active / open / doing / done / all）、`kind`、`q`、`page`；一頁 50 則 |
 | PATCH / DELETE | `/admin/reports/{id}` | 改 `{status?, note?}` / 永久刪除 |
+| GET | `/admin/players` | `days`（7 / 30 / 90）→ 各帳號類型人數、近 7 天有玩、每日新增與登入（台灣日期） |
 | GET | `/auth-test` | 開發用測試頁，三種登入與 token 操作都能點 |
 
 所有登入類 API 都回傳 `{access_token, refresh_token, token_type, user}`。access token 是 JWT（30 分鐘），內含 `sub`（user id）與 `guest` 旗標。
@@ -189,6 +190,12 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-23（dashboard 玩家總覽分頁）— 分支 `back-end`
+- 新增 `GET /admin/players` 和 `/admin.html#players`（`frontend/src/admin/players.tsx`）；只讀現有的 users、oauth_accounts、login_logs、game_saves，沒有新資料表
+- `POST /auth/refresh` 不寫 login_logs，所以每日登入人數偏低，畫面上有註明；「近 7 天有玩」改看 game_saves.updated_at
+- dashboard 共用的頁首、錯誤文字移到 `frontend/src/admin/shared.tsx`；頁面標題改成「遊戲後台」
+- 測試：獨立的 PostgreSQL 17 容器，用已知答案的資料核對（台灣午夜邊界、失敗登入、同人重複登入）；瀏覽器看過桌機與手機寬度
+
 ### 2026-12-23（問題回報存進 PostgreSQL＋dashboard）— 分支 `back-end`
 - 原本 `POST /report` 只寄信；改成先存進新表 `reports`，寄信改在回應之後做，失敗或額度用完都算送出成功
 - 新增 `/admin/*` API 和前端獨立頁面 `frontend/admin.html`（`frontend/src/admin/`）：篩選、搜尋、改狀態、備註、刪除、用 Gmail 回覆

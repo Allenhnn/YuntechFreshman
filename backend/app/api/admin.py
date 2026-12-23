@@ -1,15 +1,16 @@
-"""問題回報 dashboard 的 API（前端：frontend/admin.html）。"""
+"""後台 dashboard 的 API（前端：frontend/admin.html）。"""
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BeforeValidator
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_client_info
 from app.db.database import get_db
 from app.db.redis import get_redis
-from app.schemas.admin import AdminLoginRequest, AdminToken, ReportOut, ReportPage, ReportUpdate
+from app.schemas.admin import AdminLoginRequest, AdminToken, PlayerStats, ReportOut, ReportPage, ReportUpdate
 from app.schemas.report import Kind
 from app.services import admin as admin_service
 from app.services.auth import ClientInfo
@@ -24,6 +25,7 @@ async def require_admin(cred: HTTPAuthorizationCredentials | None = Depends(_bea
 router = APIRouter(prefix="/admin", tags=["admin"])
 reports = APIRouter(prefix="/reports", dependencies=[Depends(require_admin)])
 ReportId = Annotated[int, Path(ge=1, le=2**31 - 1)]
+Days = Annotated[Literal[7, 30, 90], BeforeValidator(int)]  # 網址參數是字串，要先轉數字才比對得到
 
 
 @router.post("/login", response_model=AdminToken, summary="dashboard 登入（全組共用帳密）")
@@ -54,3 +56,9 @@ async def delete_report(report_id: ReportId, db: AsyncSession = Depends(get_db))
 
 
 router.include_router(reports)
+
+
+@router.get("/players", response_model=PlayerStats, dependencies=[Depends(require_admin)],
+            summary="玩家總覽：帳號類型、近 7 天有玩、每日新增與登入（台灣時間）")
+async def player_stats(days: Days = 30, db: AsyncSession = Depends(get_db)):
+    return await admin_service.player_stats(db, days)

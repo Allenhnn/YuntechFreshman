@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -57,3 +57,19 @@ class ReportUpdate(BaseModel):
     @classmethod
     def _note(cls, v: str | None) -> str | None:
         return None if v is None else clean_text(v)
+
+
+class PlayerDay(BaseModel):
+    day: date  # 台灣日期
+    new: int  # 這天建立的帳號
+    logins: int  # 這天登入過的人數（同一人只算一次）
+
+
+class PlayerStats(BaseModel):
+    """每個玩家只算在 password / google / guest 其中一種；綁了 Google 的一律算 google。"""
+
+    password: int
+    google: int
+    guest: int
+    played_7d: int  # 近 7 天上傳過存檔的人數
+    days: list[PlayerDay]  # 舊到新，最後一天是今天，沒有資料的日子補 0
