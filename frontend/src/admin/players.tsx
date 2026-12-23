@@ -115,7 +115,7 @@ export function Players({ onSignOut }: PageProps): ReactNode {
   const total = stats ? stats.password + stats.google + stats.guest : 0;
   const today = stats?.days[stats.days.length - 1];
   const tiles: [string, number | undefined][] = [
-    ['全部玩家', stats ? total : undefined], ['近 7 天有玩', stats?.played_7d], ['今天新增', today?.new], ['今天登入', today?.logins],
+    ['現在在玩', stats?.playing_now], ['全部玩家', stats ? total : undefined], ['近 7 天有玩', stats?.played_7d], ['今天新增', today?.new], ['今天登入', today?.logins],
   ];
   return (
     <main className="dash">
@@ -135,7 +135,7 @@ export function Players({ onSignOut }: PageProps): ReactNode {
           <DayChart title="每日登入人數" note="同一人一天算一次。保持登入、直接回來玩的人不會留下登入紀錄，實際人數會更多" days={stats.days} value={(d) => d.logins} />
         </div>
       )}
-      <p className="soft">離線遊玩的人不會算進來。日期以台灣時間計算。</p>
+      <p className="soft">「現在在玩」是最近 1 分鐘內有存檔的人，停在主選單或暫停的人可能沒算到；按「重新整理」更新。離線遊玩的人不會算進來。日期以台灣時間計算。</p>
     </main>
   );
 }

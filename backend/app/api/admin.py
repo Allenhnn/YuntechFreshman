@@ -59,6 +59,6 @@ router.include_router(reports)
 
 
 @router.get("/players", response_model=PlayerStats, dependencies=[Depends(require_admin)],
-            summary="玩家總覽：帳號類型、近 7 天有玩、每日新增與登入（台灣時間）")
+            summary="玩家總覽：帳號類型、現在在玩、近 7 天有玩、每日新增與登入（台灣時間）")
 async def player_stats(days: Days = 30, db: AsyncSession = Depends(get_db)):
     return await admin_service.player_stats(db, days)

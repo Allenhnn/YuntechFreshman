@@ -53,6 +53,8 @@ export interface PlayerStats {
   password: number;
   google: number;
   guest: number;
+  /** Uploaded a save within the last minute; the game does about every 20 s while playing. */
+  playing_now: number;
   played_7d: number;
   /** Oldest first, today last; every day is there. */
   days: PlayerDay[];
