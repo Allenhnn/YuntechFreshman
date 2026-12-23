@@ -71,5 +71,6 @@ class PlayerStats(BaseModel):
     password: int
     google: int
     guest: int
+    playing_now: int  # 最近 1 分鐘內上傳過存檔的人數
     played_7d: int  # 近 7 天上傳過存檔的人數
     days: list[PlayerDay]  # 舊到新，最後一天是今天，沒有資料的日子補 0

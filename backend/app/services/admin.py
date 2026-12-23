@@ -123,8 +123,10 @@ async def player_stats(db: AsyncSession, days: int) -> dict:
     new = await per_day(User.created_at, func.count())
     # 註冊和建立訪客也會直接登入，所以都算
     logins = await per_day(LoginLog.created_at, func.count(LoginLog.user_id.distinct()), LoginLog.success)
-    played = await db.scalar(
-        select(func.count()).select_from(GameSave).where(GameSave.updated_at >= now - timedelta(days=7)))
+    # 遊戲中約每 20 秒上傳一次存檔（frontend/src/net/cloudSave.ts），所以 1 分鐘內有存檔就當作正在玩
+    playing, played = (await db.execute(
+        select(func.count().filter(GameSave.updated_at >= now - timedelta(minutes=1)), func.count())
+        .where(GameSave.updated_at >= now - timedelta(days=7)))).one()
     dates = [first + timedelta(days=i) for i in range(days)]
-    return {**{k: kinds.get(k, 0) for k in ("password", "google", "guest")}, "played_7d": played,
+    return {**{k: kinds.get(k, 0) for k in ("password", "google", "guest")}, "playing_now": playing, "played_7d": played,
             "days": [{"day": d, "new": new.get(d, 0), "logins": logins.get(d, 0)} for d in dates]}
