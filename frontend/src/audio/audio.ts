@@ -3,7 +3,7 @@ import { createFoley, type Foley } from './foley';
 import { playYawn } from './yawn';
 import { createHeart, playScare, type Heart } from './heart';
 
-export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz';
+export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz' | 'alarm';
 
 /** Recorded sounds (public/sounds/): a random take of the list plays each time. */
 const SAMPLES: Partial<Record<Sfx, readonly string[]>> = {
@@ -85,6 +85,8 @@ const SOUNDS: Readonly<Record<Sfx, readonly Tone[]>> = {
     { type: 'square', from: 110, to: 104, duration: 0.32, gain: 0.16, delay: 0.5 },
     { type: 'square', from: 110, to: 104, duration: 0.32, gain: 0.16, delay: 1.0 },
   ],
+  // 換天的鬧鐘: two rounds of four quick beeps.
+  alarm: [0, 0.11, 0.22, 0.33, 0.62, 0.73, 0.84, 0.95].map((delay) => ({ type: 'square' as const, from: 1976, to: 1976, duration: 0.075, gain: 0.09, delay })),
   // A body hitting a car / the ground: a low knock with a short rattle.
   thud: [
     { type: 'triangle', from: 140, to: 45, duration: 0.22, gain: 0.5 },

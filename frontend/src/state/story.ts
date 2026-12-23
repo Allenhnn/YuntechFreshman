@@ -96,6 +96,8 @@ export type StoryScene =
   | { kind: 'club'; club: Exclude<ClubId, 'dance' | 'band'> }
   /** After the quiz: 郭教授 presents the 畢業證書. */
   | { kind: 'diploma' }
+  /** 換天轉場: day `from` is over, eyes shut, and open on the next morning; `say` is the last thought. */
+  | { kind: 'night'; from: number; say: string }
   /** Visual-novel scene (full screen, click through); ends like a dialog with its id. */
   | { kind: 'vn'; id: string; lines: VnLine[] };
 

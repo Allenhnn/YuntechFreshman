@@ -114,6 +114,7 @@ export type SceneResult =
   | { kind: 'summary' }
   | { kind: 'stayAwake'; ok: boolean }
   | { kind: 'vn'; id: string }
+  | { kind: 'night' }
   /** 撐住別睡著 abandoned to sneak out of class (翹課). */
   | { kind: 'sneakOut' }
   | { kind: 'wardrobe' }
@@ -208,6 +209,10 @@ export const storyEvents = {
   track: (_seconds: number): void => undefined,
   /** The story modal reports how a scene ended. */
   finishScene: (_r: SceneResult): void => undefined,
+  /** 換天轉場: the eyes are shut, the next day begins (once per night, however often it is called). */
+  nightPass: (): void => undefined,
+  /** You are lying in your bed (or there is none to wait for): the eyes may open. */
+  nightReady: (): boolean => true,
   /** Used a 路跑道具; false when it does nothing right now (kept). */
   raceItem: (_item: ItemId): boolean => false,
   /** 路跑: use the item in race slot `i` (0 or 1). */
@@ -282,10 +287,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const day = DAYS[p.day - 1]!;
     const last = p.step + 1 >= day.steps.length;
     storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1 }));
-    d.sound('coin');
-    if (last && p.day < DAYS.length && quiet) {
-      storyActions.celebrate(`Day ${p.day} 完成！`, `「${day.title}」・明天是 Day ${p.day + 1}「${DAYS[p.day]!.title}」`);
-    }
+    if (st().scene?.kind !== 'night') d.sound('coin'); // the night has its own sounds, and says which day it is
     if (!quiet && on()) {
       const next = last ? undefined : day.steps[p.step + 1];
       const lines: VnLine[] = [{ who: '', text: `「${step.text}」——完成！` }];
@@ -305,17 +307,27 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
 
   /**
-   * The day's last objective is done: after `delay` ms the screen fades, you are back in C3214 and the
-   * next day begins with you waking up in your bed (Day 2, 3, 4 end this way: no walk home to sleep).
+   * The day's last objective is done: after `delay` ms your eyes close (ui/night.tsx), you are back in C3214
+   * and the next day begins with you waking up in your bed (Day 2, 3, 4 end this way: no walk home to sleep).
    */
   const endDayInBed = (say: string, delay: number): void => {
     if (endingDay) return;
     endingDay = true;
-    window.setTimeout(() => {
-      toast(say);
-      d.fade(() => { d.goHome(); advance(true); });
-    }, delay);
+    const from = prog().day;
+    const close = (): void => {
+      if (!endingDay || prog().day !== from) return; // jumped away or started over meanwhile
+      if (st().scene || gameStore.getState().phase !== 'playing') { window.setTimeout(close, 300); return; }
+      open({ kind: 'night', from, say });
+    };
+    window.setTimeout(close, delay);
   };
+  storyEvents.nightPass = () => {
+    const s = st().scene;
+    if (s?.kind !== 'night' || prog().day !== s.from) return;
+    if (currentStep()?.cond.t !== 'sleep') d.goHome(); // else already in your own bed
+    advance(true);
+  };
+  storyEvents.nightReady = () => wakeFor <= 0;
 
   // --- Transient state (not saved: a reload restarts the step) --------------------------------
   /** Roll call: `timed` counts down until you sit in the classroom. */
@@ -427,10 +439,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   let pendingScene: SceneId | null = null;
   /** The item to pick up (step `pickup`): where it lies. */
   let pickupAt: { x: number; y: number; z: number } | null = null;
-  /** The day's last objective is done and the screen is about to fade to the next morning. */
+  /** The day's last objective is done and your eyes are about to close on it. */
   let endingDay = false;
   const resetTransient = (): void => {
     endingDay = false;
+    sleeping = false;
+    sleepT = 0;
     cls = { phase: 'idle', t: 0, limit: 0 };
     wakeFor = 0;
     wrongRoomToast = false;
@@ -976,7 +990,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const step = currentStep();
     if (on() && step?.cond.t === 'clubs') {
       const n = (prog().flags.clubs ?? []).length;
-      if (n >= step.cond.need) endDayInBed('😴 玩夠了，回宿舍倒頭就睡…', 1800);
+      if (n >= step.cond.need) endDayInBed('玩夠了，回宿舍倒頭就睡…', 1800);
       else if (!done.includes(id)) toast(`🎪 社團博覽會：${n}/${step.cond.need} 攤`);
     }
   };
@@ -1314,7 +1328,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       // The day ends here: fade out, and Day 3 begins with you waking up in your dorm bed.
       const cur = currentStep();
       if (cur?.cond.t === 'talk' && cur.cond.scene === 'returnUsb') {
-        endDayInBed('😴 忙了一整天，回宿舍倒頭就睡…', 1200);
+        endDayInBed('忙了一整天，回宿舍倒頭就睡…', 1200);
       }
       return;
     }
@@ -1620,6 +1634,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const spot = f.area && PHOTO_SPOTS.includes(f.area) ? f.area : PHOTO_SPOTS.find((n) => sealed.has(n) && nearWalls(f, n, 14));
       storyActions.setLive({ photoSpot: spot && !(ph?.done.includes(spot)) && ph?.state !== 'done' ? spot : null });
     }
+    // 換天轉場: into bed behind closed eyes (they open once you lie there; no bed in time: see below).
+    if (st().scene?.kind === 'night' && wakeFor > 0) wakeFor = d.putInBed(DORM) ? 0 : Math.max(0.01, wakeFor - dt);
     if (!f.playing) return;
     // Area changes: explorer, tour, lost card delivery.
     if (f.area !== lastArea) {
@@ -1670,12 +1686,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           sleeping = true;
           const until = step.cond.until;
           const p = prog();
-          toast('😴 Zzz…');
-          d.fade(() => {
-            if (until !== 'nextDay') d.setClock(dayStart(p.day, until));
-            sleeping = false;
-            advance();
-          });
+          if (until === 'nextDay') open({ kind: 'night', from: p.day, say: '忙了一整天，晚安…' });
+          else {
+            toast('😴 Zzz…');
+            d.fade(() => { d.setClock(dayStart(p.day, until)); sleeping = false; advance(); });
+          }
         }
       } else {
         if (f.bed && !bedNag) { bedNag = true; toast(`這不是你的床！你的寢室是 ${MY_ROOM.number}（${MY_ROOM.label}）`); }
@@ -1946,7 +1961,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               clearRun();
               speedFactor = 1;
               successFx('完賽！', { color: FX.goal, big: true });
-              endDayInBed('😴 累死了，回宿舍睡到隔天早上…', 4500);
+              endDayInBed('累死了，回宿舍睡到隔天早上…', 4500);
               toast(`🏅 完賽！時間 ${Math.floor(t / 60)} 分 ${Math.round(t % 60)} 秒（目標 ${Math.floor(target / 60)} 分 ${Math.round(target % 60)} 秒）`);
             }
           }

@@ -1,0 +1,17 @@
+/* 換天轉場：the screen is your eyes; they shut, the night runs by on the alarm clock, they open on the next morning (night.tsx). */
+body.night-mode #ui-root > :not(.night):not(.turn-phone), body.night-mode > .nav-pointer, body.night-mode > #debug { visibility: hidden; }
+
+.night { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: auto; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.night-haze { position: absolute; inset: 0; }
+/* What is left open between the lids; everything around it is lid. */
+.night-eye { position: absolute; left: -20%; top: 50%; width: 140%; height: 0; border-radius: 50%; transform: translateY(-50%); box-shadow: 0 0 0 calc(200 * var(--vw)) #120d0b; }
+.night-dark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--vh)); opacity: 0; color: #fff; text-align: center; }
+.night-clock { padding: 0.12em 0.42em 0.16em; border: 0.07em solid #42604e; border-radius: 0.2em; background: #24352b; color: #8df5ae; font-size: min(calc(20 * var(--vh)), calc(15 * var(--vw))); line-height: 1.15; white-space: nowrap; }
+.night-clock.ring { animation: night-ring 0.13s linear infinite; }
+@keyframes night-ring { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.night-text { height: calc(20 * var(--vh)); line-height: 1.25; }
+.night-text p { margin: 0; padding: 0 16px; font-size: max(16px, calc(3.4 * var(--vh))); color: #c9d6cd; }
+.night-text b { display: block; font-weight: 400; font-size: calc(10 * var(--vh)); }
+.night-text span { font-size: max(16px, calc(4.4 * var(--vh))); }
+.night-skip { position: absolute; right: 24px; bottom: 20px; margin: 0; font-size: 14px; color: #8f9c94; }
+@media (prefers-reduced-motion: reduce) { .night-clock.ring { animation: none; } }

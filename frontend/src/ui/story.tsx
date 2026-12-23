@@ -15,6 +15,7 @@ import { useEscape } from './escape';
 import { examRoom } from '../game/examRoom';
 import { Icon, Rich, stripEmoji } from './icons';
 import { StayAwake } from './awake';
+import { Night } from './night';
 import { Dance, Drums, Exam, Lunch } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
@@ -371,6 +372,7 @@ export function StoryModal(): ReactNode {
   if (scene.kind === 'wardrobe') return <Wardrobe />;
   if (scene.kind === 'mixer') return <Mixer key={scene.who} who={scene.who} />;
   if (scene.kind === 'diploma') return <Diploma />;
+  if (scene.kind === 'night') return <Night key={scene.from} from={scene.from} say={scene.say} />;
   if (scene.kind === 'vn') return <VisualNovel key={scene.id} id={scene.id} lines={scene.lines} />;
   return (
     <div className="screen story-screen">
