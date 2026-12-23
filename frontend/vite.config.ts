@@ -52,6 +52,7 @@ const preloadStart = (): Plugin => ({
   transformIndexHtml: {
     order: 'post',
     handler: (_html, ctx) => {
+      if (ctx.path.endsWith('/admin.html')) return []; // the report dashboard loads none of the game
       const built = Object.keys(ctx.bundle ?? {}).filter((f) => /rapier_wasm3d_bg.*\.wasm$|activity-centre\.source.*\.json$/.test(f));
       return [...built, ...PRELOAD].map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'fetch', href: `/${f}`, crossorigin: true }, injectTo: 'head' as const }));
     },
@@ -75,6 +76,13 @@ export default defineConfig({
   build: {
     target: 'es2022',
     // Libraries apart from the game's own code: they stay cached when only the game changes.
-    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] } } },
+    // React has a file of its own, so the report dashboard (admin.html) does not pull in three.js with it.
+    rolldownOptions: {
+      input: ['index.html', 'admin.html'],
+      output: { codeSplitting: { groups: [
+        { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\//, priority: 1 },
+        { name: 'vendor', test: /node_modules/ },
+      ] } },
+    },
   },
 });

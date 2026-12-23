@@ -9,8 +9,8 @@ import { telemetry } from '../state/telemetry';
 import { DAYS } from '../story/storyData';
 
 /**
- * 問題回報 (pause menu, 使用者 2026-12-21)：「直接送出」 has the server mail it to the team (POST /report,
- * backend/app/services/report.py); 「用 Gmail 寄出」 opens Gmail filled in, in the mailbox you signed in with.
+ * 問題回報 (pause menu, 使用者 2026-12-21)：「直接送出」 has the server store it (POST /report,
+ * backend/app/services/report.py), read in the dashboard (admin.html), and mail the team; 「用 Gmail 寄出」 opens Gmail filled in, in the mailbox you signed in with.
  */
 export const REPORT_EMAIL = 'yuntechfreshman@gmail.com';
 const KINDS = ['畫面', '操作', '任務', '當機／卡頓', '其他'] as const;
@@ -51,7 +51,7 @@ export function ReportPanel({ onBack }: { onBack: () => void }): ReactNode {
   const [reply, setReply] = useState(draft.reply);
   const [empty, setEmpty] = useState(false);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
-  /** Why the server cannot mail reports now (quota used up, not set up), or null. */
+  /** Why the server cannot take reports now (the day's limit reached, database down), or null. */
   const [closed, setClosed] = useState<string | null>(null);
   /** The notice about that has been read: only Gmail is offered from here on. */
   const [gmailOnly, setGmailOnly] = useState(false);

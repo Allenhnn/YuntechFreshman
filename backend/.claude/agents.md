@@ -38,17 +38,23 @@ backend/
     │   ├── database.py        # engine、SessionLocal、Base、get_db、init_db
     │   └── redis.py           # redis_client、get_redis、cache_get/set/delete
     ├── models/user.py         # User、OAuthAccount、LoginLog
+    ├── models/report.py       # Report（問題回報）
     ├── models/save.py         # GameSave（每個帳號一份遊戲進度）
     ├── schemas/auth.py        # 請求 / 回應格式與驗證規則
+    ├── schemas/report.py、admin.py   # 問題回報、dashboard 的請求 / 回應格式
     ├── schemas/save.py        # 存檔的請求 / 回應格式
     ├── services/
     │   ├── google.py          # 驗證 Google ID token
-    │   └── auth.py            # 註冊 / 登入 / 訪客 / refresh 的商業邏輯與 DB、Redis 寫入
+    │   ├── auth.py            # 註冊 / 登入 / 訪客 / refresh 的商業邏輯與 DB、Redis 寫入
+    │   ├── report.py          # 回報：存資料庫、背景寄信通知（Resend）
+    │   └── admin.py           # dashboard 登入（共用帳密）、回報查詢 / 修改 / 刪除
     ├── routers/
     │   └── system.py          # 系統路由：/health、/auth-test
     ├── api/
     │   ├── auth.py            # /auth/* 路由
     │   ├── save.py            # /save 路由（雲端存檔）
+    │   ├── report.py          # /report 路由（玩家送出回報）
+    │   ├── admin.py           # /admin/* 路由（回報 dashboard）
     │   └── deps.py            # get_current_user、get_optional_user、get_client_info
     └── static/auth_test.html  # 開發用測試頁 → http://localhost:8000/auth-test
 ```
@@ -73,6 +79,7 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `APP_HOST` | `127.0.0.1` | 要讓同網路的手機/組員連線時改 `0.0.0.0` |
 | `APP_PORT` | `8000` | |
 | `APP_RELOAD` | `true` | 改 `.py` 自動重啟；正式環境設 `false` |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 空 | 回報 dashboard 的共用帳密；任一個沒設就關閉 |
 
 ## 連線資訊（開發環境預設值）
 - PostgreSQL：`postgresql+asyncpg://yuntech:yuntech_dev_pw@localhost:5432/yuntech_freshman`
@@ -111,12 +118,26 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 
 **login_logs** — 每次登入 / 註冊（含失敗）一筆：user_id、method（register / password / google / guest）、success、username_attempted、ip_address、user_agent、created_at
 
+**reports** — 玩家的問題回報，不存帳號 ID 和 IP
+| 欄位 | 說明 |
+|---|---|
+| id | PK |
+| kind / text / details | 類型、內容、遊戲狀態（玩家同意才有） |
+| reply_email | 玩家選擇附上的 Google 信箱，否則 NULL |
+| status | `open` 未處理 / `doing` 處理中 / `done` 已解決 |
+| note | 組員的內部備註 |
+| created_at / updated_at | timestamptz |
+
 ### Redis keys
 | Key | 值 | TTL | 用途 |
 |---|---|---|---|
 | `auth:refresh:<sha256(token)>` | user_id | 30 天 | refresh token；只存雜湊，用過即刪（rotation） |
 | `auth:login_fail:<username>` | 失敗次數 | 15 分 | 連續錯 5 次鎖定 |
 | `auth:guest_rate:<ip>` | 建立次數 | 1 小時 | 同 IP 每小時最多 10 個訪客 |
+| `admin:login_fail:<ip>` | 嘗試次數 | 15 分 | dashboard 連續錯 5 次鎖定，登入成功歸零 |
+| `report:ip:<ip>` | 回報次數 | 1 小時 | 同 IP 每小時最多 20 則 |
+| `report:saved` / `report:all` | 今天存的則數 / 寄的封數 | 1 天 | 上限 500 / 90，超過 90 只存不寄 |
+| `report:full` | `daily` / `monthly` | 1 / 6 小時 | Resend 額度用完，暫時不寄 |
 
 ### API（`/docs` 可直接測試）
 | 方法 | 路徑 | 說明 |
@@ -134,6 +155,10 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | POST | `/auth/logout` | `{refresh_token}` → 204 |
 | GET | `/auth/me` | 目前使用者 |
 | GET | `/auth/config` | 公開設定（`google_client_id`），給前端初始化 Google 按鈕 |
+| GET / POST | `/report` | 能不能直接送出 / 送出回報 → 204（不登入也可以） |
+| POST | `/admin/login` | `{username, password}` → `{token}`（12 小時，和玩家 token 不互通） |
+| GET | `/admin/reports` | `show`（active / open / doing / done / all）、`kind`、`q`、`page`；一頁 50 則 |
+| PATCH / DELETE | `/admin/reports/{id}` | 改 `{status?, note?}` / 永久刪除 |
 | GET | `/auth-test` | 開發用測試頁，三種登入與 token 操作都能點 |
 
 所有登入類 API 都回傳 `{access_token, refresh_token, token_type, user}`。access token 是 JWT（30 分鐘），內含 `sub`（user id）與 `guest` 旗標。
@@ -164,6 +189,13 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-23（問題回報存進 PostgreSQL＋dashboard）— 分支 `back-end`
+- 原本 `POST /report` 只寄信；改成先存進新表 `reports`，寄信改在回應之後做，失敗或額度用完都算送出成功
+- 新增 `/admin/*` API 和前端獨立頁面 `frontend/admin.html`（`frontend/src/admin/`）：篩選、搜尋、改狀態、備註、刪除、用 Gmail 回覆
+- 登入用全組共用帳密（環境變數），token 簽章金鑰混入帳密，改密碼舊登入就失效；不自動更新列表，讓 Neon 可以休眠
+- `vite.config.ts`：兩個入口頁，React 拆成自己的檔案，dashboard 不會載入 three.js
+- 測試：獨立的 PostgreSQL 17 + Redis 7 容器跑 31 項 API 測試全數通過；瀏覽器測過桌機與手機寬度
+
 ### 2026-12-10（前端：管理學院整體轉正 2°）— 分支 `mgmt-college-fixes`
 - 使用者：管院右邊比較重、沒跟下方北環路平行 → 先畫轉正提案圖，使用者「照提案轉正」。整個管院（管一、管二、管三、中庭、空橋、門口步道）以管二西南角（world −231.1, −122.6，= mb.json worldCentroid）為軸、俯視北上逆時針轉 2°；道路、停車場、草地不動。建築內部格局、動線、任務教室（以房號找位置）都跟著 transform 走、不變。
 - `ma.json` transform angleDeg 170.22 → 168.22、worldCentroid → [−84.027, −152.589]；`mb.json` angleDeg 81 → 79（轉軸就是它的 centroid）。

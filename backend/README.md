@@ -13,16 +13,29 @@ uv run python -m app.main       # API → http://127.0.0.1:8000（文件 /docs�
 設定放在 `backend/.env`（不進版控），例如 `GOOGLE_CLIENT_ID=...`、`JWT_SECRET_KEY=...`、`POSTGRES_PORT=5433`。
 沒設 `GOOGLE_CLIENT_ID` 時，前端只會顯示帳密登入和訪客登入。
 
-## 問題回報寄信
+## 問題回報與 dashboard
 
-遊戲暫停選單的「問題回報 → 直接送出」會呼叫 `POST /report`，由後端用 [Resend](https://resend.com) 寄到 `REPORT_TO`（預設 yuntechfreshman@gmail.com）。
-Render 免費方案擋 SMTP 連接埠，所以走 HTTPS API。設定一次即可：
+遊戲暫停選單的「問題回報 → 直接送出」會呼叫 `POST /report`：先存進 PostgreSQL 的 `reports` 表（啟動時自動建立），再寄信通知團隊。
+存進資料庫就算送出成功，寄信失敗不影響玩家。每個 IP 每小時 20 則、全部一天 500 則；資料庫連不上或達到一天上限時回 503，遊戲會請玩家改用 Gmail（那些不會進 dashboard）。
+
+### Dashboard
+
+網址是前端的 `/admin.html`（本機 <http://localhost:5173/admin.html>）。可以篩選、搜尋、改狀態、寫內部備註、刪除、用 Gmail 回覆。
+
+1. 設定環境變數 `ADMIN_USERNAME`、`ADMIN_PASSWORD`（本機寫在 `backend/.env`，正式環境在 Render → 服務 → Environment）。全組共用，不要放進版控；網頁是公開的，密碼請用夠長的隨機字串。
+2. 重啟後端。任一個沒設定時 dashboard 關閉。
+
+登入維持 12 小時，改帳密後舊的登入立刻失效；同一 IP 連續輸錯 5 次鎖 15 分鐘。
+
+### 寄信通知
+
+用 [Resend](https://resend.com) 寄到 `REPORT_TO`（預設 yuntechfreshman@gmail.com）。Render 免費方案擋 SMTP 連接埠，所以走 HTTPS API。設定一次即可：
 
 1. 用 **yuntechfreshman@gmail.com** 註冊 Resend（沒有自己的網域時，只能寄到註冊的信箱）。
 2. 建立一把 API key（權限選 Sending access）。
 3. Render → 服務 → Environment 加上 `RESEND_API_KEY`；本機測試則寫在 `backend/.env`。不要放進版控。
 
-沒設定 key 或 Resend 額度用完時，`GET /report` 回 `available: false`、`POST /report` 回 503，遊戲會換成「目前不支援直接送出」的畫面，請玩家改用 Gmail。每個 IP 每小時 20 封、全部一天 90 封。
+沒設定 key、Resend 額度用完或一天超過 90 封時，回報只存不寄。
 
 ## Docker
 
