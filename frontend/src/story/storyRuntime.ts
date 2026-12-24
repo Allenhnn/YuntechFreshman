@@ -130,6 +130,8 @@ export type SceneResult =
   | { kind: 'night' }
   /** 休學: signed (the hidden ending was seen), or changed your mind. */
   | { kind: 'leave'; done: boolean }
+  /** 4-2, enough booths played: home to bed, or play on. */
+  | { kind: 'fairDone'; home: boolean }
   /** 撐住別睡著 abandoned to sneak out of class (翹課). */
   | { kind: 'sneakOut' }
   | { kind: 'wardrobe' }
@@ -314,7 +316,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (p.step === 1 && gameStore.getState().gameMinutes % 1440 < 8 * 60 + 30) unlock('earlyBird');
     const day = DAYS[p.day - 1]!;
     const last = p.step + 1 >= day.steps.length;
-    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined, lunchQueue: undefined, windDone: undefined } }));
+    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined, lunchQueue: undefined, windDone: undefined, fairStay: undefined } }));
     if (st().scene?.kind !== 'night') d.sound('coin'); // the night has its own sounds, and says which day it is
     if (!quiet && on()) {
       const next = last ? undefined : day.steps[p.step + 1];
@@ -1111,6 +1113,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     else if (id === 'band') open({ kind: 'drums' });
     else open({ kind: 'club', club: id });
   };
+  /** 4-2, enough booths played: home, or play on? Asked this many seconds after a booth (or on coming to the fair with them all played). */
+  let fairAsk = 1.8;
+  const fairEnough = (step: Step | null | undefined): boolean => step?.cond.t === 'clubs' && (prog().flags.clubs ?? []).length >= step.cond.need;
   /** A booth game ended: count it, pay the prize. */
   const boothDone = (id: ClubId, win: boolean, coins: number): void => {
     const b = CLUB_BOOTHS.find((c) => c.id === id)!;
@@ -1121,7 +1126,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const step = currentStep();
     if (on() && step?.cond.t === 'clubs') {
       const n = (prog().flags.clubs ?? []).length;
-      if (n >= step.cond.need) endDayInBed('玩夠了，回宿舍倒頭就睡…', 1800);
+      if (n >= step.cond.need) { fairAsk = 1.8; setFlags({ fairStay: undefined }); } // asked again after every booth
       else if (!done.includes(id)) toast(`🎪 社團博覽會：${n}/${step.cond.need} 攤`);
     }
   };
@@ -1157,7 +1162,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const choosing = (step: Step): boolean => step.cond.t === 'talk' && step.cond.scene === 'mixer' && !!prog().flags.windDone;
   /** Where the step happens: the character to talk to if there is one, else the place. */
   const stepTarget = (step: Step): { x: number; y?: number; z: number } | null => {
-    if (step.cond.t === 'sleep' || step.cond.t === 'outfit') { const b = d.placeOf(MY_BED); if (b) return b; } // up in your own room
+    if (step.cond.t === 'sleep' || step.cond.t === 'outfit' || (step.cond.t === 'clubs' && prog().flags.fairStay)) { const b = d.placeOf(MY_BED); if (b) return b; } // up in your own room
     if (step.cond.t === 'talk' && !choosing(step)) {
       const n = npcsFor(step.cond.scene)[0];
       if (n) return { x: n.x, z: n.z, ...(n.y === undefined ? {} : { y: n.y }) };
@@ -1167,7 +1172,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (step.room) { const r = d.placeOf(step.room); if (r) return r; }
     return d.placeOf(step.place);
   };
-  const navName = (step: Step): string => (step.cond.t === 'sleep' || step.cond.t === 'outfit' ? `${MY_ROOM.number} 寢室` : step.room ? `${step.place} ${step.room}` : step.place);
+  const navName = (step: Step): string => (step.cond.t === 'sleep' || step.cond.t === 'outfit' || (step.cond.t === 'clubs' && prog().flags.fairStay) ? `${MY_ROOM.number} 寢室` : step.room ? `${step.place} ${step.room}` : step.place);
   const ICON: Record<string, string> = { clubs: '🎪', pickup: '🔌', talk: '💬', buy: '🛒', eat: '🍱', sport: '🏀', class: '📚', sleep: '🛏️', run: '🏁', quiz: '📝', enter: '📍', scene: '📚', getUp: '⏰', phoneRollcall: '📱', outfit: '👕' };
   const beaconList = (f: StoryFrame): Beacon[] => {
     const out: Beacon[] = [];
@@ -1179,7 +1184,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (nav) add('nav', { x: nav.x, z: nav.z }, '🏁', 0x2f6fd0, true);
     const tgt = step ? stepTarget(step) : null;
     const there = step && (step.cond.t === 'tutorial' || (choosing(step) ? wind.distance(f.x, f.z) < 7 : step.cond.t === 'talk' ? closeTo(step.cond.scene, f) && inPlace(f, step.place) : inPlace(f, step.place)));
-    if (step && tgt && step.cond.t !== 'run' && !there && !(nav && Math.hypot(nav.x - tgt.x, nav.z - tgt.z) < 20)) add('main', tgt, ICON[step.cond.t] ?? '📍', 0xf08a24, true);
+    if (step && tgt && step.cond.t !== 'run' && !there && !(nav && Math.hypot(nav.x - tgt.x, nav.z - tgt.z) < 20)) add('main', tgt, ICON[step.cond.t === 'clubs' && prog().flags.fairStay ? 'sleep' : step.cond.t] ?? '📍', 0xf08a24, true);
     if (!on()) return out;
     if (cardAt) add('card', cardAt, '✨', 0x4fc3f7);
     const tour = side('tour');
@@ -1352,6 +1357,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         boothDone(r.club, r.win, coins);
         return;
       }
+      case 'fairDone':
+        if (r.home) endDayInBed('玩夠了，回宿舍倒頭就睡…', 300);
+        else { setFlags({ fairStay: true }); toast('🎪 繼續玩！想休息就回宿舍寢室的床上睡覺'); }
+        return;
       case 'lunch': {
         setFlags({ lunchPayer: r.payer, lunchQueue: true });
         if (r.appealWon) unlock('appeal');
@@ -1868,13 +1877,18 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       else if (wasLying && wakeFor <= 0) { wasLying = false; advance(); }
     }
     // Sleep: only lying in your own bed (C3214) — a moment after you lie down, the night passes.
-    if (step?.cond.t === 'sleep' && !st().scene) {
+    // 4-2 with enough booths played: ask, once per booth, while you are at the fair.
+    if (fairEnough(step) && !prog().flags.fairStay && !st().scene && !endingDay && Math.abs(f.y - B1_FLOOR) < 2 && Math.hypot(FAIR_CENTRE.x - f.x, FAIR_CENTRE.z - f.z) < 30) {
+      fairAsk -= dt;
+      if (fairAsk <= 0) { fairAsk = 1.8; open({ kind: 'fairDone', n: prog().flags.clubs!.length }); }
+    }
+    if (step && (step.cond.t === 'sleep' || fairEnough(step)) && !st().scene && !endingDay) {
       const mine = f.bed && f.bed.room === MY_ROOM.label && f.bed.building.startsWith(DORM);
       if (mine) {
         sleepT += dt;
         if (sleepT > 1.2 && !sleeping) {
           sleeping = true;
-          const until = step.cond.until;
+          const until = step.cond.t === 'sleep' ? step.cond.until : 'nextDay';
           const p = prog();
           if (until === 'nextDay') open({ kind: 'night', from: p.day, say: '忙了一整天，晚安…' });
           else {
@@ -2191,7 +2205,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         stamina: null,
         note: effect.t > 0 ? `${effect.label} ${Math.ceil(effect.t)}s` : run && run.boost > 0 ? '⚡ 加速中！' : null,
         place: run && step!.cond.t === 'run' ? `檢查點 ${run.next + 1}/${run.points.length}`
-          : step!.cond.t === 'talk' && !choosing(step!) && npcsFor(step!.cond.scene)[0] ? npcsFor(step!.cond.scene)[0]!.name : step!.place,
+          : step!.cond.t === 'talk' && !choosing(step!) && npcsFor(step!.cond.scene)[0] ? npcsFor(step!.cond.scene)[0]!.name : prog().flags.fairStay ? navName(step!) : step!.place,
       });
     } else {
       storyActions.setLive({ distance: null, bearing: null, timer: null, countdown: null, stamina: null, note: null, place: null });
@@ -2328,7 +2342,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     jump(day, step) {
       autoNavFor = null;
       serving = false;
-      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined, lunchQueue: undefined, windDone: undefined, mixerAff: undefined } }));
+      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined, lunchQueue: undefined, windDone: undefined, fairStay: undefined, mixerAff: undefined } }));
       storyActions.openScene(null);
       begin();
     },
