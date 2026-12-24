@@ -6,7 +6,7 @@ import {
   type AdminReport, type Filter, type ReportPage, type Show, type Status,
 } from './adminApi';
 import { Players } from './players';
-import { Header, errorText, useSlow, type PageProps, type Tab } from './shared';
+import { Header, errorText, time, useSlow, type PageProps, type Tab } from './shared';
 import './admin.css';
 
 /** The team's dashboard (/admin.html), 問題回報 and 玩家總覽: a page of its own, so none of the game is loaded. */
@@ -15,11 +15,6 @@ const STATUSES = Object.keys(STATUS) as Status[];
 /** The count cards are the status filter; pressing the chosen one again goes back to 'active' (未處理＋處理中). */
 const CARDS: [Show, string][] = [['open', '未處理'], ['doing', '處理中'], ['done', '已解決'], ['all', '全部']];
 const NOTE_MAX = 2000;
-
-const when = new Intl.DateTimeFormat('zh-TW', {
-  timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-const time = (iso: string): string => when.format(new Date(iso));
 
 function gmailReply(r: AdminReport): string {
   const q = new URLSearchParams({ view: 'cm', fs: '1', to: r.reply_email ?? '', su: `[雲寶寶上學趣] 回覆你的問題回報：${r.kind}` });

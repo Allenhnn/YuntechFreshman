@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ApiError } from '../net/authApi';
+import { PlayerList } from './playerList';
 import { playerStats, type PlayerDay, type PlayerStats } from './adminApi';
 import { Header, errorText, useSlow, type PageProps } from './shared';
 
@@ -90,6 +91,8 @@ export function Players({ onSignOut }: PageProps): ReactNode {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const slow = useSlow(busy);
+  /** Goes up on 重新整理, so the list reloads with the numbers. */
+  const [round, setRound] = useState(0);
   /** Only the newest request may fill the page. */
   const latest = useRef(0);
 
@@ -119,12 +122,13 @@ export function Players({ onSignOut }: PageProps): ReactNode {
   ];
   return (
     <main className="dash">
-      <Header tab="players" busy={busy} onReload={() => void load()} onSignOut={onSignOut} />
+      <Header tab="players" busy={busy} onReload={() => { void load(); setRound((n) => n + 1); }} onSignOut={onSignOut} />
       {error && <p className="err" role="alert">{error}</p>}
       {slow && <p className="soft" role="status">伺服器剛醒來，可能要等一分鐘左右</p>}
       <section className="counts tiles" aria-label="玩家人數">
         {tiles.map(([label, n]) => <div key={label} className="panel"><b>{n === undefined ? '–' : num(n)}</b><span>{label}</span></div>)}
       </section>
+      <PlayerList round={round} onSignOut={onSignOut} />
       {stats && (
         <div className={`charts${busy ? ' stale' : ''}`}>
           <Kinds stats={stats} total={total} />

@@ -160,6 +160,7 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | GET | `/admin/reports` | `show`（active / open / doing / done / all）、`kind`、`q`、`page`；一頁 50 則 |
 | PATCH / DELETE | `/admin/reports/{id}` | 改 `{status?, note?}` / 永久刪除 |
 | GET | `/admin/players` | `days`（7 / 30 / 90）→ 各帳號類型人數、現在在玩、近 7 天有玩、每日新增與登入（台灣日期） |
+| GET | `/admin/players/list` | `q`（帳號或暱稱）、`sort`（new / played）、`page`；一頁 50 人，只有已註冊玩家，不回傳 email |
 | GET | `/auth-test` | 開發用測試頁，三種登入與 token 操作都能點 |
 
 所有登入類 API 都回傳 `{access_token, refresh_token, token_type, user}`。access token 是 JWT（30 分鐘），內含 `sub`（user id）與 `guest` 旗標。
@@ -190,6 +191,9 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-24（玩家總覽：已註冊玩家名單）
+- 新增 `GET /admin/players/list` 和 `frontend/src/admin/playerList.tsx`；只讀現有的 users、oauth_accounts、game_saves，沒有新資料表
+
 ### 2026-12-23（玩家總覽：現在在玩）— 分支 `back-end`
 - `GET /admin/players` 加 `playing_now`：最近 1 分鐘內 game_saves.updated_at 有更新的人數（遊戲中約每 20 秒上傳一次）。不自動更新，讓 Neon 可以休眠
 

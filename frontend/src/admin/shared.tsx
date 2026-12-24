@@ -10,6 +10,12 @@ export interface PageProps {
   onSignOut: (notice: string) => void;
 }
 
+const when = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+/** Date and time in Taiwan. */
+export const time = (iso: string): string => when.format(new Date(iso));
+
 export function errorText(e: unknown): string {
   if (e instanceof OfflineError) return '連不上伺服器，請稍後再試';
   return e instanceof ApiError ? e.message : '發生錯誤，請再試一次';

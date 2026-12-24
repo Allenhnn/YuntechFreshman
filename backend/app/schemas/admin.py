@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 from typing import Literal
 
@@ -63,6 +64,25 @@ class PlayerDay(BaseModel):
     day: date  # 台灣日期
     new: int  # 這天建立的帳號
     logins: int  # 這天登入過的人數（同一人只算一次）
+
+
+class PlayerOut(BaseModel):
+    id: uuid.UUID
+    username: str
+    display_name: str
+    kind: Literal["password", "google"]
+    is_active: bool
+    created_at: datetime
+    last_login_at: datetime | None
+    last_played_at: datetime | None  # 最後一次上傳存檔；沒有存檔就是 None
+    playing_now: bool
+
+
+class PlayerPage(BaseModel):
+    items: list[PlayerOut]
+    total: int  # 符合搜尋的總數
+    page: int
+    page_size: int
 
 
 class PlayerStats(BaseModel):

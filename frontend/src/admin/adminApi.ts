@@ -60,3 +60,25 @@ export interface PlayerStats {
   days: PlayerDay[];
 }
 export const playerStats = (days: number): Promise<PlayerStats> => request('GET', `/admin/players?days=${days}`, undefined, token);
+
+export type PlayerSort = 'new' | 'played';
+export interface Player {
+  id: string;
+  username: string;
+  display_name: string;
+  kind: 'password' | 'google';
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  /** Last uploaded save; null when there is none. */
+  last_played_at: string | null;
+  playing_now: boolean;
+}
+export interface PlayerPage { items: Player[]; total: number; page: number; page_size: number }
+export interface PlayerFilter { q: string; sort: PlayerSort; page: number }
+/** Registered players only, no guests. */
+export function listPlayers(f: PlayerFilter): Promise<PlayerPage> {
+  const q = new URLSearchParams({ sort: f.sort, page: String(f.page) });
+  if (f.q) q.set('q', f.q);
+  return request('GET', `/admin/players/list?${q.toString()}`, undefined, token);
+}

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
-from sqlalchemy import Date, case, cast, func, literal_column, select
+from sqlalchemy import Date, case, cast, func, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -18,6 +18,11 @@ from app.schemas.admin import ReportUpdate
 
 PAGE_SIZE = 50
 _TAIPEI = timezone(timedelta(hours=8))  # 台灣沒有夏令時間；不用 zoneinfo，免得映像沒裝時區資料
+# 遊戲中約每 20 秒上傳一次存檔（frontend/src/net/cloudSave.ts），所以 1 分鐘內有存檔就當作正在玩
+_PLAYING = timedelta(minutes=1)
+_HAS_GOOGLE = select(OAuthAccount.id).where(
+    OAuthAccount.user_id == User.id, OAuthAccount.provider == "google").exists()
+_KIND = case((_HAS_GOOGLE, "google"), (User.is_guest, "guest"), else_="password").label("kind")
 
 
 def _enabled() -> Settings:
@@ -104,15 +109,30 @@ async def delete_report(db: AsyncSession, report_id: int) -> None:
     await db.commit()
 
 
+async def list_players(db: AsyncSession, q: str, sort: str, page: int) -> dict:
+    """已註冊玩家（帳號密碼或 Google），不含訪客。"""
+    where = [or_(_HAS_GOOGLE, User.is_guest.is_(False))]
+    if q:
+        where.append(or_(User.username.icontains(q, autoescape=True), User.display_name.icontains(q, autoescape=True)))
+    total = await db.scalar(select(func.count()).select_from(User).where(*where))
+    order = GameSave.updated_at.desc().nulls_last() if sort == "played" else User.created_at.desc()
+    # 只取要用的欄位：不讀整份存檔，也不會帶到 email 和密碼雜湊
+    rows = (await db.execute(
+        select(User.id, User.username, User.display_name, _KIND, User.is_active, User.created_at, User.last_login_at,
+               GameSave.updated_at.label("last_played_at"))
+        .outerjoin(GameSave, GameSave.user_id == User.id).where(*where)
+        .order_by(order, User.id).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE))).mappings().all()
+    since = datetime.now(timezone.utc) - _PLAYING
+    items = [{**r, "playing_now": r["last_played_at"] is not None and r["last_played_at"] >= since} for r in rows]
+    return {"items": items, "total": total, "page": page, "page_size": PAGE_SIZE}
+
+
 async def player_stats(db: AsyncSession, days: int) -> dict:
     now = datetime.now(_TAIPEI)
     first = now.date() - timedelta(days=days - 1)
     start = datetime(first.year, first.month, first.day, tzinfo=_TAIPEI)
 
-    has_google = select(OAuthAccount.id).where(
-        OAuthAccount.user_id == User.id, OAuthAccount.provider == "google").exists()
-    kind = case((has_google, "google"), (User.is_guest, "guest"), else_="password").label("kind")
-    each = select(kind).subquery()
+    each = select(_KIND).subquery()
     kinds = dict((await db.execute(select(each.c.kind, func.count()).group_by(each.c.kind))).tuples().all())
 
     async def per_day(when, count, *where) -> dict:
@@ -123,9 +143,8 @@ async def player_stats(db: AsyncSession, days: int) -> dict:
     new = await per_day(User.created_at, func.count())
     # 註冊和建立訪客也會直接登入，所以都算
     logins = await per_day(LoginLog.created_at, func.count(LoginLog.user_id.distinct()), LoginLog.success)
-    # 遊戲中約每 20 秒上傳一次存檔（frontend/src/net/cloudSave.ts），所以 1 分鐘內有存檔就當作正在玩
     playing, played = (await db.execute(
-        select(func.count().filter(GameSave.updated_at >= now - timedelta(minutes=1)), func.count())
+        select(func.count().filter(GameSave.updated_at >= now - _PLAYING), func.count())
         .where(GameSave.updated_at >= now - timedelta(days=7)))).one()
     dates = [first + timedelta(days=i) for i in range(days)]
     return {**{k: kinds.get(k, 0) for k in ("password", "google", "guest")}, "playing_now": playing, "played_7d": played,
