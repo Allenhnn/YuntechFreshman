@@ -1,3 +1,4 @@
+import type { TraitId } from '../story/windGame';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { ACHIEVEMENTS, DAYS, SIDE_QUESTS, type ClubId, type VnLine } from '../story/storyData';
@@ -44,6 +45,8 @@ export interface StoryProgress {
     lunchPayer?: 'me' | 'kai' | 'fat';
     /** Day 1 lunch: 猜拳 is over, you are queueing for the food with the roommates (current step only). */
     lunchQueue?: boolean;
+    /** 聯誼: the 大風吹 game is over, the one-on-one chats are open (current step only). */
+    windDone?: boolean;
     drumLevel?: number;
     danceBest?: number;
     /** 社團博覽會 booths whose game you have played. */
@@ -85,6 +88,10 @@ export type StoryScene =
   | { kind: 'rollcall'; advanced: boolean; sudden: boolean; makeup?: boolean }
   | { kind: 'quiz' }
   | { kind: 'mixer'; who: number }
+  /** 聯誼大風吹 (story/windGame.ts): the rules, your turn to call, and who was caught most. */
+  | { kind: 'windIntro' }
+  | { kind: 'windCall'; options: { id: TraitId; big: number; small: number }[] }
+  | { kind: 'windEnd'; tally: { name: string; n: number; me: boolean }[]; loser: { name: string; me: boolean } }
   | { kind: 'wake' }
   | { kind: 'clubFair' }
   | { kind: 'summary' }

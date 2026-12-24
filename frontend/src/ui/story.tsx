@@ -18,6 +18,7 @@ import { StayAwake } from './awake';
 import { Night } from './night';
 import { Leave } from './leave';
 import { Dance, Drums, Exam, Lunch, LunchOrder } from './storyGames';
+import { WindCall, WindEnd, WindIntro } from './wind';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
 import './questTracker.css';
@@ -39,7 +40,7 @@ const SIDE_HINTS: Record<string, string> = {
 };
 
 /** `who` says `text` aloud when it comes up, and falls silent when it changes or closes. Null: nobody speaks. */
-function useVoice(who: string | null, text: string, volume = 1): void {
+export function useVoice(who: string | null, text: string, volume = 1): void {
   const api = useApi();
   useEffect(() => {
     if (!who) return;
@@ -79,7 +80,7 @@ export function QuestTracker(): ReactNode {
           {day && step ? (
             <>
               <div className="mq-title">{day.title}<span>・{p.step + 1}/{day.steps.length}</span></div>
-              <div className="mq-goal">{(p.flags.late && step.lateText) || (p.flags.lunchQueue && step.queueText) || step.text}</div>
+              <div className="mq-goal">{(p.flags.late && step.lateText) || ((p.flags.lunchQueue || p.flags.windDone) && step.queueText) || step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
                   : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
@@ -332,7 +333,7 @@ export function QuestLog(): ReactNode {
 
 // ---------- Story modal: dialogs and mini-games ----------
 /** Scenes that are mini-games: they get a 離開 button (and Esc) that ends them without a result. */
-const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club']);
+const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club', 'windCall', 'windEnd']);
 
 function QuitGame(): ReactNode {
   const [ask, setAsk] = useState(false);
@@ -375,6 +376,7 @@ export function StoryModal(): ReactNode {
   if (scene.kind === 'diploma') return <Diploma />;
   if (scene.kind === 'night') return <Night key={scene.from} from={scene.from} say={scene.say} />;
   if (scene.kind === 'leave') return <Leave />;
+  if (scene.kind === 'windIntro') return <WindIntro />;
   if (scene.kind === 'vn') return <VisualNovel key={scene.id} id={scene.id} lines={scene.lines} />;
   return (
     <div className="screen story-screen">
@@ -387,6 +389,8 @@ export function StoryModal(): ReactNode {
         {scene.kind === 'summary' && <Summary />}
         {scene.kind === 'stayAwake' && <StayAwake />}
         {scene.kind === 'lunch' && <Lunch />}
+        {scene.kind === 'windCall' && <WindCall options={scene.options} />}
+        {scene.kind === 'windEnd' && <WindEnd tally={scene.tally} loser={scene.loser} />}
         {scene.kind === 'lunchOrder' && <LunchOrder payer={scene.payer} />}
         {scene.kind === 'drums' && <Drums />}
         {scene.kind === 'exam' && <Exam />}
