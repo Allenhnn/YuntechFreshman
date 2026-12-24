@@ -81,7 +81,7 @@ export function InteractPrompt(): ReactNode {
   if (!prompt || modal !== 'none') return null;
   return (
     <button type="button" className="interact-prompt" onClick={api.interact}>
-      <kbd>{TOUCH ? <Icon name="point" size={19} /> : 'E'}</kbd>{touchText(prompt.replace(/^按 E /, ''))}
+      {prompt.includes('按 E') && <kbd>{TOUCH ? <Icon name="point" size={19} /> : 'E'}</kbd>}{touchText(prompt.replace(/^按 E /, ''))}
     </button>
   );
 }

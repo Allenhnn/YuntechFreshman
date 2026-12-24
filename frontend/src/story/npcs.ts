@@ -30,6 +30,8 @@ export interface NpcSpec {
   look: { shirt: number; pants: number; hair: number; hat?: number };
   /** Shows the "!" bubble. */
   talk?: boolean;
+  /** Drawn elsewhere (學餐 roommates, story/cafeteria.ts): only the name tag, over their head wherever they go. */
+  follow?: () => { x: number; z: number; sitting: boolean } | null;
 }
 
 export interface Npcs {
@@ -110,7 +112,8 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
     tag.scale.set(1.6, 0.8, 1);
     tag.position.y = 2.15;
     tag.renderOrder = 9;
-    root.add(trunk, tag);
+    if (s.follow) root.clear(); else root.add(trunk);
+    root.add(tag);
     for (const m of [torso, head, hair, armL, armR]) m.castShadow = true;
     root.position.set(s.x, (s.y ?? 0) + 0.02, s.z);
     root.rotation.order = 'YXZ'; // tipping over is relative to where they face
@@ -133,10 +136,16 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
     },
     update(dt, time, px, pz) {
       for (const l of live.values()) {
+        const at = l.spec.follow?.();
+        if (at) l.root.position.set(at.x, l.root.position.y, at.z);
         const dx = px - l.root.position.x, dz = pz - l.root.position.z;
         const d = Math.hypot(dx, dz);
         l.root.visible = d < 120;
         if (!l.root.visible) continue;
+        if (at) {
+          l.tag.position.y = (at.sitting ? 1.72 : 2.05) + (l.spec.talk ? Math.abs(Math.sin(time * 3 + l.seed)) * 0.12 : 0);
+          continue;
+        }
         // Face the player when near, otherwise idle in place.
         if (d < 12) {
           let dy = Math.atan2(dx, dz) - l.yaw;
@@ -167,7 +176,7 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
       let best: Live | null = null, bestD = reach;
       for (const l of live.values()) {
         const ox = l.root.position.x - x, oz = l.root.position.z - z, dist = Math.hypot(ox, oz);
-        if (l.fall > 0 || dist > bestD || Math.abs(l.root.position.y - y) > 1.5) continue;
+        if (l.spec.follow || l.fall > 0 || dist > bestD || Math.abs(l.root.position.y - y) > 1.5) continue;
         if (dist > 0.5 && (ox * dx + oz * dz) / dist < 0.35) continue; // behind or beside you
         best = l;
         bestD = dist;

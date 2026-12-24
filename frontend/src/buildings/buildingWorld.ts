@@ -114,6 +114,12 @@ function buildStorefront(st: Stall, brand: RestaurantId, tracker: ResourceTracke
   return out;
 }
 
+/** What a stall blocks: its counter and the space behind it, along the wall it backs onto. */
+const stallBox = (st: Stall, base: number): ColliderBox => {
+  const [fx, fz] = st.facing, side = Math.abs(fx) > Math.abs(fz);
+  return { c: [st.at[0] - fx * 0.45, base + 0.6, st.at[1] - fz * 0.45], h: side ? [1.05, 0.6, st.width / 2] : [st.width / 2, 0.6, 1.05] };
+};
+
 /** One stall, local +z toward the customers, origin at the centre of its floor footprint. */
 function buildStall(st: Stall, tracker: ResourceTracker, dark: Material): Group {
   if (st.brand) return buildStorefront(st, st.brand, tracker, dark);
@@ -579,7 +585,7 @@ export function createHandBuiltBuilding(
         stall.position.set(st.at[0], lvl.base, st.at[1]);
         stall.rotation.y = Math.atan2(st.facing[0], st.facing[1]);
         group.add(stall);
-        addColliders([{ c: [st.at[0], lvl.base + 0.6, st.at[1] - st.facing[1] * 0.45], h: [st.width / 2, 0.6, 1.05] }], colliders);
+        addColliders([stallBox(st, lvl.base)], colliders);
         seeThrough(colliders[colliders.length - 1]!);
       }
 
@@ -786,7 +792,7 @@ export function createHandBuiltBuilding(
         const mid = (q.from + q.to) / 2, half = (q.to - q.from) / 2;
         return q.axis === 'h' ? { c: [mid, q.base + 1.15, q.at], h: [half, 1.15, 0.06] } : { c: [q.at, q.base + 1.15, mid], h: [0.06, 1.15, half] };
       });
-      const stalls: ColliderBox[] = (src.floors[level]?.stalls ?? []).map((st) => ({ c: [st.at[0], lvl.base + 0.6, st.at[1] - st.facing[1] * 0.45], h: [st.width / 2, 0.6, 1.05] }));
+      const stalls: ColliderBox[] = (src.floors[level]?.stalls ?? []).map((st) => stallBox(st, lvl.base));
       return [...meshes.exterior.colliders, ...meshes.stairs.colliders, ...lvl.part.colliders, ...lvl.furnitureColliders, ...locked, ...stalls].map((b) => {
         const t = b.tilt, co = t ? Math.cos(t.angle) : 1, si = t ? Math.sin(t.angle) : 0;
         return boxSolid(b.h, (x, y, z) => {

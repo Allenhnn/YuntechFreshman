@@ -42,6 +42,8 @@ export interface StoryProgress {
     runTime?: number;
     /** Who paid for the Day 1 lunch. */
     lunchPayer?: 'me' | 'kai' | 'fat';
+    /** Day 1 lunch: 猜拳 is over, you are queueing for the food with the roommates (current step only). */
+    lunchQueue?: boolean;
     drumLevel?: number;
     danceBest?: number;
     /** 社團博覽會 booths whose game you have played. */
@@ -90,6 +92,8 @@ export type StoryScene =
   | { kind: 'wardrobe' }
   /** Day 1 lunch: rock-paper-scissors, the loser treats (one appeal). */
   | { kind: 'lunch' }
+  /** …then at the counter: what you eat, and the bill. */
+  | { kind: 'lunchOrder'; payer: 'me' | 'kai' | 'fat' }
   /** 熱音社: repeat the drum pattern (pads and rhythm), harder every level. */
   | { kind: 'drums' }
   /** MB109 小考: 10 questions, peek with Shift while the professor walks the rows. */

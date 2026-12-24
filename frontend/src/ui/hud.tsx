@@ -30,6 +30,16 @@ function Coins(): ReactNode {
   );
 }
 
+/** Under the minimap, like a campus road sign: the building and storey, or the dorm block, you are at (使用者 2026-12-24 選的 D). */
+function PlaceSign(): ReactNode {
+  const { name, detail } = useGame((s) => s.place);
+  return (
+    <div className="place-sign" role="status" aria-label={`目前位置：${name} ${detail}`}>
+      <div><span>{name}</span>{detail && <span>{detail}</span>}</div>
+    </div>
+  );
+}
+
 /** The phone button on a computer: a little phone showing the game's time, or that a message is waiting (使用者 2026-12-24). */
 function MiniPhone(): ReactNode {
   const minutes = useGame((s) => s.gameMinutes) % 1440;
@@ -181,7 +191,7 @@ export function Hud(): ReactNode {
       <SportPanel />
       <RaceHud />
       {mapMode === 'mini' && <Minimap />}
-      {mapMode === 'mini' && <div className="osm-credit">© OpenStreetMap contributors</div>}
+      {mapMode === 'mini' && <PlaceSign />}
       <Hotbar />
       <button className={`phone-btn interactive${modal === 'phone' ? ' open' : ''}`} aria-label="手機" onClick={() => api.toggleModal('phone')}>
         {TOUCH ? <Icon name="phone" size={30} /> : <MiniPhone />}
