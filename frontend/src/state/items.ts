@@ -49,6 +49,9 @@ export const ITEMS = {
 
 export type ItemId = keyof typeof ITEMS;
 
+/** Never thrown away: the gates and the story need them, and there is no second one to get. */
+export const KEEP_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['studentCard', 'healthForm', 'usbDrive', 'lostCard']);
+
 export interface ItemStack {
   id: ItemId;
   count: number;
