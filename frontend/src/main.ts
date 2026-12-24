@@ -1273,19 +1273,66 @@ async function boot(): Promise<void> {
     const [a, b] = stadium.toLocal(x, z);
     return Math.hypot(a - Math.max(-stadium.S / 2, Math.min(stadium.S / 2, a)), b) < stadium.outerR + 9;
   };
+  /** The storey you are on: by the building's own floor levels (B1 too) where its plan is loaded, else by equal storeys. */
+  const levelOn = (src: HandBuiltBuilding['source'] | undefined, y: number): string | undefined => {
+    let on: { id: string; elevation: number } | undefined;
+    for (const l of src?.levels ?? []) if (l.elevation <= y + 0.6 && (!on || l.elevation > on.elevation)) on = l;
+    return on?.id;
+  };
+  const floorOf = (a: (typeof areaBuildings)[number], y: number): string => {
+    const src = buildings().find((b) => b.source.osmIds?.includes(a.b.id) || b.source.osmReplaces.includes(a.b.name!))?.source;
+    return levelOn(src, y) ?? `${Math.max(1, Math.floor((y + 0.4) / a.storey) + 1)}F`;
+  };
   const areaAt = (x: number, y: number, z: number): { key: string; title: string; subtitle: string } | null => {
     for (const a of areaBuildings) {
       if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || !inRing(x, z, a.b.outer)) continue;
       const name = a.b.name!;
       if (a.b.levels <= 1) return { key: name, title: name, subtitle: '' };
-      const floor = Math.max(1, Math.floor((y + 0.4) / a.storey) + 1);
-      return { key: `${name}|${floor}`, title: name, subtitle: `${floor}F` };
+      const floor = floorOf(a, y);
+      return { key: `${name}|${floor}`, title: name, subtitle: floor };
     }
     if (nearField(x, z)) return { key: '操場', title: '操場', subtitle: '跑道計時賽' };
     const lot = campus.parking?.find((l) => inRing(x, z, l.ring));
     if (lot) return { key: lot.name, title: '機車停車場', subtitle: lot.name.replace(/^機車停車場（|）$/g, '') };
     if (inGateArea(x, z)) return { key: '大門', title: '大門', subtitle: '國立雲林科技大學' };
     return null;
+  };
+  /** Spaces on a building's plan that are really outdoors. */
+  const OPEN_AIR: ReadonlySet<string> = new Set(['湖側下沉廣場', '表演廳戶外走道']);
+  /** How far from a dorm's walls still counts as being at it (m). */
+  const DORM_NEAR = 14;
+  /** Where the sign under the minimap says you are: 「管理一館｜2F」, 「學生宿舍｜C棟」 (使用者 2026-12-24). */
+  const placeAt = (x: number, y: number, z: number, area: ReturnType<typeof areaAt>): { name: string; detail: string } => {
+    if (y < DORM_C_ROOMS_FLOOR + 6) return { name: '學生宿舍', detail: 'C棟 2F' }; // the bedrooms, built below ground
+    const dorm = /^學生宿舍(.+)$/;
+    if (area) {
+      const block = dorm.exec(area.title)?.[1];
+      if (block) return { name: '學生宿舍', detail: `${block}棟 ${area.subtitle}`.trim() };
+      const wing = /^(.+)\((.+)\)$/.exec(area.title); // 產學研大樓(北棟)
+      if (wing) return { name: wing[1]!, detail: `${wing[2]!} ${area.subtitle}`.trim() };
+      return { name: area.title, detail: area.key.includes('|') ? area.subtitle : '' };
+    }
+    // Rooms that reach past the building's outline on the map (活動中心's B1): by the plan of the storey you are on.
+    for (const h of buildings()) {
+      const name = h.source.osmReplaces[0], level = name && levelOn(h.source, y);
+      if (!name || !level) continue;
+      const [u, v] = h.worldToPlan(x, z);
+      if (h.source.floors[level]?.spaces.some((s) => !OPEN_AIR.has(s.name) && s.rects.some((r) => u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3]))) return { name, detail: level };
+    }
+    if (court?.contains(x, z)) return { name: '管理學院', detail: '中庭' };
+    let near = DORM_NEAR, at = '';
+    for (const a of areaBuildings) {
+      const block = dorm.exec(a.b.name!)?.[1];
+      if (!block || x < a.x0 - near || x > a.x1 + near || z < a.z0 - near || z > a.z1 + near) continue;
+      const r = a.b.outer;
+      for (let i = 0, n = r.length; i < n; i += 2) {
+        const ax = r[i]!, az = r[i + 1]!, dx = r[(i + 2) % n]! - ax, dz = r[(i + 3) % n]! - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+        if (d < near) { near = d; at = block; }
+      }
+    }
+    return at ? { name: '學生宿舍', detail: `${at}棟` } : { name: '雲科校園', detail: '' };
   };
   let introPending = false;
   // --- Navigation upkeep: trim the guide as the player walks, reroute when far off it, arrive.
@@ -1363,7 +1410,8 @@ async function boot(): Promise<void> {
   const updateArea = (now: number, x: number, y: number, z: number): void => {
     if (now - lastAreaCheck < 0.25) return;
     lastAreaCheck = now;
-    const area = areaAt(x, y, z);
+    const area = areaAt(x, y, z), place = placeAt(x, y, z, area);
+    actions.setPlace(place.name, place.detail);
     if (introPending) {
       introPending = false;
       areaKey = area?.key ?? null;
