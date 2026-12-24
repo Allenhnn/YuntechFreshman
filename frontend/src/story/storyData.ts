@@ -80,7 +80,7 @@ export interface Step {
   say?: string;
   /** The objective once you are late for it (`flags.late`). */
   lateText?: string;
-  /** The objective in the step's second half (`flags.lunchQueue`: 猜拳 is over; `flags.windDone`: 大風吹 is over). */
+  /** The objective in the step's second half (`flags.lunchQueue`: 猜拳 is over; `flags.windDone`: 大風吹 is over; `flags.fairStay`: enough booths played). */
   queueText?: string;
   /** The exact room (space code) the step happens in, e.g. 管理一館 2F MA214. */
   room?: string;
@@ -274,8 +274,8 @@ export const DAYS: Day[] = [
     title: '社團博覽會',
     steps: [
       { id: '4-1', text: '起床，今天活動中心 B1 有社團博覽會', place: DORM, cond: { t: 'getUp' }, at: hm(9, 30), wake: true, msg: { from: ROOMMATE, text: '今天活動中心 B1 有社團博覽會！熱舞、熱音、吉他、拳擊、德撲、桌球都有擺攤，每攤都有小遊戲 🎪', replies: [{ text: '好啊，我去看看', answer: '加油！玩得好社長還會發獎金 💰' }, { text: '要玩幾攤？', answer: '至少逛三攤吧，集點才算逛完 😆' }, { text: 'B1 在哪？', answer: '活動中心湖邊那側的下沉廣場往裡走，長長的花磚走廊就是了' }] } },
-      // The third booth ends the day: the screen fades and Day 5 opens in your dorm bed (使用者).
-      { id: '4-2', text: `到活動中心 B1 的社團博覽會，挑戰 ${CLUB_NEED} 個社團攤位的小遊戲`, place: '社團博覽會', cond: { t: 'clubs', need: CLUB_NEED } },
+      // From the third booth on you choose: home to bed (Day 5 opens there) or play on (使用者).
+      { id: '4-2', text: `到活動中心 B1 的社團博覽會，挑戰 ${CLUB_NEED} 個社團攤位的小遊戲`, queueText: '想玩就繼續逛攤位；玩夠了，回宿舍 C3214 寢室的床上睡覺', place: '社團博覽會', cond: { t: 'clubs', need: CLUB_NEED } },
     ],
   },
   {

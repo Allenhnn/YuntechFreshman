@@ -16,6 +16,7 @@ import { examRoom } from '../game/examRoom';
 import { Icon, Rich, stripEmoji } from './icons';
 import { StayAwake } from './awake';
 import { Night } from './night';
+import { FairDone } from './fairDone';
 import { Leave } from './leave';
 import { Exam, Lunch, LunchOrder } from './storyGames';
 import { WindCall, WindEnd, WindIntro } from './wind';
@@ -85,7 +86,7 @@ export function QuestTracker(): ReactNode {
           {day && step ? (
             <>
               <div className="mq-title">{day.title}<span>・{p.step + 1}/{day.steps.length}</span></div>
-              <div className="mq-goal">{(p.flags.late && step.lateText) || ((p.flags.lunchQueue || p.flags.windDone) && step.queueText) || step.text}</div>
+              <div className="mq-goal">{(p.flags.late && step.lateText) || ((p.flags.lunchQueue || p.flags.windDone || p.flags.fairStay) && step.queueText) || step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
                   : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
@@ -381,6 +382,7 @@ export function StoryModal(): ReactNode {
   if (scene.kind === 'diploma') return <Diploma />;
   if (scene.kind === 'night') return <Night key={scene.from} from={scene.from} say={scene.say} />;
   if (scene.kind === 'leave') return <Leave />;
+  if (scene.kind === 'fairDone') return <FairDone n={scene.n} />;
   if (scene.kind === 'windIntro') return <WindIntro />;
   if (scene.kind === 'drums') return <Band onFinish={(r) => storyEvents.finishScene({ kind: 'drums', level: r.extra ?? 0 })} />;
   if (scene.kind === 'dance') return <Dance onFinish={(r) => storyEvents.finishScene({ kind: 'dance', score: r.score, perfect: r.extra ?? 0 })} />;
