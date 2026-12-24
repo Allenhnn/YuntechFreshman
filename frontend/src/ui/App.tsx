@@ -17,6 +17,7 @@ import { ChatBox } from './chat';
 import { CameraOverlay } from './camera';
 import { SneakMeter, BigCountdown, Celebration, QuestLog, QuestTracker, StoryModal, TopCountdown, TutorialCard, LectureOverlay } from './story';
 import { TOUCH, TouchControls, useTouchLayout } from './touch';
+import { WindHud } from './wind';
 import { installUiScale } from './uiScale';
 import { TurnPhone } from './turnPhone';
 import './ui.css';
@@ -28,7 +29,7 @@ function App(): ReactNode {
   const modal = useGame((s) => s.modal);
   const account = useAuth((s) => s.status);
   // A visual-novel scene or the wardrobe takes the whole screen: the HUD steps aside.
-  const vn = useStory((s) => s.scene?.kind === 'vn' || s.scene?.kind === 'leave' || s.scene?.kind === 'night' || s.scene?.kind === 'wardrobe' || s.scene?.kind === 'mixer');
+  const vn = useStory((s) => s.scene?.kind === 'vn' || s.scene?.kind === 'leave' || s.scene?.kind === 'night' || s.scene?.kind === 'wardrobe' || s.scene?.kind === 'mixer' || s.scene?.kind === 'windIntro');
   const hud = phase === 'playing' && !vn;
   const mapMode = useGame((s) => s.mapMode);
   return (
@@ -53,6 +54,7 @@ function App(): ReactNode {
       {hud && modal !== 'camera' && <TutorialCard />}
       {hud && modal !== 'camera' && <LectureOverlay />}
       {hud && <SneakMeter />}
+      {hud && <WindHud />}
       {hud && <InteractPrompt />}
       <Fade />
       {phase === 'loading' && <LoadingScreen />}

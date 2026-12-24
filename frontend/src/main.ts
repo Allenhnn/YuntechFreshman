@@ -64,7 +64,7 @@ import { bodies, colliders, objects } from './ecs/registry';
 import { CAPSULE_CENTER_OFFSET, createCharacterControllerSystem, type MoveModifiers } from './ecs/systems/characterController';
 import { SCOOTER_SPEED_FACTOR, createBikeSystem } from './bikes/bikeSystem';
 import { createTraffic } from './ambient/traffic';
-import { createStoryRuntime, storyEvents, type StoryFrame } from './story/storyRuntime';
+import { WIND_SEATS, createStoryRuntime, storyEvents, type StoryFrame } from './story/storyRuntime';
 import { B1_FLOOR, FAIR_CENTRE, boothOf } from './story/clubBooths';
 import { storyActions, storyStore } from './state/story';
 import { createNavPointer } from './game/navPointer';
@@ -857,6 +857,7 @@ async function boot(): Promise<void> {
       if (st) sitOn(st, { x: standX, y: st.base, z: standZ });
       else { teleport(standX, 0.1, standZ); renderSyncSystem(world, 1); }
     },
+    sitWind: (i, s, y) => sitOn({ kind: 'chair', x: s.x, y: y + 0.45, z: s.z, base: y, yaw: s.yaw, building: WIND_SEATS, room: String(i) }, { x: s.standX, y, z: s.standZ }),
     openStall: (menu) => {
       actions.setShop({ title: RESTAURANTS[menu].name, items: STALL_MENUS[menu], menu });
       api.openModal('shop');
@@ -1089,7 +1090,7 @@ async function boot(): Promise<void> {
     const s0 = seat;
     seat = null;
     lyingDrop = 0;
-    teleport(s0.standX, s0.standY, s0.standZ, s0.facing + (s0.s.kind === 'bed' ? 0 : Math.PI));
+    teleport(s0.standX, s0.standY, s0.standZ, s0.facing + (s0.s.kind === 'bed' || s0.s.building === WIND_SEATS ? 0 : Math.PI)); // (into the 大風吹 circle)
     renderSyncSystem(world, 1);
     storyEvents.stand(s0.s.kind);
   };

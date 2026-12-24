@@ -9,7 +9,7 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, WIND_VN, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { awakeView } from '../game/awakeView';
@@ -22,6 +22,7 @@ import { gateGuardSpot } from '../campus/mainGate';
 import type { RAPIER } from '../physics/physics';
 import { FX, successFx } from '../ui/fx';
 import { topTimer } from '../ui/topTimer';
+import { WIND_KEYS, createWindGame, windName, type TraitId, type WindSeat } from './windGame';
 import { pathAhead } from '../game/navGraph';
 
 /**
@@ -56,6 +57,8 @@ export interface StoryDeps {
   seatIn(building: string, room: string): boolean;
   /** Sits the player on the chair at (x, z), to step off it at (standX, standZ); beside it while there is none. */
   sitAt(x: number, z: number, standX: number, standZ: number): void;
+  /** Sits the player on chair `i` of the 大風吹 circle, on a floor at height `y`. */
+  sitWind(i: number, seat: WindSeat, y: number): void;
   /** Opens a 學生餐廳 restaurant's menu. */
   openStall(menu: 'monkey' | 'gorilla'): void;
   /** Fades and puts the player outside the dorm's front door (then `after`). */
@@ -115,6 +118,10 @@ export type SceneResult =
   | { kind: 'rollcall'; ok: boolean }
   | { kind: 'quiz'; score: number; cheated: boolean; caught: boolean }
   | { kind: 'mixer'; who: number; aff: number }
+  /** 大風吹: ready with these traits; your call as the 鬼; whether the one caught most has to sing. */
+  | { kind: 'windIntro'; traits: TraitId[] }
+  | { kind: 'windCall'; id: TraitId; small: boolean }
+  | { kind: 'windEnd'; sing: boolean }
   | { kind: 'wake'; ok: boolean }
   | { kind: 'clubFair' }
   | { kind: 'summary' }
@@ -242,6 +249,8 @@ export const storyEvents = {
   quitScene: (): void => undefined,
 };
 
+/** `Seat.building` of the 大風吹 chairs. */
+export const WIND_SEATS = '大風吹';
 const dayStart = (day: number, minuteOfDay: number): number => (day - 1) * 1440 + minuteOfDay;
 /** Seconds of lecture before the stay-awake game starts. */
 const LECTURE_INTRO = 14;
@@ -305,7 +314,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (p.step === 1 && gameStore.getState().gameMinutes % 1440 < 8 * 60 + 30) unlock('earlyBird');
     const day = DAYS[p.day - 1]!;
     const last = p.step + 1 >= day.steps.length;
-    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined, lunchQueue: undefined } }));
+    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined, lunchQueue: undefined, windDone: undefined } }));
     if (st().scene?.kind !== 'night') d.sound('coin'); // the night has its own sounds, and says which day it is
     if (!quiet && on()) {
       const next = last ? undefined : day.steps[p.step + 1];
@@ -873,6 +882,37 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const booths = createClubBooths(d.scene, d.tracker, d.physics);
   const npcs = createNpcs(d.scene, d.tracker);
   const cafeteria = createCafeteria(d.scene, d.tracker);
+  // --- 聯誼: 大風吹, then the one-on-one chats in the same circle of chairs ---------------------
+  let windLoserMe = false;
+  const PLAZA = d.placeOf('聯誼廣場') ?? { x: 0, z: 0 };
+  let plazaY = 0;
+  const plazaFloor = (): number => plazaY;
+  const wind = createWindGame(d.scene, d.tracker, PLAZA, plazaFloor, {
+    sit: (i, seat) => d.sitWind(i, seat, plazaFloor()),
+    stand: () => d.standUp(),
+    sound: (n) => d.sound(n),
+    choose: (options) => open({ kind: 'windCall', options }),
+    caught: (_name, why) => { if (why !== 'slow') d.sound('buzz'); },
+    safe: () => successFx('安全！', { color: FX.score, calm: true }),
+    over: (tally, loser) => { windLoserMe = loser.me; open({ kind: 'windEnd', tally, loser }); },
+    sung: () => windOver(),
+    left: () => { toast('你離開了大風吹，回到圓圈可以重新開始'); d.sound('close'); wind.gather('wait'); },
+  });
+  const windOver = (): void => {
+    d.sound('coin');
+    open({ kind: 'vn', id: 'windVn', lines: WIND_VN });
+  };
+  /** The circle comes with step 2-3 and stays until you have walked away from it. */
+  const syncWind = (): void => {
+    const step = on() ? currentStep() : null, f = lastFrame;
+    if (f && wind.distance(f.x, f.z) < 80) plazaY = d.groundAt(PLAZA.x, PLAZA.z); // its raised floor comes with the building
+    if (step?.cond.t === 'talk' && step.cond.scene === 'mixer') {
+      const want = prog().flags.windDone ? 'chat' : 'wait';
+      if (want !== wind.shown) wind.gather(want);
+    } else if (wind.shown && (wind.playing || !f || wind.distance(f.x, f.z) > 55)) wind.gather(null);
+  };
+  const leaveWind = (): void => { d.standUp(); wind.gather('wait'); };
+  const windSeat = (f: StoryFrame): number => (f.seatedIn === WIND_SEATS ? Number(f.seatedRoom) : -1);
   const insideCache = new Map<string, { x: number; z: number } | null>();
   const insidePoint = (name: string): { x: number; z: number } | null => {
     if (!insideCache.has(name)) insideCache.set(name, insidePointOf(d.campus, name) ?? d.placeOf(name));
@@ -975,10 +1015,16 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     add('promo', '📣 街宣學長', d.placeOf('街宣'), { shirt: 0xf2c230, pants: 0x2d3a5c, hair: 0x1c1a19, hat: 0xd8353a }, side('promo')?.state !== 'done');
     if (scene === 'assembly') add('principal', '校長', insidePoint('國際會議廳'), LOOKS.principal, true);
     if (scene === 'mixer') {
-      const c = d.placeOf('聯誼廣場'); // 使用者：聯誼移到活動中心和表演廳中間（36 週年校慶布條下）
-      const done = prog().flags.mixerAff ?? {};
-      // Spread out so you walk up to one at a time (使用者：一對一，不要一次對三個人).
-      MIXER.forEach((m, i) => add(m.key, m.who, near(c, (i - 1) * 4.5, i === 1 ? 3 : 1), m.look, done[m.key] === undefined));
+      syncWind();
+    }
+    // Drawn by windGame.ts, tagged here. 使用者：一對一，三個人分開坐，不要一次對三個人.
+    if (wind.shown) {
+      const done = prog().flags.mixerAff ?? {}, chat = wind.shown === 'chat';
+      WIND_KEYS.forEach((key, i) => {
+        const m = MIXER.find((q) => q.key === key), v = wind.view(i);
+        const talk = scene === 'mixer' && !wind.playing && !!m && (chat ? done[key] === undefined : key === 'mx3');
+        out.push({ key, name: m ? m.who : windName(i), x: v.x, z: v.z, y: plazaFloor(), look: LOOKS.roommate, talk, follow: () => wind.view(i) });
+      });
     }
     // 社團博覽會 (活動中心 B1): each club's host behind its table, all week.
     const clubsDone = prog().flags.clubs ?? [];
@@ -1089,7 +1135,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
   const TALK_R = 2.6;
   let lastNpcs: NpcSpec[] = [];
-  const npcsFor = (scene: SceneId): NpcSpec[] => lastNpcs.filter((n) => SCENE_NPCS[scene]?.includes(n.key));
+  const npcsFor = (scene: SceneId): NpcSpec[] => lastNpcs.filter((n) => SCENE_NPCS[scene]?.includes(n.key) && (scene !== 'mixer' || n.talk)); // (聯誼: whoever is next)
   /** 聯誼: the person you are standing next to (index into MIXER), if you have not talked yet. */
   const mixerPartner = (f: StoryFrame | null = lastFrame): number | null => {
     if (!f) return null;
@@ -1104,7 +1150,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** Whether you are close enough to start `scene` (always, for scenes without a character). */
   const closeTo = (scene: SceneId, f: StoryFrame): boolean => {
     if (!SCENE_NPCS[scene]) return true;
-    if (scene === 'mixer') return mixerPartner(f) !== null;
+    if (scene === 'mixer') return prog().flags.windDone ? mixerPartner(f) !== null : wind.distance(f.x, f.z) < 7;
     return npcsFor(scene).some((n) => Math.hypot(n.x - f.x, n.z - f.z) < TALK_R);
   };
   /** Where the step happens: the character to talk to if there is one, else the place. */
@@ -1219,6 +1265,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (id === 'lunch') return open({ kind: 'lunch' });
     if (id === 'drums') return open({ kind: 'drums' });
     if (id === 'rollcall') return; // opened by the class flow
+    if (id === 'mixer' && !prog().flags.windDone) return open({ kind: 'windIntro' });
     if (id === 'mixer') {
       const who = mixerPartner();
       if (who === null) { pendingScene = null; return; }
@@ -1242,6 +1289,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     boothPlaying = null;
     storyActions.openScene(null);
     d.closeStoryModal();
+    if (wind.playing) leaveWind();
     toast('已離開小遊戲，隨時可以再回來挑戰');
   };
 
@@ -1388,6 +1436,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           advance();
           serving = false;
         }
+        if (r.id === 'windVn' && step?.cond.t === 'talk' && step.cond.scene === 'mixer') {
+          d.standUp();
+          setFlags({ windDone: true });
+          syncWind();
+        }
         if (r.id === 'makeupVn' && step?.cond.t === 'class') {
           pendingScene = 'rollcall';
           open({ kind: 'rollcall', advanced: false, sudden: false, makeup: true });
@@ -1408,6 +1461,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         return;
       case 'wardrobe':
         if (step?.cond.t === 'outfit') { advance(); toast('😎 帥！出發去聯誼'); }
+        return;
+      case 'windIntro':
+        wind.start(r.traits);
+        return;
+      case 'windCall':
+        wind.call(r.id, r.small);
+        return;
+      case 'windEnd':
+        if (r.sing) wind.sing(windLoserMe); else windOver();
         return;
       case 'mixer': {
         const m = MIXER[r.who]!;
@@ -1715,6 +1777,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     beacons.update(now, f.x, f.z);
     cafeteria.update(dt, now, f.x, f.z);
     updateQueue(dt, f);
+    wind.update(f.playing && !st().scene && f.modal === 'none' ? dt : 0, now, f.x, f.z, windSeat(f));
     npcs.update(dt, now, f.x, f.z);
     critters.update(dt, now, f.x, f.z);
     if (now - visualsAt > 0.5) {
@@ -1738,6 +1801,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         d.sound('coin');
       }
       syncLunch();
+      syncWind();
       lastNpcs = npcSpecs();
       // Story mode navigates by itself: once per step, toward its target (the race steers on its own).
       const cur = on() ? currentStep() : null;
@@ -2143,8 +2207,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const line = Math.abs(f.y) < 1 ? cafeteria.lineNear(f.x, f.z) : null;
     if (line) return line === 'monkey' && prog().flags.lunchQueue ? '按 E 和室友一起排隊' : '按 E 排隊買餐';
     if (lostFoundReady(f)) return '按 E 把撿到的學生證交出去';
+    if (wind.playing) return null;
     if (step && inPlace(f, step.place)) {
-      if (step.cond.t === 'talk' && step.cond.scene === 'mixer' && closeTo('mixer', f)) return `按 E 和${MIXER[mixerPartner(f)!]!.name}一對一聊天`;
+      if (step.cond.t === 'talk' && step.cond.scene === 'mixer' && prog().flags.windDone && closeTo('mixer', f)) return `按 E 和${MIXER[mixerPartner(f)!]!.name}一對一聊天`;
       if (step.cond.t === 'talk' && !prog().flags.lunchQueue && closeTo(step.cond.scene, f)) return step.cond.prompt;
 
       if (step.cond.t === 'quiz') return step.room && d.roomAt(f.x, f.y, f.z) !== step.room ? `考場在 ${step.room}，進教室再按 E` : '按 E 入座開始小考';
@@ -2156,6 +2221,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
 
   const interact = (f: StoryFrame): 'done' | 'hilife' | null => {
+    if (wind.playing) return 'done';
     const step = on() ? currentStep() : null;
     const mine = cafeteria.mine;
     if (mine) {
@@ -2180,6 +2246,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
 
   if (import.meta.env.DEV) (window as unknown as { __story: unknown }).__story = () => ({ cls, run, pendingScene, tut, lectureT, step: currentStep()?.id, frame: lastFrame && { ...lastFrame }, card: cardAt });
+  if (import.meta.env.DEV) (window as unknown as { __wind: unknown }).__wind = () => wind.taken();
   if (import.meta.env.DEV) (window as unknown as { __storyEvents: unknown }).__storyEvents = storyEvents;
   if (import.meta.env.DEV) (window as unknown as { __spawnCard: unknown }).__spawnCard = () => { if (!cardAt) placeCard(lastX, lastZ); return cardAt; };
   return {
@@ -2199,6 +2266,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     },
     seatLock() {
       if (st().scene) return '';
+      const held = wind.seatLock();
+      if (held !== null) return held;
       const step = on() ? currentStep() : null;
       const f = lastFrame;
       if (!step || !f) return null;
@@ -2221,7 +2290,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     get confined() { return on() && currentStep()?.cond.t === 'tutorial'; },
     get forceCrouch() { return sneak !== null; },
     get mustQueue() { return cafeteria.lunch; },
-    queueLead: (x, z) => cafeteria.lead(x, z),
+    queueLead: (x, z) => wind.lead(x, z) ?? cafeteria.lead(x, z),
     seatTaken: (x, z) => cafeteria.taken(x, z),
     get racing() { return on() && currentStep()?.cond.t === 'run'; },
     roomGate(building: string, room: string | undefined): string | null {
@@ -2257,7 +2326,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     jump(day, step) {
       autoNavFor = null;
       serving = false;
-      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined, lunchQueue: undefined } }));
+      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined, lunchQueue: undefined, windDone: undefined, mixerAff: undefined } }));
       storyActions.openScene(null);
       begin();
     },
@@ -2271,6 +2340,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       booths.dispose();
       npcs.dispose();
       cafeteria.dispose();
+      wind.dispose();
       critters.dispose();
       pickupMesh.removeFromParent();
       pickupModel.dispose();

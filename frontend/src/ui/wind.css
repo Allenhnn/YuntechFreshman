@@ -1,0 +1,70 @@
+/* 聯誼大風吹 (wind.tsx). The normal HUD steps aside while it is played. */
+body.wind-mode :is(.qt, .place-sign, .hotbar, .hotbar-name, .key-hints, .phone-btn, .minimap-wrap, .coins, .touch-menu), body.wind-mode > .nav-pointer { visibility: hidden; }
+
+html:not(.touch) body.wind-mode .interact-prompt { bottom: 178px; } /* clear of the shout */
+
+.wind-intro { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: rgba(16, 40, 26, 0.45); pointer-events: auto; cursor: default; }
+.wind-intro .ex-board { gap: 14px; }
+.wind-intro .ex-beware p { margin: 10px 0 0; font-size: 15px; color: #ffb3a8; }
+.wind-intro .ex-beware li > :first-child { width: 26px; }
+.wind-me { padding-top: 12px; border-top: 2px dashed #7fa18f; }
+.wind-me h3 small { margin-left: 10px; font-size: 14px; color: #c5d8cc; }
+.wind-me > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.wind-me :is(span, button) { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 14px; box-sizing: border-box; border: 2px dashed #7fa18f; border-radius: 999px; background: none; color: #f3f6ee !important; font: inherit; font-size: 15px; }
+.wind-me button { cursor: pointer; }
+.wind-me .on { border-style: solid; border-color: #ffe08a; color: #ffe08a !important; }
+.wind-me .fixed { opacity: 0.75; }
+.wind-me button:focus-visible, .wind-later:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wind-btns { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.wind-later { min-height: 48px; padding: 0 18px; border: 0; background: none; color: #c5d8cc !important; font: inherit; font-size: 16px; cursor: pointer; }
+
+.wind-hud { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
+.wind-card, .wind-tally { position: absolute; top: 16px; display: flex; flex-direction: column; gap: 5px; padding: 12px 16px; border-radius: 18px; background: rgba(255, 253, 246, 0.95); box-shadow: var(--shadow); font-size: 14px; }
+.wind-card { left: 16px; }
+.wind-tally { right: 16px; min-width: 130px; }
+.wind-card b, .wind-tally b { font-size: 15px; font-weight: 400; color: #3f8f55; }
+.wind-card span { padding: 3px 11px; border-radius: 999px; background: #d9eee0; }
+.wind-tally p { margin: 0; }
+.wind-tally small { margin-top: 3px; color: var(--ink-soft); }
+.wind-tally div { display: flex; justify-content: space-between; gap: 14px; }
+.wind-tally div.me { color: #c62828; }
+.wind-tally i { font-style: normal; }
+.wind-say { --w: #d8432f; position: absolute; left: 50%; bottom: 14px; display: flex; flex-direction: column; align-items: center; gap: 5px; max-width: min(660px, calc(100 * var(--vw) - 32px)); padding: 12px 26px 14px; box-sizing: border-box; border-radius: 22px; background: #fffdf6; box-shadow: 0 0 0 4px var(--w), var(--shadow); text-align: center; transform: translateX(-50%); animation: wind-pop 0.28s cubic-bezier(.2, 1.4, .4, 1); }
+.wind-say.small { --w: #2c6fd6; }
+.wind-say em { padding: 2px 13px; border-radius: 999px; background: var(--w); color: #fff; font-size: 14px; font-style: normal; }
+.wind-say strong { font-size: 26px; font-weight: 400; line-height: 1.25; }
+.wind-say.go strong { font-size: 30px; }
+.wind-say span { font-size: 15px; color: var(--w); }
+@keyframes wind-pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } }
+.wind-notes i { position: absolute; bottom: 30%; font-size: 40px; font-style: normal; color: #f2c230; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); opacity: 0; animation: wind-note 1.8s linear infinite; }
+@keyframes wind-note { 20% { opacity: 1; } 100% { transform: translate(14px, -150px) rotate(18deg); opacity: 0; } }
+
+.wind-call, .wind-end { display: flex; flex-direction: column; gap: 12px; }
+.wind-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wind-kind button { display: flex; flex-direction: column; align-items: center; min-height: 52px; padding: 6px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font: inherit; font-size: 18px; cursor: pointer; }
+.wind-kind button[aria-pressed='true'] { border-color: #d8432f; background: #fdeae6; }
+.wind-kind button + button[aria-pressed='true'] { border-color: #2c6fd6; background: #e6effc; }
+.wind-kind small { font-size: 13px; color: var(--ink-soft); }
+.wind-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wind-opts button { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; text-align: left; }
+.wind-opts b { font-weight: 400; }
+.wind-opts small { grid-column: 2; font-size: 13px; color: var(--ink-soft); }
+.wind-call .rps-note { margin: 0; }
+.wind-rank { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.wind-rank div { display: flex; flex-direction: column; align-items: center; min-width: 88px; padding: 9px 10px; border-radius: 14px; background: var(--green-soft); }
+.wind-rank .most { background: #ffe0b2; }
+.wind-rank b { font-weight: 400; }
+.wind-rank span { font-size: 13px; color: var(--ink-soft); }
+
+@media (max-width: 800px), (max-height: 480px) {
+  .wind-card, .wind-tally { top: 8px; padding: 8px 12px; gap: 3px; font-size: 12px; max-width: 128px; }
+  .wind-card { left: 8px; } .wind-tally { right: 8px; min-width: 104px; }
+  .wind-say { padding: 8px 18px 10px; }
+  .wind-say strong, .wind-say.go strong { font-size: 21px; }
+  .wind-intro .ex-board { gap: 10px; }
+}
+html.touch .wind-say { bottom: 8px; max-width: 420px; }
+html.touch.ui-portrait .wind-say { top: 150px; bottom: auto; }
+@media (prefers-reduced-motion: reduce) { .wind-say, .wind-notes i { animation: none; opacity: 1; } }
+html.touch:not(.ui-portrait) body.wind-mode .interact-prompt { bottom: 134px; }
+html.touch .wind-say.go strong { font-size: 19px; }

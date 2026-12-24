@@ -79,7 +79,7 @@ export interface Step {
   say?: string;
   /** The objective once you are late for it (`flags.late`). */
   lateText?: string;
-  /** Day 1 lunch: the objective once 猜拳 is over (`flags.lunchQueue`). */
+  /** The objective in the step's second half (`flags.lunchQueue`: 猜拳 is over; `flags.windDone`: 大風吹 is over). */
   queueText?: string;
   /** The exact room (space code) the step happens in, e.g. 管理一館 2F MA214. */
   room?: string;
@@ -254,7 +254,7 @@ export const DAYS: Day[] = [
     steps: [
       { id: '2-1', text: '起床！今天早上有聯誼', place: DORM, cond: { t: 'getUp' }, at: hm(8, 30), wake: true, msg: { from: ROOMMATE, text: '早上十點活動中心旁邊廣場的聯誼別忘了！穿帥一點啊 😎', replies: [{ text: '收到，我會穿帥一點', answer: '回寢室打開衣櫃挑一套！別穿拖鞋去 🩴❌' }, { text: '聯誼要幹嘛？', answer: '就聊天玩遊戲啊，記得多找人聊幾句 😉' }, { text: '不太想去…', answer: '去啦！說不定就脫單了 💘' }] } },
       { id: '2-2', text: '回 C3214 寢室打開衣櫃，換一套帥氣穿搭', place: DORM, cond: { t: 'outfit' } },
-      { id: '2-3', text: '到活動中心和表演廳中間的廣場（36 週年布條下）參加聯誼，把好感度聊滿', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入聯誼', scene: 'mixer' }, at: hm(10, 0) },
+      { id: '2-3', text: '到活動中心和表演廳中間的廣場（36 週年布條下）參加聯誼，先玩大風吹', queueText: '大風吹結束！自由聊天：走近小美、阿哲、小安，一對一把好感度聊滿', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入大風吹', scene: 'mixer' }, at: hm(10, 0) },
       { id: '2-4', text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿到校門口前的噴泉嗎？我在那邊等，會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接來校門口噴泉找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
       // Handing it over ends the day: the screen fades and Day 3 opens in your dorm bed (使用者).
       { id: '2-5', text: '把隨身碟拿到校門口前的噴泉交給阿凱', place: GATE_FOUNTAIN, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
@@ -417,6 +417,12 @@ export const DIALOGS: Partial<Record<SceneId, Line[]>> = {
  */
 export interface MixerOpt { text: string; delta: number; reply: string; mood?: 'happy' | 'meh' | 'awkward'; need?: number; fail?: { delta: number; reply: string } }
 export interface MixerTurn { say: string; options: MixerOpt[] }
+/** After 大風吹: on to the chats. */
+export const WIND_VN: VnLine[] = [
+  { who: '小安', text: '好啦，大風吹結束～大家應該都記得彼此了吧！' },
+  { who: '小安', text: '接下來是自由聊天時間，想認識誰就坐過去聊聊！' },
+  { who: '你', text: '（剛剛玩開了，好像沒那麼緊張了。去找小美、阿哲、小安聊聊吧！）' },
+];
 export interface MixerPerson { key: string; who: string; name: string; dept: string; look: { shirt: number; pants: number; hair: number }; long?: boolean; turns: MixerTurn[]; added: string }
 export const MIXER: MixerPerson[] = [
   {
