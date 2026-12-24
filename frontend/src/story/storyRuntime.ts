@@ -9,7 +9,7 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { awakeView } from '../game/awakeView';
@@ -927,8 +927,19 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (served === 0) {
       if (st().scene || f.modal !== 'none') return;
       const step = on() ? currentStep() : null;
-      if (step?.cond.t === 'talk' && step.cond.scene === 'lunch' && prog().flags.lunchQueue) open({ kind: 'lunchOrder', payer: prog().flags.lunchPayer ?? 'me' });
-      else d.openStall(mine.id);
+      if (step?.cond.t === 'talk' && step.cond.scene === 'lunch' && prog().flags.lunchQueue) {
+        const payer = prog().flags.lunchPayer ?? 'me', coins = gameStore.getState().coins;
+        if (payer === 'me' && coins < LUNCH_EACH * 3) {
+          // 使用者 2026-12-24：輸了至少要有錢請客. The menu opens once the money is there.
+          open({ kind: 'vn', id: 'lunchMoneyVn', lines: [
+            { who: '你', text: `（翻開錢包）……只剩 NT$ ${coins}？請三個人要 NT$ ${LUNCH_EACH * 3} 耶！`, shake: true },
+            { who: '媽媽', text: `這禮拜的生活費 NT$ ${LUNCH_ALLOWANCE} 轉過去囉，記得要吃飽！`, phone: true, buzz: true },
+            { who: '你', text: '得救了……謝謝媽！' },
+          ] });
+          return;
+        }
+        open({ kind: 'lunchOrder', payer });
+      } else d.openStall(mine.id);
       served = 0.01;
     } else if (!st().scene && f.modal === 'none') {
       served += dt;
@@ -1304,7 +1315,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         const payer = prog().flags.lunchPayer ?? 'me';
         serving = true;
         if (payer === 'me') {
-          const pay = Math.min(LUNCH_EACH * 3, gameStore.getState().coins);
+          const pay = LUNCH_EACH * 3; // you have it: see lunchMoneyVn
           actions.addCoins(-pay);
           toast(`💸 猜拳輸了，你請客！付了 NT$ ${pay}`);
         } else {
@@ -1367,6 +1378,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           window.setTimeout(() => open({ kind: 'vn', id: 'bikeVn', lines: BIKE_VN }), 500);
         }
         if (r.id === 'bikeVn' && step?.cond.t === 'tutorial') advance(true);
+        if (r.id === 'lunchMoneyVn') {
+          actions.addCoins(LUNCH_ALLOWANCE);
+          toast(`💰 收到生活費 NT$ ${LUNCH_ALLOWANCE}`);
+          d.sound('coin');
+        }
         if (r.id === 'lunchVn' && step?.cond.t === 'talk' && step.cond.scene === 'lunch') {
           d.setClock(gameStore.getState().gameMinutes + 50);
           advance();

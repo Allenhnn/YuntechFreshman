@@ -165,6 +165,8 @@ export const ROOMMATE = '室友阿凱';
 export const ROOMMATE2 = '室友小胖';
 /** What each of the three pays for lunch when one treats (NT$). */
 export const LUNCH_EACH = 60;
+/** You lost and cannot pay for three: what your mother sends, just in time (NT$, at least the whole bill). */
+export const LUNCH_ALLOWANCE = 200;
 /** Your room in 學生宿舍C (寢室 4 of the flat, where a new game starts): you sleep in its bed, its wardrobe is yours. */
 /** `placeOf` name of your own bed's ladder. */
 export const MY_BED = '你的床';
