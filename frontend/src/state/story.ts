@@ -64,7 +64,7 @@ export interface StoryProgress {
   outfit?: Partial<Record<OutfitPart, string>>;
 }
 
-export type OutfitPart = 'hat' | 'shirt' | 'jacket' | 'pants' | 'socks' | 'shoes';
+export type OutfitPart = 'hat' | 'shirt' | 'accessory' | 'pants' | 'socks' | 'shoes';
 
 export interface ChatMsg { me: boolean; text: string }
 /** The phone's story side: chat threads, quick replies, the newest notification, the roll call app. */
