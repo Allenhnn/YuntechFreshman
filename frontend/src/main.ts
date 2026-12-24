@@ -956,6 +956,9 @@ async function boot(): Promise<void> {
   const wardrobeRay = new Raycaster();
   /** Camera pitch while the wardrobe is open: nearly level, looking at you. */
   const WARDROBE_PITCH = 0.12;
+  /** What the wardrobe view fits in, feet to the top of a tall hat (m). */
+  const WARDROBE_TALL = 1.92;
+  const wardrobeTop = new Vector3();
   const isPart = (o: Object3D | null, root: Object3D): boolean => { for (; o; o = o.parent) if (o === root) return true; return false; };
   /** Yaw of the camera straight in front of you while the wardrobe is open, or null. */
   let wardrobeFront: number | null = null;
@@ -2552,9 +2555,17 @@ async function boot(): Promise<void> {
     if (wardrobeFront !== null) {
       rig.aim(wardrobeFront + wardrobeView.yaw);
       const w = window.innerWidth, h = window.innerHeight;
+      // Zoomed by cropping (below 1 = wider, when a wall pushes the camera up to you), so you fill the same part of the screen however close the walls keep the camera.
       // An upright phone or tablet has the clothes along the bottom: you stand above them instead.
-      if (LIGHT_VIEW && h > w) camera.setViewOffset(w, h, 0, h * 0.22, w, h);
-      else camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+      const upright = LIGHT_VIEW && h > w;
+      const midX = upright ? 0.5 : 0.29, midY = upright ? 0.27 : 0.52, tall = upright ? 0.46 : 0.92;
+      if (camera.view?.enabled) camera.clearViewOffset();
+      camera.updateMatrixWorld();
+      const top = wardrobeTop.set(f.x, f.y + WARDROBE_TALL, f.z).project(camera), topX = top.x, topY = top.y;
+      const feet = wardrobeTop.set(f.x, f.y, f.z).project(camera);
+      const zoom = Math.max(0.4, (tall * 2) / Math.max(0.1, topY - feet.y));
+      const cx = ((topX + feet.x) / 4 + 0.5) * w, cy = (0.5 - (topY + feet.y) / 4) * h;
+      camera.setViewOffset(w, h, cx - (midX * w) / zoom, cy - (midY * h) / zoom, w / zoom, h / zoom);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);
