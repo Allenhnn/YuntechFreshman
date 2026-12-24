@@ -1038,10 +1038,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 /* ---------- Wardrobe v3: one centred card, preview and panel side by side ---------- */
 .wd-shell { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 3rem; padding: 16px; pointer-events: none; }
 .wd-shell > * { height: min(620px, calc(calc(100 * var(--vh)) - 64px)); animation: pop-in 0.25s ease; }
-.wd-preview { position: relative; flex: none; width: min(460px, calc(44 * var(--vw))); cursor: grab; pointer-events: auto; touch-action: none; }
-.wd-preview:active { cursor: grabbing; }
-.wd-preview-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
-.wd-preview-bar button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--green); color: #fff; cursor: pointer; display: grid; place-items: center; }
+.wd-preview { position: relative; flex: none; width: min(460px, calc(44 * var(--vw))); pointer-events: auto; touch-action: none; }
 /* Right panel: the original wardrobe look (使用者：右邊修回原本的介面), sitting in the shell next to the preview. */
 .wardrobe { width: min(380px, calc(calc(100 * var(--vw)) - 32px)); max-height: calc(calc(100 * var(--vh)) - 48px); overflow-y: auto; box-sizing: border-box; padding: 18px; border-radius: var(--radius); background: #fffdf6; box-shadow: var(--shadow); pointer-events: auto; display: flex; flex-direction: column; gap: 12px; }
 .wd-shell > .wardrobe { height: auto; align-self: center; }
