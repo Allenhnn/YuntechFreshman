@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { TESTER_SPEEDS, actions, gameStore, useGame } from '../state/store';
+import { TESTER_AVAILABLE, TESTER_SPEEDS, actions, gameStore, useGame } from '../state/store';
 import { useApi } from './api';
 import { setStreetView, streetViewOn } from '../tools/streetViewSync';
 
@@ -12,13 +12,18 @@ const SHOW_MS = 10_000;
 
 const HELP = [
   '/help　列出指令',
-  '/tester [on|off]　切換測試員模式',
-  '/fly [on|off]　飛行（Space 上升、C 下降）',
-  '/noclip [on|off]　穿牆（同時飛行）',
-  `/speed <${TESTER_SPEEDS.join('|')}>　移動速度倍率`,
-  '/streetview [on|off]　Google 街景比對（開發模式）',
+  ...(TESTER_AVAILABLE ? [
+    '/tester [on|off]　切換測試員模式',
+    '/fly [on|off]　飛行（Space 上升、C 下降）',
+    '/noclip [on|off]　穿牆（同時飛行）',
+    `/speed <${TESTER_SPEEDS.join('|')}>　移動速度倍率`,
+    '/streetview [on|off]　Google 街景比對（開發模式）',
+  ] : []),
   '/clear　清除對話紀錄',
 ];
+
+/** Development only: in the released game these are unknown commands (使用者 2026-12-24). */
+const DEV_COMMANDS = new Set(['tester', 'test', 'fly', 'noclip', 'speed', 'streetview', 'sv', '街景']);
 
 /** on / off / toggle from an optional argument; undefined when the argument is not understood. */
 function onOff(arg: string | undefined, current: boolean): boolean | undefined {
@@ -36,7 +41,8 @@ export function runCommand(line: string): void {
     actions.chat('請先輸入 /tester 開啟測試員模式', 'error');
     return false;
   };
-  switch (cmd.toLowerCase()) {
+  const name = cmd.toLowerCase();
+  switch (!TESTER_AVAILABLE && DEV_COMMANDS.has(name) ? '' : name) {
     case 'help':
     case '?':
       for (const h of HELP) actions.chat(h);

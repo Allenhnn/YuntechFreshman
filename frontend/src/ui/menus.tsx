@@ -299,7 +299,7 @@ const CONTROLS: readonly [string, string][] = [
   ['1 – 5 / 滾輪', '選擇快捷欄'],
   ['F', '出拳（獲得稱號「強者」後）'],
   ['E', '互動（搭電梯、騎 / 下腳踏車）'],
-  ['Enter', '對話框（輸入 /help 查看指令，/tester 切換管理員模式）'],
+  ['Enter', TESTER_AVAILABLE ? '對話框（輸入 /help 查看指令，/tester 切換管理員模式）' : '對話框（輸入 /help 查看指令）'],
   ['Esc', '暫停 / 關閉視窗'],
   ...(TESTER_AVAILABLE ? [['`', '測試員模式：F 飛行、N 穿牆、+/- 速度'] as [string, string]] : []),
 ];
