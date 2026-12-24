@@ -14,12 +14,12 @@ import { storyEvents } from '../story/storyRuntime';
  *   Esc  關閉視窗；未鎖定滑鼠時暫停（鎖定時由 pointerlockchange 處理）；暫停中再按一下回到遊戲
  *   F  出拳（稱號「強者」才有）
  *   Enter  對話框（可輸入 /指令，/help 列出）
- * 測試員模式（開發版 ` 開關，或在對話框輸入 /tester）：`  開關     F  飛行     N  穿牆     + / -  速度倍率
+ * 測試員模式（只有開發版：` 開關，或在對話框輸入 /tester）：`  開關     F  飛行     N  穿牆     + / -  速度倍率
  */
 function testerKey(code: string): boolean {
+  if (!TESTER_AVAILABLE) return false;
   const t = gameStore.getState().tester;
   if (code === 'Backquote') {
-    if (!TESTER_AVAILABLE) return false; // production: switch it on with /tester in the chat box
     actions.setTester({ enabled: !t.enabled });
     actions.toast(t.enabled ? '測試員模式：關閉' : '測試員模式：開啟（F 飛行、N 穿牆、+/- 速度）');
     return true;
