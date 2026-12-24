@@ -17,9 +17,14 @@ import { Icon, Rich, stripEmoji } from './icons';
 import { StayAwake } from './awake';
 import { Night } from './night';
 import { Leave } from './leave';
-import { Dance, Drums, Exam, Lunch, LunchOrder } from './storyGames';
+import { Exam, Lunch, LunchOrder } from './storyGames';
 import { WindCall, WindEnd, WindIntro } from './wind';
-import { Boxing, Guitar, PingPong, Poker } from './clubGames';
+import { Band } from './club/band';
+import { Boxing } from './club/boxing';
+import { Dance } from './club/dance';
+import { Guitar } from './club/guitar';
+import { PingPong } from './club/pingpong';
+import { Poker } from './club/poker';
 import { FX, successFx } from './fx';
 import './questTracker.css';
 import './diploma.css';
@@ -333,7 +338,7 @@ export function QuestLog(): ReactNode {
 
 // ---------- Story modal: dialogs and mini-games ----------
 /** Scenes that are mini-games: they get a 離開 button (and Esc) that ends them without a result. */
-const GAME_SCENES = new Set<string>(['lunch', 'drums', 'exam', 'dance', 'club', 'windCall', 'windEnd']);
+const GAME_SCENES = new Set<string>(['lunch', 'exam', 'windCall', 'windEnd']);
 
 function QuitGame(): ReactNode {
   const [ask, setAsk] = useState(false);
@@ -377,6 +382,12 @@ export function StoryModal(): ReactNode {
   if (scene.kind === 'night') return <Night key={scene.from} from={scene.from} say={scene.say} />;
   if (scene.kind === 'leave') return <Leave />;
   if (scene.kind === 'windIntro') return <WindIntro />;
+  if (scene.kind === 'drums') return <Band onFinish={(r) => storyEvents.finishScene({ kind: 'drums', level: r.extra ?? 0 })} />;
+  if (scene.kind === 'dance') return <Dance onFinish={(r) => storyEvents.finishScene({ kind: 'dance', score: r.score, perfect: r.extra ?? 0 })} />;
+  if (scene.kind === 'club') {
+    const { club } = scene, Game = { guitar: Guitar, boxing: Boxing, poker: Poker, pingpong: PingPong }[club];
+    return <Game onFinish={(r) => storyEvents.finishScene({ kind: 'club', club, score: r.score, win: r.win })} />;
+  }
   if (scene.kind === 'vn') return <VisualNovel key={scene.id} id={scene.id} lines={scene.lines} />;
   return (
     <div className="screen story-screen">
@@ -392,13 +403,7 @@ export function StoryModal(): ReactNode {
         {scene.kind === 'windCall' && <WindCall options={scene.options} />}
         {scene.kind === 'windEnd' && <WindEnd tally={scene.tally} loser={scene.loser} />}
         {scene.kind === 'lunchOrder' && <LunchOrder payer={scene.payer} />}
-        {scene.kind === 'drums' && <Drums />}
         {scene.kind === 'exam' && <Exam />}
-        {scene.kind === 'dance' && <Dance />}
-        {scene.kind === 'club' && scene.club === 'guitar' && <Guitar />}
-        {scene.kind === 'club' && scene.club === 'boxing' && <Boxing />}
-        {scene.kind === 'club' && scene.club === 'poker' && <Poker />}
-        {scene.kind === 'club' && scene.club === 'pingpong' && <PingPong />}
         {GAME_SCENES.has(scene.kind) && <QuitGame key={scene.kind} />}
       </div>
     </div>
