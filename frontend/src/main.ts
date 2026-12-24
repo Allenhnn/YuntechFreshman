@@ -723,6 +723,7 @@ async function boot(): Promise<void> {
     planned: handBuilt.filter((b) => !underground.has(b)),
     closed: [...PONDS.slice(1).map((p) => p.ring), ...constructionAreas],
     isPit: (x, z) => inPit(x, z),
+    water: (x, z) => { const p = pondAt(x, z); return p ? waterLevel(p, lakeBank, x) : NaN; },
     pitBoxes: [dormPit.ring, gPit.ring, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
       const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1), pad = 2;
       return [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad] as const;

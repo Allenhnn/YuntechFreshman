@@ -56,6 +56,8 @@ interface Deps {
   planned: readonly HandBuiltBuilding[];
   /** Where the flat ground is cut open (sunken courts, the lake bank). */
   isPit(x: number, z: number): boolean;
+  /** Height of the water over a spot in a pit, NaN on dry land: its bed is no way to walk, a deck above it is. */
+  water(x: number, z: number): number;
   /** World boxes [x0, z0, x1, z1] that hold every pit between them. */
   pitBoxes: readonly (readonly [number, number, number, number])[];
   /** Water and other ground never to walk on. */
@@ -206,7 +208,12 @@ export function createNavigator(d: Deps): Navigator {
         if (r % 8 === 0) yield;
       }
     };
-    for (const box of d.pitBoxes) yield* within(box, (i) => { if (d.isPit(g.x(i), g.z(i))) { pit[i] = 1; g.y[i] = NaN; } });
+    for (const box of d.pitBoxes) yield* within(box, (i) => {
+      if (pit[i] || !d.isPit(g.x(i), g.z(i))) return;
+      pit[i] = 1; g.y[i] = NaN;
+      const top = d.water(g.x(i), g.z(i));
+      if (!Number.isNaN(top)) g.water.set(i, top);
+    });
     for (const b of d.planned) if (b.basementBox) yield* within(b.basementBox, (i) => { if (b.isOverBasement(g.x(i), g.z(i))) g.y[i] = NaN; });
     const solids = fresh();
     yield;
