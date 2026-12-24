@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { uiScale } from './uiScale';
 import { ItemIcon } from './itemIcon';
-import { HOTBAR_SIZE, ITEMS } from '../state/items';
-import { useGame } from '../state/store';
+import { HOTBAR_SIZE, ITEMS, KEEP_ITEMS } from '../state/items';
+import { actions, useGame } from '../state/store';
+import { useEscape } from './escape';
 import { useApi } from './api';
 import { Icon } from './icons';
 
@@ -35,6 +36,16 @@ export function InventoryModal(): ReactNode {
   const press = useRef<{ from: number; x: number; y: number; moved: boolean } | null>(null);
   const focused = slots[focus] ?? null;
   const def = focused ? ITEMS[focused.id] : null;
+  // 丟棄 (使用者 2026-12-24): asked about first, because it is gone for good. How many, or null when not asking.
+  const [drop, setDrop] = useState<number | null>(null);
+  useEffect(() => setDrop(null), [focus, focused?.id, focused?.count]);
+  useEscape(() => { if (drop === null) return false; setDrop(null); return true; }, 2);
+  const discard = (): void => {
+    if (!focused || drop === null || KEEP_ITEMS.has(focused.id)) return;
+    api.click();
+    actions.consumeItem(focus, drop);
+    actions.toast(`已丟掉${ITEMS[focused.id].name}${drop > 1 ? ` ×${drop}` : ''}`);
+  };
 
   // A click selects a slot (a hotbar one also becomes the item in hand); press → drag → release
   // over another slot moves the item there, swapping with what was in it.
@@ -124,7 +135,30 @@ export function InventoryModal(): ReactNode {
                 <div className="icon"><ItemIcon id={focused.id} /></div>
                 <div className="name">{def.name}{focused.count > 1 ? ` ×${focused.count}` : ''}</div>
                 <div className="desc">{def.description}</div>
-                <button className="btn primary small" onClick={() => api.inspectItem(focus)}>拿出來看 / 使用</button>
+                {drop === null ? (
+                  <>
+                    <button className="btn primary small" onClick={() => api.inspectItem(focus)}>拿出來看 / 使用</button>
+                    {KEEP_ITEMS.has(focused.id)
+                      ? <div className="inv-keep">重要物品，不能丟棄</div>
+                      : <button className="btn soft small inv-drop" onClick={() => { api.click(); setDrop(focused.count); }}><Icon name="trash" /> 丟棄</button>}
+                  </>
+                ) : (
+                  <div className="inv-ask" role="alertdialog" aria-label={`丟掉${def.name}`}>
+                    <b>要丟掉嗎？</b>
+                    <span>丟掉後就沒辦法復原</span>
+                    {focused.count > 1 && (
+                      <div className="inv-count">
+                        <button aria-label="少丟一個" disabled={drop <= 1} onClick={() => setDrop(drop - 1)}>−</button>
+                        <i>{drop} / {focused.count}</i>
+                        <button aria-label="多丟一個" disabled={drop >= focused.count} onClick={() => setDrop(drop + 1)}>+</button>
+                      </div>
+                    )}
+                    <div className="inv-ask-btns">
+                      <button className="btn soft small" autoFocus onClick={() => setDrop(null)}>取消</button>
+                      <button className="btn small inv-drop-yes" onClick={discard}>丟掉</button>
+                    </div>
+                  </div>
+                )}
               </>
             ) : (
               <div className="desc">空格子。點一下選取物品；按住拖曳到另一格可移動或交換位置。</div>
