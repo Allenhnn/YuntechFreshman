@@ -75,6 +75,8 @@ import { trackLayout } from './playground/trackLayout';
 import { createCourts } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
 import { combineGames, createFieldGames } from './minigames/fieldGames';
+import { RESTAURANTS } from './buildings/restaurants';
+import { dampAngle } from './core/math';
 import { addCafeteriaSign } from './buildings/cafeteriaSign';
 import { createSkyBridge } from './buildings/skyBridge';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
@@ -850,6 +852,15 @@ async function boot(): Promise<void> {
       sitOn(best);
       return true;
     },
+    sitAt: (x, z, standX, standZ) => {
+      const st = buildings().flatMap((b) => b.seats).find((q) => q.kind === 'chair' && Math.hypot(q.x - x, q.z - z) < 0.3);
+      if (st) sitOn(st, { x: standX, y: st.base, z: standZ });
+      else { teleport(standX, 0.1, standZ); renderSyncSystem(world, 1); }
+    },
+    openStall: (menu) => {
+      actions.setShop({ title: RESTAURANTS[menu].name, items: STALL_MENUS[menu], menu });
+      api.openModal('shop');
+    },
     dormDoor: lobbyDoor,
     goOutsideDorm: (after) => {
       // In front of the 學生宿舍C lobby (the dorm courtyard spawn if that door isn't known).
@@ -1029,7 +1040,7 @@ async function boot(): Promise<void> {
     let best: Seat | null = null, bestD = Infinity;
     const look = (list: readonly Seat[]): void => {
       for (const st of list) {
-        if (Math.abs(st.base - py) > 0.7) continue;
+        if (Math.abs(st.base - py) > 0.7 || story.seatTaken(st.x, st.z)) continue;
         const at = dormBedLadder.get(st) ?? st; // a loft bed is reached from its ladder
         const d = Math.hypot(at.x - px, at.z - pz);
         if (d < (dormBedLadder.has(st) ? 0.9 : st.kind === 'bed' ? 1.5 : 0.95) && d < bestD) { best = st; bestD = d; }
@@ -1647,7 +1658,7 @@ async function boot(): Promise<void> {
           actions.toast(actions.giveItem('formulaKey') ? '怎麼有車鑰匙？' : '背包滿了');
           return;
         }
-        const target = nearestInteractable();
+        const target = nearestTarget();
         if (target?.id === 'activity-centre:cooperative') {
           actions.setShop({title:'田大哥・員生消費合作社',menu:'cooperative',items:STALL_MENUS.cooperative});
           api.openModal('shop');
@@ -1926,6 +1937,12 @@ async function boot(): Promise<void> {
     return best;
   };
 
+  /** What E works on: at lunch time not 學生餐廳's counters, where you queue first (the story's prompt). */
+  const nearestTarget = (): Interactable | null => {
+    const t = nearestInteractable();
+    return t && story.mustQueue && t.id.includes(':stall:') ? null : t;
+  };
+
   // --- Store → engine bindings (settings, input gating) --------------------------------------
   const applyResolution = (): void => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale * (autoResolution?.factor ?? 1));
@@ -2197,12 +2214,17 @@ async function boot(): Promise<void> {
       // 蹲下 (Ctrl held, or sneaking out of class): slow and low.
       crouching = !seat && !knock && bikes.ridden < 0 && !inWater && !sports.active && ((input.held() & Action.Crouch) !== 0 || story.forceCrouch);
       moveMods.speed = seat || knock || storyStore.getState().scene || playground?.frozen || sports.frozen || (ui.countdown && ui.countdown.text !== '開始！') ? 0 : ui.tester.speed * story.speedFactor * sports.speedFactor * (bikes.riddenKind === 'formula' ? 2.1 : bikes.riddenKind === 'scooter' ? SCOOTER_SPEED_FACTOR : 1) * (inWater ? 0.55 : 1) * (crouching ? 0.4 : 1);
-      moveMods.noJump = sports.active || !!knock || crouching || inCameraMode; // Space is the shutter there
+      // In a queue you keep your place: a stroll up as it moves, then face the counter.
+      const lead = seat || knock || riding ? null : story.queueLead(Transform.x[eid]!, Transform.z[eid]!);
+      moveMods.drive = lead;
+      if (lead && moveMods.speed > 0) moveMods.speed = 0.6;
+      moveMods.noJump = sports.active || !!knock || crouching || !!lead || inCameraMode; // Space is the shutter there
       moveMods.bike = riding;
       moveMods.blocked = riding ? insideBuilding : null;
       controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
       physics.step();
       if (seat) teleport(seat.x, seat.y, seat.z, seat.facing); // held in place while seated
+      if (lead && !lead.x && !lead.z) Transform.rotY[eid] = dampAngle(Transform.rotY[eid]!, lead.yaw, 8, FIXED_DT);
       if (knock) {
         // Thrown: slide along the ground, slowing, stopped by walls; then get up.
         knock.t += FIXED_DT;
@@ -2502,7 +2524,7 @@ async function boot(): Promise<void> {
         : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : bikes.parkSlot() >= 0 ? '按 E 停車' : '按 E 下車')
           : seat ? story.seatLock() !== null ? null : (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
           : nearFormulaKey() ? '按 E 拿取車鑰匙'
-          : nearestInteractable()?.prompt
+          : nearestTarget()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
             ?? (sports.prompt(f.x, f.y, f.z))
             ?? (sports.active ? null : (() => { const st = nearestSeat(); return st ? (st.kind === 'bed' ? '按 E 躺上床' : '按 E 坐下') : null; })())

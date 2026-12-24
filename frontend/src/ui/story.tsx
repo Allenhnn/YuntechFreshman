@@ -17,7 +17,7 @@ import { Icon, Rich, stripEmoji } from './icons';
 import { StayAwake } from './awake';
 import { Night } from './night';
 import { Leave } from './leave';
-import { Dance, Drums, Exam, Lunch } from './storyGames';
+import { Dance, Drums, Exam, Lunch, LunchOrder } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
 import './questTracker.css';
@@ -79,7 +79,7 @@ export function QuestTracker(): ReactNode {
           {day && step ? (
             <>
               <div className="mq-title">{day.title}<span>・{p.step + 1}/{day.steps.length}</span></div>
-              <div className="mq-goal">{(p.flags.late && step.lateText) || step.text}</div>
+              <div className="mq-goal">{(p.flags.late && step.lateText) || (p.flags.lunchQueue && step.queueText) || step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
                   : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
@@ -387,6 +387,7 @@ export function StoryModal(): ReactNode {
         {scene.kind === 'summary' && <Summary />}
         {scene.kind === 'stayAwake' && <StayAwake />}
         {scene.kind === 'lunch' && <Lunch />}
+        {scene.kind === 'lunchOrder' && <LunchOrder payer={scene.payer} />}
         {scene.kind === 'drums' && <Drums />}
         {scene.kind === 'exam' && <Exam />}
         {scene.kind === 'dance' && <Dance />}

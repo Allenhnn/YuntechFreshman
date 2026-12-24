@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EXAM, EXAM_PASS, EXAM_POINTS, PROFESSOR, ROOMMATE, ROOMMATE2, LUNCH_EACH } from '../story/storyData';
 import { storyEvents } from '../story/storyRuntime';
+import { ITEMS, type ItemId } from '../state/items';
 import { useApi } from './api';
+import { ItemIcon } from './itemIcon';
 import { FX, successFx } from './fx';
 import { WRITE_MS, examRoom, useExamHud } from '../game/examRoom';
 import './exam3d.css';
@@ -243,12 +245,48 @@ export function Lunch(): ReactNode {
           )}
           {phase === 'done' && payer && (
             <>
-              <p className="story-text">{payer === 'me' ? `結果：你請客，付 NT$ ${LUNCH_EACH * 3}。` : `結果：${WHO_NAME[payer]} 請客！你這餐免費`}</p>
-              <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'lunch', payer, appealWon })}>開動！</button>
+              <p className="story-text">{payer === 'me' ? `結果：你請客，等等付 NT$ ${LUNCH_EACH * 3}。` : `結果：${WHO_NAME[payer]} 請客！你這餐免費`}</p>
+              <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'lunch', payer, appealWon })}>去排隊買餐！</button>
             </>
           )}
         </>
       )}
+    </div>
+  );
+}
+
+// ---------- 學餐點餐 ----------
+/** 猴子食堂's lunch sets, one price each: what you and the roommates choose from. */
+const LUNCH_SETS = ['friedRice', 'friedNoodles', 'dumplings', 'beefNoodles'] as const satisfies readonly ItemId[];
+const MATE_ORDERS = { kai: 'friedRice', fat: 'beefNoodles' } as const satisfies Record<'kai' | 'fat', ItemId>;
+
+/** At the counter after 猜拳: choose your dish, then the bill for the three of you and who pays it. */
+export function LunchOrder({ payer }: { payer: Who }): ReactNode {
+  const api = useApi();
+  const [dish, setDish] = useState<ItemId | null>(null);
+  const rows: [Who, ItemId | null][] = [['kai', MATE_ORDERS.kai], ['fat', MATE_ORDERS.fat], ['me', dish]];
+  useKeys((e) => {
+    const id = LUNCH_SETS[['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code)];
+    if (id) { api.click(); setDish(id); }
+  });
+  return (
+    <div className="rps">
+      <div className="speaker"><Icon name="bento" /> 猴子食堂・午餐套餐一人 NT$ {LUNCH_EACH}</div>
+      <p className="story-text">店員：「同學，輪到你囉！要吃什麼？」</p>
+      <div className="shop-items">
+        {LUNCH_SETS.map((id, i) => (
+          <button key={id} className={`shop-item${dish === id ? ' picked' : ''}`} aria-pressed={dish === id} onClick={() => { api.click(); setDish(id); }}>
+            <span className="icon"><ItemIcon id={id} /></span>
+            <span className="name">{ITEMS[id].name}</span>
+            <kbd>{i + 1}</kbd>
+          </button>
+        ))}
+      </div>
+      <div className="lunch-bill">
+        {rows.map(([w, id]) => <div key={w}><span>{WHO_NAME[w]}</span><span>{id ? ITEMS[id].name : '還沒點'}</span><span>NT$ {LUNCH_EACH}</span></div>)}
+        <div className="total"><span>合計</span><span>{payer === 'me' ? '你請客' : `${WHO_NAME[payer]} 請客`}</span><span>NT$ {LUNCH_EACH * 3}</span></div>
+      </div>
+      <button className="btn primary" disabled={!dish} onClick={() => dish && storyEvents.finishScene({ kind: 'lunchOrder', dish: ITEMS[dish].name })}>{payer === 'me' ? `付 NT$ ${LUNCH_EACH * 3}，拿餐` : '拿餐，回座位'}</button>
     </div>
   );
 }

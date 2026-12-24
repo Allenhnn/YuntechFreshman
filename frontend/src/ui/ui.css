@@ -1075,6 +1075,11 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .sneak-meter small { color: rgba(255,255,255,0.75); }
 
 /* ---------- Story mini-games: 學餐猜拳, 熱音社打鼓, MB109 小考, 熱舞社 ---------- */
+.rps .shop-items { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0; padding: 3px; }
+.rps .shop-item.picked { outline: 3px solid var(--green); }
+.lunch-bill { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--green-soft); font-size: 14px; }
+.lunch-bill > div { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; padding: 2px 0; }
+.lunch-bill .total { margin-top: 4px; padding-top: 6px; border-top: 2px dashed var(--green); font-weight: 700; }
 .rps-table { display: flex; justify-content: center; gap: 14px; margin: 10px 0 4px; }
 .rps-seat { flex: 1; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; background: var(--green-soft); transition: opacity 0.2s, transform 0.2s; }
 .rps-seat.me { outline: 2px solid var(--green); }

@@ -27,6 +27,8 @@ export interface MoveModifiers {
   blocked?: ((x: number, z: number) => boolean) | null;
   /** Space is taken by a mini-game: no jumping. */
   noJump?: boolean;
+  /** Walks this way by itself (world x / z, length 0…1) instead of following the keys: standing in a queue. */
+  drive?: { x: number; z: number } | null;
 }
 
 const NORMAL: MoveModifiers = { fly: false, noclip: false, speed: 1 };
@@ -94,10 +96,11 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
         // Camera-relative move direction. Camera forward on XZ = (-sin yaw, -cos yaw).
         let ix = ((held & Action.Right) ? 1 : 0) - ((held & Action.Left) ? 1 : 0);
         let iz = ((held & Action.Forward) ? 1 : 0) - ((held & Action.Back) ? 1 : 0);
-        const inputLen = Math.hypot(ix, iz);
-        let dirX = 0;
-        let dirZ = 0;
-        if (inputLen > 0) {
+        const drive = mods.drive ?? null;
+        const inputLen = drive ? Math.hypot(drive.x, drive.z) : Math.hypot(ix, iz);
+        let dirX = drive?.x ?? 0;
+        let dirZ = drive?.z ?? 0;
+        if (!drive && inputLen > 0) {
           ix /= inputLen;
           iz /= inputLen;
           const sin = Math.sin(cameraYaw);
@@ -115,7 +118,7 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
         }
 
         const grounded = CharacterMotor.grounded[eid] === 1;
-        const sprinting = inputLen > 0 && (held & Action.Sprint) !== 0;
+        const sprinting = !drive && inputLen > 0 && (held & Action.Sprint) !== 0;
         CharacterMotor.sprinting[eid] = sprinting ? 1 : 0;
 
         // Horizontal: move toward target velocity with separate accel / decel rates.
