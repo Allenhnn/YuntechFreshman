@@ -9,7 +9,7 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, WIND_VN, MIXER_GOAL } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_TALKS, WIND_VN, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { awakeView } from '../game/awakeView';
@@ -1022,7 +1022,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const done = prog().flags.mixerAff ?? {}, chat = wind.shown === 'chat';
       WIND_KEYS.forEach((key, i) => {
         const m = MIXER.find((q) => q.key === key), v = wind.view(i);
-        const talk = scene === 'mixer' && !wind.playing && !!m && (chat ? done[key] === undefined : key === 'mx3');
+        const talk = scene === 'mixer' && !wind.playing && (chat ? done[key] === undefined : key === 'mx3');
         out.push({ key, name: m ? m.who : windName(i), x: v.x, z: v.z, y: plazaFloor(), look: LOOKS.roommate, talk, follow: () => wind.view(i) });
       });
     }
@@ -1056,7 +1056,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   /** Characters each conversation needs you to walk up to (scenes not listed happen at the place). */
   const SCENE_NPCS: Partial<Record<SceneId, string[]>> = {
     nurse: ['nurse'], roommateD2: ['roommate'], bibD3: ['roommate'], summary: ['roommate'], assembly: ['principal'],
-    mixer: ['mx1', 'mx2', 'mx3'], clubFair: ['cl1', 'cl2', 'cl3'], lostFound: ['desk', 'guard0', 'guard1'],
+    mixer: WIND_KEYS, clubFair: ['cl1', 'cl2', 'cl3'], lostFound: ['desk', 'guard0', 'guard1'],
     lunch: ['roommate', 'roommate2'], returnUsb: ['roommate'], drums: ['band'],
   };
   // 三位神秘人物 (and the 熱音社 drum kit while its step is on): animals and props.
@@ -1135,7 +1135,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
   const TALK_R = 2.6;
   let lastNpcs: NpcSpec[] = [];
-  const npcsFor = (scene: SceneId): NpcSpec[] => lastNpcs.filter((n) => SCENE_NPCS[scene]?.includes(n.key) && (scene !== 'mixer' || n.talk)); // (聯誼: whoever is next)
+  const npcsFor = (scene: SceneId): NpcSpec[] => lastNpcs.filter((n) => SCENE_NPCS[scene]?.includes(n.key) && (scene !== 'mixer' || n.talk)); // (聯誼: whoever you have not talked to)
   /** 聯誼: the person you are standing next to (index into MIXER), if you have not talked yet. */
   const mixerPartner = (f: StoryFrame | null = lastFrame): number | null => {
     if (!f) return null;
@@ -1153,10 +1153,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (scene === 'mixer') return prog().flags.windDone ? mixerPartner(f) !== null : wind.distance(f.x, f.z) < 7;
     return npcsFor(scene).some((n) => Math.hypot(n.x - f.x, n.z - f.z) < TALK_R);
   };
+  /** 聯誼, after 大風吹: talk to any three, so nobody in particular is pointed at. */
+  const choosing = (step: Step): boolean => step.cond.t === 'talk' && step.cond.scene === 'mixer' && !!prog().flags.windDone;
   /** Where the step happens: the character to talk to if there is one, else the place. */
   const stepTarget = (step: Step): { x: number; y?: number; z: number } | null => {
     if (step.cond.t === 'sleep' || step.cond.t === 'outfit') { const b = d.placeOf(MY_BED); if (b) return b; } // up in your own room
-    if (step.cond.t === 'talk') {
+    if (step.cond.t === 'talk' && !choosing(step)) {
       const n = npcsFor(step.cond.scene)[0];
       if (n) return { x: n.x, z: n.z, ...(n.y === undefined ? {} : { y: n.y }) };
     }
@@ -1176,7 +1178,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     const nav = gameStore.getState().nav;
     if (nav) add('nav', { x: nav.x, z: nav.z }, '🏁', 0x2f6fd0, true);
     const tgt = step ? stepTarget(step) : null;
-    const there = step && (step.cond.t === 'tutorial' || (step.cond.t === 'talk' ? closeTo(step.cond.scene, f) && inPlace(f, step.place) : inPlace(f, step.place)));
+    const there = step && (step.cond.t === 'tutorial' || (choosing(step) ? wind.distance(f.x, f.z) < 7 : step.cond.t === 'talk' ? closeTo(step.cond.scene, f) && inPlace(f, step.place) : inPlace(f, step.place)));
     if (step && tgt && step.cond.t !== 'run' && !there && !(nav && Math.hypot(nav.x - tgt.x, nav.z - tgt.z) < 20)) add('main', tgt, ICON[step.cond.t] ?? '📍', 0xf08a24, true);
     if (!on()) return out;
     if (cardAt) add('card', cardAt, '✨', 0x4fc3f7);
@@ -1481,11 +1483,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           window.setTimeout(() => { storyActions.message(m.name, m.added); d.sound('open'); }, 1500);
           toast(`📱 和${m.name}交換了 LINE！之後可以在手機聊天室找${m.name}聊天`);
         }
-        const left = MIXER.filter((x) => aff[x.key] === undefined).length;
-        if (left) { toast(`還有 ${left} 位可以聊聊`); return; }
+        const left = MIXER_TALKS - MIXER.filter((x) => aff[x.key] !== undefined).length;
+        if (left > 0) { toast(`再找 ${left} 個人聊聊，找誰都可以`); return; }
         const won = MIXER.filter((x) => (aff[x.key] ?? 0) >= MIXER_GOAL).length;
         setFlags({ mixer: won });
-        if (won >= MIXER.length) unlock('mixerStar');
+        if (won >= MIXER_TALKS) unlock('mixerStar');
         advance();
         return;
       }
@@ -2189,7 +2191,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         stamina: null,
         note: effect.t > 0 ? `${effect.label} ${Math.ceil(effect.t)}s` : run && run.boost > 0 ? '⚡ 加速中！' : null,
         place: run && step!.cond.t === 'run' ? `檢查點 ${run.next + 1}/${run.points.length}`
-          : step!.cond.t === 'talk' && npcsFor(step!.cond.scene)[0] ? npcsFor(step!.cond.scene)[0]!.name : step!.place,
+          : step!.cond.t === 'talk' && !choosing(step!) && npcsFor(step!.cond.scene)[0] ? npcsFor(step!.cond.scene)[0]!.name : step!.place,
       });
     } else {
       storyActions.setLive({ distance: null, bearing: null, timer: null, countdown: null, stamina: null, note: null, place: null });

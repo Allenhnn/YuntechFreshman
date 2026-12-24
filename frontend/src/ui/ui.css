@@ -1170,7 +1170,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 @keyframes mx-in-left { from { transform: translateX(-40px); opacity: 0; } }
 @keyframes mx-in-right { from { transform: translateX(40px); opacity: 0; } }
 @keyframes mx-bob { 40% { transform: translateY(-14px); } }
-.mx-top { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); font-size: 14px; white-space: nowrap; }
+.mx-top { position: absolute; top: 128px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); font-size: 14px; white-space: nowrap; }
 .mx-tag { font-weight: 800; color: #c2185b; }
 .mx-turn { color: var(--ink-soft); }
 .mx-aff { display: flex; align-items: center; gap: 6px; color: #c2185b; }
@@ -1195,6 +1195,17 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
   .mx-pt.me { height: calc(32 * var(--vh)); }
   .mx-opts { grid-template-columns: 1fr; }
   .mx-line { font-size: 17px; }
+}
+/* A phone on its side: two columns and a low box, clear of the dial at the top centre. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .mx-top { top: 10px; left: 10px; transform: none; padding: 6px 10px; gap: 6px; font-size: 12px; }
+  .mx-top .mx-tag, .mx-aff i { display: none; }
+  .mx-pt { height: calc(62 * var(--vh)); }
+  .mx-pt.me { height: calc(52 * var(--vh)); }
+  .mx-box { padding: 16px 14px 10px; gap: 8px; }
+  .mx-line { font-size: 15px; line-height: 1.4; }
+  .mx-opts { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mx-opt { padding: 7px 10px; gap: 8px; font-size: 13px; }
 }
 
 /* ---------- Success effect (ui/fx.ts) ---------- */

@@ -58,7 +58,9 @@ for(const [index,[id,base]] of levels.entries()) {
   space('西翼街側轉角','corridor',[[42.08,25,55.28,30.05]],{group:'hall'});
   if(id==='B1') space('地下一樓中央通廊','lobby',[[0,2,36,hallGlazing.z]],{group:'hall'});
   if(id==='2F'||id==='3F') {
-    space('中庭前後連橋','corridor',[[0,2.5,36,5],[0,17,36,20]],{group:'hall',noCeiling:true});
+    // 2F, street side (使用者 2026-12-24：移除這根橫樑): no bridge over the court, only its two ends, which lead
+    // from the wings onto the galleries (activityComplex.ts).
+    space('中庭前後連橋','corridor',[[0,2.5,36,5],...(id==='2F'?[[0,17,3.6,20],[32.4,17,36,20]] as Rect[]:[[0,17,36,20]] as Rect[])],{group:'hall',noCeiling:true});
   }
   const room=(code:string,r:Rect,opts:Partial<Space>={})=>space(code+' 室','room',[r],{code,...opts});
   const row=(codes:string[],x0:number,x1:number,y0:number,y1:number)=>{
@@ -534,8 +536,10 @@ for(const [index,[id,base]] of levels.entries()) {
   }
   if(id==='3F') open('v',36,13,1.4,'door','303');
   if(id==='2F'||id==='3F') for(const y of [2.5,5,17,20]) {
-    open('h',y,18,35.8,'open','Gallery');
+    if(id==='2F'&&y>5) for(const x of [1.85,34.15]) open('h',y,x,3.5,'open','Gallery');
+    else open('h',y,18,35.8,'open','Gallery');
   }
+  if(id==='2F') for(const x of [3.6,32.4]) open('v',x,18.5,3,'open','Gallery');
   // The street elevations have individually framed bays. Keep the auditorium
   // entrance solid behind the fixed glass doors, with no exit portal or sensor.
   if(id!=='B1'){

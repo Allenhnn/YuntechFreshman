@@ -35,7 +35,7 @@ const sideDone = (c: ChatCtx, id: string): boolean => c.p.side[id]?.state === 'd
 /** Contacts in the chat app, in list order (people from the 聯誼 join after them: StoryProgress.flags.friends). */
 export const CONTACTS = [ROOMMATE, ROOMMATE2, FRIEND] as const;
 /** Avatars of the 聯誼 contacts. */
-export const FRIEND_AVATAR: Record<string, string> = { 小美: '🎨', 阿哲: '💻', 小安: '💃' };
+export const FRIEND_AVATAR: Record<string, string> = { 小美: '🎨', 阿哲: '💻', 小安: '💃', 小芸: '📚', 阿翔: '🎸', 小雅: '🗺️', 大熊: '🍌', 阿杰: '✨', 小晴: '🎪', 阿宏: '🏃' };
 
 /** Things you can bring up any time, per contact (the story's own messages come first). */
 export const TOPICS: Record<string, ChatOption[]> = {
@@ -179,5 +179,47 @@ export const TOPICS: Record<string, ChatOption[]> = {
       next: [{ text: '我一定去', answer: '說好了喔！我會在台上找你 👀' }, { text: '別太累', answer: '謝啦～練完就去吃火鍋 🍲' }] },
     { text: '週末還在打工嗎？', answer: ['對啊～來飲料店找我，給你多加珍珠 🧋', '這週休息！終於可以睡飽'] },
     { text: '要不要去吃火鍋？', answer: ['好啊！！我知道一家很讚的', '這週太忙了，下週約！'] },
+  ],
+  小芸: [
+    { text: '布丁今天乖嗎？', answer: ['牠把我的翻譯作業坐皺了…', '乖！因為牠睡了一整天 😌', '早上五點又來踩臉了 😭'],
+      next: [{ text: '傳照片給我看', answer: '等我一下，我挑一張…好難挑 📷' }, { text: '辛苦你了', answer: '謝謝～牠還是很可愛啦' }] },
+    { text: '那句詩翻好了嗎？', answer: ['翻好了！第二十三個版本！', '還沒，但我找到一個很接近的字了 📝'] },
+    { text: '要不要一起吃飯？', answer: ['好啊，吃完我要去圖書館 📚', '今天要趕作業，明天好嗎？'] },
+  ],
+  阿翔: [
+    { text: '新歌錄好了嗎？', answer: ['副歌錄好了！樓梯間的回音超讚 🎸', '還沒…昨天錄到一半有人來倒垃圾 😂'],
+      next: [{ text: '我要聽！', answer: '下次見面放給你聽 🎧' }, { text: '有放給你爸聽嗎？', answer: '放了，他說「還可以」。這是最高評價了！' }] },
+    { text: '在幹嘛？', answer: ['在畫工程圖，畫到眼睛脫窗', '練團中，等等回你 🥁'] },
+    { text: '一起去吃宵夜？', answer: ['走！我知道一家滷味', '手頭有點緊…弦剛換新的 💸'] },
+  ],
+  小雅: [
+    { text: '老房子還好嗎？', answer: ['孔雀窗花還在！我今天又看了三遍', '有一間在整修，我好緊張 👀'],
+      next: [{ text: '帶我去看', answer: '好呀！記得穿好走的鞋 👟' }, { text: '一定會沒事的', answer: '嗯！謝謝你 😊' }] },
+    { text: '紀錄片拍得怎樣？', answer: ['剪到第三版了，爺爺說他要穿西裝重拍', '收音好難…到處都是鳥叫 🐦'] },
+    { text: '要不要一起吃飯？', answer: ['好！吃老街那家米糕 🍲', '我要趕公車，下次～'] },
+  ],
+  大熊: [
+    { text: '最近有烤蛋糕嗎？', answer: ['有！這次香蕉放得剛剛好 🍌', '上次忘記放糖…室友還是吃完了 😭'],
+      next: [{ text: '我要吃！', answer: '幫你留了一塊，要寫心得喔 📝' }, { text: '你室友真好', answer: '真的，我很感動' }] },
+    { text: '要不要打籃球？🏀', answer: ['走啊！我負責籃板', '剛吃飽，等我一小時'] },
+    { text: '電路學好難…', answer: ['我也覺得！我們一起念吧 📚', '先畫圖，再列式子，慢慢來就會了'] },
+  ],
+  阿杰: [
+    { text: '今天看得到星星嗎？', answer: ['雲太多了，明天比較好', '看得到。我現在就在山上 ✨'],
+      next: [{ text: '下次一起去', answer: '好。多帶一件外套' }, { text: '騎車小心', answer: '嗯，我會慢慢騎' }] },
+    { text: '你今天好嗎？', answer: ['還不錯。謝謝你問', '普通。不過收到訊息就好一點了'] },
+    { text: '一起去學餐？', answer: ['好，我在門口等你', '我帶便當了…但可以陪你吃 🍱'] },
+  ],
+  小晴: [
+    { text: '樹演得怎麼樣了？', answer: ['導演說我的樹很有靈魂！', '今天練站，站了兩個小時 😴'],
+      next: [{ text: '「你也來了」', answer: '啊啊啊！你還記得我的台詞！' }, { text: '公演我會到', answer: '第一排等你 🎉' }] },
+    { text: '上台還會緊張嗎？', answer: ['會！不過看到狗狗的照片就好多了 😌', '你說會緊張代表很在乎，我一直記得'] },
+    { text: '要不要一起吃飯？', answer: ['好！但我只有半小時，等等要排練', '這週都在排練，下週！'] },
+  ],
+  阿宏: [
+    { text: '今天跑幾公里？', answer: ['十二！天氣超好 🏃', '休息日，腿快斷了 😂', '十八公里！離半馬只差一點點了！'],
+      next: [{ text: '太強了', answer: '你也可以啦，從一圈開始！' }, { text: '記得休息', answer: '收到，教練！' }] },
+    { text: '推薦我一首歌', answer: ['跑步歌單第一首，聽了會想衝刺 🎧', '最近都在聽雨聲…很紓壓'] },
+    { text: '明天早上一起跑？', answer: ['六點操場！我帶水給你 💧', '明天下雨欸，改後天 🌊'] },
   ],
 };
