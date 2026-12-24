@@ -42,6 +42,27 @@
 .key-hints span:nth-child(5) kbd { background: #7a4fc0; }
 .key-hints span:nth-child(6) kbd { background: #b5306b; }
 
+/* ---------- The phone button: a little phone (使用者 2026-12-24 選的 B；手機、平板維持透明圓鈕) ---------- */
+html:not(.touch) .phone-btn { bottom: 26px; right: 24px; width: 50px; height: 84px; padding: 0; border-radius: 13px; background: none; box-shadow: none; }
+html:not(.touch) .phone-btn.open { transform: scale(0.58); transform-origin: 50% 100%; } /* clear of the big phone; a click still closes it */
+.mp-screen {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%;
+  border: solid #1d3326; border-width: 7px 4px; border-radius: 13px; background: #e4f2e8; color: #146b37;
+  font-size: 14px; line-height: 1.3; text-align: center; box-shadow: 0 0 0 2px var(--st-edge), 0 4px 10px rgba(10, 30, 25, 0.35);
+  transform: rotate(-6deg); transition: transform 0.15s;
+}
+.mp-screen.new { background: #fff1b8; color: #4a3300; animation: mp-buzz 2.4s ease-in-out infinite; }
+.phone-btn:hover .mp-screen { transform: translateY(-3px) rotate(-2deg); }
+.phone-btn em {
+  position: absolute; top: -9px; right: -9px; box-sizing: border-box; min-width: 22px; padding: 1px 5px; border: 2px solid var(--st-edge); border-radius: 11px;
+  background: #d8432f; color: #fff; font-size: 12px; font-style: normal; line-height: 1.3; text-align: center;
+}
+html:not(.touch) .phone-btn kbd {
+  right: auto; bottom: -11px; left: 50%; transform: translateX(-50%); box-sizing: border-box; min-width: 23px; height: 22px; margin: 0; padding: 0 6px;
+  display: flex; align-items: center; justify-content: center; border: 2px solid var(--st-edge); border-radius: 11px; background: #2c6fd6; color: #fff; font-family: inherit; font-size: 11px; box-shadow: none;
+}
+@keyframes mp-buzz { 0%, 78%, 100% { transform: rotate(-6deg); } 82%, 90% { transform: rotate(-11deg); } 86%, 94% { transform: rotate(-1deg); } }
+
 /* ---------- The E prompt ---------- */
 .interact-prompt {
   position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%) rotate(1.5deg); display: flex; align-items: center; gap: 9px;
@@ -52,6 +73,6 @@
 .interact-prompt kbd { width: 29px; height: 29px; padding: 0; border-radius: 50%; background: #d8432f; font-size: 15px; }
 
 @media (max-width: 720px) { .key-hints { display: none; } }
-@media (prefers-reduced-motion: reduce) { .hotbar .slot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hotbar .slot, .mp-screen { transition: none; } .mp-screen.new { animation: none; } }
 /* Phones and tablets: the same hand and yellow as the on-screen 互動 button. */
 .touch .interact-prompt kbd { background: #f2c230; color: #4a3300; }

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
 import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
-import { OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
+import { HEAD_ACCESSORY, OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { TYPE_MS } from '../audio/babble';
@@ -17,7 +17,7 @@ import { Icon, Rich, stripEmoji } from './icons';
 import { StayAwake } from './awake';
 import { Night } from './night';
 import { Leave } from './leave';
-import { Dance, Drums, Exam, Lunch } from './storyGames';
+import { Dance, Drums, Exam, Lunch, LunchOrder } from './storyGames';
 import { Boxing, Guitar, PingPong, Poker } from './clubGames';
 import { FX, successFx } from './fx';
 import './questTracker.css';
@@ -79,7 +79,7 @@ export function QuestTracker(): ReactNode {
           {day && step ? (
             <>
               <div className="mq-title">{day.title}<span>・{p.step + 1}/{day.steps.length}</span></div>
-              <div className="mq-goal">{(p.flags.late && step.lateText) || step.text}</div>
+              <div className="mq-goal">{(p.flags.late && step.lateText) || (p.flags.lunchQueue && step.queueText) || step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
                   : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
@@ -387,6 +387,7 @@ export function StoryModal(): ReactNode {
         {scene.kind === 'summary' && <Summary />}
         {scene.kind === 'stayAwake' && <StayAwake />}
         {scene.kind === 'lunch' && <Lunch />}
+        {scene.kind === 'lunchOrder' && <LunchOrder payer={scene.payer} />}
         {scene.kind === 'drums' && <Drums />}
         {scene.kind === 'exam' && <Exam />}
         {scene.kind === 'dance' && <Dance />}
@@ -859,6 +860,9 @@ function Wardrobe(): ReactNode {
     storyActions.update((p) => {
       const o = { ...(p.outfit ?? {}) };
       if (id) o[part] = id; else delete o[part];
+      // One thing on the head: the woolly hat among the accessories and a hat take each other's place.
+      if (id === HEAD_ACCESSORY) delete o.hat;
+      if (id && part === 'hat' && o.accessory === HEAD_ACCESSORY) delete o.accessory;
       return { ...p, outfit: o };
     });
   };
@@ -883,7 +887,7 @@ function Wardrobe(): ReactNode {
           <button className={`wd-item${!outfit[part] ? ' on' : ''}`} onClick={() => wear(null)}><span className="sw none"><Icon name="close" size={14} /></span>脫下</button>
           {OUTFIT_ITEMS.filter((it) => it.part === part).map((it) => (
             <button key={it.id} className={`wd-item${outfit[part] === it.id ? ' on' : ''}`} onClick={() => wear(it.id)}>
-              <span className="sw" style={{ background: `#${it.color.toString(16).padStart(6, '0')}` }} />{it.name}{it.trend && <em className="wd-trend">潮</em>}
+              <span className="sw" style={{ background: `#${it.color.toString(16).padStart(6, '0')}` }} />{it.name}{it.trend && <em className="wd-trend">潮</em>}{it.xmas && <em className="wd-trend xmas">聖誕</em>}
             </button>
           ))}
         </div>

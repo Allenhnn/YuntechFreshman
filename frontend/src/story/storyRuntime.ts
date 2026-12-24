@@ -9,13 +9,14 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_GOAL } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { awakeView } from '../game/awakeView';
 import { createBeacons, type Beacon } from './beacons';
 import { B1_FLOOR, BOOTH_SPOTS, FAIR_CENTRE, createClubBooths } from './clubBooths';
 import { createNpcs, type NpcSpec } from './npcs';
+import { createCafeteria, type LunchStage } from './cafeteria';
 import { insidePoint as insidePointOf } from '../campus/insidePoint';
 import { gateGuardSpot } from '../campus/mainGate';
 import type { RAPIER } from '../physics/physics';
@@ -53,6 +54,10 @@ export interface StoryDeps {
   roomAt(x: number, y: number, z: number): string | null;
   /** Sits the player on a free chair in `room` of `building` (false when none). */
   seatIn(building: string, room: string): boolean;
+  /** Sits the player on the chair at (x, z), to step off it at (standX, standZ); beside it while there is none. */
+  sitAt(x: number, z: number, standX: number, standZ: number): void;
+  /** Opens a 學生餐廳 restaurant's menu. */
+  openStall(menu: 'monkey' | 'gorilla'): void;
   /** Fades and puts the player outside the dorm's front door (then `after`). */
   goOutsideDorm(after: () => void): void;
   /** The dorm's front door (world) and the outward unit normal, toward the courtyard; null if unknown. */
@@ -123,6 +128,8 @@ export type SceneResult =
   | { kind: 'wardrobe' }
   /** Lunch: who pays; whether you appealed and won the appeal. */
   | { kind: 'lunch'; payer: 'me' | 'kai' | 'fat'; appealWon: boolean }
+  /** At the counter: the dish you chose. */
+  | { kind: 'lunchOrder'; dish: string }
   /** Drums: levels cleared. */
   | { kind: 'drums'; level: number }
   /** Dance: points and how many rounds were all Perfect. */
@@ -157,6 +164,12 @@ export interface StoryRuntime {
   refuseLeave(): void;
   /** Sneaking out of class: the player can only crouch-walk. */
   readonly forceCrouch: boolean;
+  /** Lunch time in 學生餐廳: you have to queue at its counters. */
+  readonly mustQueue: boolean;
+  /** Standing in a queue: which way to walk to keep your place, and the way it faces; null when not in one. */
+  queueLead(x: number, z: number): { x: number; z: number; yaw: number } | null;
+  /** Somebody in 學生餐廳 sits on the chair at (x, z). */
+  seatTaken(x: number, z: number): boolean;
   /** Movement speed multiplier (race stamina). */
   readonly speedFactor: number;
   /** The roads [x, z, …] a route to this goal keeps to (the current step's, when it is the step's place), or null. */
@@ -292,7 +305,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (p.step === 1 && gameStore.getState().gameMinutes % 1440 < 8 * 60 + 30) unlock('earlyBird');
     const day = DAYS[p.day - 1]!;
     const last = p.step + 1 >= day.steps.length;
-    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined } }));
+    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined, lunchQueue: undefined } }));
     if (st().scene?.kind !== 'night') d.sound('coin'); // the night has its own sounds, and says which day it is
     if (!quiet && on()) {
       const next = last ? undefined : day.steps[p.step + 1];
@@ -859,6 +872,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const beacons = createBeacons(d.scene, d.tracker);
   const booths = createClubBooths(d.scene, d.tracker, d.physics);
   const npcs = createNpcs(d.scene, d.tracker);
+  const cafeteria = createCafeteria(d.scene, d.tracker);
   const insideCache = new Map<string, { x: number; z: number } | null>();
   const insidePoint = (name: string): { x: number; z: number } | null => {
     if (!insideCache.has(name)) insideCache.set(name, insidePointOf(d.campus, name) ?? d.placeOf(name));
@@ -876,6 +890,62 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const near = (p: { x: number; z: number } | null, dx: number, dz: number): { x: number; z: number } | null => (p ? { x: p.x + dx, z: p.z + dz } : null);
   /** The two 警衛室: at the main gate, and by 管理學院 across 龍潭路 (on the paving beside it). */
   const GUARD_SPOTS = [gateGuardSpot(), { x: -113.2, z: -54 }];
+  /** 學生餐廳 at lunch: its people come with step 1-4 and stay until you have left the hall. */
+  let lunchStage: LunchStage | null = null;
+  const syncLunch = (): void => {
+    const step = on() ? currentStep() : null, f = lastFrame;
+    if (step?.cond.t === 'talk' && step.cond.scene === 'lunch') {
+      const want: LunchStage = serving ? 'eat' : prog().flags.lunchQueue ? 'queue' : 'table';
+      if (want !== lunchStage) { lunchStage = want; cafeteria.setLunch(true, want); }
+    } else if (lunchStage && f && cafeteria.distance(f.x, f.z) > 55) {
+      lunchStage = null;
+      cafeteria.setLunch(false, 'table');
+    }
+  };
+  /** The food is on its way to the table (the order is paid, the step not yet over). */
+  let serving = false;
+  /** Your turn has come and the menu was opened for it. */
+  let served = 0;
+  const queueUp = (id: 'monkey' | 'gorilla'): void => {
+    const step = currentStep();
+    if (id !== 'monkey' && on() && step?.cond.t === 'talk' && step.cond.scene === 'lunch' && prog().flags.lunchQueue) {
+      toast('室友在猴子食堂排隊，先去找他們吧');
+      d.sound('close');
+      return;
+    }
+    served = 0;
+    cafeteria.join(id);
+    d.sound('click');
+  };
+  const updateQueue = (dt: number, f: StoryFrame): void => {
+    const mine = cafeteria.mine;
+    if (!mine) return;
+    // Carried off (teleport, day change): the place is lost.
+    const slot = cafeteria.mySlot()!;
+    if (Math.hypot(slot.x - f.x, slot.z - f.z) > 12 || f.riding) { cafeteria.leave(); return; }
+    if (!cafeteria.atCounter) return;
+    if (served === 0) {
+      if (st().scene || f.modal !== 'none') return;
+      const step = on() ? currentStep() : null;
+      if (step?.cond.t === 'talk' && step.cond.scene === 'lunch' && prog().flags.lunchQueue) {
+        const payer = prog().flags.lunchPayer ?? 'me', coins = gameStore.getState().coins;
+        if (payer === 'me' && coins < LUNCH_EACH * 3) {
+          // 使用者 2026-12-24：輸了至少要有錢請客. The menu opens once the money is there.
+          open({ kind: 'vn', id: 'lunchMoneyVn', lines: [
+            { who: '你', text: `（翻開錢包）……只剩 NT$ ${coins}？請三個人要 NT$ ${LUNCH_EACH * 3} 耶！`, shake: true },
+            { who: '媽媽', text: `這禮拜的生活費 NT$ ${LUNCH_ALLOWANCE} 轉過去囉，記得要吃飽！`, phone: true, buzz: true },
+            { who: '你', text: '得救了……謝謝媽！' },
+          ] });
+          return;
+        }
+        open({ kind: 'lunchOrder', payer });
+      } else d.openStall(mine.id);
+      served = 0.01;
+    } else if (!st().scene && f.modal === 'none') {
+      served += dt;
+      if (served > 0.3 && !serving) cafeteria.leave(); // bought (or changed your mind): the next one's turn
+    }
+  };
   const npcSpecs = (): NpcSpec[] => {
     const out: NpcSpec[] = [];
     const add = (key: string, name: string, p: { x: number; z: number } | null, look: NpcSpec['look'], talk = false): void => {
@@ -888,10 +958,13 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (scene === 'roommateD2' || scene === 'bibD3' || scene === 'summary') add('roommate', '室友阿凱', dormYard, LOOKS.roommate, true);
     if (scene === 'returnUsb') add('roommate', '室友阿凱', d.placeOf(GATE_FOUNTAIN), LOOKS.roommate, true); // 使用者：改到校門口前的噴泉
     if (scene === 'lunch') {
-      const t = d.placeOf('學餐餐桌');
-      add('roommate', ROOMMATE, t, LOOKS.roommate, true);
-      add('roommate2', ROOMMATE2, near(t, 1.3, 0.3), { shirt: 0xf08a24, pants: 0x34495e, hair: 0x1c1a19 }, true);
+      syncLunch();
     }
+    // The two roommates of 1-4 (and until you leave the hall afterwards): drawn by the cafeteria, tagged here.
+    ([[ROOMMATE, 'roommate'], [ROOMMATE2, 'roommate2']] as const).forEach(([name, key], i) => {
+      const m = cafeteria.mate(i as 0 | 1);
+      if (m) out.push({ key, name, x: m.x, z: m.z, y: 0, look: LOOKS.roommate, talk: scene === 'lunch' && lunchStage !== 'eat' && !cafeteria.mine, follow: () => cafeteria.mate(i as 0 | 1) });
+    });
     if (scene === 'drums') {
       const c = d.placeOf('聯誼廣場'); // 使用者：熱音社移到和聯誼一樣的位置（36 週年布條下的廣場）
       add('band', '🥁 熱音社', near(c, 0, 3), { shirt: 0x1f1f24, pants: 0x1f1f24, hair: 0x8a2be2 }, true);
@@ -1230,22 +1303,38 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         return;
       }
       case 'lunch': {
-        setFlags({ lunchPayer: r.payer });
+        setFlags({ lunchPayer: r.payer, lunchQueue: true });
         if (r.appealWon) unlock('appeal');
-        if (r.payer === 'me') {
-          const pay = Math.min(LUNCH_EACH * 3, gameStore.getState().coins);
+        window.setTimeout(() => open({ kind: 'vn', id: 'lunchQueueVn', lines: [
+          { who: ROOMMATE, text: r.payer === 'me' ? '你請客！走，趁人還不多，一起去猴子食堂排隊。' : r.payer === 'fat' ? '小胖請客！走，一起去猴子食堂排隊買餐。' : '唉，我請客……走吧，一起去猴子食堂排隊買餐。' },
+          { who: ROOMMATE2, text: '快點快點，我已經想好要吃什麼了！' },
+        ] }), 300);
+        return;
+      }
+      case 'lunchOrder': {
+        const payer = prog().flags.lunchPayer ?? 'me';
+        serving = true;
+        if (payer === 'me') {
+          const pay = LUNCH_EACH * 3; // you have it: see lunchMoneyVn
           actions.addCoins(-pay);
           toast(`💸 猜拳輸了，你請客！付了 NT$ ${pay}`);
         } else {
           unlock('treated');
-          toast(`🎉 ${r.payer === 'kai' ? ROOMMATE : ROOMMATE2} 請客！這餐免費`);
+          toast(`🎉 ${payer === 'kai' ? ROOMMATE : ROOMMATE2} 請客！這餐免費`);
         }
         d.sound('coin');
+        storyEvents.buy('monkey');
+        d.fade(() => {
+          cafeteria.leave();
+          syncLunch(); // everybody at the table, with their food
+          const s = cafeteria.mySeat;
+          d.sitAt(s.x, s.z, s.standX, s.standZ);
+        });
         window.setTimeout(() => open({ kind: 'vn', id: 'lunchVn', lines: [
-          { who: '', text: '三個人擠在學餐的小桌子，一邊吃一邊聊早上的課。' },
-          { who: ROOMMATE2, text: r.payer === 'me' ? '謝啦～下次換我請（大概）。' : r.payer === 'fat' ? '可惡……我的零用錢……' : '阿凱破費了！' },
+          { who: '', text: `端著熱騰騰的${r.dish}回到座位，三個人一邊吃一邊聊早上的課。` },
+          { who: ROOMMATE2, text: payer === 'me' ? '謝啦～下次換我請（大概）。' : payer === 'fat' ? '可惡……我的零用錢……' : '阿凱破費了！' },
           { who: ROOMMATE, text: '吃飽了，下午沒課，回宿舍睡個覺吧。' },
-        ] }), 300);
+        ] }), 1500);
         return;
       }
       case 'drums': {
@@ -1289,9 +1378,15 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           window.setTimeout(() => open({ kind: 'vn', id: 'bikeVn', lines: BIKE_VN }), 500);
         }
         if (r.id === 'bikeVn' && step?.cond.t === 'tutorial') advance(true);
+        if (r.id === 'lunchMoneyVn') {
+          actions.addCoins(LUNCH_ALLOWANCE);
+          toast(`💰 收到生活費 NT$ ${LUNCH_ALLOWANCE}`);
+          d.sound('coin');
+        }
         if (r.id === 'lunchVn' && step?.cond.t === 'talk' && step.cond.scene === 'lunch') {
           d.setClock(gameStore.getState().gameMinutes + 50);
           advance();
+          serving = false;
         }
         if (r.id === 'makeupVn' && step?.cond.t === 'class') {
           pendingScene = 'rollcall';
@@ -1618,6 +1713,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (!f.area) for (const [name, rs] of rings) if (rs.some((r) => inRing(f.x, f.z, r))) { f = { ...f, area: name }; break; }
     const now = performance.now() / 1000;
     beacons.update(now, f.x, f.z);
+    cafeteria.update(dt, now, f.x, f.z);
+    updateQueue(dt, f);
     npcs.update(dt, now, f.x, f.z);
     critters.update(dt, now, f.x, f.z);
     if (now - visualsAt > 0.5) {
@@ -1640,6 +1737,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         toast(`👊 你是${STRONG_TITLE}！按 F 出拳（快捷欄選空格時，左鍵也可以）`);
         d.sound('coin');
       }
+      syncLunch();
       lastNpcs = npcSpecs();
       // Story mode navigates by itself: once per step, toward its target (the race steers on its own).
       const cur = on() ? currentStep() : null;
@@ -2040,10 +2138,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     on() && side('lostFound')?.state === 'active' && actions.hasItem('lostCard') && closeTo('lostFound', f);
   const prompt = (f: StoryFrame): string | null => {
     const step = on() ? currentStep() : null;
+    const mine = cafeteria.mine;
+    if (mine) return cafeteria.atCounter || st().scene ? null : !mine.free || mine.ahead === 0 ? '快輪到你了…' : `按 E 離開隊伍（前面還有 ${mine.ahead} 人）`;
+    const line = Math.abs(f.y) < 1 ? cafeteria.lineNear(f.x, f.z) : null;
+    if (line) return line === 'monkey' && prog().flags.lunchQueue ? '按 E 和室友一起排隊' : '按 E 排隊買餐';
     if (lostFoundReady(f)) return '按 E 把撿到的學生證交出去';
     if (step && inPlace(f, step.place)) {
       if (step.cond.t === 'talk' && step.cond.scene === 'mixer' && closeTo('mixer', f)) return `按 E 和${MIXER[mixerPartner(f)!]!.name}一對一聊天`;
-      if (step.cond.t === 'talk' && closeTo(step.cond.scene, f)) return step.cond.prompt;
+      if (step.cond.t === 'talk' && !prog().flags.lunchQueue && closeTo(step.cond.scene, f)) return step.cond.prompt;
 
       if (step.cond.t === 'quiz') return step.room && d.roomAt(f.x, f.y, f.z) !== step.room ? `考場在 ${step.room}，進教室再按 E` : '按 E 入座開始小考';
     }
@@ -2055,9 +2157,16 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
 
   const interact = (f: StoryFrame): 'done' | 'hilife' | null => {
     const step = on() ? currentStep() : null;
+    const mine = cafeteria.mine;
+    if (mine) {
+      if (mine.free && mine.ahead > 0) { cafeteria.leave(); d.sound('close'); }
+      return 'done';
+    }
+    const line = Math.abs(f.y) < 1 ? cafeteria.lineNear(f.x, f.z) : null;
+    if (line) { queueUp(line); return 'done'; }
     if (lostFoundReady(f)) { playScene('lostFound'); return 'done'; }
     if (step && inPlace(f, step.place)) {
-      if (step.cond.t === 'talk' && closeTo(step.cond.scene, f)) {
+      if (step.cond.t === 'talk' && !prog().flags.lunchQueue && closeTo(step.cond.scene, f)) {
         playScene(step.cond.scene);
         return 'done';
       }
@@ -2111,6 +2220,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     raceAim,
     get confined() { return on() && currentStep()?.cond.t === 'tutorial'; },
     get forceCrouch() { return sneak !== null; },
+    get mustQueue() { return cafeteria.lunch; },
+    queueLead: (x, z) => cafeteria.lead(x, z),
+    seatTaken: (x, z) => cafeteria.taken(x, z),
     get racing() { return on() && currentStep()?.cond.t === 'run'; },
     roomGate(building: string, room: string | undefined): string | null {
       const step = currentStep();
@@ -2144,7 +2256,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     },
     jump(day, step) {
       autoNavFor = null;
-      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined } }));
+      serving = false;
+      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined, lunchQueue: undefined } }));
       storyActions.openScene(null);
       begin();
     },
@@ -2157,6 +2270,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       beacons.dispose();
       booths.dispose();
       npcs.dispose();
+      cafeteria.dispose();
       critters.dispose();
       pickupMesh.removeFromParent();
       pickupModel.dispose();

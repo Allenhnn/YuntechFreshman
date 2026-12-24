@@ -75,6 +75,8 @@ import { trackLayout } from './playground/trackLayout';
 import { createCourts } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
 import { combineGames, createFieldGames } from './minigames/fieldGames';
+import { RESTAURANTS } from './buildings/restaurants';
+import { dampAngle } from './core/math';
 import { addCafeteriaSign } from './buildings/cafeteriaSign';
 import { createSkyBridge } from './buildings/skyBridge';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
@@ -724,6 +726,7 @@ async function boot(): Promise<void> {
     planned: handBuilt.filter((b) => !underground.has(b)),
     closed: [...PONDS.slice(1).map((p) => p.ring), ...constructionAreas],
     isPit: (x, z) => inPit(x, z),
+    water: (x, z) => { const p = pondAt(x, z); return p ? waterLevel(p, lakeBank, x) : NaN; },
     pitBoxes: [dormPit.ring, gPit.ring, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
       const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1), pad = 2;
       return [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad] as const;
@@ -850,6 +853,15 @@ async function boot(): Promise<void> {
       sitOn(best);
       return true;
     },
+    sitAt: (x, z, standX, standZ) => {
+      const st = buildings().flatMap((b) => b.seats).find((q) => q.kind === 'chair' && Math.hypot(q.x - x, q.z - z) < 0.3);
+      if (st) sitOn(st, { x: standX, y: st.base, z: standZ });
+      else { teleport(standX, 0.1, standZ); renderSyncSystem(world, 1); }
+    },
+    openStall: (menu) => {
+      actions.setShop({ title: RESTAURANTS[menu].name, items: STALL_MENUS[menu], menu });
+      api.openModal('shop');
+    },
     dormDoor: lobbyDoor,
     goOutsideDorm: (after) => {
       // In front of the 學生宿舍C lobby (the dorm courtyard spawn if that door isn't known).
@@ -945,6 +957,9 @@ async function boot(): Promise<void> {
   const wardrobeRay = new Raycaster();
   /** Camera pitch while the wardrobe is open: nearly level, looking at you. */
   const WARDROBE_PITCH = 0.12;
+  /** What the wardrobe view fits in, feet to the top of a tall hat (m). */
+  const WARDROBE_TALL = 1.92;
+  const wardrobeTop = new Vector3();
   const isPart = (o: Object3D | null, root: Object3D): boolean => { for (; o; o = o.parent) if (o === root) return true; return false; };
   /** Yaw of the camera straight in front of you while the wardrobe is open, or null. */
   let wardrobeFront: number | null = null;
@@ -1029,7 +1044,7 @@ async function boot(): Promise<void> {
     let best: Seat | null = null, bestD = Infinity;
     const look = (list: readonly Seat[]): void => {
       for (const st of list) {
-        if (Math.abs(st.base - py) > 0.7) continue;
+        if (Math.abs(st.base - py) > 0.7 || story.seatTaken(st.x, st.z)) continue;
         const at = dormBedLadder.get(st) ?? st; // a loft bed is reached from its ladder
         const d = Math.hypot(at.x - px, at.z - pz);
         if (d < (dormBedLadder.has(st) ? 0.9 : st.kind === 'bed' ? 1.5 : 0.95) && d < bestD) { best = st; bestD = d; }
@@ -1314,19 +1329,66 @@ async function boot(): Promise<void> {
     const [a, b] = stadium.toLocal(x, z);
     return Math.hypot(a - Math.max(-stadium.S / 2, Math.min(stadium.S / 2, a)), b) < stadium.outerR + 9;
   };
+  /** The storey you are on: by the building's own floor levels (B1 too) where its plan is loaded, else by equal storeys. */
+  const levelOn = (src: HandBuiltBuilding['source'] | undefined, y: number): string | undefined => {
+    let on: { id: string; elevation: number } | undefined;
+    for (const l of src?.levels ?? []) if (l.elevation <= y + 0.6 && (!on || l.elevation > on.elevation)) on = l;
+    return on?.id;
+  };
+  const floorOf = (a: (typeof areaBuildings)[number], y: number): string => {
+    const src = buildings().find((b) => b.source.osmIds?.includes(a.b.id) || b.source.osmReplaces.includes(a.b.name!))?.source;
+    return levelOn(src, y) ?? `${Math.max(1, Math.floor((y + 0.4) / a.storey) + 1)}F`;
+  };
   const areaAt = (x: number, y: number, z: number): { key: string; title: string; subtitle: string } | null => {
     for (const a of areaBuildings) {
       if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || !inRing(x, z, a.b.outer)) continue;
       const name = a.b.name!;
       if (a.b.levels <= 1) return { key: name, title: name, subtitle: '' };
-      const floor = Math.max(1, Math.floor((y + 0.4) / a.storey) + 1);
-      return { key: `${name}|${floor}`, title: name, subtitle: `${floor}F` };
+      const floor = floorOf(a, y);
+      return { key: `${name}|${floor}`, title: name, subtitle: floor };
     }
     if (nearField(x, z)) return { key: '操場', title: '操場', subtitle: '跑道計時賽' };
     const lot = campus.parking?.find((l) => inRing(x, z, l.ring));
     if (lot) return { key: lot.name, title: '機車停車場', subtitle: lot.name.replace(/^機車停車場（|）$/g, '') };
     if (inGateArea(x, z)) return { key: '大門', title: '大門', subtitle: '國立雲林科技大學' };
     return null;
+  };
+  /** Spaces on a building's plan that are really outdoors. */
+  const OPEN_AIR: ReadonlySet<string> = new Set(['湖側下沉廣場', '表演廳戶外走道']);
+  /** How far from a dorm's walls still counts as being at it (m). */
+  const DORM_NEAR = 14;
+  /** Where the sign under the minimap says you are: 「管理一館｜2F」, 「學生宿舍｜C棟」 (使用者 2026-12-24). */
+  const placeAt = (x: number, y: number, z: number, area: ReturnType<typeof areaAt>): { name: string; detail: string } => {
+    if (y < DORM_C_ROOMS_FLOOR + 6) return { name: '學生宿舍', detail: 'C棟 2F' }; // the bedrooms, built below ground
+    const dorm = /^學生宿舍(.+)$/;
+    if (area) {
+      const block = dorm.exec(area.title)?.[1];
+      if (block) return { name: '學生宿舍', detail: `${block}棟 ${area.subtitle}`.trim() };
+      const wing = /^(.+)\((.+)\)$/.exec(area.title); // 產學研大樓(北棟)
+      if (wing) return { name: wing[1]!, detail: `${wing[2]!} ${area.subtitle}`.trim() };
+      return { name: area.title, detail: area.key.includes('|') ? area.subtitle : '' };
+    }
+    // Rooms that reach past the building's outline on the map (活動中心's B1): by the plan of the storey you are on.
+    for (const h of buildings()) {
+      const name = h.source.osmReplaces[0], level = name && levelOn(h.source, y);
+      if (!name || !level) continue;
+      const [u, v] = h.worldToPlan(x, z);
+      if (h.source.floors[level]?.spaces.some((s) => !OPEN_AIR.has(s.name) && s.rects.some((r) => u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3]))) return { name, detail: level };
+    }
+    if (court?.contains(x, z)) return { name: '管理學院', detail: '中庭' };
+    let near = DORM_NEAR, at = '';
+    for (const a of areaBuildings) {
+      const block = dorm.exec(a.b.name!)?.[1];
+      if (!block || x < a.x0 - near || x > a.x1 + near || z < a.z0 - near || z > a.z1 + near) continue;
+      const r = a.b.outer;
+      for (let i = 0, n = r.length; i < n; i += 2) {
+        const ax = r[i]!, az = r[i + 1]!, dx = r[(i + 2) % n]! - ax, dz = r[(i + 3) % n]! - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+        if (d < near) { near = d; at = block; }
+      }
+    }
+    return at ? { name: '學生宿舍', detail: `${at}棟` } : { name: '雲科校園', detail: '' };
   };
   let introPending = false;
   // --- Navigation upkeep: trim the guide as the player walks, reroute when far off it, arrive.
@@ -1404,7 +1466,8 @@ async function boot(): Promise<void> {
   const updateArea = (now: number, x: number, y: number, z: number): void => {
     if (now - lastAreaCheck < 0.25) return;
     lastAreaCheck = now;
-    const area = areaAt(x, y, z);
+    const area = areaAt(x, y, z), place = placeAt(x, y, z, area);
+    actions.setPlace(place.name, place.detail);
     if (introPending) {
       introPending = false;
       areaKey = area?.key ?? null;
@@ -1642,7 +1705,7 @@ async function boot(): Promise<void> {
           actions.toast(actions.giveItem('formulaKey') ? '怎麼有車鑰匙？' : '背包滿了');
           return;
         }
-        const target = nearestInteractable();
+        const target = nearestTarget();
         if (target?.id === 'activity-centre:cooperative') {
           actions.setShop({title:'田大哥・員生消費合作社',menu:'cooperative',items:STALL_MENUS.cooperative});
           api.openModal('shop');
@@ -1921,6 +1984,12 @@ async function boot(): Promise<void> {
     return best;
   };
 
+  /** What E works on: at lunch time not 學生餐廳's counters, where you queue first (the story's prompt). */
+  const nearestTarget = (): Interactable | null => {
+    const t = nearestInteractable();
+    return t && story.mustQueue && t.id.includes(':stall:') ? null : t;
+  };
+
   // --- Store → engine bindings (settings, input gating) --------------------------------------
   const applyResolution = (): void => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale * (autoResolution?.factor ?? 1));
@@ -2193,13 +2262,18 @@ async function boot(): Promise<void> {
       // 蹲下 (Ctrl held, or sneaking out of class): slow and low.
       crouching = !seat && !knock && bikes.ridden < 0 && !inWater && !sports.active && ((input.held() & Action.Crouch) !== 0 || story.forceCrouch);
       moveMods.speed = seat || knock || boarding || storyStore.getState().scene || playground?.frozen || sports.frozen || (ui.countdown && ui.countdown.text !== '開始！') ? 0 : ui.tester.speed * story.speedFactor * sports.speedFactor * (bikes.riddenKind === 'formula' ? 2.1 : bikes.riddenKind === 'scooter' ? SCOOTER_SPEED_FACTOR : 1) * (inWater ? 0.55 : 1) * (crouching ? 0.4 : 1);
-      moveMods.noJump = sports.active || !!knock || crouching || inCameraMode; // Space is the shutter there
+      // In a queue you keep your place: a stroll up as it moves, then face the counter.
+      const lead = seat || knock || riding ? null : story.queueLead(Transform.x[eid]!, Transform.z[eid]!);
+      moveMods.drive = lead;
+      if (lead && moveMods.speed > 0) moveMods.speed = 0.6;
+      moveMods.noJump = sports.active || !!knock || crouching || !!lead || inCameraMode; // Space is the shutter there
       moveMods.bike = riding;
       moveMods.body = riding ? bikes.bodyOf(bikes.ridden) : null;
       moveMods.blocked = riding ? insideBuilding : null;
       controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
       physics.step();
       if (seat) teleport(seat.x, seat.y, seat.z, seat.facing); // held in place while seated
+      if (lead && !lead.x && !lead.z) Transform.rotY[eid] = dampAngle(Transform.rotY[eid]!, lead.yaw, 8, FIXED_DT);
       if (knock) {
         // Thrown: slide along the ground, slowing, stopped by walls; then get up.
         knock.t += FIXED_DT;
@@ -2513,7 +2587,7 @@ async function boot(): Promise<void> {
         : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : bikes.parkSlot() >= 0 ? '按 E 停車' : '按 E 下車')
           : seat ? story.seatLock() !== null ? null : (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
           : nearFormulaKey() ? '按 E 拿取車鑰匙'
-          : nearestInteractable()?.prompt
+          : nearestTarget()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
             ?? (sports.prompt(f.x, f.y, f.z))
             ?? (sports.active ? null : (() => { const st = nearestSeat(); return st ? (st.kind === 'bed' ? '按 E 躺上床' : '按 E 坐下') : null; })())
@@ -2541,9 +2615,17 @@ async function boot(): Promise<void> {
     if (wardrobeFront !== null) {
       rig.aim(wardrobeFront + wardrobeView.yaw);
       const w = window.innerWidth, h = window.innerHeight;
+      // Zoomed by cropping (below 1 = wider, when a wall pushes the camera up to you), so you fill the same part of the screen however close the walls keep the camera.
       // An upright phone or tablet has the clothes along the bottom: you stand above them instead.
-      if (LIGHT_VIEW && h > w) camera.setViewOffset(w, h, 0, h * 0.22, w, h);
-      else camera.setViewOffset(w, h, w * 0.2, 0, w, h);
+      const upright = LIGHT_VIEW && h > w;
+      const midX = upright ? 0.5 : 0.29, midY = upright ? 0.27 : 0.52, tall = upright ? 0.38 : 0.66;
+      if (camera.view?.enabled) camera.clearViewOffset();
+      camera.updateMatrixWorld();
+      const top = wardrobeTop.set(f.x, f.y + WARDROBE_TALL, f.z).project(camera), topX = top.x, topY = top.y;
+      const feet = wardrobeTop.set(f.x, f.y, f.z).project(camera);
+      const zoom = Math.max(0.4, (tall * 2) / Math.max(0.1, topY - feet.y));
+      const cx = ((topX + feet.x) / 4 + 0.5) * w, cy = (0.5 - (topY + feet.y) / 4) * h;
+      camera.setViewOffset(w, h, cx - (midX * w) / zoom, cy - (midY * h) / zoom, w / zoom, h / zoom);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);

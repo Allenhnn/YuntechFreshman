@@ -171,6 +171,11 @@ export class NavGrid {
   private near: Uint8Array;
   /** Arrays of the last search with a goal, and the cells it wrote to. */
   private scratch: { g: Float32Array; prev: Int32Array; closed: Uint8Array; used: number[] } | null = null;
+  /**
+   * Cells in water, with the height of its surface (always below 0). What lies under it is no floor: nobody is
+   * led through a pond, and a bridge is not taken for a ceiling over the bed (使用者 2026-12-24).
+   */
+  readonly water = new Map<number, number>();
   /** Columns and rows changed by `stack` since `finish`: [c0, r0, c1, r1]. */
   private touched: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
 
@@ -249,6 +254,7 @@ export class NavGrid {
           if (span) [lo, hi] = span;
         }
         const i = r * w + c, cur = y[i]!;
+        if (hi < 0 && hi < (this.water.get(i) ?? -Infinity)) continue;
         if (!Number.isNaN(cur) && !(lo <= cur + HEADROOM && hi > cur)) continue;
         y[i] = hi;
         if (c < t[0]) t[0] = c;

@@ -30,6 +30,30 @@ function Coins(): ReactNode {
   );
 }
 
+/** Under the minimap, like a campus road sign: the building and storey, or the dorm block, you are at (使用者 2026-12-24 選的 D). */
+function PlaceSign(): ReactNode {
+  const { name, detail } = useGame((s) => s.place);
+  return (
+    <div className="place-sign" role="status" aria-label={`目前位置：${name} ${detail}`}>
+      <div><span>{name}</span>{detail && <span>{detail}</span>}</div>
+    </div>
+  );
+}
+
+/** The phone button on a computer: a little phone showing the game's time, or that a message is waiting (使用者 2026-12-24). */
+function MiniPhone(): ReactNode {
+  const minutes = useGame((s) => s.gameMinutes) % 1440;
+  const unread = useStory((s) => Object.values(s.phone.unread).reduce((a, b) => a + b, 0));
+  const two = (n: number): string => String(Math.floor(n)).padStart(2, '0');
+  return (
+    <>
+      <span className={`mp-screen${unread ? ' new' : ''}`}>{unread ? <>新<br />訊息</> : `${two(minutes / 60)}:${two(minutes % 60)}`}</span>
+      {unread > 0 && <em>{unread > 9 ? '9+' : unread}</em>}
+      <kbd>P</kbd>
+    </>
+  );
+}
+
 /**
  * 路跑: the hotbar gives way to two item slots (top left of the bottom bar) and your place in the
  * field, big, at the bottom right. 1 / 2 or left click (slot 1) uses an item.
@@ -167,10 +191,10 @@ export function Hud(): ReactNode {
       <SportPanel />
       <RaceHud />
       {mapMode === 'mini' && <Minimap />}
-      {mapMode === 'mini' && <div className="osm-credit">© OpenStreetMap contributors</div>}
+      {mapMode === 'mini' && <PlaceSign />}
       <Hotbar />
-      <button className="phone-btn interactive" aria-label="手機" onClick={() => api.toggleModal('phone')}>
-        <Icon name="phone" size={30} /><kbd>P</kbd>
+      <button className={`phone-btn interactive${modal === 'phone' ? ' open' : ''}`} aria-label="手機" onClick={() => api.toggleModal('phone')}>
+        {TOUCH ? <Icon name="phone" size={30} /> : <MiniPhone />}
         {modal === 'none' && (task === 'phone' || task === 'bag') && <TapHint text={task === 'phone' ? '點開手機' : '背包在手機裡'} side="left" />}
       </button>
       {TOUCH ? <TouchMenu strong={strong} /> : (

@@ -40,6 +40,7 @@ export interface TesterState {
   speed: number;
 }
 export const TESTER_SPEEDS = [1, 2, 5, 10] as const;
+/** 測試員／管理員模式 is in the development build only. */
 export const TESTER_AVAILABLE = import.meta.env.DEV;
 
 export interface SpawnPoint {
@@ -178,6 +179,8 @@ export interface GameState {
   inspect: { slot: number; id: ItemId; fromInventory?: boolean } | null;
   toast: Toast | null;
   areaBanner: AreaBanner | null;
+  /** Where you are now, on the sign under the minimap. */
+  place: { name: string; detail: string };
   nav: NavState | null;
   /** Prompt for the nearest interactable (e.g. "按 E 搭乘電梯"), or null. */
   interactPrompt: string | null;
@@ -238,6 +241,7 @@ export const gameStore = createStore<GameState>()(() => ({
   inspect: null,
   toast: null,
   areaBanner: null,
+  place: { name: '雲科校園', detail: '' },
   nav: null,
   interactPrompt: null,
   elevator: null,
@@ -452,6 +456,10 @@ export const actions = {
   showArea(title: string, subtitle = ''): void {
     set({ areaBanner: { id: ++toastId, title, subtitle } });
   },
+  setPlace(name: string, detail: string): void {
+    const p = get().place;
+    if (p.name !== name || p.detail !== detail) set({ place: { name, detail } });
+  },
   clearArea(id: number): void {
     if (get().areaBanner?.id === id) set({ areaBanner: null });
   },
@@ -459,6 +467,7 @@ export const actions = {
     if (get().toast?.id === id) set({ toast: null });
   },
   setTester(patch: Partial<TesterState>): void {
+    if (!TESTER_AVAILABLE) return;
     const next = { ...get().tester, ...patch };
     if (!next.enabled) Object.assign(next, { fly: false, noclip: false, speed: 1 });
     if (next.noclip) next.fly = true;
