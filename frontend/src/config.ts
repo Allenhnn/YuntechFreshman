@@ -105,4 +105,10 @@ export const BIKE = {
   turnSharpness: 5,
   /** Mount / dismount reach (m). */
   reach: 2.2,
+  /** After getting on or off, seconds before E gets you on or off again. */
+  switchDelay: 0.5,
+  /** Getting on: the rider glides to the saddle, this many seconds plus some per metre, up to the maximum (keep it under switchDelay). */
+  mountTime: 0.15,
+  mountTimePerMetre: 0.12,
+  mountTimeMax: 0.4,
 } as const;

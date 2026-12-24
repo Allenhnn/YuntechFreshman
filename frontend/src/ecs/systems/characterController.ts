@@ -13,6 +13,15 @@ const JUMP_VELOCITY = (2 * C.jumpHeight) / C.timeToApex;
 /** Capsule centre sits this far above the feet. */
 export const CAPSULE_CENTER_OFFSET = C.capsuleHalfHeight + C.capsuleRadius;
 
+/** What sticks out of the rider's capsule on a bike or scooter (m from the rider, along and across the heading). */
+export interface VehicleBody {
+  front: number;
+  rear: number;
+  /** Handlebar tips: this far ahead, this far to each side. */
+  bar: number;
+  barHalf: number;
+}
+
 /** Tester-mode movement modifiers (dev builds). */
 export interface MoveModifiers {
   /** No gravity: Space rises, C descends. */
@@ -23,6 +32,8 @@ export interface MoveModifiers {
   speed: number;
   /** Riding a bike: faster, steers along its heading, cannot jump. */
   bike?: boolean;
+  /** The ridden bike's own extent: its wheels and bars stay out of walls too. */
+  body?: VehicleBody | null;
   /** Footprints the bike may not enter (door gaps would otherwise let it indoors). */
   blocked?: ((x: number, z: number) => boolean) | null;
   /** Space is taken by a mini-game: no jumping. */
@@ -32,6 +43,10 @@ export interface MoveModifiers {
 const NORMAL: MoveModifiers = { fly: false, noclip: false, speed: 1 };
 /** Base flying speed (m/s) before sprint and the tester multiplier. */
 const FLY_SPEED = 8;
+/** Heights above the ground where a bike is tested against walls: over the kerbs it can climb, and at the bars. */
+const VEHICLE_PROBE_HEIGHTS = [0.5, 0.85] as const;
+/** Gap kept between a bike and a wall's collider (m): wall bases, tiles and pilasters are drawn up to about 0.2 m proud of it. */
+const VEHICLE_GAP = 0.22;
 
 export interface CharacterControllerSystem {
   /**
@@ -39,6 +54,8 @@ export interface CharacterControllerSystem {
    * colliders per call (e.g. the campus ground while the player is over a basement).
    */
   update(world: World, dt: number, pressed: number, cameraYaw: number, filter?: (collider: RAPIER.Collider) => boolean, mods?: MoveModifiers): void;
+  /** Whether a bike ridden from (x, feet y, z) facing `yaw` is clear of every wall. */
+  vehicleFits(eid: number, x: number, y: number, z: number, yaw: number, body: VehicleBody, filter?: (collider: RAPIER.Collider) => boolean): boolean;
   dispose(): void;
 }
 
@@ -75,6 +92,47 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
     return f;
   };
 
+  const feeler = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+  const push = { x: 0, z: 0 };
+  /**
+   * Feels from the rider out to the ends of the bike. False when nothing is in the way; otherwise `push` is the
+   * shift that takes the deepest end back out of its wall. Ground the bike can ride up does not count.
+   */
+  const vehicleHits = (x: number, feet: number, z: number, yaw: number, b: VehicleBody, self: RAPIER.Collider, filter: Filter): boolean => {
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    const walkable = Math.cos(C.maxSlopeClimbDeg * DEG2RAD);
+    let deepest = 0;
+    /** From `along` ahead of the rider and `side` across, toward the unit direction (dx, dz). */
+    const feel = (along: number, side: number, dx: number, dz: number, length: number): void => {
+      const reach = length + VEHICLE_GAP;
+      for (const h of VEHICLE_PROBE_HEIGHTS) {
+        // On a ramp the feeler meets the slope itself: look again from higher up.
+        for (let lift = 0; lift < 3; lift++) {
+          feeler.origin.x = x + s * along + c * side; feeler.origin.y = feet + h + lift * 0.4; feeler.origin.z = z + c * along - s * side;
+          feeler.dir.x = dx; feeler.dir.z = dz;
+          const hit = physics.castRayAndGetNormal(feeler, reach, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, self, undefined, filter);
+          if (!hit) break;
+          if (Math.abs(hit.normal.y) > walkable) continue;
+          const flat = Math.hypot(hit.normal.x, hit.normal.z);
+          let nx = -dx, nz = -dz;
+          if (flat > 1e-3) {
+            const flip = hit.normal.x * dx + hit.normal.z * dz > 0 ? -1 : 1;
+            nx = (hit.normal.x / flat) * flip; nz = (hit.normal.z / flat) * flip;
+          }
+          const depth = (reach - hit.timeOfImpact) * -(nx * dx + nz * dz);
+          if (depth > deepest) { deepest = depth; push.x = nx * depth; push.z = nz * depth; }
+          break;
+        }
+      }
+    };
+    for (const side of [0, -0.1, 0.1]) feel(0, side, s, c, b.front);
+    for (const side of [-b.barHalf, b.barHalf]) feel(0, side, s, c, b.bar);
+    feel(0, 0, -s, -c, b.rear);
+    // Riding along a wall: the bar ends, sideways.
+    for (const side of [1, -1]) feel(b.bar, 0, c * side, -s * side, b.barHalf);
+    return deepest > 1e-3;
+  };
+
   const desired = { x: 0, y: 0, z: 0 };
   const next = { x: 0, y: 0, z: 0 };
 
@@ -107,7 +165,7 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
         }
 
         // A bike rolls along its heading, which swings toward the steering direction.
-        if (mods.bike && inputLen > 0) {
+        if (mods.bike && inputLen > 0 && mods.speed > 0) { // held still (getting on): no turning either
           const heading = dampAngle(Transform.rotY[eid]!, Math.atan2(dirX, dirZ), BIKE.turnSharpness, dt);
           Transform.rotY[eid] = heading;
           dirX = Math.sin(heading);
@@ -207,6 +265,31 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
           vx = 0;
           vz = 0;
         }
+        // The capsule is only the rider: push the bike's wheels and bars back out of walls as well. If there is no
+        // room for that, neither the move nor the turn happens (unless the bike was already stuck: then let it out).
+        if (mods.bike && mods.body && !mods.noclip) {
+          const b = mods.body, up = CAPSULE_CENTER_OFFSET;
+          const hits = (): boolean => vehicleHits(next.x, next.y - up, next.z, Transform.rotY[eid]!, b, collider, filter);
+          let stuck = hits();
+          for (let k = 0; k < 3 && stuck; k++) {
+            desired.x = next.x - cur.x + push.x;
+            desired.y = next.y - cur.y;
+            desired.z = next.z - cur.z + push.z;
+            kcc.computeColliderMovement(collider, desired, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, filter);
+            const back = kcc.computedMovement();
+            next.x = cur.x + back.x;
+            next.z = cur.z + back.z;
+            stuck = hits();
+          }
+          const entered = !!mods.blocked?.(next.x, next.z) && !mods.blocked(cur.x, cur.z);
+          if (entered || (stuck && !vehicleHits(cur.x, cur.y - up, cur.z, Transform.prevRotY[eid]!, b, collider, filter))) {
+            next.x = cur.x;
+            next.z = cur.z;
+            Transform.rotY[eid] = Transform.prevRotY[eid]!;
+            vx = 0;
+            vz = 0;
+          }
+        }
         body.setNextKinematicTranslation(next);
 
         // Head bonk: upward motion blocked.
@@ -227,10 +310,14 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
         Transform.x[eid] = next.x;
         Transform.y[eid] = next.y - CAPSULE_CENTER_OFFSET;
         Transform.z[eid] = next.z;
-        if (inputLen > 0) {
+        if (inputLen > 0 && !mods.bike) { // a bike's heading is already set above
           Transform.rotY[eid] = dampAngle(Transform.rotY[eid]!, Math.atan2(dirX, dirZ), C.turnSharpness, dt);
         }
       }
+    },
+    vehicleFits(eid, x, y, z, yaw, body, filter) {
+      const collider = colliders[eid];
+      return !collider || !vehicleHits(x, y, z, yaw, body, collider, filter);
     },
     dispose() {
       physics.removeCharacterController(kcc);

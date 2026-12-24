@@ -23,6 +23,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BIKE } from '../config';
 import type { ResourceTracker } from '../core/resources';
 import { PARKED_REACH } from '../core/instanceCulling';
+import type { VehicleBody } from '../ecs/systems/characterController';
 import type { BikeStation } from './bikeStations';
 import { drawIcon } from '../ui/icons';
 
@@ -65,6 +66,10 @@ export interface BikeSystem {
   nearest(x: number, y: number, z: number): number;
   /** World position and heading of a parked bike. */
   pose(index: number): { x: number; z: number; yaw: number };
+  /** Where the rider's feet belong for the bike or scooter to stay exactly where it is parked. */
+  saddle(index: number): { x: number; y: number; z: number; yaw: number };
+  /** How far a bike or scooter sticks out around its rider (null for the formula car). */
+  bodyOf(index: number): VehicleBody | null;
   mount(index: number): void;
   resetFormula(): void;
   /** Puts a spare bike at (x, z) facing `yaw` (a bike taken from a cyclist) and returns its index. */
@@ -91,6 +96,10 @@ const AXLE_Z = 0.46;
 const CRANK = new Vector3(0, 0.24, -0.02);
 /** The saddle sits behind the bike's centre: shift the bike so it is under the rider's hips. */
 const RIDER_OFFSET = 0.22;
+const SCOOTER_RIDER_OFFSET = 0.3;
+/** Measured from the rider, off the geometry below: wheel ends and handlebar tips. */
+const BIKE_BODY: VehicleBody = { front: RIDER_OFFSET + AXLE_Z + WHEEL_R, rear: AXLE_Z + WHEEL_R - RIDER_OFFSET, bar: RIDER_OFFSET + 0.32, barHalf: 0.25 };
+const SCOOTER_BODY: VehicleBody = { front: SCOOTER_RIDER_OFFSET + 0.83, rear: 0.71 - SCOOTER_RIDER_OFFSET, bar: SCOOTER_RIDER_OFFSET + 0.48, barHalf: 0.32 };
 const FRAME_COLORS = [0x1f8f4a, 0x2c6fd6, 0xf2c230, 0xd8553a].map((c) => new Color(c));
 
 type P = readonly [number, number, number];
@@ -362,6 +371,15 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       const b = i >= bikes.length ? vehicles[i - bikes.length]! : bikes[i]!;
       return { x: b.x, z: b.z, yaw: b.yaw };
     },
+    saddle(i) {
+      const b = i >= bikes.length ? vehicles[i - bikes.length]! : bikes[i]!;
+      const kind = kindOf(i), offset = kind === 'formula' ? FORMULA_SEAT_OFFSET : kind === 'scooter' ? SCOOTER_RIDER_OFFSET : RIDER_OFFSET;
+      return { x: b.x - Math.sin(b.yaw) * offset, y: b.y, z: b.z - Math.cos(b.yaw) * offset, yaw: b.yaw };
+    },
+    bodyOf(i) {
+      const kind = kindOf(i);
+      return kind === 'formula' ? null : kind === 'scooter' ? SCOOTER_BODY : BIKE_BODY;
+    },
     mount(i) { ridden = i; },
     resetFormula() {
       vehicles.forEach((v,i) => {
@@ -408,7 +426,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       if (ridden < 0) return;
       if (ridden >= bikes.length) {
         const s = vehicles[ridden - bikes.length]!;
-        const offset = s.kind === 'formula' ? FORMULA_SEAT_OFFSET : .3;
+        const offset = s.kind === 'formula' ? FORMULA_SEAT_OFFSET : SCOOTER_RIDER_OFFSET;
         s.x = x + Math.sin(yaw) * offset;
         s.y = y;
         s.z = z + Math.cos(yaw) * offset;

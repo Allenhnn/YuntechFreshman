@@ -14,7 +14,7 @@ import { awakeView, createAwakeCamera } from './game/awakeView';
 import { examHud, examRoom } from './game/examRoom';
 import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
-import { CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
+import { BIKE, CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
 import { createAudioBus } from './audio/audio';
 import { createFullscreen } from './input/fullscreen';
 import { createPointerLock } from './input/pointerLock';
@@ -135,7 +135,8 @@ import { createOutfitter } from './character/outfit';
 import { createItemModel, type ItemModel } from './items/itemModels';
 import { inspectView } from './items/inspectView';
 import { RACE_ROUTE, tutorialOver } from './story/storyData';
-import { addPunch, BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose } from './character/pose';
+import { addPunch, BODY_REST_Y, CLOCK_RATE, applyPose, computeCrouchPose, computeFallPose, computeLiePose, computeRidePose, computeSitPose, computeSwimPose, createPose, POSE_KEYS } from './character/pose';
+import { lerpAngle } from './core/math';
 import { FX, successFx } from './ui/fx';
 import { stripEmoji } from './ui/icons';
 import { outsideRing, safeTeleportTarget } from './game/teleport';
@@ -1165,6 +1166,47 @@ async function boot(): Promise<void> {
     const hit = physics.castRay(ray, max, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid], undefined, groundFilter);
     return hit ? hit.timeOfImpact : max;
   };
+  /** Until when E neither gets you on nor off a vehicle (BIKE.switchDelay), in real time: the game clock lags on slow frames. */
+  let vehicleLock = -Infinity;
+  /**
+   * Getting on, as drawn: the rider glides from where they stood (`from`) to the saddle, and a bike that had to make
+   * room rolls from where it was parked (`bike`, as a saddle pose). The game itself has them there at once.
+   */
+  interface MountPose { x: number; y: number; z: number; yaw: number }
+  let boarding: { index: number; t: number; time: number; from: MountPose; bike: MountPose } | null = null;
+  const standingPose = createPose();
+  const mix = (from: number, to: number, k: number): number => from + (to - from) * k;
+  /** Room to try for a bike that does not fit as parked: how far to shift it, and how far to turn it. Nearest first. */
+  const MOUNT_SHIFTS = [0, 0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.4].flatMap((r) =>
+    Array.from({ length: r ? 12 : 1 }, (_, k) => ({ dx: Math.sin((k * Math.PI) / 6) * r, dz: Math.cos((k * Math.PI) / 6) * r, r })))
+    .flatMap((o) => [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => ({ ...o, turn: (k * Math.PI) / 8, cost: o.r + Math.abs(k) * 0.25 })))
+    .sort((p, q) => p.cost - q.cost);
+  /**
+   * Gets on bike or scooter `i` where it stands: the rider goes to its saddle. A bike parked too close to a wall
+   * to be ridden is moved to the nearest place where it fits. False, with a toast, when a wall is in between or
+   * there is no room at all.
+   */
+  const mountVehicle = (i: number): boolean => {
+    const body = bikes.bodyOf(i), at = bikes.saddle(i), b = bikes.pose(i);
+    const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+    const clearTo = (tx: number, tz: number): boolean => {
+      const d = Math.hypot(tx - x, tz - z);
+      return d < 0.01 || clearAhead((tx - x) / d, (tz - z) / d, d) >= d;
+    };
+    if (!clearTo(b.x, b.z)) { actions.toast('🚧 隔著牆，牽不到車'); return false; }
+    const spot = MOUNT_SHIFTS.find((o) => {
+      const px = at.x + o.dx, pz = at.z + o.dz;
+      return clearTo(px, pz) && freeAt(px, y, pz) && (!body || controller.vehicleFits(eid, px, y, pz, at.yaw + o.turn, body, groundFilter));
+    });
+    if (!spot) { actions.toast('🚧 這裡太窄了，沒辦法上車'); return false; }
+    const from = { x, y, z, yaw: Transform.rotY[eid]! };
+    const px = at.x + spot.dx, pz = at.z + spot.dz;
+    teleport(px, y, pz, at.yaw + spot.turn);
+    bikes.mount(i);
+    boarding = { index: i, t: 0, time: Math.min(BIKE.mountTimeMax, BIKE.mountTime + Math.hypot(px - x, pz - z) * BIKE.mountTimePerMetre), from, bike: at };
+    vehicleLock = performance.now() + BIKE.switchDelay * 1000;
+    return true;
+  };
   const knockDown = (k: { dx: number; dz: number; speed: number }): void => {
     if (bikes.ridden >= 0) bikes.dismount();
     if (seat) standUp();
@@ -1569,6 +1611,8 @@ async function boot(): Promise<void> {
         return;
       case 'interact': {
         if (bikes.ridden >= 0) {
+          if (performance.now() < vehicleLock) return;
+          vehicleLock = performance.now() + BIKE.switchDelay * 1000;
           const slot = bikes.parkSlot();
           if (slot >= 0) {
             const at = bikes.park(slot);
@@ -1754,12 +1798,11 @@ async function boot(): Promise<void> {
           return;
         }
         // Take a cyclist's bike (they end up on foot, shouting).
-        if (!target && Transform.y[eid]! < 1.5) {
+        if (!target && performance.now() >= vehicleLock && Transform.y[eid]! < 1.5) {
           const robbed = traffic.robCyclist(Transform.x[eid]!, Transform.z[eid]!, ROB_REACH);
           if (robbed) {
             const i = bikes.spawnAt(robbed.x, robbed.z, robbed.yaw);
-            teleport(robbed.x, Transform.y[eid]!, robbed.z, robbed.yaw);
-            bikes.mount(i);
+            if (!mountVehicle(i)) return;
             storyEvents.robBike();
             audio.play('robbed');
             return;
@@ -1770,6 +1813,7 @@ async function boot(): Promise<void> {
           if (st && !sports.active) { sitOn(st); return; }
           const bike = bikes.nearest(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
           if (bike >= 0) {
+            if (performance.now() < vehicleLock) return;
             const b = bikes.pose(bike);
             if (bikes.kindOf(bike) === 'formula') {
               if (!actions.hasItem('formulaKey')) {
@@ -1782,14 +1826,14 @@ async function boot(): Promise<void> {
               const y = inOffice ? .09 : Transform.y[eid]!;
               teleport(x,y,z,b.yaw);
               bikes.mount(bike);
+              vehicleLock = performance.now() + BIKE.switchDelay * 1000;
               bikes.update(0,x,y,z,b.yaw,0);
               renderSyncSystem(world,1);
               rig.snap(readFocus(), b.yaw+Math.PI);
               audio.play('click');
               return;
             }
-            teleport(b.x, Transform.y[eid]!, b.z, b.yaw);
-            bikes.mount(bike);
+            if (!mountVehicle(bike)) return;
             if (bikes.riddenKind === 'bike') storyEvents.mount();
           }
           return;
@@ -2018,6 +2062,7 @@ async function boot(): Promise<void> {
         courts,
         story,
         navigator,
+        bikes,
         /** Point the camera along a world yaw (dev inspection). */
         look(yaw: number) {
           rig.snap(readFocus(), yaw);
@@ -2147,9 +2192,10 @@ async function boot(): Promise<void> {
       // Not while a story scene (dialogue, mini-game) is on screen: you move again once it is closed.
       // 蹲下 (Ctrl held, or sneaking out of class): slow and low.
       crouching = !seat && !knock && bikes.ridden < 0 && !inWater && !sports.active && ((input.held() & Action.Crouch) !== 0 || story.forceCrouch);
-      moveMods.speed = seat || knock || storyStore.getState().scene || playground?.frozen || sports.frozen || (ui.countdown && ui.countdown.text !== '開始！') ? 0 : ui.tester.speed * story.speedFactor * sports.speedFactor * (bikes.riddenKind === 'formula' ? 2.1 : bikes.riddenKind === 'scooter' ? SCOOTER_SPEED_FACTOR : 1) * (inWater ? 0.55 : 1) * (crouching ? 0.4 : 1);
+      moveMods.speed = seat || knock || boarding || storyStore.getState().scene || playground?.frozen || sports.frozen || (ui.countdown && ui.countdown.text !== '開始！') ? 0 : ui.tester.speed * story.speedFactor * sports.speedFactor * (bikes.riddenKind === 'formula' ? 2.1 : bikes.riddenKind === 'scooter' ? SCOOTER_SPEED_FACTOR : 1) * (inWater ? 0.55 : 1) * (crouching ? 0.4 : 1);
       moveMods.noJump = sports.active || !!knock || crouching || inCameraMode; // Space is the shutter there
       moveMods.bike = riding;
+      moveMods.body = riding ? bikes.bodyOf(bikes.ridden) : null;
       moveMods.blocked = riding ? insideBuilding : null;
       controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
       physics.step();
@@ -2225,6 +2271,18 @@ async function boot(): Promise<void> {
 
     // Variable-rate presentation.
     renderSyncSystem(world, accumulator / FIXED_DT);
+    if (boarding && (boarding.t >= boarding.time || bikes.ridden !== boarding.index)) boarding = null;
+    /** The ridden bike's saddle as drawn, when it is not simply under the rider. */
+    let saddle: MountPose | null = null, seated = 1;
+    if (boarding && objects[eid]) {
+      const o = objects[eid]!, { from, bike } = boarding;
+      boarding.t += dt;
+      const u = Math.min(1, boarding.t / boarding.time), k = u * u * (3 - 2 * u);
+      saddle = { x: mix(bike.x, o.position.x, k), y: mix(bike.y, o.position.y, k), z: mix(bike.z, o.position.z, k), yaw: lerpAngle(bike.yaw, o.rotation.y, k) };
+      o.position.set(mix(from.x, o.position.x, k), mix(from.y, o.position.y, k), mix(from.z, o.position.z, k));
+      o.rotation.y = lerpAngle(from.yaw, o.rotation.y, k);
+      seated = k;
+    }
     restJoints();
     animationSystem(world, dt, time);
     if (knock && joints) {
@@ -2237,7 +2295,8 @@ async function boot(): Promise<void> {
       applyPose(joints, computeCrouchPose(crouchGait, time * CLOCK_RATE, speed > 0.2, ridePose));
     } else if (bikes.ridden >= 0 && objects[eid]) {
       const o = objects[eid]!;
-      bikes.update(dt, o.position.x, o.position.y, o.position.z, o.rotation.y, Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!));
+      const on = saddle ?? { x: o.position.x, y: o.position.y, z: o.position.z, yaw: o.rotation.y };
+      bikes.update(dt, on.x, on.y, on.z, on.yaw, Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!));
       // After the animation driver, so the seated pose wins over the locomotion clips.
       if (joints) {
         computeRidePose(bikes.pedal, time * CLOCK_RATE, ridePose);
@@ -2246,6 +2305,7 @@ async function boot(): Promise<void> {
           ridePose.legL = ridePose.legR = -1.37;
           ridePose.lean = .06;
         }
+        if (seated < 1) for (const key of POSE_KEYS) ridePose[key] = mix(standingPose[key], ridePose[key], seated);
         applyPose(joints, ridePose);
       }
     } else if (joints && objects[eid] && inWater) {
