@@ -1,3 +1,4 @@
+import { MIXER_GUESTS } from './mixerGuests';
 import type { ItemId } from '../state/items';
 
 /**
@@ -254,7 +255,7 @@ export const DAYS: Day[] = [
     steps: [
       { id: '2-1', text: '起床！今天早上有聯誼', place: DORM, cond: { t: 'getUp' }, at: hm(8, 30), wake: true, msg: { from: ROOMMATE, text: '早上十點活動中心旁邊廣場的聯誼別忘了！穿帥一點啊 😎', replies: [{ text: '收到，我會穿帥一點', answer: '回寢室打開衣櫃挑一套！別穿拖鞋去 🩴❌' }, { text: '聯誼要幹嘛？', answer: '就聊天玩遊戲啊，記得多找人聊幾句 😉' }, { text: '不太想去…', answer: '去啦！說不定就脫單了 💘' }] } },
       { id: '2-2', text: '回 C3214 寢室打開衣櫃，換一套帥氣穿搭', place: DORM, cond: { t: 'outfit' } },
-      { id: '2-3', text: '到活動中心和表演廳中間的廣場（36 週年布條下）參加聯誼，先玩大風吹', queueText: '大風吹結束！自由聊天：走近小美、阿哲、小安，一對一把好感度聊滿', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入大風吹', scene: 'mixer' }, at: hm(10, 0) },
+      { id: '2-3', text: '到活動中心廣場參加聯誼', queueText: '大風吹結束！自由聊天開始社交', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入大風吹', scene: 'mixer' }, at: hm(10, 0) },
       { id: '2-4', text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿到校門口前的噴泉嗎？我在那邊等，會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接來校門口噴泉找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
       // Handing it over ends the day: the screen fades and Day 3 opens in your dorm bed (使用者).
       { id: '2-5', text: '把隨身碟拿到校門口前的噴泉交給阿凱', place: GATE_FOUNTAIN, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
@@ -408,8 +409,8 @@ export const DIALOGS: Partial<Record<SceneId, Line[]>> = {
 };
 
 /**
- * 聯誼, one on one (使用者 2026-11-26): walk up to one of the three and talk with that person alone,
- * six turns each. Every option is something a real person might say; what works is what works in a
+ * 聯誼, one on one (使用者 2026-11-26): walk up to anyone of the circle and talk with that person alone,
+ * six turns each; after any three of them (使用者 2026-12-24) the day goes on. Every option is something a real person might say; what works is what works in a
  * real conversation — answer and ask back, show interest, listen (turn 5 checks whether you remember
  * what they told you), empathise instead of lecturing. One-upping, oversharing, unasked advice,
  * interrogating and coming on too strong cost. 好感度 starts at 30; 60 or more and you swap
@@ -421,9 +422,9 @@ export interface MixerTurn { say: string; options: MixerOpt[] }
 export const WIND_VN: VnLine[] = [
   { who: '小安', text: '好啦，大風吹結束～大家應該都記得彼此了吧！' },
   { who: '小安', text: '接下來是自由聊天時間，想認識誰就坐過去聊聊！' },
-  { who: '你', text: '（剛剛玩開了，好像沒那麼緊張了。去找小美、阿哲、小安聊聊吧！）' },
+  { who: '你', text: '（剛剛玩開了，好像沒那麼緊張了。挑三個人聊聊吧，找誰都可以！）' },
 ];
-export interface MixerPerson { key: string; who: string; name: string; dept: string; look: { shirt: number; pants: number; hair: number }; long?: boolean; turns: MixerTurn[]; added: string }
+export interface MixerPerson { key: string; who: string; name: string; dept: string; look: { shirt: number; pants: number; hair: number }; long?: boolean; glasses?: boolean; /** Colour of the cap. */ cap?: number; turns: MixerTurn[]; added: string }
 export const MIXER: MixerPerson[] = [
   {
     key: 'mx1', who: '小美（設計系）', name: '小美', dept: '設計系', look: { shirt: 0xf48fb1, pants: 0x9a8a6c, hair: 0x3d2b20 }, long: true,
@@ -468,7 +469,7 @@ export const MIXER: MixerPerson[] = [
     ],
   },
   {
-    key: 'mx2', who: '阿哲（資工系）', name: '阿哲', dept: '資工系', look: { shirt: 0x37474f, pants: 0x2d3a5c, hair: 0x151515 },
+    key: 'mx2', who: '阿哲（資工系）', name: '阿哲', dept: '資工系', look: { shirt: 0x37474f, pants: 0x2d3a5c, hair: 0x151515 }, glasses: true,
     added: '嘿！我阿哲。App 測試版出來再找你 🍓',
     turns: [
       { say: '欸你好，我阿哲，資工的。這裡的飲料是不是只有紅茶啊…', options: [
@@ -551,7 +552,10 @@ export const MIXER: MixerPerson[] = [
       ] },
     ],
   },
+  ...MIXER_GUESTS,
 ];
+/** How many people you talk to. */
+export const MIXER_TALKS = 3;
 export const MIXER_START = 30;
 export const MIXER_GOAL = 60;
 

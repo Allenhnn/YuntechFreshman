@@ -52,19 +52,19 @@ export const windText = (id: TraitId, small: boolean): string => `${small ? '小
 
 interface Look { shirt: number; pants: number; hair: number; skin: number; long?: boolean }
 interface Guest { key: string; name: string; look: Look; traits: readonly TraitId[] }
-const mx = (i: number): Look => ({ ...MIXER[i]!.look, skin: 0xf1c9a5, long: MIXER[i]!.long });
-/** The first three are the ones you talk to afterwards. What can be seen on them is in `traits`, and drawn from it. */
+const mx = (i: number, skin = 0xf1c9a5): Look => ({ ...MIXER[i]!.look, skin, long: MIXER[i]!.long });
+/** In MIXER's order: you may talk to any of them afterwards. What can be seen on them is in `traits`, and drawn from it. */
 const GUESTS: readonly Guest[] = [
   { key: 'mx1', name: MIXER[0]!.name, look: mx(0), traits: ['sneakers', 'pet', 'music', 'stage'] },
   { key: 'mx2', name: MIXER[1]!.name, look: mx(1), traits: ['glasses', 'bus', 'night', 'music'] },
   { key: 'mx3', name: MIXER[2]!.name, look: mx(2), traits: ['sneakers', 'bus', 'stage'] },
-  { key: 'wg4', name: '小芸', look: { shirt: 0x4a86d8, pants: 0xe8e4da, hair: 0x2b211b, skin: 0xf6d7bb, long: true }, traits: ['blue', 'glasses', 'pet', 'night'] },
-  { key: 'wg5', name: '阿翔', look: { shirt: 0xd8553a, pants: 0x1f1f24, hair: 0x151515, skin: 0xe8b98f }, traits: ['hat', 'sneakers', 'music', 'night'] },
-  { key: 'wg6', name: '小雅', look: { shirt: 0xe8e4da, pants: 0x4d7a52, hair: 0x5a3b26, skin: 0xf1c9a5, long: true }, traits: ['hat', 'pet', 'bus', 'stage'] },
-  { key: 'wg7', name: '大熊', look: { shirt: 0x2c6fd6, pants: 0x3a3a40, hair: 0x1c1a19, skin: 0xe8b98f }, traits: ['blue', 'sneakers', 'glasses', 'music'] },
-  { key: 'wg8', name: '阿杰', look: { shirt: 0x26a69a, pants: 0x5c6b7a, hair: 0x151515, skin: 0xf1c9a5 }, traits: ['hat', 'bus', 'night'] },
-  { key: 'wg9', name: '小晴', look: { shirt: 0x8a5bd6, pants: 0x1f1f24, hair: 0x3d2b20, skin: 0xf6d7bb, long: true }, traits: ['glasses', 'pet', 'stage'] },
-  { key: 'wg10', name: '阿宏', look: { shirt: 0x5aa0e6, pants: 0x6b5a45, hair: 0x1c1a19, skin: 0xf1c9a5 }, traits: ['blue', 'sneakers', 'hat', 'music'] },
+  { key: 'wg4', name: MIXER[3]!.name, look: mx(3, 0xf6d7bb), traits: ['blue', 'glasses', 'pet', 'night'] },
+  { key: 'wg5', name: MIXER[4]!.name, look: mx(4, 0xe8b98f), traits: ['hat', 'sneakers', 'music', 'night'] },
+  { key: 'wg6', name: MIXER[5]!.name, look: mx(5, 0xf1c9a5), traits: ['hat', 'pet', 'bus', 'stage'] },
+  { key: 'wg7', name: MIXER[6]!.name, look: mx(6, 0xe8b98f), traits: ['blue', 'sneakers', 'glasses', 'music'] },
+  { key: 'wg8', name: MIXER[7]!.name, look: mx(7, 0xf1c9a5), traits: ['hat', 'bus', 'night'] },
+  { key: 'wg9', name: MIXER[8]!.name, look: mx(8, 0xf6d7bb), traits: ['glasses', 'pet', 'stage'] },
+  { key: 'wg10', name: MIXER[9]!.name, look: mx(9, 0xf1c9a5), traits: ['blue', 'sneakers', 'hat', 'music'] },
 ];
 /** 小安 starts as the 鬼; your chair is the free one. */
 const HOST = 2;
@@ -204,7 +204,7 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
     paint(longM, i, g.look.hair);
     paint(eyesM, i, 0x1b1b1f);
     paint(glassesM, i, 0x1b1b1f);
-    paint(capM, i, [0xc62f35, 0xf08a24, 0x2f4a3a][i % 3]!);
+    paint(capM, i, MIXER[i]!.cap ?? 0xc62f35);
     for (const k of [i * 2, i * 2 + 1]) {
       paint(thighM, k, g.look.pants);
       paint(shinM, k, g.look.pants);

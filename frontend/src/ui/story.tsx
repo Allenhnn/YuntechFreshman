@@ -708,7 +708,7 @@ const MIXER_TIME = 12;
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 /** A big flat portrait in the game's look: the student (hair, shirt colours, mood) or 雲寶寶 (`me`). */
-function Portrait({ look, long, mood, me, glasses }: { look?: MixerPerson['look']; long?: boolean; mood: 'happy' | 'meh' | 'awkward' | 'idle'; me?: boolean; glasses?: boolean }): ReactNode {
+function Portrait({ look, long, mood, me, glasses, cap }: { look?: MixerPerson['look']; long?: boolean; mood: 'happy' | 'meh' | 'awkward' | 'idle'; me?: boolean; glasses?: boolean; cap?: number }): ReactNode {
   const mouth = mood === 'happy' ? 'M84 128 Q100 144 116 128' : mood === 'awkward' ? 'M86 136 Q100 128 114 136' : 'M88 132 L112 132';
   if (me) {
     return (
@@ -736,6 +736,7 @@ function Portrait({ look, long, mood, me, glasses }: { look?: MixerPerson['look'
       <path d={long ? 'M40 104 Q42 40 100 38 Q160 40 160 104 Q140 70 100 66 Q60 70 40 104Z' : 'M42 100 Q44 40 100 40 Q156 40 158 100 Q132 64 100 64 Q66 64 42 100Z'} fill={hex(L.hair)} stroke="#2a1d18" strokeWidth="5" />
       <ellipse cx="80" cy="110" rx="7" ry="9" fill="#2a120c" /><ellipse cx="120" cy="110" rx="7" ry="9" fill="#2a120c" />
       {glasses && <g fill="none" stroke="#2a1d18" strokeWidth="4"><circle cx="80" cy="110" r="15" /><circle cx="120" cy="110" r="15" /><path d="M95 108 H105 M65 106 L44 100 M135 106 L156 100" /></g>}
+      {cap !== undefined && <g fill={hex(cap)} stroke="#2a1d18" strokeWidth="5" strokeLinejoin="round"><path d="M41 88 Q42 34 100 34 Q158 34 159 88 Q100 70 41 88Z" /><path d="M52 84 Q100 62 148 84 Q150 98 140 96 Q100 80 60 96 Q50 98 52 84Z" /></g>}
       {mood === 'happy' && <><ellipse cx="68" cy="128" rx="9" ry="5" fill="#f19a9a" /><ellipse cx="132" cy="128" rx="9" ry="5" fill="#f19a9a" /></>}
       {mood === 'awkward' && <path d="M142 84 q6 12 0 18 q-6 -6 0 -18Z" fill="#7cc4ff" />}
       <path d={mouth} stroke="#2a1d18" strokeWidth="4" fill="none" strokeLinecap="round" />
@@ -810,7 +811,7 @@ function Mixer({ who }: { who: number }): ReactNode {
     <div className="mx-scene" key={who}>
       <div className="vn-shade" />
       <div className={`mx-pt them mood-${mood}${reply ? (reply.delta >= 0 ? ' glow' : ' shake') : ''}`} key={`p${fx}`}>
-        <Portrait look={m.look} long={m.long} mood={mood} />
+        <Portrait look={m.look} long={m.long} glasses={m.glasses} cap={m.cap} mood={mood} />
         {reply && <div className={`mixer-float ${reply.delta >= 0 ? 'up' : 'down'}`}>{reply.delta >= 0 ? <>+{reply.delta} <Icon name="heart" /></> : <>{reply.delta} <Icon name="heartBreak" /></>}</div>}
       </div>
       <div className="mx-pt me"><Portrait mood={done ? (matched ? 'happy' : 'meh') : 'idle'} me /></div>

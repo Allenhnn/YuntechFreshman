@@ -122,7 +122,7 @@ export function buildActivityComplex(b: CampusBuilding, solid: GeoBuilder, glass
           box(x===1?-1.3:32.4,x===1?3.6:37.3,-22.5,0,y-.32,.32);
           box(x===1?-1.3:34.75,x===1?1.25:37.3,-24,-22.5,y-.32,.32);
         } else box(x-1,x+2.6,-24,0,y-.32,.32);
-        const inner = x < 10 ? x+2.4 : x-1;
+        const inner = x < 10 ? x+2.4 : y === 3.6 ? 32.4 : x-1; // (on the slab's own edge)
         box(inner,inner+.16,y === 3.6 ? -22.5 : -24,0,y,.95,edge);
       }
     }
