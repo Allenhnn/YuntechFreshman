@@ -2558,7 +2558,7 @@ async function boot(): Promise<void> {
       // Zoomed by cropping (below 1 = wider, when a wall pushes the camera up to you), so you fill the same part of the screen however close the walls keep the camera.
       // An upright phone or tablet has the clothes along the bottom: you stand above them instead.
       const upright = LIGHT_VIEW && h > w;
-      const midX = upright ? 0.5 : 0.29, midY = upright ? 0.27 : 0.52, tall = upright ? 0.46 : 0.92;
+      const midX = upright ? 0.5 : 0.29, midY = upright ? 0.27 : 0.52, tall = upright ? 0.38 : 0.66;
       if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateMatrixWorld();
       const top = wardrobeTop.set(f.x, f.y + WARDROBE_TALL, f.z).project(camera), topX = top.x, topY = top.y;
