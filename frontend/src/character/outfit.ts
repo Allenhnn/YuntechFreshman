@@ -62,7 +62,6 @@ export const OUTFIT_ITEMS: readonly OutfitItem[] = [
   { id: 'shirtPink', part: 'shirt', name: '粉色襯衫', color: 0xf3a6bf },
   { id: 'poloBlue', part: 'shirt', name: '藍色 POLO', color: 0x2c6fd6 },
   { id: 'teeOversize', part: 'shirt', name: '卡其 oversize T', color: 0xc9b48f, trend: true },
-  { id: 'teeMint', part: 'shirt', name: '薄荷綠 T', color: 0x9fe0c3, trend: true },
   { id: 'teeDept', part: 'shirt', name: '資管系系 T', color: 0x1d3f7a },
   { id: 'sunglasses', part: 'accessory', name: '墨鏡', color: 0x17171b, style: 'sunglasses', trend: true },
   { id: 'necklace', part: 'accessory', name: '項鍊', color: 0xe8b830, style: 'necklace' },
@@ -71,7 +70,6 @@ export const OUTFIT_ITEMS: readonly OutfitItem[] = [
   { id: 'tattoo', part: 'accessory', name: '刺青袖套', color: 0x3c4a5c, style: 'tattoo', trend: true },
   { id: 'treeBottom', part: 'pants', name: '聖誕樹樹底', color: 0x1d7a3c, style: 'tree', xmas: true },
   { id: 'jeans', part: 'pants', name: '牛仔長褲', color: 0x35517f, style: 'long' },
-  { id: 'khaki', part: 'pants', name: '卡其長褲', color: 0xc8b48a, style: 'long' },
   { id: 'shortsBlack', part: 'pants', name: '黑色短褲', color: 0x1d1d22, style: 'short' },
   { id: 'shortsRed', part: 'pants', name: '紅色運動褲', color: 0xc9363c, style: 'short' },
   { id: 'cargoPants', part: 'pants', name: '軍綠工裝褲', color: 0x5b6a3c, style: 'long', trend: true },
@@ -89,6 +87,12 @@ export const OUTFIT_ITEMS: readonly OutfitItem[] = [
   { id: 'highTop', part: 'shoes', name: '黑色高筒帆布鞋', color: 0x222226, trend: true },
   { id: 'blueWhite', part: 'shoes', name: '藍白拖', color: 0x2f6fd6 },
 ];
+
+/** What is worn on a part. Several accessories go together (使用者): their ids are saved joined by commas. */
+export const wornOn = (outfit: Partial<Record<OutfitPart, string>>, part: OutfitPart): OutfitItem[] => {
+  const ids = outfit[part]?.split(',') ?? [];
+  return OUTFIT_ITEMS.filter((i) => i.part === part && ids.includes(i.id));
+};
 
 /** One layer of fir branches: a cone cut off at the top, `y0` (wide) to `y1` (narrow). */
 type Tier = readonly [y0: number, r0: number, y1: number, r1: number];
@@ -248,9 +252,9 @@ export function createOutfitter(root: Object3D): Outfitter {
   return {
     apply(outfit) {
       clear();
-      const item = (part: OutfitPart): OutfitItem | undefined => OUTFIT_ITEMS.find((i) => i.id === outfit[part]);
-      const extra = item('accessory');
-      const hat = extra?.id === HEAD_ACCESSORY ? undefined : item('hat');
+      const item = (part: OutfitPart): OutfitItem | undefined => wornOn(outfit, part)[0];
+      const extras = wornOn(outfit, 'accessory');
+      const hat = extras.some((i) => i.id === HEAD_ACCESSORY) ? undefined : item('hat');
       if (hat) {
         const m = mat(hat.color);
         if (hat.style === 'tree') {
@@ -269,7 +273,7 @@ export function createOutfitter(root: Object3D): Outfitter {
       const shirt = item('shirt');
       recolor(torso, shirt ? shirt.color : null);
       if (shirt?.style === 'tree') tree(body, shirt.color, TOP_TIERS);
-      if (extra) accessory(extra, shirt?.style === 'tree');
+      for (const extra of extras) accessory(extra, shirt?.style === 'tree');
       const pants = item('pants');
       recolor(shorts, pants ? pants.color : null);
       if (pants?.style === 'tree') tree(body, pants.color, BOTTOM_TIERS);

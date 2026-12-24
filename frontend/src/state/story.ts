@@ -47,10 +47,14 @@ export interface StoryProgress {
     lunchQueue?: boolean;
     /** 聯誼: the 大風吹 game is over, the one-on-one chats are open (current step only). */
     windDone?: boolean;
+    /** 4-2: enough booths played and you chose to play on (current step only). */
+    fairStay?: boolean;
     drumLevel?: number;
     danceBest?: number;
     /** 社團博覽會 booths whose game you have played. */
     clubs?: string[];
+    /** Best score and stars at each booth game. */
+    clubBest?: Record<string, { score: number; stars: number }>;
     /** Holds the 稱號「強者」 (all achievements): kept once earned. */
     strong?: boolean;
     /** Times the hidden 休學 ending was reached. */
@@ -63,7 +67,7 @@ export interface StoryProgress {
   achievements: Record<string, number>;
   /** Buildings walked into. */
   visited: string[];
-  /** Wardrobe: what is worn on each of the six parts (item id), absent = nothing there. */
+  /** Wardrobe: what is worn on each of the six parts (item id; accessories: several, joined by commas), absent = nothing there. */
   outfit?: Partial<Record<OutfitPart, string>>;
 }
 
@@ -115,6 +119,8 @@ export type StoryScene =
   | { kind: 'night'; from: number; say: string }
   /** 隱藏劇情：休學 at the 資管系辦 (the player called 陳家豪). */
   | { kind: 'leave' }
+  /** 4-2: enough booths played (`n`); go home or play on? */
+  | { kind: 'fairDone'; n: number }
   /** Visual-novel scene (full screen, click through); ends like a dialog with its id. */
   | { kind: 'vn'; id: string; lines: VnLine[] };
 
