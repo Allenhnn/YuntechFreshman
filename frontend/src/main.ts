@@ -65,6 +65,7 @@ import { CAPSULE_CENTER_OFFSET, createCharacterControllerSystem, type MoveModifi
 import { SCOOTER_SPEED_FACTOR, createBikeSystem } from './bikes/bikeSystem';
 import { createTraffic } from './ambient/traffic';
 import { WIND_SEATS, createStoryRuntime, storyEvents, type StoryFrame } from './story/storyRuntime';
+import { clubCover } from './ui/club/cover';
 import { B1_FLOOR, FAIR_CENTRE, boothOf } from './story/clubBooths';
 import { storyActions, storyStore } from './state/story';
 import { createNavPointer } from './game/navPointer';
@@ -2631,7 +2632,7 @@ async function boot(): Promise<void> {
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);
     leaveOutUnseen(scene, camera);
-    renderer.render(scene, camera);
+    if (!clubCover.on) renderer.render(scene, camera); // a club game's stage covers all of it
     canvasSaver?.tick(performance.now());
 
     if (ui.settings.showDebug) updateDebug(dt, {

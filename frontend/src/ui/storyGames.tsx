@@ -7,7 +7,7 @@ import { ItemIcon } from './itemIcon';
 import { FX, successFx } from './fx';
 import { WRITE_MS, examRoom, useExamHud } from '../game/examRoom';
 import './exam3d.css';
-import { Hearts, Icon, type IconName } from './icons';
+import { Icon, type IconName } from './icons';
 import { useTopTimer } from './topTimer';
 import { TOUCH, TouchKey } from './touch';
 
@@ -15,11 +15,9 @@ import { TOUCH, TouchKey } from './touch';
  * Story mini-games shown in the story modal:
  *  - 學餐猜拳 (Day 1 lunch): you and the two roommates; rounds until one loser is left, who treats.
  *    Lose and you may appeal once: one more round against the roommate who beat you.
- *  - 熱音社打鼓 (Day 4): listen to a pattern on four drums, then play it back with the same pads
- *    and rhythm (D F J K). Each level is longer and faster; three lives.
  *  - MB109 小考 (Day 5): ten questions; tap left / right Shift to peek at a neighbour's paper while
  *    the professor walks the rows — peek while he is looking your way and you are caught.
- *  - 熱舞社 (MB mirror): type the arrow sequence, then Space on the fourth beat.
+ * The 社團博覽會 games (熱舞社 and 熱音社 too) are in `club/`.
  */
 
 // ---------- Sound (Web Audio, made on the first click) ----------
@@ -32,69 +30,6 @@ export function audio(): AudioContext | null {
   } catch {
     return null;
   }
-}
-function noise(c: AudioContext, secs: number): AudioBufferSourceNode {
-  const b = c.createBuffer(1, Math.ceil(c.sampleRate * secs), c.sampleRate);
-  const d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const s = c.createBufferSource();
-  s.buffer = b;
-  return s;
-}
-/** 0 snare, 1 tom, 2 floor tom (kick-ish), 3 cymbal, 4 tick. */
-export function drum(k: number): void {
-  const c = audio();
-  if (!c) return;
-  const t = c.currentTime;
-  const out = c.createGain();
-  out.connect(c.destination);
-  if (k === 3 || k === 4) {
-    const n = noise(c, k === 3 ? 1.2 : 0.06);
-    const hp = c.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = k === 3 ? 5000 : 8000;
-    n.connect(hp).connect(out);
-    out.gain.setValueAtTime(k === 3 ? 0.35 : 0.15, t);
-    out.gain.exponentialRampToValueAtTime(0.001, t + (k === 3 ? 1.1 : 0.05));
-    n.start(t);
-    return;
-  }
-  const o = c.createOscillator();
-  o.type = 'sine';
-  const f0 = k === 0 ? 220 : k === 1 ? 160 : 90;
-  o.frequency.setValueAtTime(f0 * 1.6, t);
-  o.frequency.exponentialRampToValueAtTime(f0, t + 0.08);
-  o.connect(out);
-  out.gain.setValueAtTime(0.6, t);
-  out.gain.exponentialRampToValueAtTime(0.001, t + (k === 2 ? 0.45 : 0.25));
-  o.start(t);
-  o.stop(t + 0.5);
-  if (k === 0) {
-    const n = noise(c, 0.2);
-    const g = c.createGain();
-    n.connect(g).connect(c.destination);
-    g.gain.setValueAtTime(0.3, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    n.start(t);
-  }
-}
-
-/** A short synth note: the arrow keys in 熱舞社 (a rising pentatonic step when right, a low buzz when wrong). */
-function blip(freq: number, wrong = false): void {
-  const c = audio();
-  if (!c) return;
-  const t = c.currentTime;
-  const o = c.createOscillator();
-  const g = c.createGain();
-  o.type = wrong ? 'sawtooth' : 'triangle';
-  o.frequency.setValueAtTime(freq, t);
-  if (wrong) o.frequency.exponentialRampToValueAtTime(freq * 0.7, t + 0.18);
-  o.connect(g).connect(c.destination);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(wrong ? 0.18 : 0.28, t + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.001, t + (wrong ? 0.22 : 0.16));
-  o.start(t);
-  o.stop(t + 0.25);
 }
 
 /** Keyboard listener bound to the latest handler. */
@@ -287,154 +222,6 @@ export function LunchOrder({ payer }: { payer: Who }): ReactNode {
         <div className="total"><span>合計</span><span>{payer === 'me' ? '你請客' : `${WHO_NAME[payer]} 請客`}</span><span>NT$ {LUNCH_EACH * 3}</span></div>
       </div>
       <button className="btn primary" disabled={!dish} onClick={() => dish && storyEvents.finishScene({ kind: 'lunchOrder', dish: ITEMS[dish].name })}>{payer === 'me' ? `付 NT$ ${LUNCH_EACH * 3}，拿餐` : '拿餐，回座位'}</button>
-    </div>
-  );
-}
-
-// ---------- 熱音社打鼓 ----------
-const PADS = [
-  { name: '小鼓', key: 'KeyD', label: 'D', color: '#e53935' },
-  { name: '中鼓', key: 'KeyF', label: 'F', color: '#fb8c00' },
-  { name: '落地鼓', key: 'KeyJ', label: 'J', color: '#1e88e5' },
-  { name: '銅鈸', key: 'KeyK', label: 'K', color: '#fdd835' },
-];
-const DRUM_LEVELS = 6;
-interface Note { pad: number; t: number }
-function makePattern(level: number): { notes: Note[]; unit: number; len: number } {
-  const count = 3 + level;
-  const pads = Math.min(4, 1 + level);
-  const bpm = 80 + level * 12;
-  const unit = 60 / bpm / 2; // eighth note (s)
-  const notes: Note[] = [];
-  let t = 0;
-  for (let i = 0; i < count; i++) {
-    let pad = Math.floor(Math.random() * pads);
-    if (i > 0 && pad === notes[i - 1]!.pad && Math.random() < 0.5) pad = (pad + 1) % pads;
-    notes.push({ pad, t });
-    const gaps = level < 2 ? [2] : level < 4 ? [1, 2, 2] : [1, 1, 2, 3];
-    t += gaps[Math.floor(Math.random() * gaps.length)]!;
-  }
-  return { notes, unit, len: notes[notes.length - 1]!.t + 1 };
-}
-
-export function Drums(): ReactNode {
-  const api = useApi();
-  const [level, setLevel] = useState(1);
-  const [lives, setLives] = useState(3);
-  const [pat, setPat] = useState(() => makePattern(1));
-  const [phase, setPhase] = useState<'ready' | 'demo' | 'play' | 'pass' | 'fail' | 'over'>('ready');
-  const [lit, setLit] = useState<number | null>(null);
-  const [head, setHead] = useState(-1); // demo playhead (eighths)
-  const [hits, setHits] = useState<{ pad: number; t: number; ok: boolean }[]>([]);
-  const [why, setWhy] = useState('');
-  const t0 = useRef<number | null>(null);
-  const timers = useRef<number[]>([]);
-  const cleared = level - 1;
-  const clear = (): void => { for (const t of timers.current) window.clearTimeout(t); timers.current = []; };
-  useEffect(() => clear, []);
-  const flash = (pad: number): void => {
-    setLit(pad);
-    timers.current.push(window.setTimeout(() => setLit((l) => (l === pad ? null : l)), 140));
-  };
-  const tol = 0.17 - level * 0.014;
-  const demo = (): void => {
-    api.click();
-    clear();
-    setHits([]);
-    setPhase('demo');
-    const start = 0.6;
-    for (let k = 0; k < 4; k++) timers.current.push(window.setTimeout(() => drum(4), (start - 0.6 + k * 0.15) * 1000)); // count-in ticks
-    for (const n of pat.notes) {
-      timers.current.push(window.setTimeout(() => { drum(n.pad); flash(n.pad); setHead(n.t); }, (start + n.t * pat.unit) * 1000));
-    }
-    timers.current.push(window.setTimeout(() => { setHead(-1); t0.current = null; setPhase('play'); }, (start + pat.len * pat.unit + 0.3) * 1000));
-  };
-  const fail = (reason: string): void => {
-    clear();
-    setWhy(reason);
-    const l = lives - 1;
-    setLives(l);
-    setPhase(l <= 0 ? 'over' : 'fail');
-  };
-  // Silence for too long after the last hit (or never starting) ends the attempt.
-  useEffect(() => {
-    if (phase !== 'play') return undefined;
-    const i = hits.length;
-    const n = pat.notes[i];
-    if (!n) return undefined;
-    const wait = t0.current === null ? 6000 : (t0.current + n.t * pat.unit + tol + 0.6) * 1000 - performance.now();
-    const t = window.setTimeout(() => fail(t0.current === null ? '太久沒開始打' : '節奏斷掉了'), Math.max(200, wait));
-    return () => window.clearTimeout(t);
-  });
-  const hit = (pad: number): void => {
-    drum(pad);
-    flash(pad);
-    if (phase !== 'play') return;
-    const now = performance.now() / 1000;
-    const i = hits.length;
-    const n = pat.notes[i]!;
-    if (t0.current === null) t0.current = now - n.t * pat.unit;
-    const dt = now - (t0.current + n.t * pat.unit);
-    const ok = pad === n.pad && Math.abs(dt) <= tol;
-    const list = [...hits, { pad, t: (now - t0.current) / pat.unit, ok }];
-    setHits(list);
-    if (!ok) { fail(pad !== n.pad ? `第 ${i + 1} 下打錯鼓了（應該是${PADS[n.pad]!.name}）` : dt < 0 ? `第 ${i + 1} 下太快了` : `第 ${i + 1} 下太慢了`); return; }
-    if (list.length === pat.notes.length) {
-      clear();
-      if (level >= DRUM_LEVELS) { setLevel(level + 1); setPhase('over'); setWhy('全部過關！'); successFx('全部過關！', { color: FX.goal, big: true }); }
-      else { setPhase('pass'); successFx(`第 ${level} 關過關！`, { color: FX.score }); }
-    }
-  };
-  useKeys((e) => {
-    const k = PADS.findIndex((p) => p.key === e.code);
-    if (k >= 0) { e.preventDefault(); hit(k); }
-  });
-  const next = (): void => {
-    const l = level + 1;
-    setLevel(l);
-    setPat(makePattern(l));
-    setHits([]);
-    setPhase('ready');
-  };
-  const done = phase === 'over';
-  return (
-    <div className="drums">
-      <div className="speaker"><Icon name="drum" /> 熱音社・打鼓挑戰　第 {Math.min(level, DRUM_LEVELS)}/{DRUM_LEVELS} 關　<Hearts left={lives} /></div>
-      <p className="story-text">
-        {phase === 'ready' ? '社長：「我先打一段，你仔細聽節奏和位置，然後照著打一次！」'
-          : phase === 'demo' ? <><Icon name="headphones" /> 仔細聽……</>
-          : phase === 'play' ? `換你了！照著節奏打（${hits.length}/${pat.notes.length}）`
-          : phase === 'pass' ? '社長：「不錯喔！下一段會更快、更長。」'
-          : phase === 'fail' ? `${why}……再聽一次！`
-          : level > DRUM_LEVELS ? '社長：「全部過關！你就是我們缺的鼓手！」' : `${why}。社長：「過了 ${cleared} 關，有潛力！」`}
-      </p>
-      <div className="drum-sheet" style={{ ['--cols' as string]: pat.len }}>
-        {PADS.map((p, r) => (
-          <div key={r} className="drum-lane">
-            <span className="drum-lane-name" style={{ color: p.color }}>{p.label}</span>
-            <div className="drum-lane-track">
-              {pat.notes.filter((n) => n.pad === r).map((n, i) => (
-                <i key={i} className={`drum-note${head === n.t ? ' now' : ''}`} style={{ left: `${(n.t / pat.len) * 100}%`, background: p.color }} />
-              ))}
-              {hits.filter((h) => h.pad === r).map((h, i) => (
-                <b key={`h${i}`} className={`drum-hit${h.ok ? ' ok' : ' bad'}`} style={{ left: `${Math.max(0, Math.min(1, h.t / pat.len)) * 100}%` }} />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="drum-pads">
-        {PADS.map((p, k) => (
-          <button key={k} className={`drum-pad${lit === k ? ' lit' : ''}`} style={{ ['--pad' as string]: p.color }} onPointerDown={() => hit(k)}>
-            <span>{p.name}</span><kbd>{p.label}</kbd>
-          </button>
-        ))}
-      </div>
-      {phase === 'ready' && <button className="btn primary" onClick={demo}><Icon name="play" /> 聽題目</button>}
-      {phase === 'fail' && <button className="btn primary" onClick={demo}><Icon name="play" /> 再聽一次</button>}
-      {phase === 'pass' && <button className="btn primary" onClick={() => { api.click(); next(); }}>下一關 ▸</button>}
-      {done && <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'drums', level: Math.min(DRUM_LEVELS, cleared) })}>謝謝社長</button>}
-      <small className="awake-hint">用 D F J K（或點鼓）打擊；先聽一遍，再用一樣的節奏、一樣的鼓打回去。越後面越快、越長。</small>
     </div>
   );
 }
@@ -694,140 +481,6 @@ export function Exam(): ReactNode {
           <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'quiz', score, cheated: cheated.current, caught: false })}>{score >= EXAM_PASS ? '交卷' : '交卷（重考）'}</button>
         </div></div>
       )}
-    </div>
-  );
-}
-
-// ---------- 熱舞社 ----------
-const ARROWS = [
-  { code: 'ArrowUp', ch: '↑' },
-  { code: 'ArrowDown', ch: '↓' },
-  { code: 'ArrowLeft', ch: '←' },
-  { code: 'ArrowRight', ch: '→' },
-];
-const DANCE_ROUNDS = 10;
-const MARK = 0.8;
-
-export function Dance(): ReactNode {
-  const [round, setRound] = useState(-1); // -1 = before the start
-  const [seq, setSeq] = useState<number[]>([]);
-  const [typed, setTyped] = useState(0);
-  const [shake, setShake] = useState(0);
-  const [cursor, setCursor] = useState(0);
-  const [judge, setJudge] = useState<{ text: string; cls: string } | null>(null);
-  const [score, setScore] = useState(0);
-  const [combo, setCombo] = useState(0);
-  const [perfect, setPerfect] = useState(0);
-  const [over, setOver] = useState(false);
-  const live = useRef({ start: 0, measure: 2, hit: false, typed: 0, seq: [] as number[], combo: 0, beat: -1 });
-  const begin = (r: number): void => {
-    const n = Math.min(10, 3 + Math.floor(r * 0.75));
-    const s = Array.from({ length: n }, () => Math.floor(Math.random() * 4));
-    const bpm = 92 + r * 6;
-    live.current = { ...live.current, start: performance.now() / 1000, measure: (4 * 60) / bpm * 2, hit: false, typed: 0, seq: s, beat: -1 };
-    setSeq(s);
-    setTyped(0);
-    setRound(r);
-  };
-  useEffect(() => {
-    if (round < 0 || over) return undefined;
-    let raf = 0;
-    const step = (): void => {
-      const L = live.current;
-      const t = performance.now() / 1000 - L.start;
-      const u = t / L.measure;
-      const beat = Math.floor(u * 8);
-      if (beat !== L.beat) { L.beat = beat; if (beat < 8) drum(beat % 2 === 0 ? 4 : 4); }
-      setCursor(Math.min(1, u));
-      if (u >= 1) {
-        if (!L.hit) { setJudge({ text: 'MISS', cls: 'miss' }); L.combo = 0; setCombo(0); }
-        if (round + 1 >= DANCE_ROUNDS) { setOver(true); return; }
-        begin(round + 1);
-        return;
-      }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [round, over]);
-  useKeys((e) => {
-    if (round < 0 || over) return;
-    const L = live.current;
-    const a = ARROWS.findIndex((x) => x.code === e.code);
-    if (a >= 0) {
-      e.preventDefault();
-      if (L.hit || L.typed >= L.seq.length) return;
-      if (L.seq[L.typed] === a) {
-        // Each direction has its own note (C5 G4 A4 D5), an octave up from the sixth key on.
-        blip([523.25, 392, 440, 587.33][a] * (L.typed >= 5 ? 2 : 1));
-        L.typed++; setTyped(L.typed);
-      } else { blip(140, true); L.typed = 0; setTyped(0); setShake((s) => s + 1); }
-      return;
-    }
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (L.hit) return;
-      L.hit = true;
-      const t = performance.now() / 1000 - L.start;
-      const off = Math.abs(t - MARK * L.measure);
-      const ready = L.typed >= L.seq.length;
-      if (ready && off <= 0.08) {
-        L.combo++;
-        setScore((s) => s + Math.round(100 * L.seq.length / 4 * (1 + L.combo * 0.1)));
-        setPerfect((p) => p + 1);
-        setJudge({ text: 'PERFECT', cls: 'perfect' });
-        successFx('PERFECT', { color: FX.perfect });
-        drum(3);
-      } else if (ready && off <= 0.18) {
-        L.combo++;
-        setScore((s) => s + Math.round(60 * L.seq.length / 4 * (1 + L.combo * 0.1)));
-        setJudge({ text: 'GREAT', cls: 'great' });
-        successFx('GREAT', { color: FX.score, calm: true });
-        drum(0);
-      } else {
-        L.combo = 0;
-        setJudge({ text: ready ? 'MISS（時機不對）' : 'MISS（方向鍵沒打完）', cls: 'miss' });
-      }
-      setCombo(L.combo);
-    }
-  });
-  if (round < 0) {
-    return (
-      <div className="dance game-intro">
-        <div className="speaker"><Icon name="dance" /> 熱舞社・鏡子前的方向鍵舞</div>
-        <p className="story-text">社員：「來跳一首！畫面上出現方向鍵就照著按，按完後在節拍跑到<b>黃色標記</b>時{TOUCH ? '點「踏！」' : '按 Space'}。按錯方向會從頭來喔！」</p>
-        <IntroBtns label="開始跳舞" onStart={() => { audio(); begin(0); }} />
-      </div>
-    );
-  }
-  if (over) {
-    return (
-      <div className="dance">
-        <div className="speaker"><Icon name="dance" /> 熱舞社・結算</div>
-        <p className="story-text">分數 <b>{score}</b>　全對 Perfect {perfect}/{DANCE_ROUNDS} 輪<br />{score >= 2000 ? '社員：「跳得超好！要不要直接入社？」' : '社員：「多練幾次就會了，鏡子隨時都在！」'}</p>
-        <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'dance', score, perfect })}>謝謝</button>
-      </div>
-    );
-  }
-  return (
-    <div className="dance">
-      <div className="speaker"><Icon name="dance" /> 第 {round + 1}/{DANCE_ROUNDS} 段　分數 {score}　{combo > 1 ? `${combo} COMBO` : ''}</div>
-      <div key={shake} className={`dance-seq${shake ? ' shake' : ''}`}>
-        {seq.map((a, k) => <span key={k} className={k < typed ? 'done' : ''}>{ARROWS[a]!.ch}</span>)}
-      </div>
-      <div className="dance-bar">
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((b) => <i key={b} className="tick" style={{ left: `${(b / 8) * 100}%` }} />)}
-        <i className="mark" style={{ left: `${MARK * 100}%` }} />
-        <i className="cursor" style={{ left: `${cursor * 100}%` }} />
-      </div>
-      <div className={`dance-judge ${judge?.cls ?? ''}`} key={`${round}-${judge?.text ?? ''}`}>{judge?.text ?? ''}</div>
-      {TOUCH && (
-        <div className="touch-keys dance-keys">
-          {ARROWS.map((a) => <TouchKey key={a.code} code={a.code}>{a.ch}</TouchKey>)}
-          <TouchKey code="Space" className="wide">踏！</TouchKey>
-        </div>
-      )}
-      <small className="awake-hint">{TOUCH ? '照著點方向鍵（點錯會重來），再在游標碰到黃色標記時點「踏！」。' : '方向鍵照著按（按錯會重來），再在游標碰到黃色標記時按 Space。'}</small>
     </div>
   );
 }

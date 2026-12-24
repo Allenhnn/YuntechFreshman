@@ -1114,19 +1114,6 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .rps-pick kbd { font-size: 11px; }
 .rps-note { text-align: center; color: var(--ink-soft); font-size: 13px; }
 
-.drum-sheet { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; padding: 10px; border-radius: 12px; background: #1f2326; }
-.drum-lane { display: flex; align-items: center; gap: 8px; }
-.drum-lane-name { width: 16px; font-weight: 800; font-size: 13px; }
-.drum-lane-track { position: relative; flex: 1; height: 18px; border-bottom: 1px dashed rgba(255, 255, 255, 0.15); }
-.drum-note { position: absolute; top: 2px; width: 14px; height: 14px; margin-left: 2px; border-radius: 50%; opacity: 0.85; transition: transform 0.1s; }
-.drum-note.now { transform: scale(1.5); opacity: 1; box-shadow: 0 0 10px #fff; }
-.drum-hit { position: absolute; top: -3px; width: 4px; height: 24px; margin-left: 8px; border-radius: 2px; }
-.drum-hit.ok { background: #66ff99; }
-.drum-hit.bad { background: #ff5252; }
-.drum-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
-.drum-pad { aspect-ratio: 1; max-height: 92px; border: 4px solid var(--pad); border-radius: 50%; background: #2a2e32; color: #fff; font: inherit; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; transition: transform 0.06s, background 0.06s; }
-.drum-pad.lit { background: var(--pad); transform: scale(0.93); color: #1d1d1d; }
-.drum-pad kbd { font-size: 11px; }
 
 .exam-room { position: relative; margin: 6px 0 10px; padding: 10px; border-radius: 12px; background: #eef3ee; }
 .exam-front { position: relative; height: 40px; border-bottom: 3px solid #4e5d52; }
@@ -1144,19 +1131,6 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .exam-peek { display: flex; justify-content: space-between; }
 .quiz-options .btn kbd { font-size: 11px; margin-right: 4px; }
 
-.dance-seq { display: flex; justify-content: center; gap: 8px; margin: 14px 0; font-size: 40px; font-weight: 900; }
-.dance-seq span { width: 54px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #2b2140; color: #fff; }
-.dance-seq span.done { background: #ff4fa3; transform: scale(0.92); }
-.dance-seq.shake { animation: dance-shake 0.3s; }
-@keyframes dance-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
-.dance-bar { position: relative; height: 26px; margin: 10px 4px; border-radius: 13px; background: #2b2140; }
-.dance-bar .tick { position: absolute; top: 8px; width: 2px; height: 10px; background: rgba(255, 255, 255, 0.3); }
-.dance-bar .mark { position: absolute; top: -4px; width: 16px; height: 34px; margin-left: -8px; border-radius: 6px; background: rgba(242, 194, 48, 0.85); }
-.dance-bar .cursor { position: absolute; top: -2px; width: 6px; height: 30px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 8px #fff; }
-.dance-judge { height: 36px; text-align: center; font-size: 26px; font-weight: 900; letter-spacing: 2px; animation: rps-pop 0.3s ease-out; }
-.dance-judge.perfect { color: #ff4fa3; }
-.dance-judge.great { color: #29b6f6; }
-.dance-judge.miss { color: #9e9e9e; }
 
 /* ---------- 聯誼 one on one (VN style) ---------- */
 .mx-scene { position: fixed; inset: 0; z-index: 60; user-select: none; pointer-events: auto; overflow: hidden; }
@@ -1227,37 +1201,6 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 @media (prefers-reduced-motion: reduce) { body.fx-shake, body.fx-shake-big { animation: none; } .fx-burst i { display: none; } }
 
 /* ---------- 社團博覽會 booth games ---------- */
-.club-game { display: flex; flex-direction: column; gap: 10px; }
-.club-game .speaker small { margin-left: auto; font-weight: 600; opacity: 0.8; }
-.gt-neck { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; height: 300px; padding: 6px; border-radius: 12px; background: linear-gradient(#4a2f1c, #2c1b10); overflow: hidden; }
-.gt-string { position: relative; border-radius: 8px; background: linear-gradient(90deg, transparent 47%, rgba(255, 255, 255, 0.55) 48%, rgba(255, 255, 255, 0.55) 52%, transparent 53%); transition: background-color 0.08s; }
-.gt-string.lit { background-color: color-mix(in srgb, var(--c) 35%, transparent); }
-.gt-string kbd { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); }
-.gt-note { position: absolute; left: 50%; width: 38px; height: 18px; margin: -9px 0 0 -19px; border-radius: 9px; background: var(--c); box-shadow: 0 0 10px var(--c); border: 2px solid #fff; }
-.gt-line { position: absolute; left: 6px; right: 6px; top: calc(88% - 4.56px); /* 88% down the strings, inside the 6px padding */ height: 4px; background: #fff; box-shadow: 0 0 8px #fff; pointer-events: none; }
-.bx-ring { position: relative; height: 230px; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #4a4f63, #23252f); overflow: hidden; transition: background 0.15s; }
-.bx-ring.danger { background: radial-gradient(circle at 50% 30%, #8a2b2b, #2f1717); }
-.bx-coach { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); font-size: 96px; color: #ffe9c9; }
-.bx-cue { position: absolute; top: 34px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; animation: bx-in 0.15s ease-out; }
-@keyframes bx-in { from { opacity: 0; } }
-.bx-cue span { font-size: 54px; }
-.bx-cue b { font-size: 34px; line-height: 1; }
-.bx-cue em { font-style: normal; font-weight: 800; }
-.bx-cue i { display: block; height: 5px; width: 100%; min-width: 0; background: #ffd54f; border-radius: 3px; }
-.bx-cue.left { left: 12%; } .bx-cue.right { right: 12%; }
-.bx-cue.up { left: 50%; transform: translateX(-50%); top: 120px; }
-.bx-cue.duck { left: 50%; transform: translateX(-50%); top: 110px; }
-.bx-cue.duck span { font-size: 80px; }
-.bx-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.pk-table { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 80px / 50px; background: radial-gradient(#2e8b57, #17583a); border: 6px solid #6b4423; }
-.pk-row { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 66px; }
-.pk-who { width: 40px; color: #fff; font-weight: 700; font-size: 13px; }
-.pk-card { width: 44px; height: 62px; border-radius: 6px; background: #fff; color: #222; font-weight: 800; font-size: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
-.pk-card small { font-size: 18px; }
-.pk-card.red { color: #d32f2f; }
-.pk-card.back { background: repeating-linear-gradient(45deg, #b71c1c 0 6px, #e53935 6px 12px); color: transparent; border: 3px solid #fff; }
-.pk-made { color: #ffe082; font-style: normal; font-weight: 800; margin-left: 8px; }
-.pp-canvas { align-self: center; width: 300px; max-width: 100%; border-radius: 10px; touch-action: none; cursor: none; }
 
 /* ---------- 路跑 HUD (two item slots and your place) ---------- */
 .rc-slots { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px; pointer-events: auto; }
@@ -1403,7 +1346,7 @@ html.touch { --tb-k: 1; --tb-g: 12px; --tb-lift: max(0px, calc(162px * var(--tb-
 .touch .interact-prompt { bottom: 120px; }
 /* Fingers: no hover lift, slots and the map take drags without scrolling the page. */
 .touch .hotbar .slot:hover { transform: none; }
-.touch .slot, .touch .minimap-wrap canvas, .touch .fullmap canvas, .touch .pp-canvas, .touch .gt-string, .touch .drum-pad, .touch .exam3d { touch-action: none; }
+.touch .slot, .touch .minimap-wrap canvas, .touch .fullmap canvas, .touch .exam3d { touch-action: none; }
 .touch .slot { width: 66px; height: 66px; }
 
 /* Upright phones and tablets: money under the minimap, the HUD keys in a column down the right edge. */
@@ -1448,7 +1391,7 @@ html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
 .ui-portrait.touch .sneak-meter, .ui-portrait.touch .lecture-sub { bottom: 326px; }
 :where(html.touch *) { touch-action: manipulation; } /* no double-tap zoom anywhere; what sets its own keeps it */
 .touch button, .touch input { touch-action: manipulation; }
-.touch .tb, .touch .touch-key, .touch .slot, .touch .drum-pad { touch-action: none; }
+.touch .tb, .touch .touch-key, .touch .slot { touch-action: none; }
 /* Ball games: the score card on the left, clear of the touch buttons. */
 .touch .sport-hud { right: auto; left: 14px; top: 200px; }
 /* 聯誼 upright: the two portraits stand on the dialog box, not behind it. */
@@ -1464,7 +1407,5 @@ html.touch.ui-portrait .exam3d .ex-sus { top: 220px; }
    centre (使用者 2026-12-23); the tall timed games (吉他、拳擊) sit lower and shorter to leave it room. */
 html.touch:not(.ui-portrait) .story-card .game-quit { position: fixed; inset: 12px 14px auto auto; transform: none; z-index: 5; }
 html.touch:not(.ui-portrait) #ui-root:has(.top-cd) .story-screen:has(.guitar, .boxing) { padding-bottom: clamp(12px, 100 * var(--vh) - 590px, 90px); }
-html.touch:not(.ui-portrait) #ui-root:has(.top-cd) .gt-neck { height: min(300px, 100 * var(--vh) - 318px); }
-html.touch:not(.ui-portrait) .pp-canvas { width: auto; height: auto; max-width: 100%; max-height: calc(64 * var(--vh)); }
 /* The full map has the screen to itself (its search box sits where the quest card is). */
 html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-menu, .coins) { display: none; }

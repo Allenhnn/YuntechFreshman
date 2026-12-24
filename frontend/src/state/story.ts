@@ -51,6 +51,8 @@ export interface StoryProgress {
     danceBest?: number;
     /** 社團博覽會 booths whose game you have played. */
     clubs?: string[];
+    /** Best score and stars at each booth game. */
+    clubBest?: Record<string, { score: number; stars: number }>;
     /** Holds the 稱號「強者」 (all achievements): kept once earned. */
     strong?: boolean;
     /** Times the hidden 休學 ending was reached. */
