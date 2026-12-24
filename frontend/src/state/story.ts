@@ -67,7 +67,7 @@ export interface StoryProgress {
   achievements: Record<string, number>;
   /** Buildings walked into. */
   visited: string[];
-  /** Wardrobe: what is worn on each of the six parts (item id), absent = nothing there. */
+  /** Wardrobe: what is worn on each of the six parts (item id; accessories: several, joined by commas), absent = nothing there. */
   outfit?: Partial<Record<OutfitPart, string>>;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { HEAD_ACCESSORY } from '../character/outfit';
+import { wornOn } from '../character/outfit';
 import { storyActions, storyStore, useStory } from '../state/story';
 import { useGame } from '../state/store';
 import { storyEvents } from '../story/storyRuntime';
@@ -27,8 +27,9 @@ const SNEAKERS = ['sneakWhite', 'sneakRed', 'dadShoes', 'highTop'];
 function worn(): TraitId[] {
   const o = storyStore.getState().progress.outfit ?? {};
   const out: TraitId[] = ['blue'];
-  if (o.accessory === 'sunglasses') out.push('glasses');
-  if (o.hat || o.accessory === HEAD_ACCESSORY) out.push('hat');
+  const extras = wornOn(o, 'accessory').map((i) => i.style);
+  if (extras.includes('sunglasses')) out.push('glasses');
+  if (o.hat || extras.includes('woolHat')) out.push('hat');
   if (o.shoes && SNEAKERS.includes(o.shoes)) out.push('sneakers');
   return out;
 }

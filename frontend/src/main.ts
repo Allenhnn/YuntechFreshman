@@ -1,7 +1,6 @@
 import { ACESFilmicToneMapping, Euler, Group, type Mesh, type Object3D, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_BED, MY_ROOM } from './story/storyData';
-import { wardrobeView } from './character/wardrobeView';
 import { playerName, studentId } from './state/playerName';
 import { flight as forecourt, forecourtStairs } from './buildings/forecourtStairs';
 import { basementLift } from './buildings/basementClubLayout';
@@ -970,7 +969,6 @@ async function boot(): Promise<void> {
     if (st.progress.outfit !== prev.progress.outfit) outfitter.apply(st.progress.outfit ?? {});
     const open = st.scene?.kind === 'wardrobe', was = prev.scene?.kind === 'wardrobe';
     if (open && !was) {
-      wardrobeView.yaw = 0;
       // Face the most open way (the room is cramped): the camera in front of you needs room to back off.
       // Rays test what is drawn, not colliders: furniture such as the wardrobe itself has none, and the
       // camera would sit inside it. Ties go to turning round, back to the wardrobe you walked up to.
@@ -2612,10 +2610,10 @@ async function boot(): Promise<void> {
       const impact = CharacterMotor.landingSpeed[eid]!;
       if (impact > 3) audio.play('land', Math.min(1, impact / 12));
     }
-    // 衣櫃: dragging the left of the screen turns the camera round you; the view is shifted right so you
+    // 衣櫃: the camera stays straight in front of you (使用者：不可旋轉人物); the view is shifted right so you
     // stand on the left (`setViewOffset`), and put back when the wardrobe closes.
     if (wardrobeFront !== null) {
-      rig.aim(wardrobeFront + wardrobeView.yaw);
+      rig.aim(wardrobeFront);
       const w = window.innerWidth, h = window.innerHeight;
       // Zoomed by cropping (below 1 = wider, when a wall pushes the camera up to you), so you fill the same part of the screen however close the walls keep the camera.
       // An upright phone or tablet has the clothes along the bottom: you stand above them instead.

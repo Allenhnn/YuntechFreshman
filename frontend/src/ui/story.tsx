@@ -1,12 +1,11 @@
 import { TOUCH } from './touch';
 import { touchText } from './touchText';
-import { WARDROBE_YAW_LIMIT, wardrobeView } from '../character/wardrobeView';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
 import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
-import { HEAD_ACCESSORY, OUTFIT_ITEMS, OUTFIT_PARTS } from '../character/outfit';
+import { HEAD_ACCESSORY, OUTFIT_ITEMS, OUTFIT_PARTS, wornOn } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { TYPE_MS } from '../audio/babble';
@@ -849,8 +848,8 @@ function Mixer({ who }: { who: number }): ReactNode {
 
 /** 衣櫃: six parts, each worn or taken off on its own; the character on screen is the preview. */
 /**
- * 衣櫃: you stand on the left of the screen, facing the camera (the game shifts its view; drag
- * the left area to turn the camera round you), the parts and clothes on the right. In the story's
+ * 衣櫃: you stand on the left of the screen, facing the camera (the game shifts its view),
+ * the parts and clothes on the right. In the story's
  * outfit step you need three things on to go; otherwise the wardrobe just closes.
  */
 function Wardrobe(): ReactNode {
@@ -859,51 +858,44 @@ function Wardrobe(): ReactNode {
   const outfitStep = useStory((s) => DAYS[s.progress.day - 1]?.steps[s.progress.step]?.cond.t === 'outfit');
   const outfit = saved ?? {};
   const [part, setPart] = useState<(typeof OUTFIT_PARTS)[number]['id']>('hat');
-  const [yaw, setYaw] = useState(0);
-  const drag = useRef<{ x: number; yaw: number } | null>(null);
-  const worn = OUTFIT_PARTS.filter((p) => outfit[p.id]).length;
-  const turn = (v: number): void => {
-    const y = Math.max(-WARDROBE_YAW_LIMIT, Math.min(WARDROBE_YAW_LIMIT, v));
-    wardrobeView.yaw = y;
-    setYaw(y);
-  };
+  const many = part === 'accessory'; // several at once
+  const on = wornOn(outfit, part);
+  const worn = OUTFIT_PARTS.reduce((n, p) => n + wornOn(outfit, p.id).length, 0);
   const wear = (id: string | null): void => {
     api.click();
     storyActions.update((p) => {
       const o = { ...(p.outfit ?? {}) };
-      if (id) o[part] = id; else delete o[part];
+      const set = (ids: string[]): void => { if (ids.length) o.accessory = ids.join(','); else delete o.accessory; };
+      const extras = wornOn(o, 'accessory').map((i) => i.id);
+      if (id && many) set(extras.includes(id) ? extras.filter((x) => x !== id) : [...extras, id]);
+      else if (id) o[part] = id; else delete o[part];
       // One thing on the head: the woolly hat among the accessories and a hat take each other's place.
-      if (id === HEAD_ACCESSORY) delete o.hat;
-      if (id && part === 'hat' && o.accessory === HEAD_ACCESSORY) delete o.accessory;
+      if (id === HEAD_ACCESSORY && !extras.includes(id)) delete o.hat;
+      if (id && part === 'hat') set(extras.filter((x) => x !== HEAD_ACCESSORY));
       return { ...p, outfit: o };
     });
   };
   return (
     <div className="wd-shell">
-      <div
-        className="wd-preview"
-        onPointerDown={(e) => { drag.current = { x: e.clientX, yaw }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
-        onPointerMove={(e) => { if (drag.current) turn(drag.current.yaw + (e.clientX - drag.current.x) * 0.012); }}
-        onPointerUp={() => { drag.current = null; }}
-      />
+      <div className="wd-preview" />
       <div className="wardrobe">
         <h2><Icon name="shirt" /> 衣櫃</h2>
         <div className="wd-parts">
           {OUTFIT_PARTS.map((p) => (
-            <button key={p.id} className={`${p.id === part ? 'on' : ''}${outfit[p.id] ? ' worn' : ''}`} onClick={() => { api.click(); setPart(p.id); }}>
+            <button key={p.id} className={`${p.id === part ? 'on' : ''}${wornOn(outfit, p.id).length ? ' worn' : ''}`} onClick={() => { api.click(); setPart(p.id); }}>
               <i><Rich t={p.icon} /></i>{p.label}
             </button>
           ))}
         </div>
         <div className="wd-items">
-          <button className={`wd-item${!outfit[part] ? ' on' : ''}`} onClick={() => wear(null)}><span className="sw none"><Icon name="close" size={14} /></span>脫下</button>
+          <button className={`wd-item${!on.length ? ' on' : ''}`} onClick={() => wear(null)}><span className="sw none"><Icon name="close" size={14} /></span>{many ? '全部脫下' : '脫下'}</button>
           {OUTFIT_ITEMS.filter((it) => it.part === part).map((it) => (
-            <button key={it.id} className={`wd-item${outfit[part] === it.id ? ' on' : ''}`} onClick={() => wear(it.id)}>
+            <button key={it.id} className={`wd-item${on.includes(it) ? ' on' : ''}`} aria-pressed={on.includes(it)} onClick={() => wear(it.id)}>
               <span className="sw" style={{ background: `#${it.color.toString(16).padStart(6, '0')}` }} />{it.name}{it.trend && <em className="wd-trend">潮</em>}{it.xmas && <em className="wd-trend xmas">聖誕</em>}
             </button>
           ))}
         </div>
-        <p className="wd-note">已穿 {worn}/6 件{outfitStep ? (worn < 3 ? '・至少穿 3 件才夠帥' : '・帥！') : ''}</p>
+        <p className="wd-note">已穿 {worn} 件{many ? '・配飾可以選多個' : ''}{outfitStep ? (worn < 3 ? '・至少穿 3 件才夠帥' : '・帥！') : ''}</p>
         {outfitStep
           ? <button className="btn primary" disabled={worn < 3} onClick={() => storyEvents.finishScene({ kind: 'wardrobe' })}>完成造型，出門！</button>
           : <button className="btn primary" onClick={() => { api.click(); storyEvents.finishScene({ kind: 'wardrobe' }); }}>穿好了，關上衣櫃</button>}
