@@ -22,6 +22,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BIKE } from '../config';
 import type { ResourceTracker } from '../core/resources';
+import { keepSeparate } from '../core/staticMerge';
 import { PARKED_REACH } from '../core/instanceCulling';
 import type { VehicleBody } from '../ecs/systems/characterController';
 import type { BikeStation } from './bikeStations';
@@ -68,8 +69,8 @@ export interface BikeSystem {
   pose(index: number): { x: number; z: number; yaw: number };
   /** Where the rider's feet belong for the bike or scooter to stay exactly where it is parked. */
   saddle(index: number): { x: number; y: number; z: number; yaw: number };
-  /** How far a bike or scooter sticks out around its rider (null for the formula car). */
-  bodyOf(index: number): VehicleBody | null;
+  /** How far a bike or scooter sticks out around its rider (the formula car: only its tail, and only while backing up). */
+  bodyOf(index: number, backing?: boolean): VehicleBody | null;
   mount(index: number): void;
   resetFormula(): void;
   /** Puts a spare bike at (x, z) facing `yaw` (a bike taken from a cyclist) and returns its index. */
@@ -82,8 +83,10 @@ export interface BikeSystem {
   parkSlot(): number;
   /** Puts the ridden bike into `slot`, gets off, and returns where the rider should stand (behind the bike). */
   park(slot: number): { x: number; y: number; z: number; yaw: number };
-  /** Moves the ridden bike under the rider and turns its wheels and pedals. */
+  /** Moves the ridden bike under the rider and turns its wheels and pedals (`speed` below 0: rolling back). */
   update(dt: number, x: number, y: number, z: number, yaw: number, speed: number): void;
+  /** Tail lamps of the ridden scooter or car: red for the brake, white while backing up. */
+  setTail(lamps: 'off' | 'brake' | 'reverse'): void;
   /** Pedal angle (radians) for the rider's pose. */
   readonly pedal: number;
   dispose(): void;
@@ -100,6 +103,7 @@ const SCOOTER_RIDER_OFFSET = 0.3;
 /** Measured from the rider, off the geometry below: wheel ends and handlebar tips. */
 const BIKE_BODY: VehicleBody = { front: RIDER_OFFSET + AXLE_Z + WHEEL_R, rear: AXLE_Z + WHEEL_R - RIDER_OFFSET, bar: RIDER_OFFSET + 0.32, barHalf: 0.25 };
 const SCOOTER_BODY: VehicleBody = { front: SCOOTER_RIDER_OFFSET + 0.83, rear: 0.71 - SCOOTER_RIDER_OFFSET, bar: SCOOTER_RIDER_OFFSET + 0.48, barHalf: 0.32 };
+const FORMULA_TAIL: VehicleBody = { front: 0, rear: 1.21 * FORMULA_SCALE - FORMULA_SEAT_OFFSET, bar: 0, barHalf: 0 };
 const FRAME_COLORS = [0x1f8f4a, 0x2c6fd6, 0xf2c230, 0xd8553a].map((c) => new Color(c));
 
 type P = readonly [number, number, number];
@@ -287,12 +291,25 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   const barGeo = tracker.geometry(merge([tube([0, 0.72, 0.5], [0, 1.02, 0.46], 0.02), tube([-0.32, 1.02, 0.46], [0.32, 1.02, 0.46], 0.016), tube([-0.24, 1.02, 0.46], [-0.3, 1.18, 0.44], 0.008), tube([0.24, 1.02, 0.46], [0.3, 1.18, 0.44], 0.008), box(0.08, 0.05, 0.02, -0.3, 1.2, 0.44), box(0.08, 0.05, 0.02, 0.3, 1.2, 0.44)]));
   const lampGeo = tracker.geometry(box(0.16, 0.1, 0.04, 0, 0.98, 0.56));
   const sWheelGeo = tracker.geometry(new CylinderGeometry(0.21, 0.21, 0.11, 14).rotateZ(Math.PI / 2));
-  interface PoweredVehicle { kind: LooseVehicle["kind"]; x: number; y: number; z: number; yaw: number; wheel: number; group: Group; wheels: (Mesh | Group)[] }
+  interface PoweredVehicle { kind: LooseVehicle["kind"]; x: number; y: number; z: number; yaw: number; wheel: number; group: Group; wheels: (Mesh | Group)[]; brake: MeshStandardMaterial; back: MeshStandardMaterial }
+  const tailRedGeo = tracker.geometry(merge([box(0.09, 0.07, 0.03, -0.13, 0, 0), box(0.09, 0.07, 0.03, 0.13, 0, 0)]));
+  const tailWhiteGeo = tracker.geometry(box(0.13, 0.07, 0.03, 0, 0, 0));
+  /** Two red lamps with a white one between them, on the back of a scooter or car. */
+  const tail = (group: Group, y: number, z: number): { brake: MeshStandardMaterial; back: MeshStandardMaterial } => {
+    const brake = tracker.material(new MeshStandardMaterial({ color: 0x8c1a16, emissive: 0xff2a1c, emissiveIntensity: 0, roughness: 0.4 }));
+    const back = tracker.material(new MeshStandardMaterial({ color: 0xc9cdd0, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.4 }));
+    for (const [geo, mat] of [[tailRedGeo, brake], [tailWhiteGeo, back]] as const) {
+      const lampMesh = keepSeparate(new Mesh(geo, mat));
+      lampMesh.position.set(0, y, z);
+      group.add(lampMesh);
+    }
+    return { brake, back };
+  };
   const vehicles: PoweredVehicle[] = powered.map((v) => {
     if (v.kind === 'formula') {
       const car = createFormulaCar(tracker);
       scene.add(car.group);
-      return { ...v, y: v.y ?? 0, wheel: 0, ...car };
+      return { ...v, y: v.y ?? 0, wheel: 0, ...car, ...tail(car.group, 0.66, -1.17) };
     }
     const group = new Group();
     const body = new Mesh(scooterGeo, scooterBody);
@@ -303,7 +320,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     group.add(body, seat, bar, light, ...ws);
     group.traverse((o) => { o.castShadow = true; });
     scene.add(group);
-    return { ...v, y: v.y ?? 0, wheel: 0, group, wheels: ws };
+    return { ...v, y: v.y ?? 0, wheel: 0, group, wheels: ws, ...tail(group, 0.6, -0.68) };
   });
   const placeVehicle = (s: PoweredVehicle): void => {
     s.group.position.set(s.x, s.y, s.z);
@@ -350,6 +367,12 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   }
 
   let ridden = -1;
+  const setTail = (lamps: 'off' | 'brake' | 'reverse'): void => {
+    const v = ridden >= bikes.length ? vehicles[ridden - bikes.length] : undefined;
+    if (!v) return;
+    v.brake.emissiveIntensity = lamps === 'brake' ? 1.6 : 0;
+    v.back.emissiveIntensity = lamps === 'reverse' ? 1.4 : 0;
+  };
   let pedal = 0;
 
   /** Bikes are indices 0 … bikes.length − 1, vehicles follow. */
@@ -376,9 +399,9 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       const kind = kindOf(i), offset = kind === 'formula' ? FORMULA_SEAT_OFFSET : kind === 'scooter' ? SCOOTER_RIDER_OFFSET : RIDER_OFFSET;
       return { x: b.x - Math.sin(b.yaw) * offset, y: b.y, z: b.z - Math.cos(b.yaw) * offset, yaw: b.yaw };
     },
-    bodyOf(i) {
+    bodyOf(i, backing = false) {
       const kind = kindOf(i);
-      return kind === 'formula' ? null : kind === 'scooter' ? SCOOTER_BODY : BIKE_BODY;
+      return kind === 'formula' ? (backing ? FORMULA_TAIL : null) : kind === 'scooter' ? SCOOTER_BODY : BIKE_BODY;
     },
     mount(i) { ridden = i; },
     resetFormula() {
@@ -399,7 +422,8 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       write(i);
       return i;
     },
-    dismount() { ridden = -1; },
+    setTail,
+    dismount() { setTail('off'); ridden = -1; },
     showNear,
     parkSlot() {
       if (ridden < 0 || ridden >= bikes.length) return -1;

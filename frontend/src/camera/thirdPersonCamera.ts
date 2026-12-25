@@ -27,6 +27,8 @@ export interface ThirdPersonCamera {
   readonly firstPerson: boolean;
   setFirstPerson(on: boolean): void;
   rotate(dxPixels: number, dyPixels: number): void;
+  /** Swings the view round by this much (rad): it goes with a vehicle that turns while backing up. */
+  turn(angle: number): void;
   /** Ease toward this yaw (and pitch) — scripted views such as the wardrobe. */
   aim(yaw: number, pitch?: number): void;
   update(dt: number, focus: CameraFocus, ignore: RAPIER.Collider | undefined, filter?: (collider: RAPIER.Collider) => boolean): void;
@@ -113,6 +115,7 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
       targetYaw -= dx * CAMERA.sensitivity;
       targetPitch = clamp(targetPitch + dy * CAMERA.sensitivity, fp ? -1.1 : CAMERA.pitchMin, fp ? 1.0 : CAMERA.pitchMax);
     },
+    turn(angle) { targetYaw += angle; },
     aim(newYaw, newPitch) {
       targetYaw = newYaw;
       if (newPitch !== undefined) targetPitch = clamp(newPitch, CAMERA.pitchMin, CAMERA.pitchMax);

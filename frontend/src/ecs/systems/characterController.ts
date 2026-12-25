@@ -1,7 +1,7 @@
 import { query, type World } from 'bitecs';
 import { RAPIER } from '../../physics/physics';
 import { BIKE, CHARACTER, MAX_ENTITIES } from '../../config';
-import { DEG2RAD, dampAngle } from '../../core/math';
+import { DEG2RAD, clamp, dampAngle } from '../../core/math';
 import { Action, type Input } from '../../input/input';
 import { CharacterMotor, PhysicsBody, Player, Transform, Velocity } from '../components';
 import { bodies, colliders } from '../registry';
@@ -32,6 +32,8 @@ export interface MoveModifiers {
   speed: number;
   /** Riding a bike: faster, steers along its heading, cannot jump. */
   bike?: boolean;
+  /** Scooter or car: S brakes, then backs up with the nose where it is (使用者：倒車，不是直接掉頭往後騎). */
+  reverse?: boolean;
   /** The ridden bike's own extent: its wheels and bars stay out of walls too. */
   body?: VehicleBody | null;
   /** Footprints the bike may not enter (door gaps would otherwise let it indoors). */
@@ -167,8 +169,19 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
           dirZ = -ix * sin - iz * cos;
         }
 
+        // 倒車: S on its own brakes and then rolls back along the heading; left / right swing the tail that way.
+        const backing = !!mods.bike && !!mods.reverse && !drive && inputLen > 0 && iz < 0;
+        const rolling = backing ? Velocity.x[eid]! * Math.sin(Transform.rotY[eid]!) + Velocity.z[eid]! * Math.cos(Transform.rotY[eid]!) : 0;
+        const braking = backing && rolling > 0.3;
+        if (backing) {
+          const heading = Transform.rotY[eid]! + Math.sign(ix) * BIKE.reverseTurn * clamp(-rolling / 1.5, 0, 1) * dt;
+          Transform.rotY[eid] = heading;
+          dirX = -Math.sin(heading);
+          dirZ = -Math.cos(heading);
+        }
+
         // A bike rolls along its heading, which swings toward the steering direction.
-        if (mods.bike && inputLen > 0 && mods.speed > 0) { // held still (getting on): no turning either
+        if (mods.bike && !backing && inputLen > 0 && mods.speed > 0) { // held still (getting on): no turning either
           const heading = dampAngle(Transform.rotY[eid]!, Math.atan2(dirX, dirZ), BIKE.turnSharpness, dt);
           Transform.rotY[eid] = heading;
           dirX = Math.sin(heading);
@@ -176,15 +189,16 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
         }
 
         const grounded = CharacterMotor.grounded[eid] === 1;
-        const sprinting = !drive && inputLen > 0 && (held & Action.Sprint) !== 0;
+        const sprinting = !drive && !backing && inputLen > 0 && (held & Action.Sprint) !== 0;
         CharacterMotor.sprinting[eid] = sprinting ? 1 : 0;
 
         // Horizontal: move toward target velocity with separate accel / decel rates.
         const speed = (mods.bike ? (sprinting ? BIKE.sprintSpeed : BIKE.speed) : mods.fly ? FLY_SPEED * (sprinting ? 2 : 1) : sprinting ? C.sprintSpeed : C.walkSpeed) * mods.speed;
-        const targetVX = dirX * speed;
-        const targetVZ = dirZ * speed;
+        const target = braking ? 0 : backing ? BIKE.reverseSpeed * mods.speed : speed;
+        const targetVX = dirX * target;
+        const targetVZ = dirZ * target;
         let rate = mods.bike
-          ? speed / (inputLen > 0 ? BIKE.accelTime : BIKE.decelTime)
+          ? speed / (braking ? BIKE.decelTime : backing ? BIKE.accelTime * 3 : inputLen > 0 ? BIKE.accelTime : BIKE.decelTime)
           : inputLen > 0 ? speed / C.accelTime : Math.max(speed, C.sprintSpeed) / C.decelTime;
         if (!grounded && !mods.fly) rate *= C.airControl;
         let vx = Velocity.x[eid]!;

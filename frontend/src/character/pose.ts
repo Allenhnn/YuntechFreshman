@@ -109,7 +109,7 @@ export function computePose(state: AnimIdValue, gait: number, clock: number, spe
 /** Minimal joint shape so this module stays independent of three.js object types. */
 export interface PoseJoint {
   position: { y: number };
-  rotation: { x: number; z: number };
+  rotation: { x: number; y: number; z: number };
   scale: { set(x: number, y: number, z: number): unknown };
 }
 
