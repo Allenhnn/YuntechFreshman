@@ -73,6 +73,19 @@ export const PONDS: readonly Pond[] = [
 ];
 
 /**
+ * The stream from 雲夢湖's west end south past 學生宿舍C、D and out of the campus, traced from 使用者's sketch on the
+ * map (2026-12-25). Drawn on the map only: the campus itself has grass there.
+ */
+export const MAP_STREAM: { name: string; ring: Ring } = {
+  name: '溪流',
+  ring: [
+    -47, 243, -50, 256, -53, 270, -61, 282, -68, 292, -68, 324, -74, 336, -80, 364, -81, 385, -71, 393, -64, 402, -71, 428, -86, 468,
+    -120, 468, -122, 430, -112, 417, -93, 398, -87, 388, -90, 374, -98, 352, -98, 343, -89, 324, -79, 306, -78, 297, -81, 289,
+    -69, 278, -63, 266, -55, 244, -53, 238,
+  ],
+};
+
+/**
  * Road bridges over a pond: centre, unit along the road, length and width (m). The deck is walked on
  * as ground (pondAt is null on it), with stone parapets and railings either side.
  */

@@ -76,7 +76,7 @@ import { createCourts } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
 import { combineGames, createFieldGames } from './minigames/fieldGames';
 import { RESTAURANTS } from './buildings/restaurants';
-import { dampAngle } from './core/math';
+import { damp, dampAngle } from './core/math';
 import { addCafeteriaSign } from './buildings/cafeteriaSign';
 import { createSkyBridge } from './buildings/skyBridge';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
@@ -109,7 +109,7 @@ import { createGrassParking, grassParkingClearings } from './campus/grassParking
 import { createDormCJunction, dormCJunctionClearings, dormCJunctionGround } from './campus/dormCJunction';
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
-import { PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
+import { MAP_STREAM, PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMaOffice } from './buildings/maOffice';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
@@ -315,6 +315,7 @@ async function boot(): Promise<void> {
   addMgmtKerbWalk(campus); // 北環路北路緣旁新人行道（使用者 2026-12-10）
   relayLongtanJunction(campus); // 技職大樓旁的龍潭路口（使用者 2026-12-22）
   campus.parking = SCOOTER_LOTS.map((l) => ({ name: l.name, ring: l.ring }));
+  campus.water = [...PONDS, MAP_STREAM].map((p) => ({ name: p.name, ring: p.ring })); // before the map is drawn: it is drawn once
   actions.setMapData(campus);
   const librarySrc = await loadBuildingSource(LIBRARY_URL);
   const handBuiltSrcs = await Promise.all(HAND_BUILT_URLS.map((url) => loadBuildingSource(url)));
@@ -386,7 +387,6 @@ async function boot(): Promise<void> {
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
   const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...designRoadClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
-  campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring }));
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
     groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring)],
@@ -910,12 +910,19 @@ async function boot(): Promise<void> {
   // --- 腳步聲與騎車聲: a footfall each time a leg reaches the end of its swing (the same phase the legs are posed from).
   const groundSurface = createGroundSurface(campus);
   let lastFall = 0;
+  /** 倒車: S held on a scooter or car. */
+  const backHeld = (): boolean => (input.held() & (Action.Back | Action.Forward)) === Action.Back;
+  /** Speed along your heading (m/s), below 0 when rolling back. */
+  const rollSpeed = (): number => Velocity.x[eid]! * Math.sin(Transform.rotY[eid]!) + Velocity.z[eid]! * Math.cos(Transform.rotY[eid]!);
+  /** 0 … 1: how far the driver has turned to look behind. */
+  let lookBack = 0;
   const footsteps = (riding: boolean): void => {
     const foley = audio.foley;
     if (!foley) return;
     const live = gameStore.getState().phase === 'playing', speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
     const cycling = live && riding && bikes.riddenKind === 'bike' && CharacterMotor.grounded[eid] === 1;
     foley.bike(cycling ? speed : 0, (input.held() & MOVE_BITS) !== 0);
+    foley.reversing(live && riding && bikes.riddenKind !== 'bike' && rollSpeed() < -0.2);
     const fall = Math.floor((crouching ? crouchGait : AnimState.phase[eid]!) / Math.PI + 0.5) % 2; // which leg is in front (the phase wraps at a full turn)
     if (fall === lastFall) return;
     lastFall = fall;
@@ -2268,9 +2275,12 @@ async function boot(): Promise<void> {
       if (lead && moveMods.speed > 0) moveMods.speed = 0.6;
       moveMods.noJump = sports.active || !!knock || crouching || !!lead || inCameraMode; // Space is the shutter there
       moveMods.bike = riding;
-      moveMods.body = riding ? bikes.bodyOf(bikes.ridden) : null;
+      moveMods.reverse = riding && bikes.riddenKind !== 'bike';
+      moveMods.body = riding ? bikes.bodyOf(bikes.ridden, backHeld()) : null;
       moveMods.blocked = riding ? insideBuilding : null;
       controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
+      // Backing up on the wheel: the view goes round with the vehicle, so W then drives off the way it now points.
+      if (moveMods.reverse && backHeld()) rig.turn(Transform.rotY[eid]! - Transform.prevRotY[eid]!);
       physics.step();
       if (seat) teleport(seat.x, seat.y, seat.z, seat.facing); // held in place while seated
       if (lead && !lead.x && !lead.z) Transform.rotY[eid] = dampAngle(Transform.rotY[eid]!, lead.yaw, 8, FIXED_DT);
@@ -2370,7 +2380,11 @@ async function boot(): Promise<void> {
     } else if (bikes.ridden >= 0 && objects[eid]) {
       const o = objects[eid]!;
       const on = saddle ?? { x: o.position.x, y: o.position.y, z: o.position.z, yaw: o.rotation.y };
-      bikes.update(dt, on.x, on.y, on.z, on.yaw, Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!));
+      const along = rollSpeed();
+      bikes.update(dt, on.x, on.y, on.z, on.yaw, along < 0 ? along : Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!));
+      const powered = bikes.riddenKind !== 'bike';
+      bikes.setTail(powered && along < -0.2 ? 'reverse' : powered && backHeld() && along > 0.3 ? 'brake' : 'off');
+      lookBack = damp(lookBack, powered && backHeld() && along < 0.3 ? 1 : 0, 7, dt);
       // After the animation driver, so the seated pose wins over the locomotion clips.
       if (joints) {
         computeRidePose(bikes.pedal, time * CLOCK_RATE, ridePose);
@@ -2381,6 +2395,7 @@ async function boot(): Promise<void> {
         }
         if (seated < 1) for (const key of POSE_KEYS) ridePose[key] = mix(standingPose[key], ridePose[key], seated);
         applyPose(joints, ridePose);
+        joints.head.rotation.y = lookBack * 1.9; // over the shoulder while backing up
       }
     } else if (joints && objects[eid] && inWater) {
       // Deep enough to swim: crawl when moving, tread water when still (hips at the water line).
@@ -2445,6 +2460,7 @@ async function boot(): Promise<void> {
           audio.play('hit');
         }
       }
+      if (!riding) lookBack = 0;
       if (wasRiding && !riding) storyEvents.dismount(px, pz);
       wasRiding = riding;
       storyFrame.x = px;

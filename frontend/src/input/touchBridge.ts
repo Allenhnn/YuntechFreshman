@@ -48,3 +48,6 @@ export function touchUse(): void {
 export function touchTap(x: number, y: number): boolean {
   return actionsTarget?.tap(x, y) ?? false;
 }
+
+/** iPhone or iPad, any browser (iPads say they are Macs). */
+export const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));

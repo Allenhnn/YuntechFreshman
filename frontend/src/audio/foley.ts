@@ -11,6 +11,8 @@ export interface Foley {
   door(kind: DoorKind, opening: boolean, volume?: number): void;
   /** Per frame: the bike under you (speed in m/s, 0 = none): the chain while you pedal, the freewheel while you coast. */
   bike(speed: number, pedalling: boolean): void;
+  /** Per frame: the 嗶、嗶 of a scooter or car backing up. */
+  reversing(on: boolean): void;
 }
 
 const CHAIN_LINKS = 22; // clicks per turn of the pedals
@@ -95,6 +97,21 @@ export function createFoley(ctx: AudioContext, out: AudioNode): Foley {
   });
   const ease = (p: AudioParam, to: number): void => { p.setTargetAtTime(to, ctx.currentTime, 0.07); };
 
+  let nextBeep = 0;
+  /** One even beep, without the fade of `tone`. */
+  const beep = (): void => {
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.value = 1180;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.01);
+    g.gain.setValueAtTime(0.07, t + 0.24);
+    g.gain.linearRampToValueAtTime(0, t + 0.27);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + 0.3);
+  };
+
   return {
     step(surface, how) {
       // Light rubber soles: mostly the brush of the shoe, hardly any thump (使用者：太重了，放輕一點).
@@ -138,6 +155,11 @@ export function createFoley(ctx: AudioContext, out: AudioNode): Foley {
         hiss('lowpass', 900, 0.6, 0.32 * v, 0.08, 0.26);
         click(0.31, 0.14);
       }
+    },
+    reversing(on) {
+      if (!on || ctx.currentTime < nextBeep) return;
+      nextBeep = ctx.currentTime + 0.62;
+      beep();
     },
     bike(speed, pedalling) {
       if (speed < 0.3) {
