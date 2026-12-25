@@ -910,7 +910,7 @@ async function boot(): Promise<void> {
   // --- 腳步聲與騎車聲: a footfall each time a leg reaches the end of its swing (the same phase the legs are posed from).
   const groundSurface = createGroundSurface(campus);
   let lastFall = 0;
-  /** 倒車: S held on a scooter or car. */
+  /** 倒車: S held on a bike, scooter or car. */
   const backHeld = (): boolean => (input.held() & (Action.Back | Action.Forward)) === Action.Back;
   /** Speed along your heading (m/s), below 0 when rolling back. */
   const rollSpeed = (): number => Velocity.x[eid]! * Math.sin(Transform.rotY[eid]!) + Velocity.z[eid]! * Math.cos(Transform.rotY[eid]!);
@@ -2275,7 +2275,7 @@ async function boot(): Promise<void> {
       if (lead && moveMods.speed > 0) moveMods.speed = 0.6;
       moveMods.noJump = sports.active || !!knock || crouching || !!lead || inCameraMode; // Space is the shutter there
       moveMods.bike = riding;
-      moveMods.reverse = riding && bikes.riddenKind !== 'bike';
+      moveMods.reverse = riding;
       moveMods.body = riding ? bikes.bodyOf(bikes.ridden, backHeld()) : null;
       moveMods.blocked = riding ? insideBuilding : null;
       controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
@@ -2384,7 +2384,7 @@ async function boot(): Promise<void> {
       bikes.update(dt, on.x, on.y, on.z, on.yaw, along < 0 ? along : Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!));
       const powered = bikes.riddenKind !== 'bike';
       bikes.setTail(powered && along < -0.2 ? 'reverse' : powered && backHeld() && along > 0.3 ? 'brake' : 'off');
-      lookBack = damp(lookBack, powered && backHeld() && along < 0.3 ? 1 : 0, 7, dt);
+      lookBack = damp(lookBack, backHeld() && along < 0.3 ? 1 : 0, 7, dt);
       // After the animation driver, so the seated pose wins over the locomotion clips.
       if (joints) {
         computeRidePose(bikes.pedal, time * CLOCK_RATE, ridePose);

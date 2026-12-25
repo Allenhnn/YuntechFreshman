@@ -103,7 +103,7 @@ export const BIKE = {
   decelTime: 0.55,
   /** How quickly the heading swings toward the steering direction. */
   turnSharpness: 5,
-  /** 倒車 (scooter and car, S): top speed before the vehicle's own factor (m/s), and how fast the wheel turns it (rad/s). */
+  /** 倒車 (S): top speed before the vehicle's own factor (m/s), and how fast the wheel turns it (rad/s). */
   reverseSpeed: 2.2,
   reverseTurn: 0.95,
   /** Mount / dismount reach (m). */
