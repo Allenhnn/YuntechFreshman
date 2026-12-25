@@ -109,7 +109,7 @@ export type StoryScene =
   | { kind: 'drums' }
   /** MB109 小考: 10 questions, peek with Shift while the professor walks the rows. */
   | { kind: 'exam' }
-  /** 熱舞社: arrow sequences, then Space on the beat. */
+  /** 熱舞社: arrow sequences against the clock. */
   | { kind: 'dance' }
   /** 社團博覽會 booth games (吉他、拳擊、德撲、桌球). */
   | { kind: 'club'; club: Exclude<ClubId, 'dance' | 'band'> }

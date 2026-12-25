@@ -6,14 +6,14 @@ import { clock, snd } from './sound';
 import { Actors, Backdrop, ClubStage, Keys, Pad, Pop, useLoop, type ClubEnd, type PlayProps, type Word } from './stage';
 
 /**
- * 熱舞社：ten rounds of eight beats. Type the arrows, then stomp on beat eight. You and the president dance what you type; the better
+ * 熱舞社：ten rounds of eight beats. Type the arrows before the time bar runs out (使用者 2026-12-25：不用按空白鍵). You and the president dance what you type; the better
  * it goes, the more people come to watch.
  */
 const CODES = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const PATHS = ['M12 20V4M5 11l7-7 7 7', 'M12 4v16M5 13l7 7 7-7', 'M20 12H4M11 5l-7 7 7 7', 'M4 12h16M13 5l7 7-7 7'];
 export const Arrow = ({ k }: { k: number }): ReactNode => <svg viewBox="0 0 24 24"><path d={PATHS[k]} /></svg>;
 const ROUNDS = 10;
-const STOMP = 7; // beats into the round
+const LIMIT = 7; // beats to type them in; the eighth is for the pose
 export const DANCE_WIN = 2000;
 const NOTE = [72, 67, 69, 74];
 const POSES: readonly Pose[] = [
@@ -31,8 +31,8 @@ const ROOTS = [33, 33, 36, 38];
 
 function Play({ run, paused, end }: PlayProps): ReactNode {
   const g = useRef({
-    r: 0, t0: 0.15, seq: seqOf(0), typed: 0, hit: false, beat: -1, score: 0, combo: 0, best: 0, perfect: 0, over: false, now: 0, heat: 0.1,
-    me: REST, lead: REST, meTo: REST, meUntil: 0, wrong: 0,
+    r: 0, t0: 0.15, seq: seqOf(0), typed: 0, done: false, slip: false, beat: -1, score: 0, combo: 0, best: 0, perfect: 0, over: false, now: 0, heat: 0.1,
+    me: REST, lead: REST, meTo: REST, meUntil: 0, wrong: 0, left: 1,
   }).current;
   const [word, setWord] = useState<Word | null>(null);
   const say = (text: string, cls = ''): void => setWord({ text, cls, n: Math.random(), x: 80, y: 26 });
@@ -51,10 +51,10 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
       if ([2, 5, 10].includes(b)) snd.stab([root + 24, root + 27, root + 31], t, 0.12, 0.9);
     }
     const u = (now - g.t0) / spb;
-    if (!g.hit && u > STOMP + 0.2 / spb) { g.hit = true; miss(g.typed < g.seq.length ? '沒打完' : '忘了踏'); }
+    if (!g.done && u > LIMIT) { g.done = true; miss('時間到'); }
     // The president shows the arrows, evenly over the first six beats.
     const k = Math.floor((u / 6) * g.seq.length);
-    g.lead = blend(g.lead, u >= STOMP - 0.15 ? FINISH : k >= 0 && k < g.seq.length ? POSES[g.seq[k]!]! : REST, Math.min(1, dt * 16));
+    g.lead = blend(g.lead, u >= LIMIT - 0.15 ? FINISH : k >= 0 && k < g.seq.length ? POSES[g.seq[k]!]! : REST, Math.min(1, dt * 16));
     g.me = blend(g.me, now < g.meUntil ? g.meTo : { ...REST, dy: Math.abs(Math.sin(u * Math.PI)) * -9 }, Math.min(1, dt * 18));
     if (u >= 8) {
       if (g.r + 1 >= ROUNDS) {
@@ -70,23 +70,23 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
       g.t0 += 8 * spb;
       g.r++;
       g.seq = seqOf(g.r);
-      g.typed = 0; g.hit = false; g.beat = -1;
+      g.typed = 0; g.done = g.slip = false; g.beat = -1;
     }
   });
   const move = (p: Pose, secs: number): void => { g.meTo = p; g.meUntil = clock.now() + secs; };
   const miss = (text: string): void => { g.combo = 0; g.heat = Math.max(0, g.heat - 0.18); say(text, 'miss'); snd.bad(); move(TRIP, 0.5); };
   const arrow = (a: number): void => {
-    if (!run || paused || g.over || g.hit || g.typed >= g.seq.length) return;
-    if (g.seq[g.typed] === a) { g.typed++; snd.note(NOTE[a]! + (g.typed > 5 ? 12 : 0)); move(POSES[a]!, 0.34); } else { g.typed = 0; g.wrong++; snd.bad(); move(TRIP, 0.25); }
+    if (!run || paused || g.over || g.done) return;
+    if (g.seq[g.typed] !== a) { g.typed = 0; g.slip = true; g.wrong++; snd.bad(); move(TRIP, 0.25); return; }
+    g.typed++;
+    snd.note(NOTE[a]! + (g.typed > 5 ? 12 : 0));
+    move(POSES[a]!, 0.34);
+    if (g.typed === g.seq.length) finish();
   };
-  const stomp = (): void => {
-    if (!run || paused || g.over || g.hit) return;
-    const off = Math.abs(clock.now() - g.t0 - STOMP * spb);
-    if (g.typed < g.seq.length && clock.now() - g.t0 < (STOMP - 1) * spb) return; // still typing: an early Space is forgiven
-    g.hit = true;
-    if (g.typed < g.seq.length) { miss('沒打完'); return; }
-    if (off > 0.2) { miss('時機不對'); return; }
-    const perfect = off <= 0.085;
+  /** All typed in time. Without a slip it is perfect. */
+  const finish = (): void => {
+    const perfect = !g.slip;
+    g.done = true;
     g.combo++;
     g.best = Math.max(g.best, g.combo);
     if (perfect) g.perfect++;
@@ -100,24 +100,24 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
   };
   useKeys((e) => {
     const a = CODES.indexOf(e.code);
-    if (a >= 0) { e.preventDefault(); arrow(a); } else if (e.code === 'Space') { e.preventDefault(); stomp(); }
+    if (a >= 0) { e.preventDefault(); arrow(a); }
   });
   const u = run || g.over ? Math.max(0, Math.min(8, (g.now - g.t0) / spb)) : 0;
+  // The bar stops where you finished.
+  if (!g.done) g.left = Math.max(0, 1 - u / LIMIT);
+  const left = g.left;
   return (
     <>
       <Disco k={run ? Math.floor(u) % 4 : 0} />
       <Actors className={TOUCH ? 'dn-up touch' : 'dn-up'}>
-        <Person x={212} y={372} s={0.8} look={LOOK} pose={g.lead} mood={g.combo > 2 ? 'open' : 'smile'} />
-        <Yun x={488} y={372} s={0.8} pose={g.me} mood={g.combo === 0 && g.r > 0 ? 'wow' : g.combo > 1 ? 'open' : 'smile'} />
+        <Person x={212} y={360} s={0.88} short look={LOOK} pose={g.lead} mood={g.combo > 2 ? 'open' : 'smile'} />
+        <Yun x={488} y={360} s={0.88} short pose={g.me} mood={g.combo === 0 && g.r > 0 ? 'wow' : g.combo > 1 ? 'open' : 'smile'} />
       </Actors>
       <Crowd heat={g.heat} color="#3b1240" />
       <div className="dn-box">
         <div className={`dn-seq${g.wrong ? ' shake' : ''}`} key={g.wrong}>{g.seq.map((a, i) => <span key={i} className={i < g.typed ? 'done' : i === g.typed && run ? 'next' : ''}><Arrow k={a} /></span>)}</div>
-        <div className="dn-beat">
-          {[1, 2, 3, 4, 5, 6].map((b) => <i key={b} style={{ left: `${(b / 8) * 100}%` }} />)}
-          <b style={{ left: `${(STOMP / 8) * 100}%` }} /><em style={{ left: `${(u / 8) * 100}%` }} />
-        </div>
-        {TOUCH && <div className="dn-keys">{[2, 1, 0, 3].map((k) => <Pad key={k} on={() => arrow(k)}><Arrow k={k} /></Pad>)}<Pad on={stomp} className="stomp" lit={g.typed >= g.seq.length && !g.hit}>踏！</Pad></div>}
+        <div className={`dn-time${g.done && g.typed === g.seq.length ? ' ok' : left < 0.3 ? ' low' : ''}`} role="timer" aria-label="剩餘時間"><i style={{ transform: `scaleX(${left})` }} /></div>
+        {TOUCH && <div className="dn-keys">{[2, 1, 0, 3].map((k) => <Pad key={k} on={() => arrow(k)}><Arrow k={k} /></Pad>)}</div>}
       </div>
       <div className="cl-hud">
         <span className="cl-tag">第 {g.r + 1}/{ROUNDS} 段</span>
@@ -154,10 +154,10 @@ export function Dance({ onFinish }: { onFinish: (r: ClubEnd) => void }): ReactNo
       rules={{
         how: [
           [TOUCH ? '點方向鍵' : <Keys k={['↑', '↓', '←', '→']} />, '照著箭頭跳，按錯要重頭來'],
-          [TOUCH ? '點「踏！」' : <kbd>空白鍵</kbd>, '游標走到黃色框時踏下去'],
+          ['時間條', '跑完之前把箭頭全部按完就過'],
         ],
         warn: '小提醒',
-        tips: [['headphones', '黃色框就是第八拍，用聽的更準'], ['flag', `拿到 ${DANCE_WIN} 分過關`], ['trophy', '連續成功加分更多，觀眾也會變多']],
+        tips: [['headphones', '箭頭會越來越多，節奏也越來越快'], ['flag', `拿到 ${DANCE_WIN} 分過關`], ['trophy', '一次都沒按錯就是「完美」，連續成功加分更多']],
       }} />
   );
 }

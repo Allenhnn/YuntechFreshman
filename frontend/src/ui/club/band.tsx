@@ -11,11 +11,13 @@ import { Actors, Backdrop, ClubStage, Keys, Pop, useLoop, type ClubEnd, type Pla
  */
 const E = 0.3, BAR = 8 * E;
 const LEAD = 0.5;
+/** 使用者 2026-12-25: D F J K run left to right over the kit (鑼、左鼓、中鼓、右鼓). The patterns go by index here. */
+const GONG = 3;
 const PADS = [
-  { name: '小鼓', key: 'KeyD', ch: 'D', color: '#ef5350', x: 262, y: 596, rx: 92, ry: 48, play: snd.snare },
-  { name: '中鼓', key: 'KeyF', ch: 'F', color: '#ffa726', x: 438, y: 560, rx: 88, ry: 46, play: snd.tom },
-  { name: '落地鼓', key: 'KeyJ', ch: 'J', color: '#42a5f5', x: 566, y: 654, rx: 108, ry: 56, play: snd.floor },
-  { name: '銅鈸', key: 'KeyK', ch: 'K', color: '#ffd23f', x: 104, y: 520, rx: 98, ry: 34, play: snd.crash },
+  { name: '左鼓', key: 'KeyF', ch: 'F', color: '#ef5350', x: 262, y: 596, rx: 92, ry: 48, play: snd.snare },
+  { name: '中鼓', key: 'KeyJ', ch: 'J', color: '#9b59d0', x: 438, y: 560, rx: 88, ry: 46, play: snd.tom },
+  { name: '右鼓', key: 'KeyK', ch: 'K', color: '#42a5f5', x: 566, y: 654, rx: 108, ry: 56, play: snd.floor },
+  { name: '鑼', key: 'KeyD', ch: 'D', color: '#ffd23f', x: 104, y: 520, rx: 98, ry: 34, play: snd.crash },
 ] as const;
 type Pattern = readonly (readonly [number, number])[]; // [eighth, pad]
 /** Fills per level; two of them are drawn each game. */
@@ -33,6 +35,8 @@ const FINALE: readonly Pattern[] = [
 ];
 const CHORDS = [[45, 57, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62]];
 const PASS = 0.6;
+/** Two pads struck closer together than this (s) are one blow on both: no fill asks for that, so it never counts. */
+const TOGETHER = 0.1;
 
 interface Bar { t: number; level: number; mine: boolean; pat: Pattern }
 interface Hit { t: number; pad: number; bar: number; got: 0 | 1 | -1 }
@@ -64,10 +68,10 @@ function backing(s: ReturnType<typeof song>, demo: (pad: number, t: number) => v
 }
 
 function Play({ run, paused, end }: PlayProps): ReactNode {
-  const g = useRef(null as unknown as { s: ReturnType<typeof song>; seq: ReturnType<typeof sequence>; demos: { pad: number; t: number }[]; now: number; ghosts: number[]; over: boolean; lit: number[]; stick: { x: number; y: number; at: number }[]; combo: number; best: number; score: number; levels: boolean[]; told: number });
+  const g = useRef(null as unknown as { s: ReturnType<typeof song>; seq: ReturnType<typeof sequence>; demos: { pad: number; t: number }[]; now: number; ghosts: number[]; over: boolean; lit: number[]; stick: { x: number; y: number; at: number }[]; combo: number; best: number; score: number; levels: boolean[]; told: number; last: { t: number; pad: number; hit: Hit | null; gain: number } });
   if (!g.current) {
     const s = song(), demos: { pad: number; t: number }[] = [];
-    g.current = { s, demos, seq: sequence(backing(s, (pad, t) => demos.push({ pad, t }))), now: 0, ghosts: [0, 0, 0, 0, 0, 0], over: false, lit: [-9, -9, -9, -9], stick: [{ x: 210, y: 640, at: -9 }, { x: 490, y: 640, at: -9 }], combo: 0, best: 0, score: 0, levels: [], told: -1 };
+    g.current = { s, demos, seq: sequence(backing(s, (pad, t) => demos.push({ pad, t }))), now: 0, ghosts: [0, 0, 0, 0, 0, 0], over: false, lit: [-9, -9, -9, -9], stick: [{ x: 210, y: 640, at: -9 }, { x: 490, y: 640, at: -9 }], combo: 0, best: 0, score: 0, levels: [], told: -1, last: { t: -9, pad: -1, hit: null, gain: 0 } };
   }
   const G = g.current;
   const [word, setWord] = useState<Word | null>(null);
@@ -106,6 +110,21 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
     if (!run || paused || G.over) return;
     p.play();
     G.lit[pad] = now;
+    const bar = G.s.bars.find((b) => now >= b.t - 0.1 && now < b.t + BAR - 0.1), last = G.last;
+    G.last = { t: now, pad, hit: null, gain: 0 };
+    const wrong = (text: string): void => {
+      if (!bar?.mine) return;
+      // One try per note: the wrong pad uses it up, so running over all of them finds nothing.
+      for (const x of G.s.hits) if (x.got === 0 && Math.abs(x.t - now) < 0.12) x.got = -1;
+      G.ghosts[bar.level]!++;
+      G.combo = 0;
+      say(text, 'miss');
+    };
+    if (last.pad !== pad && now - last.t < TOGETHER) {
+      if (last.hit) { last.hit.got = -1; G.score -= last.gain; } // the right one among several does not count either
+      wrong('一次打一個！');
+      return;
+    }
     let h: Hit | null = null;
     for (const x of G.s.hits) if (x.pad === pad && x.got === 0 && Math.abs(x.t - now) < 0.15 && (!h || Math.abs(x.t - now) < Math.abs(h.t - now))) h = x;
     if (h) {
@@ -113,12 +132,13 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
       h.got = 1;
       G.combo++;
       G.best = Math.max(G.best, G.combo);
-      G.score += Math.round((perfect ? 100 : 60) * (1 + Math.min(G.combo, 20) * 0.05));
+      G.last.hit = h;
+      G.last.gain = Math.round((perfect ? 100 : 60) * (1 + Math.min(G.combo, 20) * 0.05));
+      G.score += G.last.gain;
       say(perfect ? '完美！' : '不錯', perfect ? '' : 'ok');
       return;
     }
-    const bar = G.s.bars.find((b) => now >= b.t - 0.1 && now < b.t + BAR - 0.1);
-    if (bar?.mine) { G.ghosts[bar.level]!++; G.combo = 0; say('打錯了', 'miss'); }
+    wrong('打錯了');
   };
   useKeys((e) => { const k = PADS.findIndex((p) => p.key === e.code); if (k >= 0) { e.preventDefault(); hit(k); } });
 
@@ -136,7 +156,7 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
         <Person x={350} y={352} s={0.5} look={SING} mood={run ? (beat > 0 ? 'open' : 'smile') : 'smile'} pose={{ hands: [[-34, -196], [finale ? 110 : 96, finale ? -300 : -60]], dy: hop, lean: beat * 2 }} inHands={[<g key="m"><path d="M-6 8L-14 54" stroke={INK} strokeWidth="13" strokeLinecap="round" /><circle cx="2" cy="-16" r="15" fill="#8c9196" stroke={INK} strokeWidth="6" /></g>, null]} />
         {PADS.map((p, k) => {
           const a = Math.max(0, 1 - (now - G.lit[k]!) / 0.16), lit = a > 0 && a <= 1;
-          return k === 3 ? (
+          return k === GONG ? (
             <g key={k} transform={`translate(${p.x} ${p.y}) rotate(${-9 + a * 10})`}>
               <path d="M0 0V230" stroke={INK} strokeWidth="13" />
               <ellipse rx={p.rx} ry={p.ry} fill={lit ? '#fff3c4' : p.color} stroke={INK} strokeWidth="8" /><ellipse rx={p.rx * 0.6} ry={p.ry * 0.55} fill="none" stroke={INK} strokeWidth="3" opacity=".4" /><ellipse cy="-5" rx="19" ry="11" fill="#e0a800" stroke={INK} strokeWidth="6" />
@@ -149,13 +169,13 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
             </g>
           );
         })}
-        {!TOUCH && PADS.map((p) => <g key={p.ch} transform={`translate(${p.x} ${p.y - (p.ch === 'K' ? 34 : 0)})`}><rect x="-19" y="-19" width="38" height="36" rx="9" fill="#fffdf6" stroke={INK} strokeWidth="5" /><text y="8" textAnchor="middle" fontSize="23" fill={INK}>{p.ch}</text></g>)}
+        {!TOUCH && PADS.map((p, k) => <g key={p.ch} transform={`translate(${p.x} ${p.y - (k === GONG ? 34 : 0)})`}><rect x="-19" y="-19" width="38" height="36" rx="9" fill="#fffdf6" stroke={INK} strokeWidth="5" /><text y="8" textAnchor="middle" fontSize="23" fill={INK}>{p.ch}</text></g>)}
         {G.stick.map((s, i) => {
           const a = Math.min(1, Math.max(0, (now - s.at) / 0.2)), o = i ? 1 : -1, tx = s.x + o * 14, ty = s.y - 4 - Math.sin(a * Math.PI * 0.5) * 78, bx = 350 + o * 190 + (s.x - 350) * 0.25;
           return <g key={i} strokeLinecap="round"><path d={`M${bx} 760L${tx} ${ty}`} stroke={INK} strokeWidth="24" /><path d={`M${bx} 760L${tx} ${ty}`} stroke="#e3b87a" strokeWidth="12" /><circle cx={bx} cy="712" r="36" fill="#fdfdf8" stroke={INK} strokeWidth="9" /></g>;
         })}
       </Actors>
-      <svg className="bd-hit" viewBox="0 0 700 720" preserveAspectRatio="xMidYMax meet">{PADS.map((p, k) => <ellipse key={k} cx={p.x} cy={p.y + (k === 3 ? 0 : 26)} rx={p.rx + 10} ry={p.ry + (k === 3 ? 26 : 34)} onPointerDown={(e) => { e.preventDefault(); hit(k); }} />)}</svg>
+      <svg className="bd-hit" viewBox="0 0 700 720" preserveAspectRatio="xMidYMax meet">{PADS.map((p, k) => <ellipse key={k} cx={p.x} cy={p.y + (k === GONG ? 0 : 26)} rx={p.rx + 10} ry={p.ry + (k === GONG ? 26 : 34)} onPointerDown={(e) => { e.preventDefault(); hit(k); }} />)}</svg>
       <div className="cl-hud">
         <span className="cl-tag">{!bar || !run ? '六段挑戰' : finale ? '最後合奏' : `第 ${bar.level + 1}/6 段`}</span>
         <span className="cl-tag">{[0, 1, 2, 3, 4, 5].map((l) => <i key={l} style={{ width: 14, height: 14, borderRadius: 5, border: `3px solid ${INK}`, background: G.levels[l] ? '#45c46a' : G.levels[l] === false ? '#cfd6cd' : '#fff' }} />)}</span>
@@ -164,7 +184,7 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
       {bar && run && (
         <>
           <div className={`bd-sheet${bar.mine ? ' mine' : ''}`}>
-            {[3, 0, 1, 2].map((r) => (
+            {[GONG, 0, 1, 2].map((r) => (
               <div key={r} className="bd-line">
                 {Array.from({ length: 8 }, (_, e) => {
                   const on = bar.pat.some(([x, p]) => x === e && p === r), h = bar.mine && on ? G.s.hits.find((x) => x.bar === bi && x.pad === r && Math.abs(x.t - bar.t - e * E) < 0.01) : null;
@@ -207,10 +227,10 @@ export function Band({ onFinish }: { onFinish: (r: ClubEnd) => void }): ReactNod
         how: [
           ['先聽', '社長先打一小節'],
           ['換你！', '下一小節照著打一次'],
-          [TOUCH ? '點鼓' : <Keys k={['D', 'F', 'J', 'K']} />, '小鼓、中鼓、落地鼓、銅鈸'],
+          [TOUCH ? '點鼓' : <Keys k={['D', 'F', 'J', 'K']} />, '由左到右：鑼、左鼓、中鼓、右鼓'],
         ],
         warn: '小提醒',
-        tips: [['headphones', '樂團不會停，跟著拍子走'], ['check', '打錯幾下沒關係，六成對就過這一段'], ['trophy', '過 3 段就成功，最後一段全團合奏']],
+        tips: [['headphones', '樂團不會停，跟著拍子走'], ['check', '一次只打一個，同時按好幾個不算；六成對就過'], ['trophy', '過 3 段就成功，最後一段全團合奏']],
       }} />
   );
 }

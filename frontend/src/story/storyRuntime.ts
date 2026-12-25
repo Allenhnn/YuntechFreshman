@@ -1088,7 +1088,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (booth) { const b = CLUB_BOOTHS.find((c) => c.id === booth)!; return { id: `club:${booth}`, prompt: `按 E 挑戰${b.name}：${b.hint}` }; }
     for (const n of lastNpcs) {
       if (Math.hypot(n.x - f.x, n.z - f.z) > TALK_R || Math.abs((n.y ?? 0) - f.y) > 1.5) continue;
-      if (n.key === 'dance') return { id: 'dance', prompt: '按 E 跟熱舞社一起跳舞（方向鍵＋Space）' };
+      if (n.key === 'dance') return { id: 'dance', prompt: '按 E 跟熱舞社一起跳舞（方向鍵）' };
       if (n.key === 'leave') return { id: 'leave', prompt: '按 E 找系辦助理辦理休學' };
       if (n.key === 'promo') return { id: 'promo', prompt: '按 E 和街宣學長聊聊' };
     }
