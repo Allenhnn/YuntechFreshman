@@ -10,6 +10,8 @@ const dot = (x: number, y: number): string => `M${x} ${y}h.01`;
 
 export const ICONS = {
   bike: [c(5.5, 16, 3.5), c(18.5, 16, 3.5), 'M5.5 16l4-8h5l4 8M9.5 8l2.5 8M13 5.5h3'],
+  scooter: [c(6.5, 17.5, 2.5), c(18, 17.5, 2.5), 'M9 17.5h6.5L14 5h3', 'M4 14.5a4 4 0 0 1 4-4h4M5 9h6'],
+  raceCar: ['M2 15.5v-3l7-1.5 3 1.5h7l3 3', c(6.5, 16.5, 2.5), c(17.5, 16.5, 2.5), 'M9 16.5h6', 'M2 8v4.5M1.5 8H5', c(11, 8.5, 1.5)],
   bag: ['M7 9a5 5 0 0 1 10 0v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z', 'M9 9V7M15 9V7M9 15h6'],
   cloud: ['M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.2 9 4.5 4.5 0 0 1 17.5 18z'],
   pin: ['M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z', c(12, 11, 2)],
@@ -151,7 +153,7 @@ export type IconName = keyof typeof ICONS;
 
 /** Emoji (and symbol glyphs used as icons) → icon. */
 const EMOJI: Record<string, IconName> = {
-  '🚲': 'bike', '🎒': 'bag', '☁': 'cloud', '📍': 'pin', '📌': 'pin', '⌂': 'home', '🏠': 'home', '🏁': 'flag', '🚩': 'flag',
+  '🚲': 'bike', '🛵': 'scooter', '🏎': 'raceCar', '🎒': 'bag', '☁': 'cloud', '📍': 'pin', '📌': 'pin', '⌂': 'home', '🏠': 'home', '🏁': 'flag', '🚩': 'flag',
   '🧭': 'compass', '🚀': 'rocket', '🔍': 'search', '↺': 'undo', '◎': 'target', '✓': 'check', '✅': 'checkCircle',
   '✕': 'close', '❌': 'closeCircle', '▶': 'play', '⏸': 'pause', '✦': 'sparkle', '✨': 'sparkle', '💫': 'sparkle', '⌨': 'keyboard', '⚙': 'gear',
   '💾': 'save', '🔌': 'usb', '📷': 'camera', '📸': 'camera', '🤳': 'selfie', '🖼': 'image', '🗺': 'map', '🔄': 'flip', '🧪': 'flask',

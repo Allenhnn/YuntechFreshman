@@ -49,7 +49,8 @@ export interface GameApi {
   /** Takes the item out to look at (in hand, turned with the mouse); its use is offered there. */
   inspectItem(slot: number): void;
   /** Starts navigation to a map place; closes the full map. */
-  navigateTo(x: number, z: number, name: string): void;
+  /** `y`: the goal's floor, when it is not the ground. */
+  navigateTo(x: number, z: number, name: string, y?: number): void;
   /** Ends navigation (button or X). */
   stopNav(): void;
   /** Quits the track time trial (button or Q). */
@@ -322,10 +323,10 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
         storyEvents.buy(get().shop?.menu);
       }
     },
-    navigateTo(x, z, name) {
+    navigateTo(x, z, name, y) {
       if (get().phase !== 'playing') return;
       audio.play('click');
-      dispatch({ type: 'navigate', x, z, name });
+      dispatch({ type: 'navigate', x, z, name, ...(y === undefined ? {} : { y }) });
       if (get().mapMode === 'full') toggleMap();
     },
     stopNav() {

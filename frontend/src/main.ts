@@ -2615,6 +2615,7 @@ async function boot(): Promise<void> {
     telemetry.z = f.z;
     telemetry.facing = Transform.rotY[eid]!;
     telemetry.cameraYaw = rig.yaw;
+    telemetry.vehicles = bikes.parkedPowered();
     camera.getWorldDirection(svDir);
     updateStreetView(f.x, f.z, (Math.atan2(svDir.x, -svDir.z) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, svDir.y))) * 180) / Math.PI);
     if (CharacterMotor.jumpSeq[eid] !== lastJumpSeq) {

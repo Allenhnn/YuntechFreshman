@@ -2,7 +2,7 @@ import { uiScale } from './uiScale';
 import { isTouchDevice } from '../input/touchBridge';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CampusData, Ring } from '../campus/campusTypes';
-import { telemetry } from '../state/telemetry';
+import { telemetry, type MapVehicle } from '../state/telemetry';
 import { actions, gameStore, useGame } from '../state/store';
 import { gateSpot } from '../campus/mainGate';
 import { outsideRing } from '../game/teleport';
@@ -224,6 +224,13 @@ function useCanvasLoop(draw: (g: CanvasRenderingContext2D, width: number, height
   return ref;
 }
 
+/** 賽車、機車定位（使用者 2026-12-25）: name, pin colour and icon. */
+const VEHICLES: Readonly<Record<MapVehicle['kind'], { name: string; color: string; icon: string }>> = {
+  formula: { name: '方程式賽車', color: '#22262e', icon: '🏎' },
+  scooter: { name: '機車', color: '#7a4fc0', icon: '🛵' },
+};
+const vehiclePlace = (v: MapVehicle): MapPlace => ({ name: VEHICLES[v.kind].name, kind: '車輛', x: v.x, z: v.z, ...(Math.abs(v.y) > 1 ? { y: v.y } : {}), vehicle: true });
+
 export function Minimap(): ReactNode {
   const base = useBaseMap();
   const canvasRef = useCanvasLoop((g, size) => {
@@ -258,6 +265,14 @@ export function Minimap(): ReactNode {
       g.stroke();
     }
     g.restore();
+
+    for (const v of telemetry.vehicles) {
+      const [qx, qy] = base.toPx(v.x, v.z);
+      const dx = (qx - px) * scale, dy = (qy - py) * scale;
+      if (Math.hypot(dx, dy) > r) continue;
+      const look = VEHICLES[v.kind];
+      drawPin(g, r + dx * Math.cos(yaw) - dy * Math.sin(yaw), r + dx * Math.sin(yaw) + dy * Math.cos(yaw), size * 0.05, look.color, look.icon);
+    }
 
     // Quest targets (main objective, side quests): pins, held on the rim when off the mini view.
     for (const pin of storyStore.getState().pins) {
@@ -324,10 +339,14 @@ interface MapPlace {
   name: string;
   x: number;
   z: number;
-  /** Search-result label: 建築 / 設施 / 腳踏車站. */
+  /** Search-result label: 建築 / 設施 / 腳踏車站 / 車輛. */
   kind: string;
   /** Footprint outline to highlight on hover (buildings). */
   ring?: Ring;
+  /** Floor height, when it is not the ground (the race car in B1). */
+  y?: number;
+  /** The scooter or race car: it moves, so no respawn point there. */
+  vehicle?: boolean;
 }
 
 interface MapMenu {
@@ -448,7 +467,7 @@ export function FullMap(): ReactNode {
   const results = useMemo(() => {
     const q = query.replace(/\s+/g, '').toLowerCase();
     if (!q) return [];
-    return places
+    return [...places, ...telemetry.vehicles.map(vehiclePlace)]
       .filter((p) => p.name.toLowerCase().includes(q))
       .map((p) => ({ p, d: Math.hypot(p.x - telemetry.x, p.z - telemetry.z) }))
       .sort((a, b) => Number(!a.p.name.startsWith(query.trim())) - Number(!b.p.name.startsWith(query.trim())) || a.d - b.d)
@@ -527,6 +546,8 @@ export function FullMap(): ReactNode {
     }
 
     for (const st of bikeStations) drawPin(g, ...screen(st.x, st.z), 9 * dpr, '#0f8a8a', '車');
+
+    for (const v of telemetry.vehicles) drawPin(g, ...screen(v.x, v.z), 11 * dpr, VEHICLES[v.kind].color, VEHICLES[v.kind].icon);
 
     if (raceStart) drawPin(g, ...screen(raceStart.x, raceStart.z), 10 * dpr, '#c0562b', '跑');
 
@@ -607,6 +628,8 @@ export function FullMap(): ReactNode {
   /** The facility or named building at a world point. Pins are hit-tested in screen space. */
   const placeAt = (x: number, z: number, reach: number): MapPlace | null => {
     if (!data) return null;
+    const vehicle = telemetry.vehicles.find((v) => Math.hypot(v.x - x, v.z - z) < reach);
+    if (vehicle) return vehiclePlace(vehicle);
     const station = bikeStations.find((s) => Math.hypot(s.x - x, s.z - z) < reach);
     if (station) return { name: station.name, kind: '腳踏車站', x: station.x, z: station.z };
     const raceName = '操場（跑道計時賽）';
@@ -827,6 +850,8 @@ export function FullMap(): ReactNode {
           <div className="map-legend">
             <span><i style={{ background: '#1f8f4a' }} />重生點</span>
             <span><i style={{ background: '#0f8a8a' }} />腳踏車站</span>
+            <span><i style={{ background: '#7a4fc0' }} />機車</span>
+            <span><i style={{ background: '#22262e' }} />賽車</span>
             <span><i style={{ background: '#c0562b' }} />計時賽起點</span>
             {nav && <span><i style={{ background: '#2f6fd0' }} />導航路線</span>}
             <span><i style={{ background: '#f08a24' }} />主線目標</span>
@@ -855,8 +880,8 @@ export function FullMap(): ReactNode {
               <div className="title">{menu.place?.name ?? '自訂重生點'}</div>
               {menu.place && (nav?.name === menu.place.name
                 ? <button onClick={() => { api.stopNav(); setMenu(null); }}><Icon name="close" /> 結束導航</button>
-                : <button className="primary" onClick={() => { const p = menu.place!; api.navigateTo(p.x, p.z, p.name); setMenu(null); }}><Icon name="compass" /> 導航到這裡</button>)}
-              {menu.place && <button onClick={() => { const p = menu.place!; actions.setCustomSpawn({ x: p.x, z: p.z, facing: telemetry.facing }); actions.toast(`重生點已設在 ${p.name}`); setMenu(null); }}><Icon name="home" /> 設為重生點</button>}
+                : <button className="primary" onClick={() => { const p = menu.place!; api.navigateTo(p.x, p.z, p.name, p.y); setMenu(null); }}><Icon name="compass" /> 導航到這裡</button>)}
+              {menu.place && !menu.place.vehicle && <button onClick={() => { const p = menu.place!; actions.setCustomSpawn({ x: p.x, z: p.z, facing: telemetry.facing }); actions.toast(`重生點已設在 ${p.name}`); setMenu(null); }}><Icon name="home" /> 設為重生點</button>}
               {menu.onCustomSpawn && <button onClick={() => { actions.setCustomSpawn(null); setMenu(null); }}><Icon name="undo" /> 恢復預設重生點</button>}
               <button className="ghost" onClick={() => setMenu(null)}>取消</button>
             </div>
