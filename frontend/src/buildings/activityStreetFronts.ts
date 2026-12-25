@@ -1,6 +1,7 @@
 import { Shape, ShapeGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, type Group } from 'three';
 import type { CanvasTexture } from 'three';
 import { lotFront } from '../campus/activityComplex';
+import { kerbZ, RED, walkLamps } from '../campus/activityWalks';
 import { healthCenter } from './healthCenterLayout';
 
 type Block = (x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void;
@@ -235,11 +236,14 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     m.rotation.order='YXZ';m.rotation.set(-Math.PI/2,angle,0);
     m.position.set(x,y,z);m.receiveShadow=true;root.add(m);
   }
-  // Keep the existing grey sidewalk at z≈47. Separate it from the inboard
-  // brick path by a grass verge, including the numbered pillar at the crossing.
-  // End at the plaza edge. The two brick crossings stop at the black road kerb.
-  path(76.75,42.55,82.5,1.85,.081,-.00531);
-  path(101,45.95,6,4.70,.084);
+  // 紅石磚走道 on both sides of the plaza, mirrored (strip 3 of campus/activityWalks.ts, which lays the
+  // grey walk, the long grass and the trees). The two brick crossings stop at the black road kerb.
+  for(const [a,b] of [[35.5,RED.from],[-83,.1]] as const){
+    const mid=(a+b)/2;
+    path(mid,kerbZ(mid)-RED.off,b-a,RED.width,.081,-RED.slope);
+  }
+  const laneEnd=40.62;
+  path(101,(42.7+48.38)/2,6,48.38-42.7,.084);
   // Lot 9 opens off the side street. Its kerb follows the bend at the
   // junction; keep the red apron flush with the road instead of a square cut.
   const crossing=new PlaneGeometry(8,20.65,1,2);
@@ -260,10 +264,10 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
     c.lineTo(120,500);c.closePath();c.fill();
   });
   const asphalt=new MeshStandardMaterial({map:drive,roughness:.95});
-  const lane=new Mesh(new PlaneGeometry(6,41.75-lotFront),asphalt);
-  lane.rotation.x=-Math.PI/2;lane.position.set(101,.068,(lotFront+41.75)/2);
+  const lane=new Mesh(new PlaneGeometry(6,laneEnd-lotFront),asphalt);
+  lane.rotation.x=-Math.PI/2;lane.position.set(101,.068,(lotFront+laneEnd)/2);
   lane.receiveShadow=true;root.add(lane);
-  for(const side of [-1,1])block(101+side*3.06,0,(lotFront+41.75)/2,.12,.12,41.75-lotFront,trim);
+  for(const side of [-1,1])block(101+side*3.06,0,(lotFront+laneEnd)/2,.12,.12,laneEnd-lotFront,trim);
 
   // Seen from the junction looking along +X, the lot is on the left.
   // Keep the vehicle entrance open to both parking rows on that side.
@@ -303,7 +307,7 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
   stoneTiles.wrapS=stoneTiles.wrapT=RepeatWrapping;
   const apronMaterial=new MeshStandardMaterial({map:stoneTiles,roughness:.96});
   const bandMaterial=new MeshStandardMaterial({color:0xd5d1c7,roughness:.88});
-  for(const [near,far,material] of [[31.19,38,apronMaterial],[38,40.9,bandMaterial],[40.9,44.9,apronMaterial]] as const){
+  for(const [near,far,material] of [[31.19,38,apronMaterial],[38,40.9,bandMaterial],[40.9,42.5,apronMaterial]] as const){
     const geo=new PlaneGeometry(20,far-near);
     const uv=geo.getAttribute('uv');
     for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*20/2.8,uv.getY(i)*(far-near)/2.8);
@@ -334,7 +338,7 @@ export function addStreetFronts(root:Group,block:Block,texture:Texture,panel:Pan
   }
   const globe=new SphereGeometry(.23,12,8);
   const light=new MeshStandardMaterial({color:0xffebc0,emissive:0xffbd62,emissiveIntensity:.68});
-  for(const [x,z] of [[-82.6,26],[-64,26],[-82.6,5],[-64,5],[-68,40],[34,40.5],[56,40.5],[76,40.5],[96,40.5],[91,7],[91,27],[111,27],[111,7]]){
+  for(const [x,z] of [[-82.6,26],[-64,26],[-82.6,5],[-64,5],...walkLamps,[91,7],[91,27],[111,27],[111,7]]){
     block(x,0,z,.105,3.2,.105,frame);block(x,0,z,.22,.34,.22,frame);
     block(x,3.16,z,.28,.12,.28,frame);
     const bulb=new Mesh(globe,light);bulb.position.set(x,3.44,z);root.add(bulb);

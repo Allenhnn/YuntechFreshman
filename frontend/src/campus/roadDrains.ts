@@ -98,7 +98,7 @@ function shifted(p: readonly number[], off: number): Pt[] {
 export function createRoadDrains(scene: Scene, campus: CampusData, tracker: ResourceTracker, keepOff: readonly Ring[]): { dispose(): void } {
   const M = drainMaterials(tracker, 4);
   const roads = campus.roads.filter((r) => r.kind !== 'walkway');
-  const paths = campus.roads.filter((r) => r.kind === 'walkway' && !r.sidewalk && !r.hidden);
+  const paths = campus.roads.filter((r) => r.kind === 'walkway' && !r.sidewalk && (!r.hidden || r.crossing));
   const bounds = new Map<CampusRoad, [number, number, number, number]>();
   for (const r of [...roads, ...paths]) {
     const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
