@@ -1612,7 +1612,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   storyEvents.lake = (name) => {
     const lake = name.startsWith('雲夢湖');
     if (lake) unlock('lake');
-    toast(lake ? '🌊 噗通！跳進雲夢湖了，全身濕透…' : '🪷 踩進荷花池了，小心別踩到荷花！');
+    toast(lake ? '🌊 噗通！跳進雲夢湖了，全身濕透…' : name === '溪流' ? '🌊 噗通！踩進溪裡了，鞋子濕透…' : '🪷 踩進荷花池了，小心別踩到荷花！');
   };
   storyEvents.robBike = () => {
     unlock('robBike');

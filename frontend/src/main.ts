@@ -109,7 +109,7 @@ import { createGrassParking, grassParkingClearings } from './campus/grassParking
 import { createDormCJunction, dormCJunctionClearings, dormCJunctionGround } from './campus/dormCJunction';
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
-import { MAP_STREAM, PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
+import { PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMaOffice } from './buildings/maOffice';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
@@ -317,7 +317,7 @@ async function boot(): Promise<void> {
   addMgmtKerbWalk(campus); // 北環路北路緣旁新人行道（使用者 2026-12-10）
   relayLongtanJunction(campus); // 技職大樓旁的龍潭路口（使用者 2026-12-22）
   campus.parking = SCOOTER_LOTS.map((l) => ({ name: l.name, ring: l.ring }));
-  campus.water = [...PONDS, MAP_STREAM].map((p) => ({ name: p.name, ring: p.ring })); // before the map is drawn: it is drawn once
+  campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring })); // before the map is drawn: it is drawn once
   actions.setMapData(campus);
   const librarySrc = await loadBuildingSource(LIBRARY_URL);
   const handBuiltSrcs = await Promise.all(HAND_BUILT_URLS.map((url) => loadBuildingSource(url)));
@@ -391,7 +391,7 @@ async function boot(): Promise<void> {
   const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
-    groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring)],
+    groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, PONDS[1]!.ring],
     facades,
     entrances: traced?.entrances,
   });
@@ -727,9 +727,9 @@ async function boot(): Promise<void> {
     groundMeshes: () => env.groundMeshes(),
     blocks: navObstacles.slice(0, campus.buildings.length).filter((_, i) => !campus.buildings[i]!.replacedBy),
     planned: handBuilt.filter((b) => !underground.has(b)),
-    closed: [...PONDS.slice(1).map((p) => p.ring), ...constructionAreas],
+    closed: [PONDS[1]!.ring, ...constructionAreas],
     isPit: (x, z) => inPit(x, z),
-    water: (x, z) => { const p = pondAt(x, z); return p ? waterLevel(p, lakeBank, x) : NaN; },
+    water: (x, z) => { const p = pondAt(x, z); return p ? waterLevel(p, lakeBank, x, z) : NaN; },
     pitBoxes: [dormPit.ring, gPit.ring, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
       const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1), pad = 2;
       return [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad] as const;
@@ -2403,7 +2403,7 @@ async function boot(): Promise<void> {
     } else if (joints && objects[eid] && inWater) {
       // Deep enough to swim: crawl when moving, tread water when still (hips at the water line).
       const footY = Transform.y[eid]!;
-      const depth = waterLevel(pondAt(Transform.x[eid]!,Transform.z[eid]!),lakeBank,Transform.x[eid]!) - footY;
+      const depth = waterLevel(pondAt(Transform.x[eid]!,Transform.z[eid]!),lakeBank,Transform.x[eid]!,Transform.z[eid]!) - footY;
       if (depth > 0.3) {
         const speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
         const moving = speed > 0.4;
@@ -2435,7 +2435,7 @@ async function boot(): Promise<void> {
       // In the water: slow wading; a splash (and the story hears of it) on the way in.
       const px = Transform.x[eid]!, pz = Transform.z[eid]!;
       const pond = pondAt(px, pz);
-      const wet = !!pond && Transform.y[eid]! < waterLevel(pond,lakeBank,px) + 0.15;
+      const wet = !!pond && Transform.y[eid]! < waterLevel(pond,lakeBank,px,pz) + 0.15;
       if (wet && !inWater && pond) {
         ponds.splash(px, pz);
         audio.play('close');
