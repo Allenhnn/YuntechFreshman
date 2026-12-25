@@ -17,7 +17,7 @@ export const ACTIVITY_FORECOURT_RING = [-2, 38].flatMap((x, i) =>
   }));
 
 // Plan coordinates on the west side of the activity centre, facing the service road.
-function plot(x:number,z:number){
+export function plot(x:number,z:number){
   const [wx,,wz]=frame(128.18,168.83,93.01,175.11)(x,0,-z);
   return [wx,wz];
 }
@@ -25,13 +25,6 @@ function plot(x:number,z:number){
 export const lotFront=30;
 export const activityParking=[...plot(92,lotFront),...plot(92,-3),...plot(110,-3),...plot(110,lotFront)];
 export const hallParking=[...plot(-83,lotFront),...plot(-83,-4),...plot(-65,-4),...plot(-65,lotFront)];
-// Split the surveyed sidewalk only where the brick crossings and plaza replace it.
-export function approachWalks(points:readonly number[]):(readonly number[])[] {
-  const [x,z,ex,ez]=points;
-  if(points.length!==4 || Math.hypot(x!-2.17,z!-143.62)>.05 || Math.hypot(ex!-213.69,ez!-107.01)>.05)return [points];
-  const at=(u:number)=>plot(u,46.335+.00531*u);
-  return [[x!,z!,...at(104)], [...at(98),...at(35.5)], [...at(.1),...at(-83)], [...at(-91),ex!,ez!]];
-}
 export const activityPaths=[
   [...plot(63,-8),...plot(75,-8),...plot(75,-1),...plot(91,-1),...plot(91,-4),
     ...plot(111,-4),...plot(111,-17),...plot(63,-16)],
