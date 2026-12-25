@@ -31,6 +31,10 @@ const TAP_MS = 300;
 export const TOUCH = isTouchDevice();
 if (TOUCH && typeof document !== 'undefined') document.documentElement.classList.add('touch');
 
+/** What 100 % of the two settings is (使用者 2026-12-25：預設大一點、寬一點): the size against ui.css's 68 px button, the gap in px. */
+const BASE_SIZE = 1.2;
+const BASE_GAP = 24;
+
 /** Puts the button size and gap settings where ui.css reads them (`.tb`, `.phone-btn`). Used once, in App. */
 export function useTouchLayout(): void {
   const size = useGame((s) => s.settings.touchSize);
@@ -38,8 +42,8 @@ export function useTouchLayout(): void {
   useEffect(() => {
     if (!TOUCH) return;
     const st = document.documentElement.style;
-    st.setProperty('--tb-k', String(size));
-    st.setProperty('--tb-g', `${12 * gap}px`);
+    st.setProperty('--tb-k', String(size * BASE_SIZE));
+    st.setProperty('--tb-g', `${BASE_GAP * gap}px`);
   }, [size, gap]);
 }
 

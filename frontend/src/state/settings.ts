@@ -37,8 +37,8 @@ export const SETTINGS_LIMITS = {
   renderScale: { min: 0.5, max: 1, step: 0.05 },
   mouseSensitivity: { min: 0.2, max: 3, step: 0.1 },
   // The most that fits a phone held sideways between the minimap and the hotbar (ui.css `.tb`).
-  touchSize: { min: 0.8, max: 1.3, step: 0.05 },
-  touchGap: { min: 0.4, max: 2.5, step: 0.1 },
+  touchSize: { min: 0.65, max: 1.1, step: 0.05 },
+  touchGap: { min: 0.2, max: 1.2, step: 0.1 },
 } as const;
 
 const STORAGE_KEY = 'yfm.settings.v1';
