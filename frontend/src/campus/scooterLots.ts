@@ -41,8 +41,9 @@ export interface ScooterLot {
 export const SCOOTER_LOTS: readonly ScooterLot[] = [
   { name: '9 號停車場（表演廳）', ring: hallParking, kind:'car', centralAisle:true },
   { name: '10 號停車場（學生活動中心）', ring: activityParking, kind:'car', centralAisle:true },
-  { name: '機車停車場（大門西側）', ring: [-252, -332, -27, -377, -20, -339, -246, -294] },
-  { name: '機車停車場（大門東側）', ring: [64, -391, 293, -433, 300, -397, 71, -350] },
+  // 使用者 2026-12-25：大門旁兩個停車場縮減一半，留靠大門的那半.
+  { name: '機車停車場（大門西側）', ring: [-139.5, -354.5, -27, -377, -20, -339, -133, -316.5] },
+  { name: '機車停車場（大門東側）', ring: [64, -391, 178.5, -412, 185.5, -373.5, 71, -350] },
   // 使用者 2026-12-04：管院外面那座汽車停車場（原本環 −243,−90／−76,−124／−70,−94／−238,−62）整座拿掉，只留石頭步道。
   // Along the north side of 龍潭路 (behind its sidewalk), and beside the service road west of 警衛室 / 技職大樓.
   { name: '機車停車格（龍潭路）', ring: [-151.69, -55.99, -281.69, -23.59, -283.14, -29.41, -153.14, -61.81] },

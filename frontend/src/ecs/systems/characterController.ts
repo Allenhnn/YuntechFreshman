@@ -32,7 +32,7 @@ export interface MoveModifiers {
   speed: number;
   /** Riding a bike: faster, steers along its heading, cannot jump. */
   bike?: boolean;
-  /** Scooter or car: S brakes, then backs up with the nose where it is (使用者：倒車，不是直接掉頭往後騎). */
+  /** On a vehicle: S brakes, then backs up with the nose where it is (使用者：倒車，不是直接掉頭往後騎). */
   reverse?: boolean;
   /** The ridden bike's own extent: its wheels and bars stay out of walls too. */
   body?: VehicleBody | null;

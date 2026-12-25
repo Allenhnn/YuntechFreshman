@@ -63,6 +63,8 @@ export interface BikeSystem {
   /** What the rider is on (null when walking). */
   readonly riddenKind: 'bike' | 'scooter' | 'formula' | null;
   kindOf(index: number): 'bike' | 'scooter' | 'formula';
+  /** Scooters and the race car not being ridden, where they are now (for the map). */
+  parkedPowered(): readonly { kind: 'scooter' | 'formula'; x: number; y: number; z: number }[];
   /** Nearest parked bike within reach of (x, y, z), or -1. */
   nearest(x: number, y: number, z: number): number;
   /** World position and heading of a parked bike. */
@@ -367,6 +369,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   }
 
   let ridden = -1;
+  let parkedFor = NaN, parked: { kind: 'scooter' | 'formula'; x: number; y: number; z: number }[] = [];
   const setTail = (lamps: 'off' | 'brake' | 'reverse'): void => {
     const v = ridden >= bikes.length ? vehicles[ridden - bikes.length] : undefined;
     if (!v) return;
@@ -382,6 +385,13 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     get riddenKind() { return ridden < 0 ? null : kindOf(ridden); },
     kindOf,
     get pedal() { return pedal; },
+    parkedPowered() {
+      if (parkedFor !== ridden) { // the same objects move about, so the list only changes with what is ridden
+        parkedFor = ridden;
+        parked = vehicles.filter((_, i) => i !== ridden - bikes.length) as typeof parked;
+      }
+      return parked;
+    },
     nearest(x, y, z) {
       let best = -1, bestD: number = BIKE.reach;
       [...bikes, ...vehicles].forEach((b, i) => {
