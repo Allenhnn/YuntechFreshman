@@ -1286,7 +1286,7 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 .tb:active { transform: scale(0.94); background: rgba(255, 255, 255, 0.4); }
 .tb.on { background: rgba(255, 255, 255, 0.92); color: var(--ink) !important; }
 /* 設定 → 按鈕大小 --tb-k, 按鈕間距 --tb-g (useTouchLayout). --tb-lift: how much taller than usual the group is. */
-html.touch { --tb-k: 1; --tb-g: 12px; --tb-lift: max(0px, calc(162px * var(--tb-k) + var(--tb-g) - 174px)); }
+html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--tb-k) + var(--tb-g) - 174px)); }
 .tb { width: calc(68px * var(--tb-k)); height: calc(68px * var(--tb-k)); }
 .tb > svg { width: 50%; height: 50%; }
 .tb-jump { right: 0; bottom: 0; width: calc(94px * var(--tb-k)); height: calc(94px * var(--tb-k)); }
