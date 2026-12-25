@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { IOS } from '../input/touchBridge';
 import { TOUCH } from './touch';
 import { useApi } from './api';
 import { useEscape } from './escape';
@@ -32,7 +33,6 @@ const INSTALLED = typeof window !== 'undefined' && (
 export const CAN_INSTALL = TOUCH && !INSTALLED;
 
 const UA = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1); // iPads say they are Macs
 /** Pages opened inside a chat or social app: those browsers cannot add to the home screen. */
 const IN_APP = /\bLine\/|FBAN|FBAV|Instagram|Threads|MicroMessenger/i.test(UA);
 
