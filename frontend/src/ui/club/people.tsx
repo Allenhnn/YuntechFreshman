@@ -76,17 +76,27 @@ export interface FigureProps {
   inHands?: readonly [ReactNode, ReactNode];
   /** Only down to the waist (behind a table). */
   bust?: boolean;
+  /** A shorter trunk and legs (熱舞社，使用者 2026-12-25); the feet stay where they were. */
+  short?: boolean;
+}
+const TRUNK = 48, LEG = 56; // what `short` takes off
+/** The pose on a short body: hands come down with the shoulders, feet up. */
+function shorten(p: Pose): Pose {
+  const hand = (h: Pt): Pt => [h[0], h[1] + TRUNK * Math.max(0, Math.min(1, -h[1] / 140))], foot = (f: Pt): Pt => [f[0], f[1] - LEG];
+  const feet = p.feet ?? REST.feet!;
+  return { ...p, hands: [hand(p.hands[0]), hand(p.hands[1])], feet: [foot(feet[0]), foot(feet[1])], dy: (p.dy ?? 0) * 0.7 };
 }
 
-export function Person({ x, y, s = 1, flip, pose = REST, mood = 'smile', hold, inHands, bust, look }: FigureProps & { look: Look }): ReactNode {
+export function Person({ x, y: y0, s = 1, flip, pose: asked = REST, mood = 'smile', hold, inHands, bust, look, short }: FigureProps & { look: Look }): ReactNode {
+  const pose = short ? shorten(asked) : asked, y = short ? y0 + LEG * s : y0, T = short ? TRUNK : 0, L = short ? LEG : 0;
   const skin = look.skin ?? '#f1c9a5', feet = pose.feet ?? REST.feet!, hair = look.style ?? 'short';
   return (
     <g transform={`translate(${x} ${y + (pose.dy ?? 0) * s}) scale(${flip ? -s : s} ${s})`}>
-      {!bust && feet.map((f, i) => { const o = i ? 1 : -1, foot: Pt = [f[0], f[1] - (pose.dy ?? 0)]; return <g key={i}><Limb d={limb([o * 30, -8], foot, 200, -o)} w={34} color={look.pants} /><ellipse cx={foot[0] + o * 9} cy={foot[1] + 8} rx="33" ry="16" fill="#fff" stroke={INK} strokeWidth="7" /></g>; })}
+      {!bust && feet.map((f, i) => { const o = i ? 1 : -1, foot: Pt = [f[0], f[1] - (pose.dy ?? 0)]; return <g key={i}><Limb d={limb([o * 30, -8], foot, 200 - L, -o)} w={34} color={look.pants} /><ellipse cx={foot[0] + o * 9} cy={foot[1] + 8} rx="33" ry="16" fill="#fff" stroke={INK} strokeWidth="7" /></g>; })}
       <g transform={`rotate(${pose.lean ?? 0})`}>
-        {hair === 'long' && <path d="M-94 -262C-108 -170 -98 -120 -72 -116H72C98 -120 108 -170 94 -262Z" fill={look.hair} stroke={INK} strokeWidth="8" strokeLinejoin="round" />}
-        <path d="M-60 -160Q0 -188 60 -160L68 2Q0 28 -68 2Z" fill={look.shirt} stroke={INK} strokeWidth="8" strokeLinejoin="round" />
-        <g transform="translate(0 -248)">
+        {hair === 'long' && <path transform={`translate(0 ${T})`} d="M-94 -262C-108 -170 -98 -120 -72 -116H72C98 -120 108 -170 94 -262Z" fill={look.hair} stroke={INK} strokeWidth="8" strokeLinejoin="round" />}
+        <path d={`M-60 ${T - 160}Q0 ${T - 188} 60 ${T - 160}L68 2Q0 28 -68 2Z`} fill={look.shirt} stroke={INK} strokeWidth="8" strokeLinejoin="round" />
+        <g transform={`translate(0 ${T - 248})`}>
           <circle r="86" fill={skin} stroke={INK} strokeWidth="8" />
           <ellipse cx="-50" cy="30" rx="13" ry="8" fill="#ee9a86" opacity=".65" /><ellipse cx="50" cy="30" rx="13" ry="8" fill="#ee9a86" opacity=".65" />
           <Face mood={mood} />
@@ -95,30 +105,31 @@ export function Person({ x, y, s = 1, flip, pose = REST, mood = 'smile', hold, i
           {look.glasses && <g fill="rgba(255,255,255,.35)" stroke={INK} strokeWidth="6"><circle cx="-30" cy="6" r="22" /><circle cx="30" cy="6" r="22" /><path d="M-8 4H8" /></g>}
         </g>
         {hold}
-        {pose.hands.map((h, i) => { const o = i ? 1 : -1; return <g key={i}><Limb d={limb([o * 58, -140], h, 172, -o)} w={30} color={look.shirt} /><circle cx={h[0]} cy={h[1]} r="22" fill={skin} stroke={INK} strokeWidth="7" />{inHands?.[i] && <g transform={`translate(${h[0]} ${h[1]})`}>{inHands[i]}</g>}</g>; })}
+        {pose.hands.map((h, i) => { const o = i ? 1 : -1; return <g key={i}><Limb d={limb([o * 58, T - 140], h, 172, -o)} w={30} color={look.shirt} /><circle cx={h[0]} cy={h[1]} r="22" fill={skin} stroke={INK} strokeWidth="7" />{inHands?.[i] && <g transform={`translate(${h[0]} ${h[1]})`}>{inHands[i]}</g>}</g>; })}
       </g>
     </g>
   );
 }
 
 /** You: 雲寶寶, with the three leaves and the green shirt. */
-export function Yun({ x, y, s = 1, pose = REST, mood = 'smile', inHands }: FigureProps): ReactNode {
+export function Yun({ x, y: y0, s = 1, pose: asked = REST, mood = 'smile', inHands, short }: FigureProps): ReactNode {
+  const pose = short ? shorten(asked) : asked, y = short ? y0 + LEG * s : y0, T = short ? TRUNK : 0, L = short ? LEG : 0;
   const feet = pose.feet ?? REST.feet!, W = '#fdfdf8';
   const leaf = (r: number, c: string, h: number): ReactNode => <path transform={`rotate(${r}) translate(0 -90)`} d={`M0 0C-24 ${-h * 0.4} -16 ${-h * 0.85} 0 ${-h}C16 ${-h * 0.85} 24 ${-h * 0.4} 0 0Z`} fill={c} stroke={INK} strokeWidth="8" strokeLinejoin="round" />;
   return (
     <g transform={`translate(${x} ${y + (pose.dy ?? 0) * s}) scale(${s})`}>
-      {feet.map((f, i) => { const o = i ? 1 : -1, foot: Pt = [f[0], f[1] - (pose.dy ?? 0)]; return <g key={i}><Limb d={limb([o * 32, 0], foot, 200, -o)} w={36} color={W} /><ellipse cx={foot[0] + o * 6} cy={foot[1] + 8} rx="32" ry="18" fill={W} stroke={INK} strokeWidth="8" /></g>; })}
+      {feet.map((f, i) => { const o = i ? 1 : -1, foot: Pt = [f[0], f[1] - (pose.dy ?? 0)]; return <g key={i}><Limb d={limb([o * 32, 0], foot, 200 - L, -o)} w={36} color={W} /><ellipse cx={foot[0] + o * 6} cy={foot[1] + 8} rx="32" ry="18" fill={W} stroke={INK} strokeWidth="8" /></g>; })}
       <g transform={`rotate(${pose.lean ?? 0})`}>
         <path d="M-62 -28L-68 34Q-34 46 0 26Q34 46 68 34L62 -28Z" fill="#26282c" stroke={INK} strokeWidth="8" strokeLinejoin="round" />
-        <path d="M-56 -152Q0 -176 56 -152L66 -24Q0 -4 -66 -24Z" fill="#2f9a4a" stroke={INK} strokeWidth="8" strokeLinejoin="round" />
+        <path d={`M-56 ${T - 152}Q0 ${T - 176} 56 ${T - 152}L66 -24Q0 -4 -66 -24Z`} fill="#2f9a4a" stroke={INK} strokeWidth="8" strokeLinejoin="round" />
         <path d="M-65 -32Q0 -10 65 -32" fill="none" stroke="#ef9a2e" strokeWidth="10" />
-        <g transform="translate(0 -248)">
+        <g transform={`translate(0 ${T - 248})`}>
           {leaf(-34, '#f2c230', 62)}{leaf(34, '#4caf50', 62)}{leaf(0, '#2f6fd0', 78)}
           <circle r="102" fill={W} stroke={INK} strokeWidth="9" />
           <ellipse cx="-62" cy="30" rx="17" ry="10" fill="#f4a9a0" /><ellipse cx="62" cy="30" rx="17" ry="10" fill="#f4a9a0" />
           <Face mood={mood} big />
         </g>
-        {pose.hands.map((h, i) => { const o = i ? 1 : -1; return <g key={i}><Limb d={limb([o * 54, -132], h, 166, -o)} w={30} color={W} /><circle cx={h[0]} cy={h[1]} r="24" fill={W} stroke={INK} strokeWidth="8" />{inHands?.[i] && <g transform={`translate(${h[0]} ${h[1]})`}>{inHands[i]}</g>}</g>; })}
+        {pose.hands.map((h, i) => { const o = i ? 1 : -1; return <g key={i}><Limb d={limb([o * 54, T - 132], h, 166, -o)} w={30} color={W} /><circle cx={h[0]} cy={h[1]} r="24" fill={W} stroke={INK} strokeWidth="8" />{inHands?.[i] && <g transform={`translate(${h[0]} ${h[1]})`}>{inHands[i]}</g>}</g>; })}
       </g>
     </g>
   );

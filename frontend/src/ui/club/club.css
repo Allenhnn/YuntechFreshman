@@ -26,7 +26,7 @@ body.club-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.club-m
 .cl-pop { position: absolute; transform: translate(-50%, -50%) rotate(-5deg); font-size: 52px; line-height: 1; white-space: nowrap; color: #ffd23f; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; pointer-events: none; animation: cl-pop 0.7s ease-out both; }
 .cl-pop.ok { color: #fff; font-size: 42px; }
 .cl-pop.miss { color: #cfd6cd; font-size: 36px; }
-.cl-pop.hurt { color: #ff6b5e; }
+.cl-pop.hurt { color: #fff; font-size: 64px; }
 .cl-pop.huge { font-size: 84px; -webkit-text-stroke-width: 13px; animation-duration: 1.1s; }
 @keyframes cl-pop { 0% { scale: 0.4; opacity: 0; } 18% { scale: 1.18; opacity: 1; } 34% { scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; translate: 0 -18px; } }
 .cl-combo { position: absolute; left: 17%; top: 42%; transform: translate(-50%, -50%) rotate(-5deg); font-size: 60px; line-height: 1; white-space: nowrap; color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; pointer-events: none; }
@@ -101,15 +101,25 @@ body.club-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.club-m
 .dn-seq span.next { background: #ffd65a; }
 .dn-seq span.done { background: var(--c); color: #fff; }
 .dn-seq.shake { animation: cl-shake 0.25s; }
-.dn-beat { position: relative; height: 20px; margin-top: 12px; border: 4px solid var(--ink); border-radius: 14px; background: #ece5f3; }
-.dn-beat i { position: absolute; top: 6px; width: 3px; height: 8px; margin-left: -1px; background: #a99bb8; }
-.dn-beat b { position: absolute; top: -8px; bottom: -8px; width: 34px; margin-left: -17px; box-sizing: border-box; border: 4px solid var(--ink); border-radius: 10px; background: #ffd23f; }
-.dn-beat em { position: absolute; top: -11px; bottom: -11px; width: 10px; margin-left: -5px; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 6px; background: var(--c); }
+.dn-time { height: 20px; margin-top: 12px; box-sizing: border-box; border: 4px solid var(--ink); border-radius: 14px; background: #ece5f3; overflow: hidden; }
+.dn-time i { display: block; height: 100%; background: #ffd23f; transform-origin: 0 50%; }
+.dn-time.low i { background: #d8353a; }
+.dn-time.ok i { background: #45c46a; }
 .dn-keys { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
 .dn-keys .cl-pad { flex: 1; min-width: 0; padding: 4px; }
 .dn-keys .cl-pad svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.dn-keys .stomp { flex: 1.7; }
 /* 拳擊社 */
+.bx-cam { position: absolute; inset: 0; will-change: transform; }
+.bx-touch { position: absolute; inset: 0; touch-action: none; }
+.bx-swipe { position: absolute; left: 50%; bottom: 7%; width: 92px; height: 92px; margin-left: -46px; pointer-events: none; }
+.bx-swipe svg { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 0 var(--ink)) drop-shadow(0 4px 0 var(--ink)); animation: bx-swipe 0.5s ease-out infinite; }
+.bx-swipe.left { --go: -34px, 0; }
+.bx-swipe.right { --go: 34px, 0; }
+.bx-swipe.up { --go: 0, -30px; }
+.bx-swipe.duck { --go: 0, 30px; }
+.bx-swipe.duck svg { stroke: #ffd23f; }
+@keyframes bx-swipe { from { opacity: 0.4; } 40% { opacity: 1; } to { transform: translate(var(--go)); opacity: 0.2; } }
+.bx-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; }
 .bx-say { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); }
 .bx-say.warn { background: #d8353a; color: #fff; }
 .bx-say span { display: inline-grid; place-items: center; min-width: 32px; height: 30px; border-radius: 9px; background: #e8ece4; color: var(--ink); }
@@ -168,7 +178,7 @@ body.club-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.club-m
   .bx-say { top: 52px; }
   .dn-box { bottom: 8px; padding: 7px 14px 9px; }
   .dn-seq span { max-height: 36px; flex-basis: 36px; border-radius: 10px; }
-  .dn-beat { height: 14px; margin-top: 9px; }
+  .dn-time { height: 14px; margin-top: 9px; }
   .dn-keys { margin-top: 11px; }
   .dn-keys .cl-pad { min-height: 46px; }
   .pk { left: auto; right: 12px; bottom: 8px; transform: none; width: 60%; gap: 5px; }
@@ -183,12 +193,8 @@ body.club-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.club-m
   .pk-table { height: 236px; }
   .cl-actors.pk-man { width: 40%; bottom: 186px; height: calc(100% - 214px); }
 }
-/* Boxing on a touch screen: big buttons under both thumbs, the heavy punch in the middle. */
-html.touch .cl-pads { left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; transform: none; justify-content: flex-start; gap: 10px; }
-html.touch .cl-pads kbd { display: none; }
-html.touch .cl-pads .cl-pad { min-width: 78px; min-height: 66px; justify-content: center; }
-html.touch .cl-pads .cl-pad:nth-child(2) { margin-right: auto; }
-html.touch .cl-pads .cl-pad:nth-child(n + 3) { order: 2; }
-html.touch .cl-pads .cl-pad.hot { order: 1; margin-right: auto; }
+/* Boxing on a touch screen: only the heavy punch is a button, lower right under the thumb. */
+html.touch .cl-pads { left: auto; right: 18px; bottom: 18px; transform: none; }
+html.touch .cl-pads .cl-pad { min-width: 128px; min-height: 84px; font-size: 26px; }
 @media (max-width: 960px) and (min-height: 481px) { .bd-turn { left: 50%; top: 190px; transform: translateX(-50%); } }
 
