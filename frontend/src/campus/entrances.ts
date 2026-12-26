@@ -1,4 +1,4 @@
-import { CUSTOM_FACADE_EDGES } from './customFacades';
+import { CUSTOM_ENTRANCES, CUSTOM_FACADE_EDGES } from './customFacades';
 import type { CampusBuilding, CampusRoad, Ring } from './campusTypes';
 
 /**
@@ -46,6 +46,8 @@ export function enterableShape(b: CampusBuilding): boolean {
  * Photo walls are skipped so the door never cuts through a photographed facade.
  */
 export function buildingEntrance(b: CampusBuilding, roads: readonly CampusRoad[], photoEdges: ReadonlySet<number> = new Set()): Entrance | null {
+  const placed = CUSTOM_ENTRANCES[b.id];
+  if (placed) return { ...placed };
   const r = b.outer;
   const n = r.length / 2;
   const custom = CUSTOM_FACADE_EDGES[b.id];

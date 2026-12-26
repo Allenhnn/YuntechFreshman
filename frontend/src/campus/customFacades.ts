@@ -185,6 +185,15 @@ export const PARTY_WALLS: Readonly<Record<number, Readonly<Record<number, number
   [DORM_C.westWing]: { 6: 99 }, // B→16
 };
 
+/** 行政大樓、資訊中心、國際會議廳: outlines and outsides in campus/adminQuad.ts. */
+export const QUAD_IDS = { admin: 234786945, info: 296668632, hall: 296668586 } as const;
+/** Main doors placed by hand (edge of the reshaped outline, metres along it) instead of facing the nearest road. */
+export const CUSTOM_ENTRANCES: Readonly<Record<number, { edge: number; along: number }>> = {
+  [QUAD_IDS.admin]: { edge: 2, along: 5 },
+  [QUAD_IDS.info]: { edge: 2, along: 4 },
+  [QUAD_IDS.hall]: { edge: 5, along: 13.7 },
+};
+
 /** Facade style by building id for the split pieces (facades.json only knows the OSM id). */
 /**
  * 管理三館（MD）的剖面北高南低（衛星圖：往南一階一階退的露台）：`reshapeMgmt3`（buildings/mdExterior.ts）把外框切成三條，
@@ -203,6 +212,10 @@ export const STYLE_ALIAS: Readonly<Record<number, number>> = {
  * would poke through the skin are skipped. Party walls are listed too.
  */
 export const CUSTOM_FACADE_EDGES: Readonly<Record<number, readonly number[]>> = {
+  // 行政大樓、資訊中心、國際會議廳（campus/adminQuad.ts，使用者 2026-12-26）：主量體每面都包石材外皮。
+  [QUAD_IDS.admin]: [0, 1, 2, 3, 4, 5, 6, 7],
+  [QUAD_IDS.info]: [0, 1, 2, 3, 4, 5],
+  [QUAD_IDS.hall]: [0, 1, 2, 3, 4, 5, 6, 7],
   // buildings/dormCFacade.ts
   // C1 (使用者照片 2026-11-24): every wall, so neither procedural details nor a shut door land on it.
   [DORM_C.c1]: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], // 12 edges once sealBuildings fills the north-east notch
