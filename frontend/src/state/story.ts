@@ -14,8 +14,6 @@ export interface SideState {
   state: 'active' | 'done';
   /** Count towards `total`, or a list of what has been done (tour stops, photo spots, stalls). */
   done: string[];
-  /** Quest-specific target (bike station name). */
-  target?: string;
 }
 
 export interface StoryProgress {

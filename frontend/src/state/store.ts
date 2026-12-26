@@ -3,7 +3,6 @@ import { useStore } from 'zustand';
 import { HOTBAR_SIZE, ITEMS, starterInventory, type ItemId, type ItemStack } from './items';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import type { CampusData } from '../campus/campusTypes';
-import type { BikeStation } from '../bikes/bikeStations';
 import { clearProgress, loadProgress, notifySaveChanged, type SaveData } from './saveGame';
 
 /**
@@ -192,7 +191,6 @@ export interface GameState {
   /** Static top-down layout for the minimap; set once after the scene is built. */
   mapData: CampusData | null;
 
-  bikeStations: readonly BikeStation[];
   race: RaceState | null;
   /** Best time-trial time (s), kept per browser. */
   raceBest: number | null;
@@ -248,7 +246,6 @@ export const gameStore = createStore<GameState>()(() => ({
   fading: false,
   settings: loadSettings(),
   mapData: null,
-  bikeStations: [],
   race: null,
   raceBest: loadJson<number | null>(RACE_BEST_KEY, null),
   shop: null,
@@ -278,9 +275,6 @@ let toastId = 0;
 export const actions = {
   setMapData(mapData: CampusData): void {
     set({ mapData });
-  },
-  setBikeStations(bikeStations: readonly BikeStation[]): void {
-    set({ bikeStations });
   },
   setRaceStart(raceStart: { x: number; z: number } | null): void {
     set({ raceStart });

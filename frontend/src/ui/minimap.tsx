@@ -339,7 +339,7 @@ interface MapPlace {
   name: string;
   x: number;
   z: number;
-  /** Search-result label: 建築 / 設施 / 腳踏車站 / 車輛. */
+  /** Search-result label: 建築 / 設施 / 車輛. */
   kind: string;
   /** Footprint outline to highlight on hover (buildings). */
   ring?: Ring;
@@ -428,7 +428,6 @@ export function FullMap(): ReactNode {
   const raceStart = useGame((st) => st.raceStart);
   const stadium = useMemo(() => (data ? trackLayout(data) : null), [data]);
   const customSpawn = useGame((st) => st.customSpawn);
-  const bikeStations = useGame((st) => st.bikeStations);
   const nav = useGame((st) => st.nav);
   const view = useRef<MapView | null>(null);
   /** Where the view is gliding to (search result, fit route); manual pan / zoom cancels it. */
@@ -439,7 +438,7 @@ export function FullMap(): ReactNode {
   const [searchOpen, setSearchOpen] = useState(false);
   const [sel, setSel] = useState(0);
 
-  // Every searchable place: one entry per building name (its largest block), facilities, bike stations.
+  // Every searchable place: one entry per building name (its largest block), facilities.
   const places = useMemo((): MapPlace[] => {
     if (!data) return [];
     const byName = new Map<string, { b: (typeof data.buildings)[number]; area: number }>();
@@ -461,9 +460,8 @@ export function FullMap(): ReactNode {
     for (const f of data.fields) if (f.name) { const [fx, fz] = centroidOf(f.outer); out.push({ name: f.name, kind: '設施', ring: f.outer, x: fx, z: fz }); }
     for (const lot of data.parking ?? []) out.push({ name: lot.name, kind: '停車場', ring: lot.ring, ...lotCentre(lot.ring) });
     out.push({ name: '大門', kind: '設施', ...gateSpot() });
-    for (const st of bikeStations) out.push({ name: st.name, kind: '腳踏車站', x: st.x, z: st.z });
     return out;
-  }, [data, raceStart, bikeStations]);
+  }, [data, raceStart]);
   const results = useMemo(() => {
     const q = query.replace(/\s+/g, '').toLowerCase();
     if (!q) return [];
@@ -544,8 +542,6 @@ export function FullMap(): ReactNode {
       g.fillStyle = '#1f6b3a';
       g.fillText(f.name, x, y);
     }
-
-    for (const st of bikeStations) drawPin(g, ...screen(st.x, st.z), 9 * dpr, '#0f8a8a', '車');
 
     for (const v of telemetry.vehicles) drawPin(g, ...screen(v.x, v.z), 11 * dpr, VEHICLES[v.kind].color, VEHICLES[v.kind].icon);
 
@@ -630,8 +626,6 @@ export function FullMap(): ReactNode {
     if (!data) return null;
     const vehicle = telemetry.vehicles.find((v) => Math.hypot(v.x - x, v.z - z) < reach);
     if (vehicle) return vehiclePlace(vehicle);
-    const station = bikeStations.find((s) => Math.hypot(s.x - x, s.z - z) < reach);
-    if (station) return { name: station.name, kind: '腳踏車站', x: station.x, z: station.z };
     const raceName = '操場（跑道計時賽）';
     if (raceStart && Math.hypot(raceStart.x - x, raceStart.z - z) < reach) return { name: raceName, kind: '設施', ...raceStart };
     for (const b of data.buildings) {
@@ -849,7 +843,6 @@ export function FullMap(): ReactNode {
           </div>
           <div className="map-legend">
             <span><i style={{ background: '#1f8f4a' }} />重生點</span>
-            <span><i style={{ background: '#0f8a8a' }} />腳踏車站</span>
             <span><i style={{ background: '#7a4fc0' }} />機車</span>
             <span><i style={{ background: '#22262e' }} />賽車</span>
             <span><i style={{ background: '#c0562b' }} />計時賽起點</span>

@@ -133,7 +133,7 @@ import { SCOOTER_LOTS, createScooterLots } from './campus/scooterLots';
 import { createSensorGates } from './campus/sensorGates';
 import { fountainSpot, inGateArea } from './campus/mainGate';
 import { UNLABELLED_NAMES } from './campus/placeNames';
-import { createBuildingTest, placeBikeStations, stationClearings } from './bikes/bikeStations';
+import { createBuildingTest } from './bikes/buildingTest';
 import { findMascotJoints } from './character/mascot';
 import { createOutfitter } from './character/outfit';
 import { createItemModel, type ItemModel } from './items/itemModels';
@@ -386,10 +386,7 @@ async function boot(): Promise<void> {
         .catch(() => undefined)
     : undefined;
   remapSplitTraced(traced, campus);
-  // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
-  const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
-  actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
     groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, PONDS[1]!.ring],
@@ -752,7 +749,7 @@ async function boot(): Promise<void> {
   const [carX,carZ] = activity!.planToWorld(44,1);
   const [startX,startZ] = activity!.planToWorld(17.8,42);
   const carYaw = activity!.planFacing([0,1]);
-  const bikes = createBikeSystem(scene, bikeStations, sceneResources, [
+  const bikes = createBikeSystem(scene, sceneResources, [
     {kind:'formula', x:carX, z:carZ, y:B1_FLOOR, yaw:carYaw},
     ...dormRideables(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
@@ -823,7 +820,6 @@ async function boot(): Promise<void> {
     openStoryModal: () => api.openModal('story'),
     closeStoryModal: () => api.closeModal(),
     sound: (n) => audio.play(n),
-    bikeStations,
     groundAt: (x, z) => groundHeightAt(x, z),
     blocked: inPit,
     cooperativeClerk,
@@ -904,7 +900,6 @@ async function boot(): Promise<void> {
   sportFinished.add(onSport);
   trackFinished.add(onTrack);
   const navPointer = createNavPointer();
-  let wasRiding = false;
   let inWater = false;
   let swimStroke = 0;
   let lastWake = 0;
@@ -1908,7 +1903,6 @@ async function boot(): Promise<void> {
               return;
             }
             if (!mountVehicle(bike)) return;
-            if (bikes.riddenKind === 'bike') storyEvents.mount();
           }
           return;
         }
@@ -2465,8 +2459,6 @@ async function boot(): Promise<void> {
         }
       }
       if (!riding) lookBack = 0;
-      if (wasRiding && !riding) storyEvents.dismount(px, pz);
-      wasRiding = riding;
       storyFrame.x = px;
       storyFrame.y = Transform.y[eid]!;
       storyFrame.z = pz;
