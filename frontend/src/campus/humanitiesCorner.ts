@@ -8,7 +8,7 @@ import { GUTTER_W, drainMaterials } from './roadDrains';
 /**
  * 人科一館西北轉角（龍潭路 × 往技職大樓的南北路；使用者 2026-12-21 圈的位置＋街景）：
  * 紅磚鋪面順著路口的弧形緣石轉過去、沿南北路往南鋪到兩排樹下，內側草地上立「人文與科學學院」石碑，後面一棵氣根榕樹和樹群、
- * 通往館舍的不鏽鋼扶手坡道；路口側是紅綠燈桿（橫臂伸過南北路）、告示板、黃色讀卡柱，草帶上一個綠色電箱。
+ * 館舍大門與坡道在 humanitiesQuarter.ts；路口側是紅綠燈桿（橫臂伸過南北路）、告示板、黃色讀卡柱，草帶上一個綠色電箱。
  * All coordinates are world metres (x east, z south).
  */
 type P = readonly [number, number];
@@ -241,27 +241,6 @@ export function createHumanitiesCorner(
       add(new CylinderGeometry(0.02, 0.03, 4.6 - low, 5), trunk, bx + Math.cos(a) * d, low + (4.6 - low) / 2, bz + Math.sin(a) * d);
     }
     post(bx, bz, 0.85, 3);
-  }
-
-  // --- Stainless-railed ramp up to the building's west side.
-  const steel = std(0xd4d8da, 0.28, { metalness: 0.75 });
-  {
-    const x0 = -25.2, x1 = -18.4, xEnd = -15.4, z = -55.6, w = 1.7, h = 0.6, len = x1 - x0;
-    const side = new Shape([new Vector2(x0, 0), new Vector2(x1, h), new Vector2(xEnd, h), new Vector2(xEnd, 0)]);
-    const ramp = new ExtrudeGeometry(side, { depth: w, bevelEnabled: false }).translate(0, 0, z - w / 2);
-    add(ramp, concrete);
-    const v = new Float32Array(ramp.attributes.position!.array);
-    colliders.push(physics.createCollider(RAPIER.ColliderDesc.trimesh(v, new Uint32Array(v.length / 3).map((_, i) => i))));
-    const tilt = Math.atan2(h, len), slope = Math.hypot(h, len);
-    for (const s of [-1, 1]) {
-      const rz = z + s * (w / 2 - 0.06);
-      for (const up of [0.25, 0.5, 0.75, 0.95]) {
-        add(new CylinderGeometry(0.022, 0.022, slope, 8).rotateZ(Math.PI / 2 + tilt), steel, (x0 + x1) / 2, h / 2 + up, rz);
-        add(new CylinderGeometry(0.022, 0.022, xEnd - x1, 8).rotateZ(Math.PI / 2), steel, (x1 + xEnd) / 2, h + up, rz);
-      }
-      for (let k = 0; k <= 5; k++) { const t = k / 5; add(new CylinderGeometry(0.026, 0.026, 0.97, 8), steel, x0 + len * t, h * t + 0.485, rz); }
-      block((x0 + xEnd) / 2, rz, xEnd - x0, 1.5, 0.06, 0);
-    }
   }
 
   // --- Signal pole: striped foot, a mast arm over the south road, the red walking man.

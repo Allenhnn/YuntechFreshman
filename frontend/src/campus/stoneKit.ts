@@ -26,7 +26,7 @@ const COLOUR = {
 };
 
 /** One hole in a stone skin, `s` metres from the wall's start (centre); what stands in it, bottom to top. */
-export interface Opening { s: number; w: number; y0: number; y1: number; fill: readonly (readonly [y0: number, y1: number, what: 'glass' | 'tile' | 'lattice' | 'louvre' | 'grille' | 'shutter' | 'spandrel'])[]; door?: number; /** Glazing bars across, this many per pane. */ rails?: number }
+export interface Opening { s: number; w: number; y0: number; y1: number; fill: readonly (readonly [y0: number, y1: number, what: 'glass' | 'tile' | 'lattice' | 'louvre' | 'grille' | 'shutter' | 'spandrel' | 'block'])[]; door?: number; /** Glazing bars across, this many per pane. */ rails?: number }
 export const span = (from: number, to: number, pitch: number, make: (s: number) => Opening | Opening[]): Opening[] => {
   const n = Math.max(1, Math.round((to - from) / pitch)), d = (to - from) / n;
   return Array.from({ length: n }, (_, i) => make(from + (i + 0.5) * d)).flat();
@@ -72,6 +72,7 @@ export function createStoneKit(scene: Scene, physics: RAPIER.World, tracker: Res
     for (let i = 0; i < 25; i++) g.fillRect((i % 5) * 25.6 + 5, Math.floor(i / 5) * 25.6 + 5, 15, 15);
   });
   const grilleTex = canvas(64, 128, (g) => { g.fillStyle = '#4b5052'; g.fillRect(0, 0, 64, 128); g.fillStyle = '#e6e6e1'; for (let y = 0; y < 128; y += 16) g.fillRect(0, y, 64, 9); for (const x of [0, 30, 60]) g.fillRect(x, 0, 4, 128); });
+  const blockTex = canvas(128, 128, (g) => { g.fillStyle = '#e4e6e2'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 25; i++) { const k = rnd(i) * 24; g.fillStyle = `rgb(${112 + k},${138 + k},${140 + k})`; g.fillRect((i % 5) * 25.6 + 3, Math.floor(i / 5) * 25.6 + 3, 20, 20); } }, [1, 1]);
   const slabTex = canvas(256, 256, slabPaint, [1, 1]);
   const redTex = canvas(256, 256, (g) => { grain(g, '#a8635a', 1600); g.fillStyle = 'rgba(70,40,36,0.6)'; for (let k = 0; k < 256; k += 64) { g.fillRect(0, k, 256, 3); g.fillRect(k, 0, 3, 256); } });
   const forward = (n: number): MeshStandardMaterialParameters => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -2 * n });
@@ -80,6 +81,16 @@ export function createStoneKit(scene: Scene, physics: RAPIER.World, tracker: Res
     shutter: std(0x4a3a31), spandrel: std(0x555b64), coping: std(COLOUR.coping), plinth: std(COLOUR.plinth), roof: std(COLOUR.roof), soffit: std(COLOUR.soffit), frame: std(COLOUR.frame, { roughness: 0.5 }),
     glass: std(COLOUR.glass, { roughness: 0.18, metalness: 0.35 }), steel: std(COLOUR.steel, { roughness: 0.32, metalness: 0.7 }), hedge: std(COLOUR.hedge, { roughness: 1 }),
     ixora: std(COLOUR.ixora, { roughness: 1 }), dark: std(COLOUR.dark, { roughness: 0.6 }), white: std(COLOUR.white), orange: std(COLOUR.orange, { roughness: 0.6 }),
+    /** Smooth asphalt, grass-filled paving blocks, glass blocks, dark bands in a paving. */
+    tar: std(0xffffff, { roughness: 0.95, ...forward(4), map: canvas(256, 256, (q) => {
+        q.fillStyle = '#5a5c5f'; q.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 5200; i++) { q.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.12)'; q.fillRect(rnd(i) * 256, rnd(i + 6000) * 256, 2, 2); }
+      }, [0.4, 0.4]) }),
+    turf: std(0xffffff, { roughness: 1, ...forward(4), map: canvas(256, 256, (q) => {
+        q.fillStyle = '#9b9a8b'; q.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 32; i++) { const k = rnd(i + 5), y = i >> 2; q.fillStyle = `rgb(${88 + k * 34},${112 + k * 30},${56 + k * 18})`; q.fillRect((i % 4) * 64 + (y % 2) * 32 - 24, y * 32 + 8, 48, 17); if (y % 2 && i % 4 === 3) q.fillRect(-24 - 8, y * 32 + 8, 48, 17); }
+      }, [0.8, 0.8]) }),
+    block: std(0xffffff, { map: blockTex, roughness: 0.3 }), spandrelFlat: std(0x555b64, forward(5)),
     solar: std(COLOUR.solar, { roughness: 0.3, metalness: 0.3 }), slab: std(0xffffff, { map: slabTex, ...forward(2) }), red: std(0xffffff, { map: redTex, ...forward(4) }),
   };
   type Mat = MeshStandardMaterial;
@@ -147,7 +158,7 @@ export function createStoneKit(scene: Scene, physics: RAPIER.World, tracker: Res
       for (const o of usable) {
         for (const [y0, y1, what] of o.fill) {
           const mid = (y0 + y1) / 2;
-          piece(o.s, y0, o.w, y1 - y0, PANE, 0.06, what === 'glass' ? M.glass : what === 'tile' ? M.tile : what === 'lattice' ? M.lattice : what === 'grille' ? M.grille : what === 'shutter' ? M.shutter : what === 'spandrel' ? M.spandrel : M.dark, what === 'tile');
+          piece(o.s, y0, o.w, y1 - y0, PANE, 0.06, what === 'glass' ? M.glass : what === 'tile' ? M.tile : what === 'lattice' ? M.lattice : what === 'grille' ? M.grille : what === 'shutter' ? M.shutter : what === 'spandrel' ? M.spandrel : what === 'block' ? M.block : M.dark, what === 'tile' || what === 'block');
           if (what !== 'glass' && what !== 'shutter') continue;
           for (const y of [y0, y1 - 0.07]) piece(o.s, y, o.w, 0.07, PANE + 0.05, 0.06, M.frame);
           const bars = o.w > 2 ? [-0.5, -0.17, 0.17, 0.5] : o.w > 1 ? [-0.5, 0, 0.5] : [-0.5, 0.5];

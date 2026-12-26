@@ -376,15 +376,7 @@ export function createLibraryQuarter(
   b.box(62.8, 63.4, 65.6, 64, 0.35, 0.5, M.coping, true);
   // South car park as on Street View: a smooth asphalt aisle in from the west road, bays of grass-filled paving blocks on both sides with
   // white edges, an open asphalt square before 易習堂's stairs, low hedges toward 龍潭路.
-  const forward = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 };
-  const tar = std(0xffffff, { roughness: 0.95, ...forward, map: canvas(256, 256, (q) => {
-    q.fillStyle = '#5a5c5f'; q.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 5200; i++) { q.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.12)'; q.fillRect(rnd(i) * 256, rnd(i + 6000) * 256, 2, 2); }
-  }, [0.4, 0.4]) });
-  const turf = std(0xffffff, { roughness: 1, ...forward, map: canvas(256, 256, (q) => {
-    q.fillStyle = '#9b9a8b'; q.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 32; i++) { const k = rnd(i + 5), y = i >> 2; q.fillStyle = `rgb(${88 + k * 34},${112 + k * 30},${56 + k * 18})`; q.fillRect((i % 4) * 64 + (y % 2) * 32 - 24, y * 32 + 8, 48, 17); if (y % 2 && i % 4 === 3) q.fillRect(-24 - 8, y * 32 + 8, 48, 17); }
-  }, [0.8, 0.8]) });
+  const { tar, turf } = M, forward = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 };
   {
     const V0 = 60, V1 = 65, V2 = 70.6, V3 = 73, END = 50;
     const at = (r: readonly [number, number, number, number], m: MeshStandardMaterial, y: number): void => floor(LIB, r, m, y);
