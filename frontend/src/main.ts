@@ -124,7 +124,7 @@ import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLo
 import { createDesignRoad } from './campus/designRoad';
 import { designRoadClearings, relayDesignRoad } from './campus/designRoadPlan';
 import { activityWalkClearings, createActivityWalks, relayActivityWalks } from './campus/activityWalks';
-import { HUMANITIES, createHumanitiesQuarter, humanitiesBikes, humanitiesClearings, reshapeHumanities } from './campus/humanitiesQuarter';
+import { HUMANITIES, createHumanitiesQuarter, humanitiesBikes, humanitiesBlockers, humanitiesClearings, reshapeHumanities } from './campus/humanitiesQuarter';
 import { sunkenGrounds } from './campus/sunkenGrounds';
 import { createLibraryQuarter, libraryQuarterClearings, reshapeLibraryQuarter } from './campus/libraryQuarter';
 import { adminQuadBikes, adminQuadBlockers, adminQuadClearings, createAdminQuad, reshapeAdminQuad } from './campus/adminQuad';
@@ -696,6 +696,7 @@ async function boot(): Promise<void> {
       return { ring: b.outer, door };
     }),
     ...PONDS.map((p) => ({ ring: p.ring, door: null })),
+    ...humanitiesBlockers().map((ring) => ({ ring, door: null })), // 人科兩館的台階、坡道、機房、貨櫃
     ...adminQuadBlockers().map((ring) => ({ ring, door: null })), // 行政大樓／國際會議廳連廊的柱列：走門樓
     ...dormYard.blockers.map((ring) => ({ ring, door: null })), // dorm courtyard walls: through the gates
     ...constructionAreas.map((ring) => ({ ring, door: null })), // 施工圍籬：整區繞開
