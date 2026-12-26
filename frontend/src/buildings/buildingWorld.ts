@@ -403,7 +403,7 @@ export function createHandBuiltBuilding(
     addColliders(meshes.exterior.colliders, exteriorColliders);
   }
   // Closed: a dark glass panel in every doorway to the outside.
-  if (closed) for (const level of src.levels) for (const o of src.floors[level.id]?.openings ?? []) {
+  if (closed && !interiorOnly) for (const level of src.levels) for (const o of src.floors[level.id]?.openings ?? []) {
     if (o.kind !== 'exit' && !o.automatic) continue;
     const dx = Math.abs(o.b[0] - o.a[0]), dz = Math.abs(o.b[1] - o.a[1]);
     const c: [number, number, number] = [(o.a[0] + o.b[0]) / 2, level.elevation + DOOR_H / 2, (o.a[1] + o.b[1]) / 2];

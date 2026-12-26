@@ -124,6 +124,7 @@ import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLo
 import { createDesignRoad } from './campus/designRoad';
 import { designRoadClearings, relayDesignRoad } from './campus/designRoadPlan';
 import { activityWalkClearings, createActivityWalks, relayActivityWalks } from './campus/activityWalks';
+import { createLibraryQuarter, libraryQuarterClearings, reshapeLibraryQuarter } from './campus/libraryQuarter';
 import { adminQuadBikes, adminQuadBlockers, adminQuadClearings, createAdminQuad, reshapeAdminQuad } from './campus/adminQuad';
 import { createHumanitiesCorner, humanitiesCornerClearings, humanitiesCornerGround } from './campus/humanitiesCorner';
 import { createLongtanJunction, longtanJunctionClearings, longtanJunctionGround, relayLongtanJunction } from './campus/longtanJunction';
@@ -308,6 +309,7 @@ async function boot(): Promise<void> {
   markSportsArea(campus); // 體育館（原本是 stadium 草地）、游泳館：外觀由 sportsArea.ts 手工做
   reshapeGuanyun(campus); // 觀雲閣：20 × 20 m 正方形底座，外觀由 guanyunTower.ts 手工做
   reshapeAdminQuad(campus); // 行政大樓、資訊中心、國際會議廳：主量體外框＋矮側棟（使用者 2026-12-26），外觀由 adminQuad.ts 做
+  reshapeLibraryQuarter(campus); // 圖書館、藝術中心外框照各層平面圖；雲泰北端的步道讓開新台階（使用者 2026-12-26）
   widenCampusRoads(campus);
   widenCentralAxis(campus);
   streetscapeFixes(campus);
@@ -390,7 +392,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...adminQuadClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...libraryQuarterClearings(), ...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...adminQuadClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
     groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, PONDS[1]!.ring],
@@ -399,7 +401,8 @@ async function boot(): Promise<void> {
   });
   const library = createHandBuiltBuilding(librarySrc, scene, physics, renderer, env.materials, sceneResources, {
     facadeStyle: facadeStyleOf(facades, campus, librarySrc.osmReplaces[0] ?? librarySrc.name),
-    closed: true, // 使用者 2026-12-16：圖書館內部移除，只留外觀（外圍施工圍籬）
+    closed: true, // 使用者 2026-12-16：圖書館內部移除，只留外觀
+    interiorOnly: true, // 外觀由 campus/libraryQuarter.ts 做（使用者 2026-12-26）
   });
   const constructionAreas = constructionSites(campus); // behind a 施工圍籬: nobody may end up in there
   // Respawn point: one chosen on the map (saved per browser), else the game's start (the dorm room, below).
@@ -551,7 +554,8 @@ async function boot(): Promise<void> {
   const dormCPlants = createDormCPlants(scene, physics, sceneResources, env.materials); // C 中庭的樹與花
   const dormLawnPath = createDormLawnPath(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // C、G 之間的小徑與棕櫚
   const grassParking = createGrassParking(scene, physics, campus, sceneResources); // 管院外面小路兩側的植草磚停車格
-  const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F、圖書館、雲泰表演廳 施工中
+  const libraryQuarter = createLibraryQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 圖書館、藝術中心、雲泰表演廳直牆與四周
+  const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
   const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;
   if (activity && cooperativeClerk) {
@@ -731,7 +735,7 @@ async function boot(): Promise<void> {
     groundMeshes: () => env.groundMeshes(),
     blocks: navObstacles.slice(0, campus.buildings.length).filter((_, i) => !campus.buildings[i]!.replacedBy),
     planned: handBuilt.filter((b) => !underground.has(b)),
-    closed: [PONDS[1]!.ring, ...constructionAreas],
+    closed: [PONDS[1]!.ring, ...constructionAreas, ...campus.buildings.filter((b) => b.sealed && b.name && (b.replacedBy === 'library')).map((b) => b.outer)], // 圖書館不開放：外框整塊不能走
     isPit: (x, z) => inPit(x, z),
     water: (x, z) => { const p = pondAt(x, z); return p ? waterLevel(p, lakeBank, x, z) : NaN; },
     pitBoxes: [dormPit.ring, gPit.ring, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
@@ -2713,6 +2717,7 @@ async function boot(): Promise<void> {
     dormCJunction.dispose();
     humanitiesCorner.dispose();
     adminQuad.dispose();
+    libraryQuarter.dispose();
     designRoad.dispose();
     activityWalks.dispose();
     longtanJunction.dispose();

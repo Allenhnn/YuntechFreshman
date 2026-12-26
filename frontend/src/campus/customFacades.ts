@@ -187,6 +187,8 @@ export const PARTY_WALLS: Readonly<Record<number, Readonly<Record<number, number
 
 /** 行政大樓、資訊中心、國際會議廳: outlines and outsides in campus/adminQuad.ts. */
 export const QUAD_IDS = { admin: 234786945, info: 296668632, hall: 296668586 } as const;
+/** 雲泰表演廳: the curved front in buildings/yuntayExterior.ts, the straight walls in campus/libraryQuarter.ts. */
+export const YUNTAY_ID = 234786942;
 /** Main doors placed by hand (edge of the reshaped outline, metres along it) instead of facing the nearest road. */
 export const CUSTOM_ENTRANCES: Readonly<Record<number, { edge: number; along: number }>> = {
   [QUAD_IDS.admin]: { edge: 2, along: 5 },
@@ -216,6 +218,7 @@ export const CUSTOM_FACADE_EDGES: Readonly<Record<number, readonly number[]>> = 
   [QUAD_IDS.admin]: [0, 1, 2, 3, 4, 5, 6, 7],
   [QUAD_IDS.info]: [0, 1, 2, 3, 4, 5],
   [QUAD_IDS.hall]: [0, 1, 2, 3, 4, 5, 6, 7],
+  [YUNTAY_ID]: Array.from({ length: 80 }, (_, i) => i), // every wall (使用者 2026-12-26)
   // buildings/dormCFacade.ts
   // C1 (使用者照片 2026-11-24): every wall, so neither procedural details nor a shut door land on it.
   [DORM_C.c1]: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], // 12 edges once sealBuildings fills the north-east notch

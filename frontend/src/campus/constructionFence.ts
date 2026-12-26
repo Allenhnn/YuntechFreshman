@@ -17,26 +17,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData, Ring } from './campusTypes';
-import { createPlanTransform } from '../buildings/planTransform';
-import { yuntayApron } from '../buildings/yuntayExterior';
 
 /**
- * 施工中的棟：學生宿舍E.F（使用者 2026-11-26：把 E、F 棟外圍圍起來、寫施工中）、圖書館（含藝術中心）與雲泰表演廳
- * （使用者 2026-12-16：內部移除，外圍比照 E、F）。每處一圈 2.4 m 高的鐵皮施工圍籬：E.F 沿兩棟合起來的
- * 凸包往外 3 m（兩翼之間那兩道圍牆和門都圍在裡面）；圖書館沿外牆（連屋簷，角落往內折讓出步道）；雲泰連門口的台階、門框、立牌一起圍。
+ * 施工中的棟：學生宿舍E.F（使用者 2026-11-26：把 E、F 棟外圍圍起來、寫施工中）。
+ * 一圈 2.4 m 高的鐵皮施工圍籬，沿兩棟合起來的凸包往外 3 m（兩翼之間那兩道圍牆和門都圍在裡面）。
+ * 圖書館與雲泰表演廳的圍籬已拆（使用者 2026-12-26），兩棟仍不開放進入。
  * 白色浪板、底下一條藍色帶、上緣黃黑警示帶，每 2.5 m 一根灰色立柱；
  * 外側每隔約 16 m 掛一塊黃底「施工中」告示牌。整圈都擋住（碰撞），導航也繞開。
  */
 const DORM_IDS = [292500724, 296668591] as const; // 學生宿舍E, 學生宿舍F
-const YUNTAY_ID = 234786942;
-/**
- * 圖書館 with 藝術中心, eaves and porches included, in the building's own plan (library.json's frame, whose model reaches
- * past the map outline): steps in at the corner the walkway to 國際會議廳 cuts through. CCW like building rings.
- */
-const LIBRARY_PLAN = createPlanTransform({ transform: { angleDeg: 168, planCentroid: [43.73, 25.114], worldCentroid: [-0.111, -144.457] } });
-const LIBRARY_LINE: readonly Pt[] = ([
-  [-2.4, 6.8], [17, 6.8], [17, 0], [82.2, 0], [82.2, 49.2], [67.5, 49.2], [67.5, 55.5], [43, 55.5], [43, 49.2], [17, 49.2], [17, 34.7], [-2.4, 34.7],
-] as const).map(([x, y]) => LIBRARY_PLAN.toWorld(x, y));
 const H = 2.4;
 const T = 0.08;
 const POST = 2.5;
@@ -86,9 +75,6 @@ function constructionRings(campus: CampusData): Pt[][] {
   const out: Pt[][] = [];
   const dorms = DORM_IDS.map(corners);
   if (dorms.every((c) => c.length)) out.push(pushOut(hull(dorms.flat()), 3));
-  if (campus.buildings.some((b) => b.name === '圖書館')) out.push(pushOut(LIBRARY_LINE, 2.5));
-  const yuntay = corners(YUNTAY_ID);
-  if (yuntay.length) out.push(pushOut(hull([...yuntay, ...yuntayApron()]), 2.5));
   return out;
 }
 
