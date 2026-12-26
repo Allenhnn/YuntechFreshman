@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, ConeGeometry, CylinderGeometry, OctahedronGeometry, PlaneGeometry, SphereGeometry, TorusGeometry,
+  BoxGeometry, ConeGeometry, CylinderGeometry, OctahedronGeometry, PlaneGeometry, SphereGeometry,
   type BufferGeometry, type Material, type MeshStandardMaterial, type Scene,
 } from 'three';
 import type { ResourceTracker } from '../core/resources';
@@ -7,6 +7,7 @@ import type { LooseVehicle } from '../bikes/bikeSystem';
 import type { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from './campusTypes';
 import { poly, rnd, type P } from './groundMesh';
+import { quarterParts } from './quarterParts';
 import { createStoneKit, ringOf, span, wingRing, world, type Frame, type Opening, type StoneKit, type Wing } from './stoneKit';
 
 /**
@@ -84,25 +85,12 @@ export function createHumanitiesQuarter(
   const kit = createStoneKit(scene, physics, tracker);
   const { site, M, std, canvas, T } = kit;
   type Site = ReturnType<StoneKit['site']>;
-  const font = "'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif";
 
   // ---------------------------------------------------------------- Materials
-  /** Flamed granite in tall and thin courses with dark open joints; 4.8 m per image. */
-  const granite = (ground: string, dark: number, joint: string): MeshStandardMaterial => std(0xffffff, { map: canvas(512, 512, (g) => {
-    g.fillStyle = ground; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 16000; i++) { const k = rnd(i); g.fillStyle = k > 0.5 ? `rgba(240,240,236,${k * 0.2})` : `rgba(50,52,54,${dark - k * dark})`; g.fillRect(rnd(i + 20000) * 512, rnd(i + 40000) * 512, 2, 2); }
-    g.fillStyle = joint;
-    let y = 0;
-    [118, 46, 122, 100, 40, 86].forEach((h, r) => {
-      g.fillRect(0, y, 512, 2.5);
-      const n = h < 50 ? 3 : 4;
-      for (let i = 0; i < n; i++) g.fillRect(((i + (r % 2 ? 0.5 : 0.12) + rnd(r * 9 + i) * 0.16) / n) * 512, y, 2.5, h);
-      y += h;
-    });
-  }, [1 / 4.8, 1 / 4.8]) });
+  const { granite, over, tiles, speckled, words, pane, lattice, each, hung, doors, stepsEast, rampV, rack, shrubs, white, concrete } = quarterParts(kit);
   const grey = granite('#a3a49f', 0.3, 'rgba(44,46,46,0.72)'), pale = granite('#c0c2c4', 0.26, 'rgba(56,58,62,0.7)');
-  const cream = std(0xd8cdb6, { roughness: 0.7 }), eave = std(0x30363a, { roughness: 0.6 }), white = std(0xe6e7e4, { roughness: 0.6 }), wood = std(0x54301f, { roughness: 0.8 }), red = std(0xc3262b, { roughness: 0.6 });
-  const zinc = std(0x8d9a9a, { roughness: 0.5, metalness: 0.4 }), rust = std(0x8c4630, { roughness: 0.95 }), concrete = std(0xaba89f), skylight = std(0x7d8596, { roughness: 0.35, metalness: 0.25, flatShading: true });
+  const cream = std(0xd8cdb6, { roughness: 0.7 }), eave = std(0x30363a, { roughness: 0.6 }), wood = std(0x54301f, { roughness: 0.8 }), red = std(0xc3262b, { roughness: 0.6 });
+  const zinc = std(0x8d9a9a, { roughness: 0.5, metalness: 0.4 }), rust = std(0x8c4630, { roughness: 0.95 }), skylight = std(0x7d8596, { roughness: 0.35, metalness: 0.25, flatShading: true });
   const mosaic = std(0xffffff, { map: canvas(256, 256, (g) => {
     g.fillStyle = '#8f8a7c'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 128; i++) { const k = rnd(i + 3), y = i >> 3; g.fillStyle = `rgb(${198 + k * 26},${190 + k * 26},${166 + k * 26})`; g.fillRect((i % 8) * 32 + (y % 2) * 16 - 15, y * 16 + 1, 30, 14); if (y % 2) g.fillRect(241, y * 16 + 1, 15, 14); }
@@ -111,21 +99,6 @@ export function createHumanitiesQuarter(
     g.fillStyle = '#22391c'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 1800; i++) { const k = rnd(i); g.fillStyle = `rgb(${34 + k * 44},${66 + k * 56},${28 + k * 22})`; g.beginPath(); g.ellipse(rnd(i + 3000) * 256, rnd(i + 6000) * 256, 4 + k * 4, 3 + k * 3, k * 6, 0, 7); g.fill(); }
   }, [0.5, 0.5]) });
-  const over = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 };
-  /** Courtyard floor laid square to the building: 30 cm ceramic tiles, a darker border course every eighth. */
-  const tiles = (w: number, d: number, a: string, c: string): MeshStandardMaterial => std(0xffffff, { roughness: 0.55, ...over, map: canvas(512, 512, (g) => {
-    g.fillStyle = '#8d897f'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 64; i++) {
-      const x = i % 8, y = i >> 3;
-      g.globalAlpha = 1; g.fillStyle = x === 0 || y === 0 ? c : a; g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
-      g.globalAlpha = 0.13 * rnd(i + 2); g.fillStyle = i % 2 ? '#ffffff' : '#4c463c'; g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
-    }
-    g.globalAlpha = 1;
-  }, [w / 2.4, d / 2.4]) });
-  const speckled = (ground: string, dots: string): MeshStandardMaterial => std(0xffffff, { roughness: 1, ...over, map: canvas(256, 256, (g) => {
-    g.fillStyle = ground; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 5000; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : dots; g.fillRect(rnd(i) * 256, rnd(i + 7000) * 256, 2, 2); }
-  }) });
   const earth = speckled('#8a7a64', 'rgba(50,38,24,0.2)'); earth.polygonOffsetFactor = -1; earth.polygonOffsetUnits = -2; // under the slabs where they meet
   const court = speckled('#8f8c88', 'rgba(30,30,30,0.16)');
   const brickwork = std(0xffffff, { ...over, map: canvas(256, 256, (g) => {
@@ -134,66 +107,21 @@ export function createHumanitiesQuarter(
   }) });
   const sheet = std(0xffffff, { roughness: 0.6, metalness: 0.2, map: canvas(64, 64, (g) => { for (let x = 0; x < 64; x++) { const k = 128 + Math.sin((x / 16) * Math.PI) * 30; g.fillStyle = `rgb(${k - 8},${k + 2},${k + 8})`; g.fillRect(x, 0, 1, 64); } }) });
   const amber = std(0xb98a4a, { ...over, polygonOffsetFactor: -6 }), canopyGreen = std(0x2f9c84, { transparent: true, opacity: 0.72, roughness: 0.25 }), bamboo = std(0x8a6a45, { roughness: 0.95 });
-  const words = (w: number, h: number, lines: readonly (readonly [text: string, size: number, y: number])[], ink: string, ground?: string): MeshStandardMaterial => std(0xffffff, {
-    transparent: !ground, alphaTest: ground ? 0 : 0.35, roughness: 0.6,
-    map: canvas(1024, Math.round((1024 * h) / w), (g) => {
-      const H = (1024 * h) / w;
-      if (ground) { g.fillStyle = ground; g.fillRect(0, 0, 1024, H); }
-      g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const [text, size, y] of lines) { g.font = `700 ${Math.round(size * H)}px ${font}`; g.fillText(text, 512, y * H, 980); }
-    }),
-  });
 
   // ---------------------------------------------------------------- Openings
   /** Two storeys in one deep bay: blue-grey tiles under and between the two windows. */
   const bay = (w: number) => (s: number): Opening => ({ s, w, y0: 0.9, y1: 7.8, rails: 2, fill: [[0.9, 1.5, 'tile'], [1.5, 3.9, 'glass'], [3.9, 5.7, 'tile'], [5.7, 7.8, 'glass']] });
-  const pane = (w: number, y0: number, y1: number, rails = 1) => (s: number): Opening => ({ s, w, y0, y1, rails, fill: [[y0, y1, 'glass']] });
   const top = (w = 2.3) => pane(w, 9.5, 11.5);
-  const lattice = (w: number, y0: number, y1: number, what: 'lattice' | 'block' | 'tile' | 'louvre' = 'lattice') => (s: number): Opening => ({ s, w, y0, y1, fill: [[y0, y1, what]] });
   /** Lecture halls: slits in two parts with tiles between. */
   const slit = (s: number): Opening => ({ s, w: 0.66, y0: 0.9, y1: 6.6, fill: [[0.9, 1.8, 'tile'], [1.8, 3.5, 'glass'], [3.5, 4.5, 'tile'], [4.5, 6.6, 'glass']] });
-  const each = (list: readonly number[], ...make: ((s: number) => Opening)[]): Opening[] => list.flatMap((s) => make.map((m) => m(s)));
 
   type Sides = Parameters<Site['wing']>[1];
   const builder = (b: Site, mat: MeshStandardMaterial) => (w: Wing, sides: Sides, o: Parameters<Site['wing']>[3] = {}): void => b.wing(w, sides, 0, { mat, ...o });
-  /** Air-conditioners hung under the windows of a wall facing north or south (v: the wall line). */
-  const hung = (b: Site, us: readonly number[], v: number, out: 1 | -1, seed: number, ys: readonly number[] = [0.95, 4.6]): void => {
-    for (const u of us) for (const y of ys) {
-      const k = rnd(u * 5 + y * 11 + seed);
-      if (k < 0.35) continue;
-      const c = u + (k - 0.68) * 2.6, a = v + out * T;
-      b.box(c - 0.45, Math.min(a - out * 0.1, a + out * 0.38), c + 0.45, Math.max(a - out * 0.1, a + out * 0.38), y, y + 0.68, white);
-      b.add(new CylinderGeometry(0.25, 0.25, 0.02, 16).rotateX(Math.PI / 2), M.dark, c - 0.1, y + 0.34, a + out * 0.385, 0, false);
-    }
-  };
   /** A hall's metal roof, a little higher toward `rise`, with a dark eave all round. */
   const metalRoof = (b: Site, [u0, v0, u1, v1, h]: Wing, mat: MeshStandardMaterial, over = 0.9): void => {
     const tilt = 0.045, w = u1 - u0 + over * 2, d = v1 - v0 + over * 2;
     b.add(new BoxGeometry(w, 0.18, d).rotateX(tilt), mat, (u0 + u1) / 2, h + 0.62, (v0 + v1) / 2);
     b.add(new BoxGeometry(w - 0.1, 0.5, d - 0.1).rotateX(tilt), eave, (u0 + u1) / 2, h + 0.3, (v0 + v1) / 2);
-  };
-  /** Glazed double doors at u facing `out` (−1 west, 1 east): posts, a transom rail and pull handles over the glass. */
-  const doors = (b: Site, u: number, v0: number, v1: number, y0: number, y1: number, out: 1 | -1 = -1, mat = M.steel): void => {
-    const bar = (a: number, c: number, va: number, vb: number, ya: number, yb: number, m = mat): void => b.box(Math.min(u + out * a, u + out * c), va, Math.max(u + out * a, u + out * c), vb, ya, yb, m);
-    for (let k = 0; k <= 4; k++) { const v = v0 + ((v1 - v0) * k) / 4; bar(0, 0.1, v - 0.05, v + 0.05, y0, y1); }
-    for (const y of [y0, y0 + 2.2, y1 - 0.09]) bar(0, 0.1, v0, v1, y, y + 0.09);
-    for (const k of [-0.18, 0.18]) bar(0.12, 0.17, (v0 + v1) / 2 + k - 0.02, (v0 + v1) / 2 + k + 0.02, y0 + 0.75, y0 + 1.35, M.steel);
-  };
-  /** Steps going down from `height` toward +u, their upper edge at u. */
-  const stepsEast = (b: Site, u: number, v0: number, v1: number, height: number, n: number, mat: MeshStandardMaterial): void => {
-    for (let i = 1; i < n; i++) b.box(u, v0, u + i * 0.36, v1, 0, height * (1 - i / n), mat, true);
-  };
-  /** Ramp along v between two heights, a rail on both sides. */
-  const rampV = (b: Site, u0: number, u1: number, va: number, vb: number, ya: number, yb: number): void => {
-    const L = Math.abs(vb - va), n = Math.ceil(L / 0.45), lo = Math.min(va, vb);
-    b.add(new BoxGeometry(u1 - u0, 0.12, Math.hypot(L, yb - ya)).rotateX(-Math.atan2(yb - ya, vb - va) * 1).translate(0, -0.06, 0), concrete, (u0 + u1) / 2, (ya + yb) / 2, (va + vb) / 2);
-    for (let i = 0; i < n; i++) {
-      const v = va + ((vb - va) * (i + 0.5)) / n, y = ya + ((yb - ya) * (i + 0.5)) / n;
-      b.solid((u0 + u1) / 2, v, u1 - u0, y, L / n);
-      b.box(u0, lo + (L * i) / n, u0 + 0.12, lo + (L * (i + 1)) / n, 0, (vb > va ? y : ya + ((yb - ya) * (n - i - 0.5)) / n) + 0.1, concrete);
-      b.box(u1 - 0.12, lo + (L * i) / n, u1, lo + (L * (i + 1)) / n, 0, (vb > va ? y : ya + ((yb - ya) * (n - i - 0.5)) / n) + 0.1, concrete);
-    }
-    for (const u of [u0 + 0.06, u1 - 0.06]) for (let i = 0; i < 4; i++) b.railing([[u, va + ((vb - va) * i) / 4], [u, va + ((vb - va) * (i + 1)) / 4]], ya + ((yb - ya) * (i + 0.5)) / 4 + 0.05);
   };
   /** `n` steps going down from height `top` toward −u, their upper edge at u. */
   const stepsWest = (b: Site, u: number, v0: number, v1: number, height: number, n: number, mat: MeshStandardMaterial): void => {
@@ -208,14 +136,6 @@ export function createHumanitiesQuarter(
     for (let k = 0; k < 3; k++) q = [q[0]!, ...q.slice(1).flatMap((b, i): P[] => { const a = q[i]!; return [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]]; }), q[q.length - 1]!];
     const side = (s: number): P[] => q.map((p, i) => { const a = q[Math.max(0, i - 1)]!, b = q[Math.min(q.length - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - ((b[1] - a[1]) / l) * s, p[1] + ((b[0] - a[0]) / l) * s]; });
     area(f, [...side(w / 2), ...side(-w / 2).reverse()], mat, y);
-  };
-  /** Bicycle rack: a line of steel hoops on two rails. */
-  const rack = (b: Site, u0: number, u1: number, v: number): void => {
-    for (const k of [-0.2, 0.2]) b.box(u0, v + k - 0.025, u1, v + k + 0.025, 0.06, 0.11, white);
-    for (let u = u0 + 0.3; u < u1; u += 0.6) b.add(new TorusGeometry(0.24, 0.022, 5, 8, Math.PI), white, u, 0.1, v, 0.5, false);
-  };
-  const shrubs = (b: Site, u0: number, v0: number, u1: number, v1: number, n: number, y: number, s: number): void => {
-    for (let i = 0; i < n; i++) b.add(new OctahedronGeometry(s * (0.7 + rnd(i + u0) * 0.6), 1).scale(1, 0.9, 1), i % 4 ? M.hedge : M.frond, u0 + rnd(i * 3 + v0) * (u1 - u0), y, v0 + rnd(i * 5 + u1) * (v1 - v0), i, false);
   };
   /** A row of grass-block bays: `n` of `pitch` metres from u0, cars in some of them. */
   const bays = (f: Frame, b: Site, u0: number, v0: number, v1: number, n: number, pitch: number, cars: readonly (readonly [number, number])[], open: number): void => {
@@ -385,7 +305,7 @@ export function createHumanitiesQuarter(
   for (let u = 13; u < 71; u += 1.2) if (u < 20 || u > 25.6) a.box(u, 41.1 + T + 0.12, u + 1.1, 41.1 + T + 0.42, 0, 0.05, M.dark); // gutter along the wall
   for (const u of [26.4, 41.8, 57.6]) a.add(new CylinderGeometry(0.06, 0.06, 12, 8), white, u, 6.1, 41.1 + T + 0.08);
   shrubs(a, 26, 42.2, 40, 42.9, 26, 0.35, 0.42); shrubs(a, 44, 42.2, 56, 42.9, 22, 0.35, 0.4); shrubs(a, 60, 42.2, 71, 42.9, 20, 0.35, 0.42);
-  shrubs(a, 41, 58, 50, 62.4, 34, 0.6, 0.85); // the tall bushes before 設計一館
+  shrubs(a, 49.4, 57.4, 56, 62.6, 30, 0.6, 0.85); // the tall bushes before 設計一館
   // Seats with planters where the track meets the walk.
   for (const [v0, v1, d] of [[43.4, 48.4, 1], [53, 58, -1]] as const) {
     const end = d > 0 ? v0 : v1;
