@@ -124,6 +124,7 @@ import { applyBuildingFixes, copyDormCToD, reshapeDormB, reshapeDormEF, divideLo
 import { createDesignRoad } from './campus/designRoad';
 import { designRoadClearings, relayDesignRoad } from './campus/designRoadPlan';
 import { activityWalkClearings, createActivityWalks, relayActivityWalks } from './campus/activityWalks';
+import { sunkenGrounds } from './campus/sunkenGrounds';
 import { createLibraryQuarter, libraryQuarterClearings, reshapeLibraryQuarter } from './campus/libraryQuarter';
 import { adminQuadBikes, adminQuadBlockers, adminQuadClearings, createAdminQuad, reshapeAdminQuad } from './campus/adminQuad';
 import { createHumanitiesCorner, humanitiesCornerClearings, humanitiesCornerGround } from './campus/humanitiesCorner';
@@ -373,6 +374,7 @@ async function boot(): Promise<void> {
   }
   // 學生宿舍 C / D 之間的下沉中庭: also cut into the ground.
   const dormPit = dormCourtPit();
+  const lowGround = sunkenGrounds(); // 圖書館與雲泰之間的低窪草坪、易習堂下沉通道（使用者 2026-12-27）
   const gPit = dormGPit(); // 學生宿舍G 南側往地下室的小車道
   for (const src of handBuiltSrcs) {
     for (const b of campus.buildings) if (b.name && src.osmReplaces.includes(b.name)) b.replacedBy = src.id;
@@ -395,7 +397,7 @@ async function boot(): Promise<void> {
   const keepClear = [...libraryQuarterClearings(), ...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...adminQuadClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
-    groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, lakeBank.hole, lakeBank.farRing, PONDS[1]!.ring],
+    groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, ...lowGround.rings, lakeBank.hole, lakeBank.farRing, PONDS[1]!.ring],
     facades,
     entrances: traced?.entrances,
   });
@@ -695,6 +697,7 @@ async function boot(): Promise<void> {
     ...dormYard.blockers.map((ring) => ({ ring, door: null })), // dorm courtyard walls: through the gates
     ...constructionAreas.map((ring) => ({ ring, door: null })), // 施工圍籬：整區繞開
     { ring: gPit.ring, door: null }, // 學生宿舍G 小車道（下沉）
+    ...lowGround.rings.map((ring) => ({ ring, door: null })), // 低窪草坪、易習堂下沉通道
   ];
   const navGraph = buildNavGraph(campus, navObstacles);
   const roadGraph = buildNavGraph(campus, navObstacles, { roadsOnly: true }); // the road race keeps to the roads
@@ -738,7 +741,7 @@ async function boot(): Promise<void> {
     closed: [PONDS[1]!.ring, ...constructionAreas, ...campus.buildings.filter((b) => b.sealed && b.name && (b.replacedBy === 'library')).map((b) => b.outer)], // 圖書館不開放：外框整塊不能走
     isPit: (x, z) => inPit(x, z),
     water: (x, z) => { const p = pondAt(x, z); return p ? waterLevel(p, lakeBank, x, z) : NaN; },
-    pitBoxes: [dormPit.ring, gPit.ring, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
+    pitBoxes: [dormPit.ring, gPit.ring, ...lowGround.rings, [...lakeBank.hole, ...lakeBank.grassRing, ...lakeBank.farRing], ...(court?.rings ?? []), ...PONDS.map((p) => p.ring)].map((r) => {
       const xs = r.filter((_, i) => i % 2 === 0), zs = r.filter((_, i) => i % 2 === 1), pad = 2;
       return [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad] as const;
     }),
@@ -762,7 +765,7 @@ async function boot(): Promise<void> {
   const bikes = createBikeSystem(scene, bikeStations, sceneResources, [
     {kind:'formula', x:carX, z:carZ, y:B1_FLOOR, yaw:carYaw},
     ...dormRideables(), ...adminQuadBikes(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
-  const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
+  const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
   const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
   let raceMode = false;
@@ -1317,7 +1320,7 @@ async function boot(): Promise<void> {
   const groundHeightAt = (x: number, z: number): number => {
     const ray = new RAPIER.Ray({ x, y: 2.5, z }, { x: 0, y: -1, z: 0 });
     const hit = physics.castRay(ray, 20, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid], undefined,
-      (c) => c.handle !== env.groundCollider.handle || !(library.isOverBasement(x, z) || activity?.isOverBasement(x, z) || !!court?.contains(x, z) || dormPit.contains(x, z) || gPit.contains(x, z) || lakeBank.contains(x, z) || !!pondAt(x, z)));
+      (c) => c.handle !== env.groundCollider.handle || !(library.isOverBasement(x, z) || activity?.isOverBasement(x, z) || !!court?.contains(x, z) || dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!pondAt(x, z)));
     return hit ? 2.5 - hit.timeOfImpact : 0;
   };
 
@@ -1974,7 +1977,7 @@ async function boot(): Promise<void> {
   // Over a basement the campus ground collider is ignored; the basement's own top slab takes over.
   const groundHandle = env.groundCollider.handle;
   const groundFilter = (c: { handle: number }): boolean =>
-    c.handle !== groundHandle || !(library.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || activity?.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || !!court?.contains(Transform.x[eid]!, Transform.z[eid]!) || dormPit.contains(Transform.x[eid]!, Transform.z[eid]!) || gPit.contains(Transform.x[eid]!, Transform.z[eid]!) || lakeBank.contains(Transform.x[eid]!, Transform.z[eid]!) || !!pondAt(Transform.x[eid]!, Transform.z[eid]!));
+    c.handle !== groundHandle || !(library.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || activity?.isOverBasement(Transform.x[eid]!, Transform.z[eid]!) || !!court?.contains(Transform.x[eid]!, Transform.z[eid]!) || dormPit.contains(Transform.x[eid]!, Transform.z[eid]!) || gPit.contains(Transform.x[eid]!, Transform.z[eid]!) || lowGround.contains(Transform.x[eid]!, Transform.z[eid]!) || lakeBank.contains(Transform.x[eid]!, Transform.z[eid]!) || !!pondAt(Transform.x[eid]!, Transform.z[eid]!));
 
   const cameraFilter = (c: { handle: number }): boolean =>
     !cameraTransparentHandles.has(c.handle) && groundFilter(c) && !env.isBoundaryCollider(c.handle);

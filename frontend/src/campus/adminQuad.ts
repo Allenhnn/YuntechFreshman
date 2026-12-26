@@ -88,7 +88,7 @@ export function adminQuadBikes(): LooseVehicle[] {
 }
 
 /** The bell tower's own frame, square with the two buildings. */
-const TOWER: Frame = { o: [30.2, -230.2], c: INFO.c, s: INFO.s };
+export const TOWER: Frame = { o: [30.2, -230.2], c: INFO.c, s: INFO.s };
 
 /** Opening through the covered walk, on the axis of the fountain. */
 const GATE_U = 13.6, GATE_W = 7;
@@ -285,11 +285,46 @@ export function createAdminQuad(
     // The arcade from the entrance toward the library, with the footpath's gateway in it; it runs along v, so in a frame of its own.
     const [ox, oz] = world(INFO, 23.9, 75.05 + T + 0.2);
     const c = site({ o: [ox, oz], c: INFO.s, s: -INFO.c }, '國際會議廳迴廊'); // u → south, v → west (v = 0 at the west side, −4.2 at the east)
-    c.arcade(0, 2.6, -4.2, 0, { n: true, s: true });
-    c.gateway(7.6, 7, -4.2, 0);
-    c.arcade(12.6, 25.4, -4.2, 0, { n: true, s: true });
-    c.arcade(25.4, 36.4, -4.2, 0, { n: true, s: true }); // on to the library's north wall (libraryQuarter.ts)
-    for (const v of [-4.6, 0.4]) c.hedge(13.6, v - 0.35, 25, v + 0.35, 0.6);
+    // From this hall's doors straight to the library's (使用者 2026-12-27): mosaic piers, planter walls between them, a white slatted ceiling
+    // under cross beams, a taller bay where the footpath goes through. The library's landing and porch take over at WALK_END.
+    const mosaic = std(0xffffff, { map: canvas(256, 256, (q) => {
+      q.fillStyle = '#8d877c'; q.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 256; i++) { const k = rnd(i + 11); q.fillStyle = `rgb(${168 + k * 44},${161 + k * 42},${148 + k * 40})`; q.fillRect((i % 16) * 16 + 1, (i >> 4) * 16 + 1, 14, 14); }
+    }, [1.1, 1.1]) });
+    const slats = std(0xffffff, { map: canvas(64, 64, (q) => { q.fillStyle = '#eceae4'; q.fillRect(0, 0, 64, 64); q.fillStyle = '#6f6d68'; q.fillRect(0, 0, 64, 9); }, [1, 6]) });
+    const V0 = -4.7, V1 = 0.5, DEEP = 0.9, WIDE = 1.1, WALK_END = 32.4;
+    const pier = (u: number, h: number): void => { for (const v of [V0, V1 - DEEP]) { c.box(u - WIDE / 2, v, u + WIDE / 2, v + DEEP, 0, h, mosaic, true); c.box(u - WIDE / 2 - 0.02, v - 0.02, u + WIDE / 2 + 0.02, v + DEEP + 0.02, 2.36, 2.4, M.plinth); } };
+    /** Roof over u0 … u1 with its underside at y. */
+    const cover = (u0: number, u1: number, y: number, top: number): void => {
+      c.box(u0, V0 + DEEP, u1, V1 - DEEP, y + 0.35, y + 0.42, slats);
+      c.box(u0, V0 + 0.05, u1, V1 - 0.05, top - 0.35, top - 0.2, M.roof);
+      for (const v of [V0, V1 - DEEP]) { c.box(u0, v, u1, v + DEEP, y, top, mosaic); c.box(u0 - 0.04, v - 0.05, u1 + 0.04, v + DEEP + 0.05, top, top + 0.12, M.coping); }
+    };
+    const beam = (u: number, y: number): void => c.box(u - 0.3, V0 + DEEP, u + 0.3, V1 - DEEP, y - 0.05, y + 0.36, mosaic);
+    const planter = (u0: number, u1: number): void => {
+      for (const v of [V0, V1 - DEEP]) {
+        c.box(u0, v, u1, v + DEEP, 0, 0.62, M.stone, true);
+        for (let u = u0 + 0.3, k = 0; u < u1; u += 0.42, k++) c.add(new OctahedronGeometry(0.34 + rnd(k + u0) * 0.14, 1).scale(1, 0.85, 0.9), M.hedge, u, 0.84, v + 0.3 + rnd(k * 3 + v) * 0.35, k, false);
+      }
+    };
+    cover(0, 2.9, 3.9, 5.3);
+    pier(2.35, 3.9);
+    cover(2.9, 12.3, 5.2, 6.7);
+    for (const u of [3.45, 11.75]) { pier(u, 5.2); beam(u, 5.2); }
+    for (const [v, out] of [[V0 - 0.02, -1], [V1 + 0.02, 1]] as const) { c.add(new BoxGeometry(1, 1, 0.1).rotateZ(Math.PI / 4), M.coping, 7.6, 5.95, v, 0, false); c.add(new BoxGeometry(0.6, 0.6, 0.1), M.glass, 7.6, 5.95, v + out * 0.04, 0, false); }
+    cover(12.3, WALK_END, 3.9, 5.3);
+    const N = 6, first = 12.85, pitch = (WALK_END - 0.55 - first) / N;
+    for (let i = 0; i <= N; i++) {
+      const u = first + i * pitch;
+      pier(u, 3.9); beam(u, 3.9);
+      if (i < N - 1) planter(u + WIDE / 2, u + pitch - WIDE / 2); // open beside the steps at the library's end
+    }
+    const label = std(0xffffff, { transparent: true, alphaTest: 0.35, map: canvas(1024, 200, (q) => {
+      q.fillStyle = '#3a332b'; q.textAlign = 'center'; q.textBaseline = 'middle';
+      q.font = "700 104px 'Noto Serif TC','PingFang TC','Noto Sans TC',serif"; q.fillText('國 際 會 議 廳', 512, 66, 980);
+      q.font = "italic 600 52px Georgia,serif"; q.fillText('International Conference Hall', 512, 158, 980);
+    }) });
+    b.add(new PlaneGeometry(3.6, 0.7), label, 26, 3.5, 75.05 + T + 0.04, 0, false);
   }
 
   // ---------------------------------------------------------------- The walk between the two buildings
@@ -384,8 +419,9 @@ export function createAdminQuad(
     });
     bar([-K, 9.4, 0], [K, 9.4, 0], 0.08);
     // Low stone walls round the corner of the big lawn, with a block at each end.
-    for (const [u0, v0, u1, v1] of [[3.7, 0.4, 4.4, 9.4], [4.4, 0.4, 12.6, 1.1]] as const) { t.box(u0, v0, u1, v1, 0, 0.75, M.stone, true); t.box(u0 - 0.05, v0 - 0.05, u1 + 0.05, v1 + 0.05, 0.75, 0.85, M.coping); }
-    for (const [u, v] of [[4.05, 9.9], [13.1, 0.75]] as const) t.box(u - 0.65, v - 0.65, u + 0.65, v + 0.65, 0, 1, M.plinth, true);
+    for (const [u0, v0, u1, v1] of [[3.7, 0.4, 4.4, 9.4], [4.4, 0.4, 12.6, 1.1]] as const) { t.box(u0, v0, u1, v1, -0.9, 0.75, M.stone, true); // down to the sunken lawn (sunkenGrounds.ts)
+      t.box(u0 - 0.05, v0 - 0.05, u1 + 0.05, v1 + 0.05, 0.75, 0.85, M.coping); }
+    for (const [u, v] of [[4.05, 9.9], [13.1, 0.75]] as const) t.box(u - 0.65, v - 0.65, u + 0.65, v + 0.65, -0.9, 1, M.plinth, true);
   }
   // Car park in the corner of 行政大樓's south-east and east wings: three rows round a paved yard, grass with a tree by the way in.
   {
@@ -473,7 +509,7 @@ export function createAdminQuad(
   // Golden-leaved trees in a row along the big lawn, and beside the way to the library.
   const gold = tracker.material(mats.canopy.clone());
   gold.color.setHex(0xc8a83e);
-  for (const [u, v, s] of [[8, 3.4, 1], [13.4, 3.2, 1.05], [18.8, 3.4, 1], [24.2, 3.2, 1.05], [29.6, 3.4, 1], [6.8, 14, 1.1], [3.4, 20, 1.05]] as const) { const [x, z] = world(TOWER, u, v); shade(x, z, s, gold); }
+  for (const [u, v, s] of [[15.6, -1.9, 1], [20.4, -1.8, 1.05], [25.2, -1.9, 1], [30, -1.7, 1.05], [0.4, 14, 1.1], [0.2, 20, 1.05]] as const) { const [x, z] = world(TOWER, u, v); shade(x, z, s, gold); }
 
   return kit.finish();
 }

@@ -83,7 +83,7 @@ const PIER = { width: 1, depth: 1.3, spacing: 5.2, offset: 5.7, inset: 0.008 }; 
 const FIN = { width: 0.5, depth: 1.8 }; // half-piers on the wall behind each pier
 const DOOR = { w: 2.7, h: 3.1, surround: 0.4 };
 const LAMP = { inset: 0.8, base: 0.62, baseH: 0.4, poleH: 2.4, poleTop: 0.15, poleBottom: 0.19, globeR: 0.27, globeRest: 0.22, colliderH: 3.2 };
-const PORTAL = { post: 0.8, out: 0.9, top: 6.8, lintelBottom: 5.0 };
+const PORTAL = { post: 0.8, out: 2.6, top: 6.8, lintelBottom: 5.0 };
 const PYLON = { w: 1.1, h: 4.6, d: 0.45, colliderPad: 0.005 };
 
 // ---------------------------------------------------------------- tessellation
@@ -101,6 +101,9 @@ const NAME_EN = ['Yun Tay', 'Performance Hall'];
 // ---------------------------------------------------------------- geometry helpers
 /** Point on the facade circle grown by `d` metres, at angle `t` (plan x, plan y). */
 const onArc = (t: number, d = 0): Pt => [CX + (R + d) * Math.sin(t), CY - (R + d) * Math.cos(t)];
+
+/** The same in world x, z (campus/sunkenGrounds.ts carries the terrace steps down to the lawn). */
+export const yuntayArcPoint = (t: number, d: number): Pt => { const [x, y] = onArc(t, d), w = PLAN.toWorld(x, y); return [w[0], w[1]]; };
 
 const arcPts = (t0: number, t1: number, d: number, n: number): Pt[] =>
   Array.from({ length: n + 1 }, (_, i) => onArc(t0 + ((t1 - t0) * i) / n, d));

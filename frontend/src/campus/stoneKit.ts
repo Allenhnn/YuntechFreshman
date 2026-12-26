@@ -26,7 +26,7 @@ const COLOUR = {
 };
 
 /** One hole in a stone skin, `s` metres from the wall's start (centre); what stands in it, bottom to top. */
-export interface Opening { s: number; w: number; y0: number; y1: number; fill: readonly (readonly [y0: number, y1: number, what: 'glass' | 'tile' | 'lattice' | 'louvre' | 'grille' | 'shutter' | 'spandrel'])[]; door?: number }
+export interface Opening { s: number; w: number; y0: number; y1: number; fill: readonly (readonly [y0: number, y1: number, what: 'glass' | 'tile' | 'lattice' | 'louvre' | 'grille' | 'shutter' | 'spandrel'])[]; door?: number; /** Glazing bars across, this many per pane. */ rails?: number }
 export const span = (from: number, to: number, pitch: number, make: (s: number) => Opening | Opening[]): Opening[] => {
   const n = Math.max(1, Math.round((to - from) / pitch)), d = (to - from) / n;
   return Array.from({ length: n }, (_, i) => make(from + (i + 0.5) * d)).flat();
@@ -152,6 +152,7 @@ export function createStoneKit(scene: Scene, physics: RAPIER.World, tracker: Res
           for (const y of [y0, y1 - 0.07]) piece(o.s, y, o.w, 0.07, PANE + 0.05, 0.06, M.frame);
           const bars = o.w > 2 ? [-0.5, -0.17, 0.17, 0.5] : o.w > 1 ? [-0.5, 0, 0.5] : [-0.5, 0.5];
           for (const k of bars) piece(o.s + k * (o.w - 0.06), y0, 0.06, y1 - y0, PANE + 0.05, 0.06, M.frame);
+          for (let k = 1; k <= (o.rails ?? 0); k++) piece(o.s, y0 + ((y1 - y0) * k) / (o.rails! + 1) - 0.025, o.w, 0.05, PANE + 0.05, 0.06, M.frame);
           if (o.w <= 1) piece(o.s, mid - 0.03, o.w, 0.06, PANE + 0.05, 0.06, M.frame);
         }
         if (o.door) { // glass either side of the doorway and over it
@@ -245,11 +246,11 @@ export function createStoneKit(scene: Scene, physics: RAPIER.World, tracker: Res
     };
     const hedge = (u0: number, v0: number, u1: number, v1: number, h = 0.95): void => box(u0, v0, u1, v1, 0, h, M.hedge, true);
     /** Three-bar stainless handrail along a line. */
-    const railing = (pts: readonly P[]): void => pts.slice(1).forEach((q, i) => {
+    const railing = (pts: readonly P[], base = 0): void => pts.slice(1).forEach((q, i) => {
       const p = pts[i]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]), turn = -Math.atan2(q[1] - p[1], q[0] - p[0]), cu = (p[0] + q[0]) / 2, cv = (p[1] + q[1]) / 2;
-      for (const y of [0.35, 0.65, 0.95]) add(new CylinderGeometry(0.025, 0.025, l, 6).rotateZ(Math.PI / 2), M.steel, cu, y, cv, turn);
-      for (let k = 0, n = Math.max(1, Math.round(l / 1.6)); k <= n; k++) add(new CylinderGeometry(0.03, 0.03, 0.95, 6), M.steel, p[0] + (q[0] - p[0]) * k / n, 0.475, p[1] + (q[1] - p[1]) * k / n);
-      solid(cu, cv, l, 1, 0.08, 0, turn);
+      for (const y of [0.35, 0.65, 0.95]) add(new CylinderGeometry(0.025, 0.025, l, 6).rotateZ(Math.PI / 2), M.steel, cu, base + y, cv, turn);
+      for (let k = 0, n = Math.max(1, Math.round(l / 1.6)); k <= n; k++) add(new CylinderGeometry(0.03, 0.03, 0.95, 6), M.steel, p[0] + (q[0] - p[0]) * k / n, base + 0.475, p[1] + (q[1] - p[1]) * k / n);
+      solid(cu, cv, l, 1, 0.08, base, turn);
     });
     return { root, add, solid, box, skin, wrap, wing, lamp, arcade, gateway, solar, units, hedge, railing };
   };
