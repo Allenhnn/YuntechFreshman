@@ -92,6 +92,18 @@ const hash = (x: number, y: number): number => {
   return s - Math.floor(s);
 };
 
+const part = (w: number, h: number, d: number, x: number, y: number, z: number): BoxGeometry => new BoxGeometry(w, h, d).translate(x, y + h / 2, z) as BoxGeometry;
+export const SCOOTER_COLOURS = [0xf2f2f0, 0x1f1f22, 0xc8302a, 0x2c6fd6, 0x9aa3a8, 0xe8b923, 0x6fa3c8, 0xd8a7b8, 0x3f7f55];
+/** Parked scooter: body + shield (tinted) and seat / wheels / bars (dark), nose toward local +z. */
+export const scooterGeometry = (): { body: BufferGeometry; dark: BufferGeometry } => ({
+  body: mergeGeometries([part(0.34, 0.32, 1.15, 0, 0.22, -0.05), part(0.4, 0.62, 0.14, 0, 0.3, 0.5), part(0.28, 0.16, 0.42, 0, 0.92, 0.55)])!,
+  dark: mergeGeometries([
+    part(0.3, 0.12, 0.62, 0, 0.56, -0.18), // seat
+    part(0.1, 0.42, 0.42, 0, 0, 0.62), part(0.1, 0.42, 0.42, 0, 0, -0.62), // wheels
+    part(0.62, 0.04, 0.04, 0, 1.06, 0.5), // handlebar
+  ])!,
+});
+
 export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): { dispose(): void } {
   const colliders: RAPIER.Collider[] = [];
   const meshes: Mesh[] = [];
@@ -304,15 +316,8 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
     for (const l of lineGeos) l.dispose();
   }
 
-  // Scooter: body + shield (tinted) and seat / wheels / bars (dark), nose toward local +z.
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number): BoxGeometry => new BoxGeometry(w, h, d).translate(x, y + h / 2, z) as BoxGeometry;
-  const bodyGeo = tracker.geometry(mergeGeometries([box(0.34, 0.32, 1.15, 0, 0.22, -0.05), box(0.4, 0.62, 0.14, 0, 0.3, 0.5), box(0.28, 0.16, 0.42, 0, 0.92, 0.55)])!);
-  const darkGeo = tracker.geometry(mergeGeometries([
-    box(0.3, 0.12, 0.62, 0, 0.56, -0.18), // seat
-    box(0.1, 0.42, 0.42, 0, 0, 0.62), box(0.1, 0.42, 0.42, 0, 0, -0.62), // wheels
-    box(0.62, 0.04, 0.04, 0, 1.06, 0.5), // handlebar
-  ])!);
-  const palette = [0xf2f2f0, 0x1f1f22, 0xc8302a, 0x2c6fd6, 0x9aa3a8, 0xe8b923, 0x6fa3c8, 0xd8a7b8, 0x3f7f55];
+  const box = part, scooter = scooterGeometry();
+  const bodyGeo = tracker.geometry(scooter.body), darkGeo = tracker.geometry(scooter.dark), palette = SCOOTER_COLOURS;
   const m = new Matrix4(), qq = new Quaternion(), p = new Vector3(), s = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0), col = new Color();
   const places: Matrix4[] = [], tints: Color[] = [];
   for (const sc of scooters) {

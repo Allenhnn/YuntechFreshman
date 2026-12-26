@@ -50,7 +50,9 @@ export function reshapeFuture(campus: CampusData): void {
   for (const r of [...campus.roads]) {
     const i = node(r);
     if (i < 0) continue;
-    if (i > 2) { campus.roads.push({ ...r, hidden: true, points: r.points.slice(i - 2) }); r.points = r.points.slice(0, i); } else r.hidden = true;
+    // Its first stretch, from the bike racks out to 龍潭路, is gone (使用者 2026-12-27).
+    if (i > 2) r.points = r.points.slice(i - 2);
+    r.hidden = true;
   }
   const [ex, ez] = world(FUT, -59.3, 239.6);
   for (const r of campus.roads) if (r.kind === 'walkway' && r.points.some((x, i) => i % 2 === 0 && Math.hypot(x - ex, r.points[i + 1]! - ez) < 0.3)) r.hidden = true;
@@ -368,7 +370,6 @@ export function createFutureQuarter(
   floor([-121, 163.6, -86.6, 167.6], pink, 0.062, 1.2);
   letters(-79.2, 202.6, 6.2, 1.55, 0.05, '創意工場'); letters(-79.2, 194.2, 4, 1.15, 1.2, 'IDEA'); letters(-79.2, 193.4, 6.6, 1.15, 0.05, 'FACTORY'); g.solid(-79.3, 197.8, 0.5, 2, 16);
   for (let i = 0; i < 46; i++) { const v = 189 + rnd(i) * 31, u = -80.9 + rnd(i + 60) * 0.7, h = 0.9 + rnd(i + 20) * 0.7; for (let k = 0; k < 5; k++) g.add(new ConeGeometry(0.1, h, 4).scale(1, 1, 0.3).translate(0, h / 2, 0).rotateX(0.35 + (k % 2) * 0.3), crimson, u, 0.35, v, k * 1.26 + i, false); g.box(u - 0.02, v - 0.02, u + 0.02, v + 0.02, 0, 0.4, M.husk); }
-  floor([-100, 118, -92, 128], dirt, 0.06, 2.4); area([[-118, 96], [-116, 112], [-104, 116], [-97, 108], [-98, 96]], dirt, 0.058, 2.4);
   for (const [u0, u1, v] of RACKS) rack(g, u0, u1, v);
   floor([-122.4, 249, -105.6, 257.4], pale, 0.062, 2.4);
 
