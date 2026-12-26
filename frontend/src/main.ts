@@ -15,6 +15,7 @@ import { addPhoto } from './state/album';
 import { createWorld } from 'bitecs';
 import { BIKE, CAMERA, CHARACTER, FIXED_DT, FLOORPLAN_INTERIOR_IDS, FLOORPLAN_INTERIORS, MAX_SUBSTEPS, RENDER } from './config';
 import { createAudioBus } from './audio/audio';
+import { blockDevtoolsKeys } from './input/devtoolsKeys';
 import { createFullscreen } from './input/fullscreen';
 import { createPointerLock } from './input/pointerLock';
 import { createSession, type GameApi } from './game/session';
@@ -2752,6 +2753,7 @@ async function boot(): Promise<void> {
   });
 }
 
+if (import.meta.env.PROD) blockDevtoolsKeys(); // the deployed game only: `npm run dev` keeps them
 boot().catch((err: unknown) => {
   console.error(err);
   document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;bottom:8px;left:8px;color:#b00">${String(err)}</pre>`);
