@@ -440,7 +440,6 @@ export function createDesignQuarter(
   area([[122.8, 98.8], [122.8, 100.4], [178, 100.4], [178, 98.8]], dirt, 0.062, 2.4);
   floor([110, 66.9, 176, 70.8], flags, 0.062, 2.4);
   g.hedge(110.6, 71.1, 175, 71.8, 0.75);
-  run(g, [177.6, 71], [180.6, 88], 0, 1.05, 0.3, board);
 
   // ---------------------------------------------------------------- Planting and lamps
   const tone = (hex: number): Material => { const m = tracker.material(mats.canopy.clone()); m.color.setHex(hex); return m; };
