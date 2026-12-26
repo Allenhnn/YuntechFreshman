@@ -299,8 +299,8 @@ export function createHumanitiesQuarter(
   const patio = (b: Site, [u0, v0, u1, v1]: readonly [number, number, number, number], y: number, ca: string, cb: string): void => { b.add(new PlaneGeometry(u1 - u0, v1 - v0).rotateX(-Math.PI / 2), tiles(u1 - u0, v1 - v0, ca, cb), (u0 + u1) / 2, y, (v0 + v1) / 2, 0, false); };
   patio(a, [33, 8.6, 50.5, 30], 0.07, '#d6cdbb', '#a88670');
   // South side: a tiled path from the brick sidewalk past 設計一館's corner, a trodden track on through the lawn to the walk.
-  path(ONE, [[-22.6, 48], [-6, 48.6], [4, 49.4], [11, 53.4], [17, 57], [25.4, 57.9]], 2.2, M.slab, 0.066);
-  path(ONE, [[6, 50.4], [16, 51.4], [22, 54.6], [31, 53.6], [41, 52], [52, 49.4], [62, 47.6], [71, 49.4], [81, 50.6]], 1.15, earth, 0.062);
+  path(ONE, [[-22.6, 48], [-15, 50.4], [-8, 56], [-2, 60.8], [5, 62], [12, 62.2], [18, 61.2], [25.4, 57.9]], 2.2, M.slab, 0.066);
+  path(ONE, [[4, 61.4], [7.6, 57.4], [13, 53.6], [22, 54.6], [31, 53.6], [41, 52], [52, 49.4], [62, 47.6], [71, 49.4], [81, 50.6]], 1.15, earth, 0.062);
   path(ONE, [[25, 58], [29, 56.6], [33, 53.4]], 1, earth, 0.06);
   for (let u = 13; u < 71; u += 1.2) if (u < 20 || u > 25.6) a.box(u, 41.1 + T + 0.12, u + 1.1, 41.1 + T + 0.42, 0, 0.05, M.dark); // gutter along the wall
   for (const u of [26.4, 41.8, 57.6]) a.add(new CylinderGeometry(0.06, 0.06, 12, 8), white, u, 6.1, 41.1 + T + 0.08);
@@ -316,14 +316,6 @@ export function createHumanitiesQuarter(
     a.box(74.6, Math.min(far, far - d * 1.6), 76.2, Math.max(far, far - d * 1.6), 0, 0.75, concrete, true);
     shrubs(a, 74.8, Math.min(far, far - d * 1.6) + 0.2, 76, Math.max(far, far - d * 1.6) - 0.2, 9, 0.95, 0.5);
   }
-  // Breeze-block screen with a lean-to roof before 設計一館, the small container studio beside the path.
-  a.box(14.4, 60.2, 14.6, 64.3, 0, 0.4, concrete, true);
-  for (let k = 0; k < 10; k++) for (let j = 0; j < 5; j++) { a.box(14.4, 60.2 + k * 0.41, 14.6, 60.28 + k * 0.41, 0.4 + j * 0.36, 0.76 + j * 0.36, white); }
-  for (let j = 0; j <= 5; j++) a.box(14.4, 60.2, 14.6, 64.3, 0.38 + j * 0.36, 0.46 + j * 0.36, white);
-  a.solid(14.5, 62.2, 0.2, 2.2, 4.1); a.box(14, 59.9, 18, 64.4, 2.6, 2.72, eave);
-  a.box(-8, 52.6, 0, 55.6, 0.1, 2.75, sheet, true); a.box(-8.2, 51.7, 0.2, 55.8, 2.75, 2.9, eave); a.box(-8.1, 50.6, 0.1, 52.6, 0, 0.1, M.coping);
-  for (let i = 0; i < 4; i++) { a.box(-7.6 + i * 1.9, 52.54, -6 + i * 1.9, 52.6, 0.35, 2.45, M.glass); a.box(-7.72 + i * 1.9, 52.5, -7.6 + i * 1.9, 52.6, 0.25, 2.55, white); }
-  a.box(-0.12, 52.5, 0, 52.6, 0.25, 2.55, white); a.box(-7.7, 52.5, 0, 52.6, 2.45, 2.55, white); a.box(-7.7, 52.5, 0, 52.6, 0.25, 0.35, white);
   // Bicycles under the trees: asphalt a kerb round it, lines of hoops between the trunks.
   floor(ONE, [-18.6, 28.4, 8.4, 43.4], M.tar, 0.075);
   for (const [u0, v0, u1, v1] of [[-18.8, 28.2, 8.6, 28.4], [-18.8, 43.4, 8.6, 43.6], [8.4, 28.4, 8.6, 43.4], [-18.8, 28.4, -18.6, 34], [-18.8, 38, -18.6, 43.4]] as const) a.box(u0, v0, u1, v1, 0, 0.16, M.coping);
@@ -463,7 +455,7 @@ export function createHumanitiesQuarter(
   const alongU = (u0: number, u1: number, v: number, pitch: number, s: number): [number, number, number][] => span(u0, u1, pitch, (q) => ({ s: q } as Opening)).map((o, i) => [o.s, v + (rnd(i + v) - 0.5) * 0.7, s + rnd(i * 3 + u0) * 0.2]);
   plant(TECH, leaf, [...alongU(-5, 41.7, 48.75, 5.5, 1.05), ...alongU(-10, 39.5, 64.6, 5.5, 1.15), [45.6, 16, 1.2], [46, 26, 1.15], [45.4, 33.4, 1.2]]);
   plant(TECH, light, [[2.6, -5.4, 1], [18.5, -5.6, 1.15], [25.5, -5.2, 1.1], [32, -5.6, 1.15], [39.4, -4.2, 1], [45.2, 1.4, 1]]);
-  plant(ONE, leaf, [[-9, 33.4, 1.2], [-3.4, 33.8, 1.25], [2.4, 33.4, 1.2], [7, 33.4, 1.1], [-14.6, 33.4, 1.25], [-15, 38.2, 1.2], [-9.4, 38, 1.25], [-3.6, 38.2, 1.2], [2.2, 38, 1.25], [6.8, 38.2, 1.15], [-12, 26.4, 1.2], [6, 26.8, 1.2], ...alongU(4, 60, -4.6, 7.4, 1.25), [16.4, 46.4, 1.75], [36, 46.8, 1.4], [-12.6, 45.9, 1.3], [-3, 45.8, 1.35], [-13, 52.6, 1.35], [-17, 57, 1.25], [4.6, 55.6, 1.25]]);
+  plant(ONE, leaf, [[-9, 33.4, 1.2], [-3.4, 33.8, 1.25], [2.4, 33.4, 1.2], [7, 33.4, 1.1], [-14.6, 33.4, 1.25], [-15, 38.2, 1.2], [-9.4, 38, 1.25], [-3.6, 38.2, 1.2], [2.2, 38, 1.25], [6.8, 38.2, 1.15], [-12, 26.4, 1.2], [6, 26.8, 1.2], ...alongU(4, 60, -4.6, 7.4, 1.25), [16.4, 46.4, 1.75], [36, 46.8, 1.4], [-12.6, 45.9, 1.3], [-3, 45.8, 1.35], [-10, 61, 1.3], [-17, 57, 1.25], [4.6, 55.6, 1.25]]);
   plant(ONE, light, [[-6, 26, 1.1], [66.4, -1.4, 1.3], [76, -2.6, 1.35], [68, -7, 1.3], [79, -4.6, 1.15], [78.6, 17.6, 1.2], [78.8, 25.4, 1.15], [76, 34, 1.2], [76.4, 41, 1.1]]);
   plant(ONE, autumn, [[53.6, 52.8, 1.3], [59.6, 51.4, 1.35], [66.8, 53, 1.25], [66.4, 44.8, 1.2], [72.6, 45.6, 1.15], [71.6, 56.4, 1.2]]); // the yellowing trees toward the walk
   plant(TWO, leaf, [...alongU(3, 82, -5.4, 7.2, 1.25), [74, 10.6, 1.35], [70.9, 14.6, 1.2], [76.6, 21.4, 1.35], [82, 22.4, 1.3], [88.4, 21.6, 1.25], [89.4, 7, 1.2], [88.2, 53.6, 1.3], [88.4, 61.6, 1.25]]);
@@ -491,7 +483,7 @@ export function createHumanitiesQuarter(
   for (const [u, v] of [[-6, 27.6], [2, 54.4], [20, 58.4], [52, -3], [89.6, 25]] as const) lamp(TWO, u, v);
   for (const [u, v] of [[44.2, 20], [44.4, 36.4]] as const) lamp(TECH, u, v);
   // Globe lamps along the south path.
-  for (const [u, v] of [[7.6, 46], [-7.6, 46], [-18, 50.8], [30, 51.4]] as const) { a.add(new CylinderGeometry(0.05, 0.07, 3.1, 10), M.dark, u, 1.55, v); a.add(new SphereGeometry(0.25, 12, 8), white, u, 3.3, v, 0, false); a.solid(u, v, 0.2, 3.2, 0.2); }
+  for (const [u, v] of [[7.6, 46], [-7.6, 46], [-18, 52.6], [30, 51.4]] as const) { a.add(new CylinderGeometry(0.05, 0.07, 3.1, 10), M.dark, u, 1.55, v); a.add(new SphereGeometry(0.25, 12, 8), white, u, 3.3, v, 0, false); a.solid(u, v, 0.2, 3.2, 0.2); }
 
   return kit.finish();
 }

@@ -15,7 +15,8 @@ import { createStoneKit, ringOf, span, wingRing, world, type Frame, type Opening
  * 都不開放進入，整棟由這裡蓋（campus 擠出不畫）。
  *
  *  - 一館：四層花崗石主棟、三層西棟與北棟，東側兩層與一層的矮棟；東、西兩面各一座淺灰門樓，寫著「1 設計一館」。
- *  - 設計學院：主棟往南接到二館；西側是懸挑的階梯教室，拱形白屋頂。
+ *  - 設計學院：主棟往南接到二館；西側是階梯教室：灰磁磚立面、斜桿吊著的薄雨遮、拱形白屋頂。
+ *  - 一館北牆邊的 3R house 貨櫃屋、白柵欄圍的機房；二館西南角的入口與石磚步道（使用者 2026-12-27 第二輪）。
  *  - 二館：四層主棟（奶油色壓頂、屋頂太陽能板）、三層西棟，東側矮棟；東、西兩面各一座「2 設計二館」門樓。
  *  - 三館：白牆五層長樓，每層陽台與遮陽板，南面外斜的鋼柱撐著玻璃雨遮，弧形白屋頂；西端青色玻璃圓塔；南側紅磚廣場、大草坪與榕樹。
  *
@@ -44,17 +45,18 @@ export function reshapeDesign(campus: CampusData): void {
 /** Gatehouses, steps and ramps outside the walls, 三館's canopy posts and low walls: routes go round them. */
 const BLOCKS: readonly (readonly [number, number, number, number])[] = [
   [42.1, 97.6, 49, 108], [47, 98, 57, 99.8], [42.5, 134, 49, 143.4], [47, 143.6, 57, 145.5], [12.6, 86, 19, 102.4], [4, 87, 14.6, 89.4], [12.2, 144.6, 18.1, 158], [4, 155.6, 14, 157.6],
+  [-2.2, 65.4, 5.8, 69.4], [7.3, 64.4, 10.6, 67.4], [-8.8, 119.4, -5, 126.2], [-8.5, 178, -2.8, 181.2], // 3R house, the fenced pumps, the hall's steps, 二館's south-west door
   [71.1, 77, 74.4, 92], [70.2, 161, 73.6, 176], [40.6, 60.4, 48.6, 63.8], [96, 90.8, 109.6, 94.2], [122, 94, 176, 98.6],
 ];
 export const designBlockers = (): Ring[] => BLOCKS.map((w) => wingRing(DES, [...w, 0]));
 
 /** No scattered trees or props here: planted by hand below. */
 export const designClearings = (): Ring[] => ([
-  [-16, 62, 20, 110], [-15.5, 104, 20, 162], [-15, 158, 6, 196], [0, 180, 80, 196], [40, 58, 80.4, 196], [90.8, 62, 183, 122], [90.8, 118, 190, 197],
+  [-16, 59.4, 20, 110], [-15.5, 104, 20, 162], [-15, 158, 6, 196], [0, 180, 80, 196], [40, 58, 80.4, 196], [90.8, 62, 183, 122], [90.8, 118, 190, 197],
 ] as const).map((w) => wingRing(DES, [...w, 0]));
 
 /** Rows of racks: u from, to, v, share taken. */
-const RACKS: readonly (readonly [number, number, number, number])[] = [[-14, -3, 82.4, 0.55], [-14, -3, 78, 0.4], [-14.5, 2, 142.6, 0.6], [1.6, 20.6, 192.4, 0.5], [22.6, 42.4, 187.2, 0.45], [45, 68, 184.6, 0.4], [112, 172, 69.2, 0.4]];
+const RACKS: readonly (readonly [number, number, number, number])[] = [[-14, -3, 82.4, 0.55], [-14, -3, 78, 0.4], [-14.5, 2, 142.6, 0.6], [-15, -9.4, 168.5, 0.75], [-15, -9.4, 175.5, 0.7], [-2.8, 20.6, 192.4, 0.55], [22.6, 42.4, 187.2, 0.45], [45, 68, 184.6, 0.4], [112, 172, 69.2, 0.4]];
 export function designBikes(): LooseVehicle[] {
   const out: LooseVehicle[] = [];
   for (const [u0, u1, v0, fill] of RACKS) for (const dir of [1, -1]) for (let u = u0 + 0.4, k = 0; u < u1; u += 0.95, k++) {
@@ -231,18 +233,57 @@ export function createDesignQuarter(
   block(b, [42.1, 112.7, 46.8, 133.8, 4.9], { n: [], e: each([3, 7.4, 13.4, 17.8], low), s: [] });
   hungU(b, wide(108.8, 138, 3.65), 42.1, 1, 9, [4.95, 8.2, 11.8]); b.units(24, 116, 6, 15.7); b.units(24, 128, 5, 15.7); b.box(36, 110, 41, 126, 15.7, 16.6, zinc);
   {
-    const west = (v: number): number => -8.8 + ((v - 108) * 7.6) / 30.4, L = 31.34;
-    const lower: P[] = [[west(138.2) + 2.4, 138.2], [west(108.3) + 2.4, 108.3], [17.9, 108.3], [17.9, 138.2]], upper: P[] = [[west(138.4), 138.4], [west(108), 108], [18, 108], [18, 138.4]];
-    b.wrap(lower, 3.4, { 0: [{ s: 15.4, w: 5, y0: 0, y1: 2.9, rails: 1, fill: [[0, 2.9, 'glass']] }, pane(1.1, 1, 2.5, 0)(10.4), pane(1.1, 1, 2.5, 0)(20.4)], 3: each([5, 10.5], pane(1.8, 1.2, 2.8)) }, { mat: stone });
-    prism(b, lower, 0.02, 3.3, M.dark);
-    b.wrap(upper, 10.6, { 0: each([L / 2], pane(2.6, 4.7, 6.4), pane(2.6, 7.4, 9)), 3: each([5.4, 9.8, 14.2], pane(1.9, 4.4, 5.6), pane(1.9, 7.6, 8.8)) }, { mat: stone, base: 3.4 });
-    prism(b, upper, 3.35, 10.5, M.soffit);
-    b.solid(8, 123.2, 18, 10, 29);
-    const arch = (k: number): number => 10.75 + Math.sin(Math.PI * k) * 1.7, K = Array.from({ length: 13 }, (_, i) => i / 12);
-    const line = (v: number): [number, number, number][] => K.map((k) => [west(v) - 0.7 + (18.9 - west(v)) * k + (k ? 0.2 : 0), arch(k), v]);
-    sheet(b, [line(107.2), line(118), line(129), line(139.2)], slab);
-    for (const v of [107.35, 139.05]) sheet(b, [line(v), line(v).map(([u, , q]) => [u, 10.6, q] as [number, number, number])], slab);
-    for (const v of [112, 114.6, 117.2, 119.8, 127]) { const u = west(v) + 2.4 - T; b.box(u - 0.4, v - 0.45, u, v + 0.45, 0.35, 1.05, white); }
+    // Lecture hall: one flat tiled front to the road, a thin canopy hung from slanting rods over a recessed door; clerestory windows under the deep
+    // eaves of the vaulted roof on the north and south.
+    const west = (v: number): number => -8.8 + ((v - 108) * 7.6) / 30.4, L = 31.34, H = 12.2, ash = std(0xffffff, { roughness: 0.75, map: canvas(512, 512, (q) => {
+      q.fillStyle = '#8f948f'; q.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) { const k = rnd(x * 13 + y * 37); q.fillStyle = `rgb(${156 + k * 14},${161 + k * 14},${156 + k * 14})`; q.fillRect(x * 32 + 1, y * 16 + 1, 31, 15); }
+      for (let i = 0; i < 12; i++) { q.fillStyle = 'rgba(60,66,62,0.05)'; q.fillRect(rnd(i + 3) * 490, 0, 8 + rnd(i) * 30, 512); }
+      q.fillStyle = 'rgba(70,76,74,0.55)'; q.fillRect(0, 0, 512, 4); q.fillRect(0, 256, 512, 3);
+    }, [1 / 3.2, 1 / 3.2]) });
+    const ring: P[] = [[west(138.4), 138.4], [west(108), 108], [18, 108], [18, 138.4]];
+    const big = pane(3.4, 1.2, 3.4, 1), mid = pane(3, 5, 6.6, 1), clear = pane(4.1, 8.7, 11.2, 1), slot = (y: number) => pane(0.85, y, y + 0.9, 0), front = pane(2.1, 6.4, 8.2, 2), upper = pane(2.1, 9.7, 11.3, 2);
+    const N = [5.4, 10.2, 15, 19.8, 24.2], S = [2.7, 7.4, 12.1];
+    b.wrap(ring, H, {
+      0: [{ s: 16, w: 5.4, y0: 0, y1: 4.2, fill: [[0, 4.2, 'spandrel']] }, front(16), upper(16), ...each([1.6], slot(6.2), slot(9.6)), ...each([29.8], slot(6.2))],
+      1: [...each(N, big, mid, clear), ...each([1.6], slot(5.4), slot(9.2))], 3: [...each(S, big, mid, clear), ...each([15.6, 17.6], slot(1.8), slot(5.4), slot(9.2))],
+    }, { mat: ash, cap: ash });
+    b.solid(8, 123.2, 18, 12, 29); prism(b, ring, H - 0.9, H - 0.8, M.roof);
+    for (const s of N) for (const k of [-0.65, 0.65]) if (rnd(s + k * 3) > 0.3) { const u = west(108) + s + k; b.box(u - 0.45, 107.45, u + 0.45, 107.8, 5.05, 5.7, white); b.add(new CylinderGeometry(0.24, 0.24, 0.02, 14).rotateX(Math.PI / 2), M.dark, u - 0.1, 5.38, 107.44, 0, false); }
+    hung(b, S.map((s) => 18 - s), 138.4, 1, 4, [4.98]);
+    /** On the front: `s` metres from its south end, `o` out from the wall line. */
+    const at = (s: number, o: number): P => [west(138.4) - 0.2425 * s - 0.9701 * o, 138.4 - 0.9701 * s + 0.2425 * o], turn = -Math.atan2(-0.9701, -0.2425);
+    const strip = (s0: number, s1: number, o0: number, o1: number, y0: number, y1: number, mat: MeshStandardMaterial, hit = false): void => run(b, at(s0, (o0 + o1) / 2), at(s1, (o0 + o1) / 2), y0, y1, o1 - o0, mat, hit);
+    // Door: dark frame and glass at the back of the recess, four steps between two plinths, the institute's board on the north side.
+    strip(13.35, 18.65, 0, T, 0, 0.6, concrete, true); for (let i = 0; i < 4; i++) strip(14.2, 17.8, T + i * 0.36, T + (i + 1) * 0.36, 0, 0.6 - i * 0.15, concrete, true);
+    strip(14.4, 17.6, 0.2, 0.26, 0.6, 4, M.glass); for (const s of [14.4, 15.1, 16, 16.9, 17.6]) strip(s - 0.05, s + 0.05, 0.2, 0.34, 0.6, 4, M.frame);
+    for (const y of [0.6, 2.9, 3.45, 3.94]) strip(14.4, 17.6, 0.2, 0.34, y, y + 0.09, M.frame);
+    for (const s of [15.88, 16.12]) strip(s - 0.02, s + 0.02, 0.36, 0.41, 1.3, 2.1, M.steel);
+    for (const s of [13.7, 18.3]) strip(s - 0.4, s + 0.4, T, T + 0.9, 0, 0.85, concrete, true);
+    { const board = std(0x4a3222, { roughness: 0.8 }), [u, v] = at(19.3, T + 0.09); strip(18.95, 19.65, T, T + 0.07, 1.5, 4.1, board); b.add(new PlaneGeometry(0.46, 1.9), words(0.46, 1.9, [['設', 0.17, 0.2], ['計', 0.17, 0.5], ['所', 0.17, 0.8]], '#22211f', '#e9e6db'), u, 2.75, v, turn + Math.PI, false); }
+    // Canopy on beams, its rods running back up to the wall.
+    const rust = std(0x7d5a3c, { roughness: 0.95 }), pale = std(0xcfc3a4, { roughness: 0.9 });
+    strip(3.6, 28.6, T, 2.7, 4.62, 4.78, concrete); strip(3.6, 28.6, 2.62, 2.72, 4.56, 4.84, M.coping);
+    for (const s of [25.4, 21.6, 17.9, 14.1, 10.3, 6.5]) {
+      strip(s - 0.09, s + 0.09, T, 2.6, 4.36, 4.62, rust);
+      const p = at(s, T), q = at(s, 2.5), y = (k: number): number => 8.4 - k * 3.6;
+      for (let i = 0; i < 7; i++) { const k0 = i / 7, k1 = (i + 1) / 7, m = (k: number): [number, number, number] => [p[0] + (q[0] - p[0]) * k, y(k), p[1] + (q[1] - p[1]) * k]; bar(b, m(k0), m(k1), 0.075, i % 3 === 1 ? rust : pale); }
+    }
+    // Vaulted roof, highest halfway along the front.
+    const V = Array.from({ length: 17 }, (_, i) => i / 16), rise = (k: number): number => H + 0.1 + 7.2 * k * (1 - k), v = (k: number): number => 106.3 + 33.8 * k;
+    const cover = (dy: number, mat: MeshStandardMaterial): void => sheet(b, V.map((k) => [[west(v(k)) - 1.2, rise(k) + dy, v(k)], [18.9, rise(k) + dy, v(k)]] as [number, number, number][]), mat);
+    cover(0.24, slab); cover(0, zinc);
+    const arc = (u: (k: number) => number): void => sheet(b, V.map((k) => [[u(k), rise(k), v(k)], [u(k), rise(k) + 0.24, v(k)]] as [number, number, number][]), slab);
+    arc((k) => west(v(k)) - 1.2); arc(() => 18.9);
+    for (const k of [0, 1]) sheet(b, [[[west(v(k)) - 1.2, rise(k), v(k)], [18.9, rise(k), v(k)]], [[west(v(k)) - 1.2, rise(k) + 0.24, v(k)], [18.9, rise(k) + 0.24, v(k)]]], eave);
+    const fill = (len: number): ExtrudeGeometry => { // the wall under the vault
+      const q = new Shape(); q.moveTo(0, H - 0.4); q.lineTo(len, H - 0.4);
+      for (let i = 16; i >= 0; i--) q.lineTo((len * i) / 16, rise((1.7 + (30.4 * (16 - i)) / 16) / 33.8) + 0.02);
+      q.closePath(); return new ExtrudeGeometry(q, { depth: 0.4, bevelEnabled: false });
+    };
+    { const [u, w] = at(0, T); b.add(fill(L), ash, u, 0, w, turn); b.add(fill(30.4), ash, 18.05, 0, 138.4, Math.PI / 2); }
+    for (const [list, w, out] of [[N.map((s) => west(108) + s + 2.4), 108, -1], [S.map((s) => 18 - s - 2.35), 138.4, 1]] as const) for (const u of list) { bar(b, [u, 9.4, w + out * T], [u, H + 0.1, w + out * 1.55], 0.07, eave); b.box(u - 0.14, Math.min(w + out * T, w + out * (T + 0.1)), u + 0.14, Math.max(w + out * T, w + out * (T + 0.1)), 8.5, 11.4, eave); }
+    { const y = (q: number): number => rise((q - 106.3) / 33.8) + 0.34; bar(b, [-1.6, y(115.6), 115.6], [14.4, y(115.6), 115.6], 0.16, eave); bar(b, [-1.6, y(115.6), 115.6], [-1.6, y(121.8), 121.8], 0.16, eave); }
   }
 
   // ---------------------------------------------------------------- 設計二館
@@ -250,9 +291,19 @@ export function createDesignQuarter(
   block(c, [0.8, 160.6, 42.5, 181.4, 17], { n: rows(0.6, 17, 3.7, R1, R2, R3, R4), w: rows(0.6, 20, 3.8, pane(2.1, 13, 14.8)), e: rows(0.6, 20, 3.8, R4), s: [] }, creamCap);
   block(c, [0.8, 181.4, 21.7, 190.8, 17], { w: each([3], R1, R2, R3, R4), s: rows(0.7, 20.4, 4, R1, R2, R3, R4), e: each([6.6], R1, R2, R3, R4) }, creamCap);
   block(c, [21.7, 181.4, 43.1, 185.5, 17], { s: rows(0.6, 20.8, 4, R1, R2, R3, R4), e: each([2], R2, R3, R4) }, creamCap);
-  block(c, [-8, 160.6, 0.8, 179.1, 12.6], { w: rows(0.8, 17.8, 3.6, R1, R2, R3), n: each([2.6, 6.4], R1, R2, R3), s: [] });
-  const strip = (s: number): Opening => ({ s, w: 1, y0: 1, y1: 11.4, rails: 9, fill: [[1, 11.4, 'glass']] });
-  block(c, [-3.3, 179.1, 0.8, 185.1, 12.6], { w: [strip(3)], s: [strip(2)] }, { mat: M.tile });
+  block(c, [-8, 160.6, 0.8, 176.7, 12.6], { w: rows(0.8, 15.4, 3.6, R1, R2, R3), n: each([2.6, 6.4], R1, R2, R3), s: [] });
+  // South-west door: two storeys of tile and windows over an open porch, beside the tall tiled stair with its slit window.
+  block(c, [-8, 176.7, -3.3, 179.1, 12.6], { w: [], s: [{ s: 2.2, w: 3.5, y0: 4.4, y1: 11.7, rails: 2, fill: [[4.4, 5.7, 'tile'], [5.7, 7.5, 'glass'], [7.5, 9.2, 'tile'], [9.2, 11, 'glass'], [11, 11.7, 'tile']] }] }, { mat: stone, base: 3.9 });
+  c.box(-8 - T, 176.7, -7.3, 179.1 + T, 0, 3.95, stone, true); c.box(-7.3, 176.8, -3.4, 179.1, 3.84, 3.92, M.soffit);
+  c.box(-7.3, 176.7, -3.3 - T, 179.1 + T, 0, 0.6, concrete, true); for (let i = 1; i < 4; i++) c.box(-7.6, 179.1 + T, -3.3 - T, 179.1 + T + i * 0.38, 0, 0.6 * (1 - i / 4), concrete, true);
+  c.box(-7.2, 176.7 + T, -3.9, 176.7 + T + 0.05, 0.6, 3.8, M.glass); for (let k = 0; k <= 4; k++) { const u = -7.2 + k * 0.825; c.box(u - 0.05, 176.7 + T, u + 0.05, 176.7 + T + 0.14, 0.6, 3.8, M.frame); }
+  for (const y of [0.6, 2.8, 3.72]) c.box(-7.2, 176.7 + T, -3.9, 176.7 + T + 0.14, y, y + 0.09, M.frame);
+  for (const u of [-5.45, -5.65]) c.box(u - 0.02, 176.7 + T + 0.16, u + 0.02, 176.7 + T + 0.2, 1.3, 2.1, M.steel);
+  for (const u of [-7.5, -3.95]) c.railing([[u, 179.3], [u, 180.7]], 0.25);
+  const strip = (s: number): Opening => ({ s, w: 0.95, y0: 3.2, y1: 11.8, rails: 9, fill: [[3.2, 11.8, 'glass']] });
+  block(c, [-3.3, 176.7, 0.8, 185.1, 12.6], { w: [strip(3)], s: [strip(1.9)] }, { mat: M.tile });
+  c.box(-3.3 - T - 0.05, 185.1 + T - 0.5, -2.7, 185.1 + T + 0.06, 0, 12.6, stone); c.box(-3.3 - T - 0.05, 185.1, 0.8, 185.1 + T + 0.06, 0, 2.3, stone); c.box(-3.3 - T - 0.05, 176.7, -3.3 - T, 185.1, 0, 2.3, stone);
+  c.box(-0.5, 185.1 + T, 0.3, 185.1 + T + 0.4, 1.35, 2, white); c.add(new CylinderGeometry(0.25, 0.25, 0.02, 14).rotateX(Math.PI / 2), M.dark, -0.2, 1.68, 185.1 + T + 0.41, 0, false);
   const mesh = pane(2.6, 2.3, 5, 2);
   block(c, [42.5, 145.7, 56.6, 181.5, 9], { n: [...each([6.8, 11.2], pane(2.8, 3.5, 6.2, 2), pane(2.8, 7.2, 7.8, 0)), garage(9, 8)], e: each([3.4, 33.6], pane(1.8, 3.5, 6.2)), s: each([2.9, 7.1, 11.3], mesh, vent(6.9)) });
   block(c, [56.6, 152.7, 70.2, 177.5, 6.4], {
@@ -370,6 +421,10 @@ export function createDesignQuarter(
   area([[-15.4, 146], [-14.6, 153.4], [12.2, 153.8], [12.2, 145.6], [-6, 145.4]], flags, 0.066, 2.4);
   floor([-14.6, 141, 2.4, 144.2], flags, 0.064, 2.4); floor([-14.4, 76.4, -2.6, 84], dirt, 0.062, 2.4);
   area([[-17.6, 119.6], [-17, 127], [-3.2, 126.6], [-5, 119.4]], flags, 0.066, 2.4); // to the lecture hall
+  // Paved path from the corner to 二館's south-west door; a strip of grass, hoops and a globe lamp beside it.
+  area([[-7.9, 180.6], [-8.6, 195.4], [-3.4, 195.4], [-3.6, 180.6]], M.slab, 0.066, 1.2); floor([-3.4, 191.3, 0.4, 195.2], flags, 0.066, 2.4); floor([-15.2, 167, -9.2, 177.2], dirt, 0.062, 2.4);
+  g.box(-3.4, 191.1, 0.8, 191.3, 0, 0.12, concrete); g.box(-3.6, 181.2, -3.45, 191.3, 0, 0.1, concrete);
+  for (const [u, v] of [[-3.1, 184], [-8.5, 183], [-8.8, 190]] as const) { g.add(new CylinderGeometry(0.09, 0.09, 0.8, 10), M.dark, u, 0.4, v); g.solid(u, v, 0.2, 0.8, 0.2); }
   // South of 二館: racks, brick beds with grass squares left in them.
   floor([0.4, 191.3, 21.9, 195.2], flags, 0.066, 2.4); floor([21.9, 186, 43.4, 195.2], flags, 0.066, 2.4); floor([43.4, 183.4, 70.6, 187], flags, 0.066, 2.4);
   for (const [u, v] of [[25, 190], [31, 190], [37, 190]] as const) { for (const [p, q, x, y] of [[-1.6, -1.1, 1.6, -1], [-1.6, 1, 1.6, 1.1], [-1.6, -1, -1.5, 1], [1.5, -1, 1.6, 1]] as const) g.box(u + p, v + q, u + x, v + y, 0, 0.12, concrete); floor([u - 1.5, v - 1, u + 1.5, v + 1], M.turf, 0.09, 1); }
@@ -398,7 +453,7 @@ export function createDesignQuarter(
   };
   const line = (from: P, to: P, n: number, s: number): [number, number, number][] => Array.from({ length: n }, (_, i) => { const k = n > 1 ? i / (n - 1) : 0; return [from[0] + (to[0] - from[0]) * k + (rnd(i + from[1]) - 0.5), from[1] + (to[1] - from[1]) * k + (rnd(i * 3 + from[0]) - 0.5), s + rnd(i + to[1]) * 0.25]; });
   plant(leaf, [
-    ...line([-13, 66], [-12.6, 87.6], 4, 1.25), [-6.6, 72, 1.15], [-6.4, 80, 1.2], ...line([-14.6, 105], [-13.4, 117], 3, 1.25), ...line([-12.8, 130], [-13, 139.4], 2, 1.25), ...line([-12.6, 158], [-11.6, 186], 5, 1.3), [-4.6, 190.6, 1.15],
+    ...line([-13, 66], [-12.6, 87.6], 4, 1.25), [-6.6, 72, 1.15], [-6.4, 80, 1.2], ...line([-14.6, 105], [-13.4, 117], 3, 1.25), ...line([-12.8, 130], [-13, 139.4], 2, 1.25), ...line([-12.6, 158], [-12.2, 179.4], 4, 1.3),
     [52.4, 117.4, 1.15], [55.6, 129.4, 1.2], [76, 70.6, 1.25], [77, 88.6, 1.2], [77.2, 157, 1.25], [76.6, 173.4, 1.25], [60, 190.4, 1.05],
     ...line([94.6, 124], [95.4, 188], 10, 1.35), ...line([101, 191.4], [180, 191.4], 12, 1.4), ...line([186, 108], [187.4, 184], 10, 1.35), [94.6, 66, 1.25], [101.6, 67.4, 1.2],
   ]);
@@ -421,9 +476,85 @@ export function createDesignQuarter(
   for (let i = 0; i < 34; i++) g.add(new ConeGeometry(0.5, 1.1, 6), crimson, 124 + rnd(i) * 52, 0.75, 94.4 + rnd(i + 50) * 1.1, i, false);
   shrubs(g, 0.2, 86.6, 4.6, 87.4, 10, 0.4, 0.5); shrubs(g, -8, 87.6, -2.6, 89, 12, 0.5, 0.55); shrubs(g, 7, 102.6, 17.6, 104, 20, 0.45, 0.5); shrubs(g, 5, 142, 16, 143.4, 20, 0.45, 0.5);
   const globe = (u: number, v: number): void => { g.add(new CylinderGeometry(0.05, 0.07, 3.1, 10), M.dark, u, 1.55, v); g.add(new SphereGeometry(0.25, 12, 8), white, u, 3.3, v, 0, false); g.solid(u, v, 0.2, 3.2, 0.2); };
-  for (const [u, v] of [[-4, 90.2], [8, 102.4], [-6, 102.4], [-8, 144.8], [2, 154.8], [-12, 154.4]] as const) globe(u, v);
+  for (const [u, v] of [[-4, 90.2], [8, 102.4], [-6, 102.4], [-8, 144.8], [2, 154.8], [-12, 154.4], [-1.4, 193.8]] as const) globe(u, v);
   const post = (u: number, v: number): void => { g.add(new CylinderGeometry(0.06, 0.08, 3.4, 8), M.dark, u, 1.7, v); g.add(new CylinderGeometry(0.34, 0.12, 0.3, 10), M.steel, u, 3.45, v, 0, false); g.add(new CylinderGeometry(0.4, 0.4, 0.05, 12), M.dark, u, 3.65, v, 0, false); g.solid(u, v, 0.2, 3.5, 0.2); };
   for (const [u, v] of [[58, 96.4], [64.4, 118], [64.4, 128], [58, 149.6], [91.6, 97.4], [107, 106]] as const) post(u, v);
+
+  // The old pollarded tree at the corner: thick trunk, sawn limbs, a few tufts of leaves.
+  {
+    const u = -13, v = 187.4, bark = mats.trunk as MeshStandardMaterial;
+    g.add(new CylinderGeometry(0.42, 0.75, 3.4, 9), bark, u, 1.7, v); g.solid(u, v, 1.1, 3.4, 1.1);
+    for (let i = 0; i < 8; i++) {
+      const q = i * 0.79 + 0.2, l = 1.7 + rnd(i) * 1.3, h = 2.9 + rnd(i + 4) * 1.4, e: [number, number, number] = [u + Math.cos(q) * l, h + 0.9 + rnd(i + 9), v + Math.sin(q) * l];
+      bar(g, [u, h - 0.5, v], e, 0.2 - (i % 3) * 0.03, bark); bar(g, e, [e[0] + Math.cos(q + 0.6) * 0.9, e[1] + 0.7, e[2] + Math.sin(q + 0.6) * 0.9], 0.11, bark);
+      if (i % 2) g.add(new OctahedronGeometry(0.7, 1).scale(1, 0.6, 1), light, e[0], e[1] + 0.9, e[2], i);
+    }
+  }
+
+  // ---------------------------------------------------------------- 3R house and the fenced pumps by 一館's north wall
+  {
+    const steel = std(0x8b9ba5, { roughness: 0.55, metalness: 0.35 }), pale = std(0xb9bec0, { roughness: 0.6 }), red = std(0xa8332c, { roughness: 0.6 });
+    const A = -0.9, B = 5.3, F = 66.2, K = 68.7, X = 2.75; // west and east ends, front (north), back, height
+    g.box(A, F, B, K, 0.12, X, steel, true); g.box(A + 0.1, F + 0.1, B - 0.1, K - 0.1, 0, 0.12, concrete);
+    const rib = (u0: number, u1: number, y0: number, y1: number): void => { for (let u = u0; u < u1 - 0.1; u += 0.3) g.box(u, F - 0.05, u + 0.15, F, y0, y1, steel); };
+    rib(A + 0.1, A + 0.5, 0.2, 2.62); rib(1.45, 1.75, 0.2, 2.62); rib(4.35, B - 0.1, 0.2, 2.62); rib(A + 0.5, 4.35, 2.36, 2.62);
+    for (let v = F + 0.15; v < K - 0.15; v += 0.3) g.box(B, v, B + 0.05, v + 0.15, 0.2, 2.62, steel);
+    for (let u = A + 0.1; u < B - 0.15; u += 0.3) g.box(u, K, u + 0.15, K + 0.05, 0.2, 2.62, steel);
+    g.box(A - 0.04, F + 0.06, A, K - 0.06, 0.2, 2.65, pale); // the plain west end
+    for (const u of [A, B]) for (const v of [F, K]) g.box(u - 0.07, v - 0.07, u + 0.07, v + 0.07, 0.06, X + 0.02, steel);
+    for (const y of [0.1, 2.62]) g.box(A, F - 0.07, B, F, y, y + 0.13, steel);
+    // Window wall: three vents propped open over a large pane, three small lights below; a sliding door on the west side.
+    const W0 = 1.75, W1 = 4.3, D0 = -0.4, D1 = 1.4, sash = (u0: number, u1: number, y0: number, y1: number): void => {
+      g.box(u0, F - 0.04, u1, F - 0.01, y0, y1, M.glass);
+      for (const u of [u0, u1]) g.box(u - 0.04, F - 0.11, u + 0.04, F, y0, y1, white); for (const y of [y0, y1]) g.box(u0 - 0.04, F - 0.11, u1 + 0.04, F, y - 0.04, y + 0.04, white);
+    };
+    sash(W0, W1, 0.78, 1.86); const third = (W1 - W0) / 3;
+    for (let i = 0; i < 3; i++) {
+      const u0 = W0 + i * third, c = u0 + third / 2; sash(u0, u0 + third, 0.3, 0.78); g.box(u0, F - 0.04, u0 + third, F - 0.01, 1.86, 2.32, M.dark);
+      const flap = (w: number, h: number, z: number, m: MeshStandardMaterial): void => { g.add(new BoxGeometry(w, h, 0.04).translate(0, -0.23, z).rotateX(0.75), m, c, 2.33, F - 0.06); };
+      flap(third - 0.04, 0.46, 0, white); flap(third - 0.16, 0.34, -0.012, shade);
+    }
+    g.box(W0 - 0.04, F - 0.11, W1 + 0.04, F, 2.3, 2.38, white);
+    sash(D0, (D0 + D1) / 2, 0.2, 2.3); sash((D0 + D1) / 2, D1, 0.2, 2.3); for (const u of [0.05, 0.8]) g.box(u, F - 0.06, u + 0.28, F - 0.05, 1.5, 1.9, white);
+    // Dark ribbed awning on brackets.
+    g.add(new BoxGeometry(B - A + 0.5, 0.07, 1.5).rotateX(-0.12), eave, (A + B) / 2, 2.86, F - 0.35);
+    for (let u = A - 0.2; u < B + 0.2; u += 0.36) g.add(new BoxGeometry(0.07, 0.05, 1.5).rotateX(-0.12), eave, u, 2.91, F - 0.35, 0, false);
+    for (const u of [A + 0.2, 1.55, 3.1, B - 0.25]) bar(g, [u, 2.3, F - 0.03], [u, 2.74, F - 0.85], 0.035, eave);
+    /** Sticker of a small round monster: body colour, eyes, a bottle or can in its hand. */
+    const monster = (body: string, eyes: number, extra: string): MeshStandardMaterial => std(0xffffff, { transparent: true, alphaTest: 0.4, roughness: 0.6, map: canvas(128, 160, (q) => {
+      const disc = (x: number, y: number, rx: number, ry: number, col: string): void => { q.fillStyle = col; q.beginPath(); q.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); q.fill(); };
+      disc(64, 92, 36, 52, body); disc(44, 146, 12, 10, body); disc(84, 146, 12, 10, body); disc(24, 100, 13, 8, body); disc(104, 84, 13, 8, body);
+      q.fillStyle = body; for (const x of [40, 88]) { q.beginPath(); q.moveTo(x - 9, 56); q.lineTo(x, 26); q.lineTo(x + 9, 56); q.fill(); }
+      for (let i = 0; i < eyes; i++) { const x = 64 + (i - (eyes - 1) / 2) * 24; disc(x, 72, 10, 10, '#ffffff'); disc(x, 73, 5, 5, '#26222a'); }
+      q.strokeStyle = '#4a2430'; q.lineWidth = 4; q.beginPath(); q.arc(64, 92, 13, 0.2, Math.PI - 0.2); q.stroke();
+      disc(108, 104, 9, 16, extra);
+    }) });
+    const pink = monster('#d79ad0', 2, '#5aa7d8'), yellow = monster('#f0cf2e', 1, '#3b8fd0'), lime = monster('#8cc63f', 2, '#7a5cc0'), violet = monster('#7a4fa8', 1, '#58b05a');
+    for (const [m, u, y, w] of [[pink, 4.75, 1.35, 0.72], [yellow, 3, 1.18, 0.7], [yellow, 0.9, 1.3, 0.45], [violet, 0.1, 0.65, 0.45], [lime, -0.62, 0.7, 0.42]] as const) g.add(new PlaneGeometry(w, w * 1.25), m, u, y, F - 0.13, Math.PI, false);
+    for (const [m, v, y, w] of [[yellow, 66.6, 0.9, 0.42], [lime, 67.1, 1, 0.62], [lime, 67.6, 2.05, 0.4], [yellow, 68.2, 1.45, 0.5]] as const) g.add(new PlaneGeometry(w, w * 1.25), m, A - 0.06, y, v, -Math.PI / 2, false);
+    const sign = words(2.5, 0.62, [['3R house', 0.86, 0.52]], '#f3f3ef'); sign.side = DoubleSide;
+    for (let i = 0; i < 4; i++) g.add(new PlaneGeometry(2.5, 0.62), sign, A - 1 + i * 0.03, 0.34, 67.7, -Math.PI / 2, false); // cut-out letters standing in the grass
+    floor([D0 - 0.2, 62.8, D1 + 0.2, 66], M.slab, 0.067, 1.2);
+    // Pumps inside a white picket fence under a small roof, on a rough stone kerb; red pipes run back to the wall.
+    const P0 = 7.7, P1 = 10.2, Q0 = 64.8, Q1 = 67;
+    g.box(P0 - 0.15, Q0 - 0.15, P1 + 0.15, Q1 + 0.15, 0, 0.14, concrete, true); g.solid((P0 + P1) / 2, (Q0 + Q1) / 2, P1 - P0, 2.1, Q1 - Q0);
+    for (let u = P0; u <= P1 + 0.01; u += 0.156) for (const v of [Q0, Q1]) g.box(u - 0.045, v - 0.02, u + 0.045, v + 0.02, 0.2, 1.95, white);
+    for (let v = Q0; v <= Q1 + 0.01; v += 0.157) for (const u of [P0, P1]) g.box(u - 0.02, v - 0.045, u + 0.02, v + 0.045, 0.2, 1.95, white);
+    for (const y of [0.45, 1.65]) { for (const v of [Q0 + 0.05, Q1 - 0.05]) g.box(P0, v - 0.025, P1, v + 0.025, y, y + 0.08, white); for (const u of [P0 + 0.05, P1 - 0.05]) g.box(u - 0.025, Q0, u + 0.025, Q1, y, y + 0.08, white); }
+    for (const u of [P0 + 0.1, P1 - 0.1]) for (const v of [Q0 + 0.1, Q1 - 0.1]) g.box(u - 0.04, v - 0.04, u + 0.04, v + 0.04, 0.1, 2.2, eave);
+    g.add(new BoxGeometry(P1 - P0 + 0.5, 0.06, Q1 - Q0 + 0.6).rotateX(0.07), eave, (P0 + P1) / 2, 2.25, (Q0 + Q1) / 2); g.box(P0 - 0.27, Q0 - 0.34, P1 + 0.27, Q0 - 0.28, 2.1, 2.3, cream);
+    for (const u of [8.4, 9.4]) { g.add(new CylinderGeometry(0.22, 0.22, 0.8, 12), red, u, 0.6, 65.9); g.add(new CylinderGeometry(0.06, 0.06, 1.5, 8), red, u, 1.2, 66.3); }
+    const wall = 70 - T; // 一館's north wall
+    bar(g, [9.4, 1.95, 66.3], [9.4, 1.95, wall - 0.08], 0.05, red); bar(g, [9.4, 1.95, wall - 0.08], [5.6, 1.95, wall - 0.08], 0.05, red); bar(g, [5.6, 1.95, wall - 0.08], [5.6, 1.1, wall - 0.08], 0.05, red);
+    for (const u of [6.1, 7.3]) { g.box(u - 0.45, wall - 0.4, u + 0.45, wall, 0.75, 1.45, white); g.add(new CylinderGeometry(0.26, 0.26, 0.02, 16).rotateX(Math.PI / 2), M.dark, u + 0.1, 1.1, wall - 0.41, 0, false); }
+    g.box(5.4, wall - 0.12, 11.4, wall - 0.04, 0.3, 0.36, M.dark);
+    // Two papayas in the corner.
+    for (const [u, v, h] of [[10.9, 68.2, 3.9], [10.4, 69, 4.5]] as const) {
+      bar(g, [u, 0, v], [u + 0.1, h, v], 0.07, concrete); g.solid(u, v, 0.25, 3, 0.25);
+      for (let i = 0; i < 9; i++) { const q = i * 0.7, l = 0.6 + rnd(i + u) * 0.5; bar(g, [u + 0.1, h - 0.1, v], [u + 0.1 + Math.cos(q) * l, h + 0.15, v + Math.sin(q) * l * 0.6], 0.015, M.frond); g.add(new OctahedronGeometry(0.34, 0).scale(1, 0.2, 1), leaf, u + 0.1 + Math.cos(q) * l, h + 0.12, v + Math.sin(q) * l * 0.6, q, false); }
+      for (let i = 0; i < 4; i++) g.add(new SphereGeometry(0.1, 8, 6).scale(1, 1.4, 1), green, u + 0.1 + Math.cos(i * 1.6) * 0.13, h - 0.35 - (i % 2) * 0.15, v + Math.sin(i * 1.6) * 0.13, 0, false);
+    }
+  }
 
   return kit.finish();
 }
