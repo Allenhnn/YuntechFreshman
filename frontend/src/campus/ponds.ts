@@ -82,11 +82,14 @@ export const PONDS: readonly Pond[] = [
   },
   {
     name: '荷花池',
+    // 使用者 2026-12-27（街景、俯視圖）：北邊大水面、西側水道、南邊小水面，東南岸一條長樹的草地伸進池中；荷葉滿池，高過水面。
     ring: [
-      -75.5, 59.5, -55.2, 57.3, -41.6, 62.9, -36.0, 74.2, -38.2, 87.7, -43.9, 94.5, -37.1, 103.5, -41.6, 111.4,
-      -57.4, 113.7, -68.7, 109.2, -75.5, 99.0, -80.0, 87.7, -81.1, 74.2,
+      -78.1, 58.3, -72.4, 55.9, -61.1, 54.3, -51.6, 53.0, -44.8, 55.8, -40.2, 63.1, -38.9, 72.0, -40.7, 80.1,
+      -44.4, 85.2, -48.4, 85.3, -52.3, 80.5, -56.5, 76.8, -60.7, 78.2, -61.1, 83.1, -57.9, 88.2, -52.6, 92.8,
+      -48.0, 98.1, -44.8, 104.6, -44.6, 111.7, -48.0, 117.6, -53.8, 120.6, -60.1, 119.5, -64.7, 113.8, -67.2, 105.5,
+      -68.6, 96.6, -72.6, 89.2, -77.3, 81.9, -80.6, 72.4, -81.1, 64.3,
     ],
-    lotus: 9,
+    lotus: 175,
   },
   { name: '溪流', ring: streamRing(), lotus: 0 },
 ];
@@ -339,6 +342,8 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
     color: 0x4f9cbf, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.82, bumpMap: ripple, bumpScale: 0.6,
     depthWrite: false,
   }));
+  const pondMat = tracker.material(waterMat.clone()); // 荷花池: dark, still water between the leaves
+  pondMat.color.setHex(0x33483a);
   const bottomMat = tracker.material(new MeshStandardMaterial({ color: 0x5d6b4a, roughness: 1 }));
   const stoneMat = tracker.material(new MeshStandardMaterial({ color: 0xb8b2a4, roughness: 0.9 }));
   const leafMat = tracker.material(new MeshStandardMaterial({ color: 0x3f8f3a, roughness: 0.7 }));
@@ -346,6 +351,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
 
   const leaves: Matrix4[] = [];
   const flowers: Matrix4[] = [];
+  const pads: Matrix4[] = [], stems: Matrix4[] = [], blooms: Matrix4[] = []; // 荷花池: leaves held above the water
   const up = new Vector3(0, 1, 0);
 
   const grassGeo=new BufferGeometry();
@@ -526,7 +532,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const at = g.getAttribute('position');
       for (let i = 0; i < at.count; i++) at.setY(i, level(at.getX(i), at.getZ(i)));
       g.computeVertexNormals();
-      const water = new Mesh(tracker.geometry(g), waterMat);
+      const water = new Mesh(tracker.geometry(g), pond.lotus > 20 ? pondMat : waterMat);
       water.renderOrder = 2;
       scene.add(water);
       meshes.push(water);
@@ -583,8 +589,9 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const j = (i + 1) % n, ax = r[i * 2]!, az = r[i * 2 + 1]!, dx = r[j * 2]! - ax, dz = r[j * 2 + 1]! - az;
       if (isMouth(ax, az, ax + dx, az + dz)) continue;
       const len = Math.hypot(dx, dz);
-      for (let t = 0; t < len && kn < 2000; t += 0.55) {
-        const k = 0.8 + rnd() * 0.5;
+      const wild = pond.lotus > 20; // 荷花池: grass to the water, a boulder here and there
+      for (let t = 0; t < len && kn < 2000; t += wild ? 1.4 + rnd() * 2.6 : 0.55) {
+        const k = wild ? 0.6 + rnd() * 1 : 0.8 + rnd() * 0.5;
         // Clear the original shoreline stones at both bridge thresholds.
         const px=ax+dx*t/len-bank.bridgeX,pz=az+dz*t/len-bank.bridgeZ;
         const across=px*Math.cos(bank.yaw)-pz*Math.sin(bank.yaw);
@@ -607,8 +614,16 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       if (!inRing(x, z, r)) continue;
       const e = edgeDist(x, z, r);
       const waterY = level(x, z);
-      if (bed(x,z)>waterY-.08 || e < 1.5 || (pond.lotus < 2 && e > 7)) continue; // the big lake: lotus near its edges only
+      if (bed(x,z)>waterY-.08 || e < (pond.lotus > 20 ? 1 : 1.5) || (pond.lotus < 2 && e > 7)) continue; // the big lake: lotus near its edges only
       const k = 0.5 + rnd() * 0.7;
+      if (pond.lotus > 20) {
+        const h = 0.12 + rnd() * 0.75, tilt = new Quaternion().setFromAxisAngle(new Vector3(Math.cos(made), 0, Math.sin(made)), (rnd() - 0.5) * 0.5);
+        pads.push(new Matrix4().compose(new Vector3(x, waterY + h, z), tilt.multiply(new Quaternion().setFromAxisAngle(up, rnd() * 6)), new Vector3(k, k, k)));
+        if (made % 3 === 0) stems.push(new Matrix4().compose(new Vector3(x, waterY + h / 2 - 0.15, z), new Quaternion(), new Vector3(1, h + 0.3, 1)));
+        if (rnd() < 0.05) blooms.push(new Matrix4().compose(new Vector3(x + 0.25, waterY + h + 0.35, z), new Quaternion(), new Vector3(1, 1, 1).multiplyScalar(0.7 + rnd() * 0.4)));
+        made++;
+        continue;
+      }
       leaves.push(new Matrix4().compose(new Vector3(x, waterY + 0.02, z), new Quaternion().setFromAxisAngle(up, rnd() * 6), new Vector3(k, 1, k)));
       if (rnd() < 0.18) flowers.push(new Matrix4().compose(new Vector3(x + 0.2, waterY + 0.25, z), new Quaternion(), new Vector3(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4)));
       made++;
@@ -623,6 +638,20 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
   flowers.forEach((m, i) => flowerMesh.setMatrixAt(i, m));
   flowerMesh.count = flowers.length;
   for (const m of [leafMesh, flowerMesh]) { m.receiveShadow = true; scene.add(m); meshes.push(m); }
+
+  // 荷花池's standing leaves: shallow dishes in several greens on thin stems, white-pink blooms.
+  {
+    const dish = new ConeGeometry(0.62, 0.2, 9, 1, true).rotateX(Math.PI).translate(0, 0.02, 0);
+    const padMat = tracker.material(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, side: DoubleSide }));
+    const mesh = new InstancedMesh(tracker.geometry(dish), padMat, Math.max(1, pads.length)), tint = new Color();
+    pads.forEach((m, i) => { const k = (i * 0.618) % 1; mesh.setMatrixAt(i, m); mesh.setColorAt(i, tint.setHSL(0.25 + k * 0.1, 0.32 + ((i * 0.37) % 1) * 0.16, 0.15 + ((i * 0.71) % 1) * 0.14)); });
+    const stem = new InstancedMesh(tracker.geometry(new CylinderGeometry(0.014, 0.014, 1, 4, 1, true)), leafMat, Math.max(1, stems.length));
+    stems.forEach((m, i) => stem.setMatrixAt(i, m));
+    const bloom = new InstancedMesh(tracker.geometry(new ConeGeometry(0.17, 0.28, 8, 1, true).rotateX(Math.PI)), tracker.material(new MeshStandardMaterial({ color: 0xf6e6ea, roughness: 0.6, side: DoubleSide })), Math.max(1, blooms.length));
+    blooms.forEach((m, i) => bloom.setMatrixAt(i, m));
+    mesh.count = pads.length; stem.count = stems.length; bloom.count = blooms.length;
+    for (const m of [mesh, stem, bloom]) { m.receiveShadow = true; scene.add(m); meshes.push(m); }
+  }
 
   // Splashes: expanding rings that fade.
   const splashMat = tracker.material(new MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
