@@ -336,6 +336,9 @@ export interface Achievement {
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'responsibleAdult', title: '負責任的大人', icon: '🛡️', desc: '購買保險套', secret: true },
+  { id: 'toiletTreasure', title: '發現大秘寶', icon: '💩', desc: '在活動中心的馬桶上撿到大便', secret: true },
+  { id: 'lakeSenior', title: '學長?', icon: '🖐️', desc: '和雲夢湖裡的學長對話', secret: true },
   { id: 'lake', title: '跳雲夢湖', icon: '🌊', desc: '跳進學生活動中心前的雲夢湖' },
   { id: 'run2020', title: '2020跑完', icon: '🏃', desc: '跑完雲科路跑全程' },
   { id: 'skip', title: '翹課', icon: '🚪', desc: '上課途中溜出教室', secret: true },

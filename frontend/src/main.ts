@@ -1,6 +1,8 @@
 import { ACESFilmicToneMapping, Euler, Group, type Mesh, type Object3D, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_BED, MY_ROOM } from './story/storyData';
+import { lakeHand } from './campus/lakeHand';
+import { createHiddenForms } from './character/hiddenForms';
 import { playerName, studentId } from './state/playerName';
 import { flight as forecourt, forecourtStairs } from './buildings/forecourtStairs';
 import { basementLift } from './buildings/basementClubLayout';
@@ -205,7 +207,7 @@ const RACE_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['energyDrink', 'energyG
 const FOOD: ReadonlySet<ItemId> = new Set<ItemId>(['catFood', 'brunchSet', 'latte', 'waffle', 'friedRice', 'friedNoodles', 'dumplings', 'wontonSoup', 'sideDish', 'bread', 'bento', 'buffet', 'beefNoodles', 'plainNoodles', 'bubbleTea', 'soyMilk', 'onigiri', 'teaEgg', 'sportsDrink', 'cupNoodles', 'mineralWater', 'greenTea', 'cannedCoffee']);
 
 const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
-  iceCube:'🧊 製冰機的冰塊', tissuePack:'隨身衛生紙', condom:'獨立包裝保險套',
+  poop: '大便', iceCube:'🧊 製冰機的冰塊', tissuePack:'隨身衛生紙', condom:'獨立包裝保險套',
   bento: '排骨便當好吃！',
   buffet: '三菜一肉，吃飽了！',
   beefNoodles: '呼嚕呼嚕… 湯頭真濃！',
@@ -804,6 +806,30 @@ async function boot(): Promise<void> {
   // 管一前腳踏車停車場：停著的車可以騎，騎到空格旁按 E 停好（使用者 2026-12-10）。
   const maBikes = mgmtBikeSlots(ma);
   // Lake-facing seat of the outer picnic table. Use the same range for the prompt and pickup.
+  // A5 men's room, last stall. The toilet seat is 44 cm above the floor.
+  const [cubeX, cubeZ] = activity!.planToWorld(-22.62, -4.27);
+  const cube = createItemModel('poop').group;
+  cube.scale.setScalar(.24);
+  cube.position.set(cubeX, B1_FLOOR + .44 + .68 * .12, cubeZ);
+  scene.add(sceneResources.object(cube));
+  const syncCube = () => {
+    cube.visible = !actions.hasItem('poop') && !storyStore.getState().progress.achievements.toiletTreasure;
+  };
+  syncCube();
+  const stopCubeSync = storyStore.subscribe((s, prev) => {
+    if (s.progress.achievements !== prev.progress.achievements) syncCube();
+  });
+  const hand = sceneResources.object(lakeHand());
+  const hx = 86.6, hz = 226;
+  hand.position.set(hx, waterLevel(pondAt(hx, hz), lakeBank, hx, hz), hz);
+  scene.add(hand);
+  const nearbySecret = () => {
+    const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
+    if (cube.visible && Math.abs(y - B1_FLOOR) < .85 && Math.hypot(x - cubeX, z - cubeZ) < 1.15) return 'cube';
+    if (Math.abs(y - hand.position.y) < 1.65 && Math.hypot(x - hx, z - hz) < 1.85) return 'hand';
+    return null;
+  };
+
   const formulaKey = createItemModel('formulaKey').group;
   const [keyX,keyZ] = activity!.planToWorld(27.2,-5.48);
   formulaKey.scale.setScalar(.19);
@@ -1778,6 +1804,18 @@ async function boot(): Promise<void> {
         }
         if (seat) { tryStandUp(); return; }
         if (knock) return;
+        const secret = nearbySecret();
+        if (secret === 'cube') {
+          if (actions.giveItem('poop')) {
+            storyEvents.toiletTreasure();
+            actions.toast('撿到大便');
+          } else actions.toast('背包滿了');
+          return;
+        }
+        if (secret === 'hand') {
+          storyEvents.lakeSenior();
+          return;
+        }
         if (nearFormulaKey()) {
           actions.toast(actions.giveItem('formulaKey') ? '怎麼有車鑰匙？' : '背包滿了');
           return;
@@ -2134,6 +2172,7 @@ async function boot(): Promise<void> {
   const unsubscribe = gameStore.subscribe((st, prev) => {
     if (prev.phase === 'playing' && st.phase !== 'playing') saveNow(); // before quitting moves the player
     if (st.settings.renderScale !== prev.settings.renderScale) autoResolution?.reset();
+    if (st.inventory !== prev.inventory) syncCube();
     if (st.inventory !== prev.inventory) formulaKey.visible = !actions.hasItem('formulaKey');
     if (st.settings !== prev.settings) applySettings(st.settings);
     if (st.ambient !== prev.ambient) applyAmbient(st.ambient);
@@ -2261,6 +2300,7 @@ async function boot(): Promise<void> {
     },
     // Your own character sits at the exam desk (使用者：手和身體是角色自己的); it comes back afterwards.
     borrowBody: () => {
+      hiddenForms.update(0, 0, true);
       const r = model.root;
       const head = r.getObjectByName('head');
       if (!joints || !head) return null;
@@ -2289,6 +2329,11 @@ async function boot(): Promise<void> {
     },
     returnBody: () => { lentBody?.(); lentBody = null; },
   };
+  const hiddenForms = createHiddenForms(model.root, playerResources, playerName, () => {
+    const st = gameStore.getState();
+    return st.phase === 'playing' && st.modal === 'none' && st.mapMode === 'mini'
+      && !storyStore.getState().scene && !examRoom.active;
+  });
   /** Time a frame may spend on building interiors and taking them down (one takes some 10–40 ms altogether). */
   const FRAME_WORK_MS = 2;
   /** The same in the menu for the campus navigation grid. */
@@ -2500,6 +2545,8 @@ async function boot(): Promise<void> {
     }
     traffic.update(dt, Transform.x[eid]!, Transform.z[eid]!);
     ponds.update(dt, time);
+    hand.rotation.z = Math.sin(time * 3) * .23;
+    hand.rotation.y = Math.atan2(Transform.x[eid]! - hx, Transform.z[eid]! - hz);
     {
       // In the water: slow wading; a splash (and the story hears of it) on the way in.
       const px = Transform.x[eid]!, pz = Transform.z[eid]!;
@@ -2612,6 +2659,9 @@ async function boot(): Promise<void> {
       }
     }
     const f = readFocus();
+    hiddenForms.update(playing ? dt : 0, Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!),
+      !!seat || !!knock || inWater || crouching || bikes.ridden >= 0 || wardrobeFront !== null || !!ui.sport,
+      ui.phase === 'menu');
     rig.setFirstPerson(playing && sports.firstPerson);
     rig.update(dt, f, colliders[eid], cameraFilter);
     // In a tight spot the camera sits right behind the character: hide it rather than fill the view.
@@ -2667,11 +2717,14 @@ async function boot(): Promise<void> {
       const kind = bikes.kindOf(i);
       return kind === 'formula' ? '按 E 啟動方程式賽車' : kind === 'scooter' ? '按 E 騎機車' : '按 E 騎腳踏車';
     };
+    const secret = nearbySecret();
     actions.setInteractPrompt(
       !playing || playground?.racing ? null
         : knock ? null
         : bikes.ridden >= 0 ? (bikes.riddenKind === 'scooter' ? '按 E 停車下來' : bikes.parkSlot() >= 0 ? '按 E 停車' : '按 E 下車')
           : seat ? story.seatLock() !== null ? null : (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
+          : secret === 'cube' ? '按 E 拿取咖啡色方塊'
+          : secret === 'hand' ? '按 E 與學長對話'
           : nearFormulaKey() ? '按 E 拿取車鑰匙'
           : nearestTarget()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
@@ -2740,6 +2793,8 @@ async function boot(): Promise<void> {
     canvas.removeEventListener('mousedown', onCanvasDown);
     canvas.removeEventListener('mouseup', onCanvasUp);
     unsubscribe();
+    stopCubeSync();
+    hiddenForms.dispose();
     removeHotkeys();
     uiRoot.unmount();
     lock.dispose();
