@@ -316,7 +316,7 @@ export function Minimap(): ReactNode {
 /** Buildings that stay in the world but get no name on the map. */
 const UNLABELLED = UNLABELLED_NAMES;
 /** Multi-block buildings that keep one label however far the map is zoomed in. */
-const SINGLE_LABEL = new Set(['學生宿舍D']);
+const SINGLE_LABEL = new Set(['學生宿舍D', '學人宿舍']);
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 14;
 /** Pointer travel (CSS px) below which a press counts as a click rather than a pan. */
@@ -518,17 +518,17 @@ export function FullMap(): ReactNode {
       if (!b.name || !b.inCampus || UNLABELLED.has(b.name)) continue;
       if ((v.zoom < 2.5 || SINGLE_LABEL.has(b.name)) && seen.has(b.name)) continue; // one label per name when zoomed out
       seen.add(b.name);
-      const [x, y] = screen(...centroidOf(b.outer));
+      const [x, y] = screen(...(b.mapLabel?.at ?? centroidOf(b.outer))), text = b.mapLabel?.text ?? b.name;
       if (x < -50 || y < -20 || x > w + 50 || y > h + 20) continue;
       // Labels that would overlap one already drawn wait until the map is zoomed in.
-      const halfW = g.measureText(b.name).width / 2 + 3 * dpr, halfH = 8 * dpr;
+      const halfW = g.measureText(text).width / 2 + 3 * dpr, halfH = 8 * dpr;
       if (placed.some((p) => Math.abs(p[0] - x) < p[2] + halfW && Math.abs(p[1] - y) < halfH * 2)) continue;
       placed.push([x, y, halfW]);
       g.lineWidth = 3 * dpr;
       g.strokeStyle = 'rgba(255,255,255,0.85)';
-      g.strokeText(b.name, x, y);
+      g.strokeText(text, x, y);
       g.fillStyle = '#3b2a20';
-      g.fillText(b.name, x, y);
+      g.fillText(text, x, y);
     }
 
     // Named fields (籃球場 / 排球場 / 棒球場), in green.

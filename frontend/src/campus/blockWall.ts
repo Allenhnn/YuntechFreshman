@@ -139,6 +139,25 @@ function northRuns(campus: CampusData, road: CampusRoad): Pt[][] {
 }
 
 /** Breeze-block screen: grey blocks, each with a four-petal cut-out (transparent, alpha-tested). */
+/** Hollow blocks laid solid, grey going black with rain from the top (四維路, Street View): 8 × 4 blocks. */
+function solidTexture(tracker: ResourceTracker): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  if (g) {
+    const r = (i: number): number => { const v = Math.sin(i * 91.7 + 3.1) * 43758.5; return v - Math.floor(v); };
+    g.fillStyle = '#77766f'; g.fillRect(0, 0, 512, 256);
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) { const k = 132 + r(((x + 8) % 8) * 7 + y * 13) * 34; g.fillStyle = `rgb(${k},${k - 1},${k - 7})`; g.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); }
+    for (let i = 0; i < 150; i++) { const k = r(i); g.fillStyle = `rgba(28,28,25,${0.05 + k * 0.13})`; g.fillRect(r(i + 200) * 512, 20, 4 + k * 26, 14 + r(i + 400) * 170); }
+  }
+  const t = tracker.texture(new CanvasTexture(c));
+  t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(1 / 8, 1 / 4);
+  t.anisotropy = 4;
+  return t;
+}
+
 function screenTexture(tracker: ResourceTracker): CanvasTexture {
   const S = 128;
   const c = document.createElement('canvas');
@@ -178,20 +197,21 @@ function screenTexture(tracker: ResourceTracker): CanvasTexture {
   return t;
 }
 
-export function createBlockWalls(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): { dispose(): void } {
+export function createBlockWalls(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker, gap: (x: number, z: number) => boolean = () => false): { dispose(): void } {
   const lines: { pts: Pt[]; solid: boolean }[] = [];
   const west = westEdge(campus);
   if (west) {
     const [[ax, az], [bx, bz]] = west;
     const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / STEP);
-    const pts: Pt[] = [];
-    for (let k = 0; k <= n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
-    lines.push({ pts, solid: false });
+    let pts: Pt[] = [];
+    const flush = (): void => { if (pts.length > 1) lines.push({ pts, solid: false }); pts = []; };
+    for (let k = 0; k <= n; k++) { const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n; if (gap(x, z)) flush(); else pts.push([x, z]); } // open at the 學人宿舍 gate
+    flush();
   }
   const road = longtanWest(campus);
   if (road) for (const pts of northRuns(campus, road)) lines.push({ pts, solid: true });
 
-  const sPos: number[] = [], sUv: number[] = [];
+  const screens = [false, true].map((solid) => ({ solid, pos: [] as number[], uv: [] as number[] })); // west wall of solid blocks, the pierced one by 龍潭路
   const cPos: number[] = [], cNrm: number[] = [];
   const colliders: RAPIER.Collider[] = [];
   const up = new Vector3(0, 1, 0), q = new Quaternion();
@@ -201,7 +221,10 @@ export function createBlockWalls(scene: Scene, physics: RAPIER.World, campus: Ca
     const len = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / len, uz = (bz - az) / len, nx = -uz, nz = ux;
     const P = (t: number, s: number, y: number): number[] => [ax + ux * t + nx * s, y, az + uz * t + nz * s];
     const face = (a: number[], b: number[], c: number[], d: number[], n: number[]): void => {
-      for (const v of [a, b, c, a, c, d]) { cPos.push(v[0]!, v[1]!, v[2]!); cNrm.push(n[0]!, n[1]!, n[2]!); }
+      // Wind the quad to face along n: some came out backwards and showed as a sawtooth of end caps.
+      const e = [0, 1, 2].map((i) => b[i]! - a[i]!), f = [0, 1, 2].map((i) => c[i]! - a[i]!);
+      const out = (e[1]! * f[2]! - e[2]! * f[1]!) * n[0]! + (e[2]! * f[0]! - e[0]! * f[2]!) * n[1]! + (e[0]! * f[1]! - e[1]! * f[0]!) * n[2]!;
+      for (const v of out < 0 ? [a, c, b, a, d, c] : [a, b, c, a, c, d]) { cPos.push(v[0]!, v[1]!, v[2]!); cNrm.push(n[0]!, n[1]!, n[2]!); }
     };
     face(P(0, -ht, y0), P(len, -ht, y0), P(len, -ht, y1), P(0, -ht, y1), [-nx, 0, -nz]);
     face(P(len, ht, y0), P(0, ht, y0), P(0, ht, y1), P(len, ht, y1), [nx, 0, nz]);
@@ -223,7 +246,7 @@ export function createBlockWalls(scene: Scene, physics: RAPIER.World, campus: Ca
       for (const [x, y, z, u, v] of [
         [ax, PLINTH, az, v0, 0], [bx, PLINTH, bz, v1, 0], [bx, H - COPING, bz, v1, h],
         [ax, PLINTH, az, v0, 0], [bx, H - COPING, bz, v1, h], [ax, H - COPING, az, v0, h],
-      ] as const) { sPos.push(x, y, z); sUv.push(u, v); }
+      ] as const) { const q2 = screens[solid ? 1 : 0]!; q2.pos.push(x, y, z); q2.uv.push(u, v); }
       while (nextPier <= along + len) {
         const t = nextPier - along, ux = (bx - ax) / len, uz = (bz - az) / len;
         const cx = ax + ux * t, cz = az + uz * t;
@@ -266,12 +289,13 @@ export function createBlockWalls(scene: Scene, physics: RAPIER.World, campus: Ca
     m.castShadow = m.receiveShadow = true;
     meshes.push(m);
   }
-  if (sPos.length) {
+  for (const { solid, pos: sPos, uv: sUv } of screens) {
+    if (!sPos.length) continue;
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(new Float32Array(sPos), 3));
     geo.setAttribute('uv', new BufferAttribute(new Float32Array(sUv), 2));
     geo.computeVertexNormals();
-    const m = new Mesh(tracker.geometry(geo), tracker.material(new MeshStandardMaterial({ map: screenTexture(tracker), alphaTest: 0.5, side: DoubleSide, roughness: 0.95 })));
+    const m = new Mesh(tracker.geometry(geo), tracker.material(new MeshStandardMaterial(solid ? { map: screenTexture(tracker), alphaTest: 0.5, side: DoubleSide, roughness: 0.95 } : { map: solidTexture(tracker), side: DoubleSide, roughness: 1 })));
     m.receiveShadow = true;
     meshes.push(m);
   }
