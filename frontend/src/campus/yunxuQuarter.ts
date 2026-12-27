@@ -177,8 +177,7 @@ export function createYunxuQuarter(
     for (const [u, v, k] of list) { for (const [geo, q] of [[tree.trunk, mats.trunk], [tree.canopy, m]] as const) s.add(geo.clone(), q, u, 0, v, u * 2 + v).scale.setScalar(k); s.solid(u, v, 0.5 * k, 3, 0.5 * k); }
   };
   plant(g, camphor, [[-7.4, 1.4, 1.45], [-8.4, 7.6, 1.5], [-7.2, 17.4, 1.45], [-8.2, 23.4, 1.5], [-7, 29.6, 1.35], [-8.6, -7.4, 1.4]]); // the grove west of 雲旭樓
-  plant(g, dark, [[46.4, 7.4, 1.25], [50.6, 9.6, 1.1], [52.6, 34.2, 1.15], [53, 45.4, 1.1], [53, 57.4, 1.15], [53, 69, 1.1], [53, 81.4, 1.15], [53, 92.4, 1.1], [53, 102.6, 1.1], [50, -10, 1.15]]); // along 中山路
-  plant(g, camphor, [[36.1, 57, 0.6]]); plant(g, flame, [[35.8, 45, 0.45]]);
+  plant(g, dark, [[46.4, 7.4, 1.25], [50.6, 9.6, 1.1], [50, -10, 1.15]]); // lawn by 中山路; none behind the halls (使用者 2026-12-27 拿掉)
   plant(t, flame, [[202.6, -3.2, 1.2]]); plant(t, camphor, [[175.4, -3.6, 1.45], [177.4, 19.4, 1.3], [175.6, 26, 1.45], [176.4, 32.6, 1.35]]);
   shrubs(t, 178.8, -3.4, 180, 1.6, 10, 0.5, 0.6); shrubs(t, 178.6, 16.6, 180, 22, 14, 0.5, 0.6); shrubs(t, 182, -6.8, 190, -6.3, 12, 0.3, 0.42);
   { // clipped hedge ring in the north lawn, bushes in a row
