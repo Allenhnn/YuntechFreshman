@@ -456,7 +456,8 @@ export function createResearchQuarter(
     for (let i = 0; i < 9; i++) { const [x, z] = [81.6, -31 + i * 3.4]; h.add(new SphereGeometry(0.32, 16, 12), fair, x, 0.32, z); h.solid(x, z, 0.5, 0.6, 0.5); }
   }
   // South side gate: white posts, raised barrier, speed sign.
-  for (const v of [-13.2, -21.8]) { b.box(112, v - 0.45, 112.9, v + 0.45, 0, 2.9, white, true); b.box(111.9, v - 0.55, 113, v + 0.55, 2.9, 3.05, fair); }
+  // (the north one stands west of the scooter park's drive, rinkQuarter.ts)
+  for (const [u, v] of [[112, -13.2], [107.2, -21.8]] as const) { b.box(u, v - 0.45, u + 0.9, v + 0.45, 0, 2.9, white, true); b.box(u - 0.1, v - 0.55, u + 1, v + 0.55, 2.9, 3.05, fair); }
   b.add(new PlaneGeometry(0.62, 2.5), words(0.62, 2.5, [...'雲科大南側門'].map((q, i) => [q, 0.14, 0.09 + i * 0.165] as const), '#2c3033', '#f2f1ec'), 112.93, 1.45, -13.2, Math.PI / 2, false);
   b.box(109.6, -13.6, 110.1, -13.1, 0, 1.1, M.orange, true); bar(b, [109.85, 1, -13.5], [109.85, 5.2, -14.9], 0.1, white);
   b.box(107, -13.3, 107.08, -13.22, 0, 2.5, M.steel); b.add(new CylinderGeometry(0.36, 0.36, 0.03, 24).rotateZ(Math.PI / 2), M.red, 107.1, 2.4, -13.26); b.add(new CylinderGeometry(0.28, 0.28, 0.04, 24).rotateZ(Math.PI / 2), white, 107.1, 2.4, -13.26); b.add(new PlaneGeometry(0.4, 0.3), words(0.4, 0.3, [['30', 0.9, 0.54]], '#222222'), 107.13, 2.4, -13.26, Math.PI / 2, false);

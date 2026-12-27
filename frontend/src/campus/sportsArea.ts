@@ -36,6 +36,7 @@ import { campusTreeGeometry } from './campusWorld';
 import { pointInRing } from '../bikes/bikeStations';
 import { trackLayout, type TrackLayout } from '../playground/trackLayout';
 import { SCOOTER_LOTS } from './scooterLots';
+import { HOME } from './baseballField';
 
 /** The scooter lot that replaced the north half of the court-side lane. */
 export const LANE_LOT = '機車停車場（球場與司令台之間）';
@@ -216,7 +217,6 @@ export function sportsAreaClearings(campus: CampusData): Ring[] {
   }
   const sb = slopeBox(campus);
   if (sb) out.push(ringOf(sb.f, [[sb.x0 - 8, sb.zN - 1], [sb.x1 + 4, sb.zN - 1], [sb.x1 + 4, sb.zS + 3], [sb.x0 - 8, sb.zS + 3]]));
-  out.push(...baseballClearings(campus));
   return out;
 }
 
@@ -250,8 +250,7 @@ const SIDEWALK = { in: 4.1, out: 5.8 }; // the service roads are widened to 8 m 
 
 // --- 棒球場 (OSM pitch sport=baseball; 使用者 2026-12-14：照 Google 地圖空拍和 Google Earth 3D 建) ---------
 // Home plate in the north-west corner, the foul lines run east (first base) and south (third base),
-// the outfield fence follows the OSM arc. A large dirt infield (≈ 55 m), grass beyond, a dirt warning
-// track, a roofed blue-grey stand along each line near home, a tall backstop, bullpens in foul ground.
+// the outfield fence follows the OSM arc. Drawn by baseballField.ts; here only home and the fence for the mini-game.
 interface Baseball { f: Frame; fence: [number, number][] }
 
 function baseballFrame(campus: CampusData): Baseball | null {
@@ -265,14 +264,14 @@ function baseballFrame(campus: CampusData): Baseball | null {
   const nA = (h + 1) % n, nB = (h + n - 1) % n;
   const first = o[nA * 2]! > o[nB * 2]! ? nA : nB, dir = first === nA ? 1 : -1;
   const ux = o[first * 2]! - hx, uz = o[first * 2 + 1]! - hz, L = Math.hypot(ux, uz);
+  // Home plate stands well inside the corner (baseballField.ts).
   const f: Frame = { cx: hx, cz: hz, yaw: Math.atan2(-uz / L, ux / L) };
+  [f.cx, f.cz] = toWorld(f, HOME[0], HOME[1]);
   const fence: [number, number][] = [];
   for (let k = 1; k < n; k++) { const i = (h + dir * k + n) % n; fence.push(toLocal(f, o[i * 2]!, o[i * 2 + 1]!)); }
   return { f, fence };
 }
 
-/** Local rectangles kept free of the tree scatter (stands, backstop, bullpens). */
-const BB_CLEAR: [number, number, number, number][] = [[-16, -12, 32, -1], [-12, -16, -1, 32], [48, -5, 70, -0.5], [-6, 52, -0.5, 74]];
 /** A place for a field mini-game: an origin, and the unit direction of play (world, horizontal). */
 export interface FieldSite { x: number; z: number; dx: number; dz: number }
 /**
@@ -305,11 +304,6 @@ export function fieldEventSites(campus: CampusData): {
     baseball = { x: bb.f.cx, z: bb.f.cz, dx: (mx - bb.f.cx) / d, dz: (mz - bb.f.cz) / d, home: bb.f, fence: bb.fence };
   }
   return { longJump, shotPut, baseball };
-}
-
-export function baseballClearings(campus: CampusData): Ring[] {
-  const b = baseballFrame(campus);
-  return b ? BB_CLEAR.map(([x0, z0, x1, z1]) => ringOf(b.f, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])) : [];
 }
 
 export interface SportsArea { dispose(): void }
@@ -526,7 +520,6 @@ export function createSportsArea(
   buildCourtSlope();
   buildRoadSidewalk();
   buildLotGates();
-  buildBaseball();
 
   for (const [mat, list] of parts) {
     const mesh = new Mesh(tracker.geometry(mergeGeometries(list)!), mat);
@@ -1365,81 +1358,6 @@ export function createSportsArea(
     flat(f, slopeFloor, [[x0 - 12, zN - 0.3], [x0 - 6.9, zN - 0.3], [x0 - 6.9, zS + BANK + 4], [x0 - 12, zS + BANK + 4]], 0.03);
     // The lawn south of that strip, east of the slope's bank, down to the crosswalk: light floor too (使用者：粉框).
     flat(f, slopeFloor, [[x1 + 2.5, zN + 6.9], [area.hx + 4.3, zN + 6.9], [area.hx + 4.3, zS + BANK], [x1 + 2.5, zS + BANK]], 0.043);
-  }
-
-  // =============================================================================================
-  // 棒球場.
-  function buildBaseball(): void {
-    const b = baseballFrame(campus);
-    if (!b) return;
-    const { f, fence } = b;
-    const dirt = decal(0xb98a5e, 3), track = decal(0xa47650, 3.5), turf = decal(0x4a8f3e, 3.5), chalk = decal(0xf4f2ea, 5);
-    const roof = std(0x6f8494, 0.6, 0.3), wall = std(0x2f6a3f, 0.8), cap = std(0xe2c13a, 0.6), seat = std(0x3d6fa8, 0.6), mound = std(0xb07f55, 0.95);
-    const arc = (r: number, a0: number, a1: number, n = 24): [number, number][] => {
-      const pts: [number, number][] = [];
-      for (let k = 0; k <= n; k++) { const t = a0 + ((a1 - a0) * k) / n; pts.push([r * Math.cos(t), r * Math.sin(t)]); }
-      return pts;
-    };
-    // Dirt: the big infield fan, and a circle round home plate.
-    flat(f, dirt, [[0, 0], ...arc(55, -0.08, Math.PI / 2 + 0.08)], 0.05);
-    flat(f, dirt, arc(9, 0, Math.PI * 2, 32), 0.05);
-    // Warning track: 5 m inside the fence.
-    const inner = fence.map(([x, z]) => { const r = Math.hypot(x, z); return [(x * (r - 5)) / r, (z * (r - 5)) / r] as [number, number]; });
-    flat(f, track, [...fence, ...inner.reverse()], 0.052);
-    // Foul lines, bases, home plate, the mound and its rubber.
-    const lineEnd = (p: [number, number]): number => Math.hypot(p[0], p[1]);
-    flat(f, chalk, [[0, -0.05], [lineEnd(fence[0]!), -0.05], [lineEnd(fence[0]!), 0.05], [0, 0.05]], 0.06);
-    flat(f, chalk, [[-0.05, 0], [0.05, 0], [0.05, lineEnd(fence[fence.length - 1]!)], [-0.05, lineEnd(fence[fence.length - 1]!)]], 0.06);
-    for (const [x, z] of [[27.43, 0], [27.43, 27.43], [0, 27.43]]) box(f, M.canopy, 0.38, 0.08, 0.38, x!, 0, z!);
-    box(f, M.canopy, 0.43, 0.05, 0.43, 0.2, 0, 0.2);
-    put(f, mound, new CylinderGeometry(2.74, 2.9, 0.25, 24).translate(13.04, 0.125, 13.04));
-    box(f, M.canopy, 0.6, 0.06, 0.15, 13.04, 0.25, 13.04);
-    // Outfield fence: a low green padded wall with a yellow cap, foul poles at the ends.
-    for (let i = 0; i + 1 < fence.length; i++) {
-      const [x0, z0] = fence[i]!, [x1, z1] = fence[i + 1]!;
-      const len = Math.hypot(x1 - x0, z1 - z0), turn = Math.atan2(-(z1 - z0), x1 - x0), xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
-      put(f, wall, new BoxGeometry(len + 0.3, 2.2, 0.3).rotateY(turn).translate(xm, 1.1, zm));
-      put(f, cap, new BoxGeometry(len + 0.3, 0.1, 0.34).rotateY(turn).translate(xm, 2.25, zm));
-      const [wx, wz] = toWorld(f, xm, zm);
-      solid({ cx: wx, cz: wz, yaw: f.yaw + turn }, len, 2.3, 0.3, 0, 0, 0);
-    }
-    for (const p of [fence[0]!, fence[fence.length - 1]!]) put(f, cap, new CylinderGeometry(0.12, 0.15, 12, 8).translate(p[0], 6, p[1]));
-    // Backstop: a tall dark net round the back of home plate.
-    const net = std(0x24302a, 0.8, 0, { transparent: true, opacity: 0.45, side: DoubleSide, depthWrite: false });
-    const back = arc(13, Math.PI * 0.55, Math.PI * 1.95, 16);
-    for (let i = 0; i + 1 < back.length; i++) {
-      const [x0, z0] = back[i]!, [x1, z1] = back[i + 1]!;
-      const len = Math.hypot(x1 - x0, z1 - z0), turn = Math.atan2(-(z1 - z0), x1 - x0);
-      put(f, net, new PlaneGeometry(len, 7).rotateY(turn).translate((x0 + x1) / 2, 3.5, (z0 + z1) / 2));
-      put(f, M.lampPole, new CylinderGeometry(0.08, 0.08, 7.2, 8).translate(x0, 3.6, z0));
-      const [wx, wz] = toWorld(f, (x0 + x1) / 2, (z0 + z1) / 2);
-      solid({ cx: wx, cz: wz, yaw: f.yaw + turn }, len, 3, 0.1, 0, 0, 0);
-    }
-    // Roofed stands along both lines near home: five rows rising away from the field, a blue-grey roof.
-    const ROWS = 5, TREAD = 1.0, RISE = 0.4;
-    const stand = (along: 'x' | 'z'): void => {
-      // Work in (s, t): s along the line (2 → 30), t away from it (front 3 → back 3 + 5).
-      const P = (s2: number, t: number): [number, number] => (along === 'x' ? [s2, -t] : [-t, s2]);
-      const rect = (mat: Material, s0: number, s1: number, t0: number, t1: number, y0: number, hgt: number, collide = false): void => {
-        const [ax, az] = P(s0, t0), [bx, bz] = P(s1, t1);
-        boxXZ(f, mat, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y0, hgt, collide);
-      };
-      for (let i = 0; i < ROWS; i++) {
-        rect(M.tread, 2, 30, 3 + i * TREAD, 3 + ROWS * TREAD, 0, RISE * (i + 1), true);
-        rect(seat, 2.2, 29.8, 3 + i * TREAD + 0.15, 3 + i * TREAD + 0.5, RISE * (i + 1), 0.3);
-      }
-      rect(M.concrete, 2, 30, 3 + ROWS * TREAD, 3 + ROWS * TREAD + 0.3, 0, 2.6, true); // back wall
-      rect(M.concrete, 2, 30, 2.6, 3, 0, 1.0, true); // front parapet
-      for (let s2 = 2.3; s2 <= 30; s2 += 5.5) rect(M.lampPole, s2, s2 + 0.25, 3 + ROWS * TREAD, 3 + ROWS * TREAD + 0.25, 0, 5.0, true);
-      rect(roof, 1.5, 30.5, 2.2, 3 + ROWS * TREAD + 0.6, 5.0, 0.3);
-    };
-    stand('x');
-    stand('z');
-    // Bullpens: strips of turf with a mound, in foul ground beside each line.
-    flat(f, turf, [[48, -0.8], [68, -0.8], [68, -4.2], [48, -4.2]], 0.055);
-    flat(f, turf, [[-0.8, 52], [-0.8, 72], [-4.2, 72], [-4.2, 52]], 0.055);
-    put(f, mound, new CylinderGeometry(1.2, 1.4, 0.2, 16).translate(52, 0.1, -2.5));
-    put(f, mound, new CylinderGeometry(1.2, 1.4, 0.2, 16).translate(-2.5, 0.1, 56));
   }
 
   // =============================================================================================
