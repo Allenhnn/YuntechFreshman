@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, OctahedronGeometry, PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, Vector2, type MeshStandardMaterial } from 'three';
+import { BoxGeometry, CylinderGeometry, OctahedronGeometry, PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2, type MeshStandardMaterial } from 'three';
 import { poly, rnd, type P } from './groundMesh';
 import type { quarterParts } from './quarterParts';
 import { span, type Frame, type Opening, type StoneKit } from './stoneKit';
@@ -19,7 +19,7 @@ export const HALLS: readonly { id: number; height: number; levels: number; pts: 
   { id: 296668603, height: 19.2, levels: 5, pts: [[107, 107.4], [107, 90.8], [119, 90.8], [119, 55.9], [104, 55.9], [104, 35.8], [131, 35.8], [131, 34.7], [142.9, 34.7], [142.9, 107.4]] },
   { id: 296668601, height: 19, levels: 5, pts: [
     [101, -5.9], [101, -22], [121, -22], [121, -38.4], [91.5, -38.4], [91.5, -58.3], [144, -58.3], [144, -38.4], [132.6, -38.4], [132.6, -21.4],
-    [138.5, -20], [143.2, -15.3], [145.5, -9.1], [144.7, -2.4], [141.5, 3.8], [136.6, 7.2], [129.8, 8.8], [122.7, 7.8], [116.6, 5.2], [112.2, 0.3], [111.1, -5.8]] },
+    [138.5, -20], [143.2, -15.3], [145.5, -9.1], [144.7, -2.4], [141.5, 3.2], [136.6, 6], [129.8, 7.1], [122.7, 6.5], [116.6, 4.6], [112.2, 0.3], [111.1, -5.8]] },
   { id: 296668602, height: 18.6, levels: 5, pts: [[107.4, 27], [107.4, 13.6], [110.8, 10.2], [131, 10.2], [131, 9.6], [139.5, 9.6], [139.5, 17.6], [133, 17.6], [133, 27]] },
 ];
 
@@ -32,8 +32,8 @@ function emblem(r: number): ShapeGeometry {
     new Shape(pts.map(([x, y]) => new Vector2((x * Math.cos(a) - y * Math.sin(a)) * k, (x * Math.sin(a) + y * Math.cos(a)) * k))))));
 }
 
-/** Yellow louvres at the west end of 五館's south block. */
-export const LOUVRE_BOX = [95.6, -16.6, 101, -6] as const;
+/** Winding stair behind yellow posts and the galleries at the west end of 五館's south block; the steps of its north-west porch; the terrace at its south door. */
+export const LOUVRE_BOX = [94.8, -17.4, 101, -5.7] as const, FIVE_PORCH = [89.7, -57.4, 91.5, -49.8] as const, FIVE_TERRACE = [96.7, -5.5, 110.6, -2.2] as const;
 /** 四館's court, three steps up from the lawn side and the south (the outermost step); its slatted shed; the way through under the north wing. */
 export const FOUR_COURT = [103.4, 55.9, 119, 80] as const, FOUR_SHED = [142.9, 97.6, 145.6, 101.8] as const, FOUR_WAY = { u0: 112.5, u1: 119, v0: 35.8, v1: 55.9, y: 0.45 } as const;
 /** Open ground floor through 一館's south wing, from the forecourt into its court; the stair in it. */
@@ -61,7 +61,7 @@ interface Front {
 
 export function createEngineeringHalls(kit: StoneKit, parts: ReturnType<typeof quarterParts>): void {
   const { site, M, std, canvas, T, PANE } = kit;
-  const { words, pane, lattice, each, white, concrete, stepsEast } = parts;
+  const { words, pane, lattice, each, white } = parts;
   const b = site(ENG, '工程學院外觀');
 
   // ---------------------------------------------------------------- Materials
@@ -611,62 +611,198 @@ export function createEngineeringHalls(kit: StoneKit, parts: ReturnType<typeof q
     b.box(113.4, 27 + T, 116.8, 35.8 - T, 8.2, 8.55, coral, true); for (const u of [113.4, 116.6]) { b.box(u, 27 + T, u + 0.2, 35.8 - T, 8.55, 8.95, coral); b.box(u, 27 + T, u + 0.2, 35.8 - T, 9.4, 9.6, coral); for (const v of row(27.8, 35, 1.8)) b.box(u, v - 0.1, u + 0.2, v + 0.1, 8.9, 9.4, coral); }
   }
 
-  // ---------------------------------------------------------------- 工程五館：北棟五層（挑高門廊）、連接棟、南棟四層，東南是兩層的弧形玻璃量體
+  // ---------------------------------------------------------------- 工程五館：北棟五層、西北角兩層高門廊；連接棟（營建工程系）三層；南棟三層（資訊工程系），西端旋轉梯與黃色立柱；東南兩層圓弧大廳
   {
-    const o: Front = { n: 4, fh: 3.55 }, R = 18.3;
-    mass(91.5, -58.3, 98.6, -38.4, 0, R); mass(98.6, -50.4, 110, -38.4, 0, R); mass(98.6, -58.3, 110, -50.4, 11.2, R); mass(110, -58.3, 144, -38.4, 0, R);
-    front([91.5, -38.4], [91.5, -58.3], A, { ...o, solid: [[0, 3.5], [16.5, 20.5]] });
-    front([91.5, -58.3], [98.6, -58.3], A, { ...o, ext: 0 });
-    front([98.6, -58.3], [110, -58.3], A, { n: 2, fh: 3.55, G: 0, base: 11.2, ext: 0 });
-    front([110, -58.3], [144, -58.3], A, { ...o, solid: [[29, 35]] });
-    front([144, -58.3], [144, -38.4], A, { ...o, solid: [[0, 3.5], [16, 21]] });
-    front([121, -38.4], [91.5, -38.4], A, { ...o, solid: [[25, 30]] }); front([132.6, -38.4], [121, -38.4], A, { n: 2, fh: 3.55, G: 0, base: 11.2, ext: 0 }); front([144, -38.4], [132.6, -38.4], A, { ...o, ext: 0 });
-    // Porch three storeys high: white ceiling with a dark field, grey walls with orange diamonds, glass at the back.
-    b.box(98.6, -58.3, 110, -50.4, 11, 11.2, white); b.box(100.4, -57, 108.2, -51.6, 10.94, 11, planks);
-    b.box(98.6 - T, -58.8, 98.95, -50.4, 0, 11.2, conc, true); b.box(109.65, -58.8, 110 + T, -50.4, 0, 11.2, conc, true); b.box(98.6 - T, -58.9, 110 + T, -58.3, 10.4, 11.6, brick);
-    for (const u of [98.35, 109.95]) b.box(u, -58.92, u + 0.4, -58.7, 0, 10.4, brick);
-    for (const [v, y] of [[-55.6, 2.6], [-54.2, 4.2], [-55.6, 5.8], [-54.2, 7.4]] as const) for (const u of [98.98, 109.62]) { b.add(new BoxGeometry(0.05, 1.5, 1.5).rotateX(Math.PI / 4), brick, u, y, v, 0, false); b.add(new BoxGeometry(0.07, 0.6, 0.6).rotateX(Math.PI / 4), conc, u, y, v, 0, false); }
-    b.box(98.95, -50.75, 109.65, -50.4, 0, 11, sky, true); for (const u of row(99, 109.6, 1.77)) b.box(u - 0.06, -50.87, u + 0.06, -50.73, 0, 11, white); for (let y = 0.6; y < 11; y += 1.35) b.box(98.95, -50.87, 109.65, -50.73, y, y + 0.09, white);
-    b.box(98.9, -60.2, 109.7, -50.7, 0, 0.6, M.slab, true); for (let i = 1; i < 4; i++) b.box(98.9, -60.2 - i * 0.36, 106, -60.2, 0, 0.6 - i * 0.15, M.plinth, true);
-    b.railing([[106.2, -60.1], [109.6, -60.1]], 0.6);
-    // Link block: the west door, glass to both sides, three small windows over it.
+    const R = 18.3, H = 18.9, LV = [4.1, 7.65, 11.2, 14.75], cream = std(0xe3d5b0, { roughness: 0.85 }), slate = std(0x474b52, { roughness: 0.75 }), silver = '#dfe4e6';
+    const fin = (a: P, c: P, s: number, w: number, y1: number, d = 0.5, y0 = 0): void => panel(a, c, s - w / 2, s + w / 2, y0, y1, T + d / 2, d, conc, true);
+    /** White glazing bars over an opening. */
+    const bars = (a: P, c: P, s0: number, s1: number, y0: number, y1: number, nx: number, ny: number, out = PANE + 0.12): void => {
+      for (let i = 0; i <= nx; i++) { const s = s0 + 0.04 + ((s1 - s0 - 0.08) * i) / nx; panel(a, c, s - 0.04, s + 0.04, y0, y1, out, 0.08, white); }
+      for (let i = 0; i <= ny; i++) { const y = y0 + 0.04 + ((y1 - y0 - 0.08) * i) / ny; panel(a, c, s0, s1, y - 0.04, y + 0.04, out, 0.08, white); }
+    };
+    /** Window in a concrete box standing out of the wall. */
+    const boxed = (a: P, c: P, s: number, y: number, w: number, h: number, d = 0.5): void => {
+      panel(a, c, s - w / 2, s + w / 2, y, y + h, T + d / 2, d, conc, true); panel(a, c, s - w / 2 + 0.12, s + w / 2 - 0.12, y + 0.12, y + h - 0.12, T + d + 0.01, 0.03, white);
+      const q = (w - 0.24) / 2, m = y + h * 0.66;
+      for (const k of [-1, 1]) for (const [y0, y1] of [[y + 0.18, m - 0.03], [m + 0.03, y + h - 0.18]] as const) panel(a, c, s + (k * q) / 2 - q / 2 + 0.05, s + (k * q) / 2 + q / 2 - 0.05, y0, y1, T + d + 0.03, 0.03, M.glass);
+    };
+    /** Slatted screen over an air-conditioner. */
+    const slats = (a: P, c: P, s: number, y: number, w = 1.4): void => { for (let i = 0; i < 4; i++) panel(a, c, s - w / 2, s + w / 2, y + i * 0.19, y + i * 0.19 + 0.1, T + 0.52, 0.05, white); };
+    const cooler = (a: P, c: P, s: number, y: number, out = T): void => { panel(a, c, s - 0.42, s + 0.42, y, y + 0.62, out + 0.2, 0.36, white); panel(a, c, s - 0.32, s + 0.12, y + 0.08, y + 0.54, out + 0.39, 0.02, M.dark); };
+    /** Smooth blue-grey fields between brick bands, storey over storey. */
+    const fields = (a: P, c: P, s0: number, s1: number, levels: readonly number[], fh: number): void => { for (const y of levels) panel(a, c, s0, s1, y + 0.3, y + fh - 0.38, T + 0.01, 0.04, lav); };
+    const bands = (a: P, c: P, s0: number, s1: number, ys: readonly number[]): void => { for (const y of ys) panel(a, c, s0, s1, y - 0.38, y + 0.3, T + 0.14, 0.3, brick); };
+
+    // ---- North block; the porch takes its north-west corner out of the two lower storeys.
+    mass(100, -58.3, 144, -38.4, 0, R); mass(91.5, -49.6, 100, -38.4, 0, R); mass(91.5, -58.3, 100, -49.6, 7.65, R);
+    { // west front, south to north: a dark recess between two fins, a plain field with a tall window, the porch
+      const a: P = [91.5, -38.4], c: P = [91.5, -49.6], d: P = [91.5, -58.3];
+      const tallW = [pane(1.7, 0.7, 3.6)(8.5), ...LV.map((y) => pane(1.7, y + 0.4, y + 3)(8.5)), ...LV.map((y) => pane(1.1, y + 0.6, y + 2.6)(1.4))];
+      b.skin(a, c, H, tallW, T, true, T, { mat: conc });
+      panel(a, c, 2.7, 7.6, 0, 3.72, T + 0.02, 0.05, brick); panel(a, c, 7.6, 9.45, 0, 0.62, T + 0.02, 0.05, brick); panel(a, c, 0.7, 2.1, 0, 3.72, T + 0.02, 0.05, brick); panel(a, c, 0.95, 1.85, 1.5, 2.9, T + 0.05, 0.03, M.glass);
+      fields(a, c, 2.7, 7.6, LV, 3.55); bands(a, c, 0.7, 9.45, [...LV, R]);
+      for (const y of [0.7, ...LV.map((q) => q + 0.4)]) bars(a, c, 7.65, 9.35, y, y + (y < 1 ? 2.9 : 2.6), 3, 5);
+      fin(a, c, 0.3, 0.75, H, 0.6); fin(a, c, 2.4, 0.7, H, 0.6); fin(a, c, 10, 1.1, H, 0.3); panel(a, c, 10.6, 11.2, 0, 7.65, T + 0.1, 0.24, brick);
+      // Over the porch: brick with three narrow windows in stepped concrete frames.
+      const slit = [2.2, 4.35, 6.5];
+      b.skin(c, d, H, [...slit.map(pane(0.75, 9, 11)), ...[2.5, 6.2].flatMap((s) => LV.slice(2).map((y) => pane(2.6, y + 0.75, y + 2.6)(s)))], 0, true, T, { mat: conc, base: 7.65 });
+      panel(c, d, 0, 8.7 + T, 7.65, 8.65, T + 0.02, 0.05, brick);
+      for (const [s0, s1] of [[0, 1.65], [2.75, 3.8], [4.9, 5.95], [7.05, 8.7]] as const) panel(c, d, s0, s1, 8.65, 9.7, T + 0.02, 0.05, brick);
+      for (const s of slit) { for (const k of [-0.47, 0.47]) panel(c, d, s + k - 0.09, s + k + 0.09, 8.6, 11.3, T + 0.15, 0.3, conc); for (const y of [8.6, 11.12]) panel(c, d, s - 0.56, s + 0.56, y, y + 0.18, T + 0.15, 0.3, conc); }
+      bands(c, d, 0, 8.7, [14.75, R]);
+    }
+    { // porch: white ceiling with a dark slatted field, grey east wall with orange diamonds, glass doors at the back
+      b.box(91.04, -58.76, 92.3, -57.6, 0, 7.65, conc, true); b.box(91.1, -57.6, 91.9, -57.1, 0, 7, brick, true); b.box(91.1, -50, 91.9, -49.6, 0, 7, brick, true);
+      b.box(91, -57.6, 91.7, -49.6, 6.95, 7.75, brick); b.box(92.3, -58.82, 100, -58.1, 6.95, 7.75, brick); b.box(99.3, -58.82, 100, -58.1, 0, 6.95, brick, true);
+      b.box(91.5, -58.3, 100, -49.6, 7.3, 7.64, white); b.box(92.9, -57, 98.7, -50.8, 7.26, 7.3, planks); for (const u of row(93.2, 98.4, 0.4)) b.box(u - 0.04, -57, u + 0.04, -50.8, 7.2, 7.26, M.dark);
+      for (const u of [94.2, 95.8, 97.4]) for (const v of [-55.4, -52.4]) b.add(new CylinderGeometry(0.13, 0.13, 0.05, 12), white, u, 7.18, v, 0, false);
+      b.box(99.62, -58.1, 100, -49.6, 0, 7.3, conc);
+      for (const [v, y] of [[-50.9, 1.7], [-52, 3.4], [-50.9, 5.1], [-52, 6.5], [-57.2, 1.4], [-57.2, 6.6]] as const) b.add(new BoxGeometry(0.05, 1.5, 1.5).rotateX(Math.PI / 4), brick, 99.6, y, v, 0, false);
+      b.box(91.9, -49.72, 99.6, -49.6, 0.6, 7.3, conc); b.box(92.7, -49.78, 98.7, -49.7, 0.6, 6.7, M.glass);
+      for (const u of row(92.7, 98.7, 1)) b.box(u - 0.05, -49.86, u + 0.05, -49.76, 0.6, 6.7, white); for (const y of [0.65, 2.9, 4.2, 5.4, 6.65]) b.box(92.7, -49.86, 98.7, -49.76, y - 0.05, y + 0.05, white);
+      for (const u of [94.6, 94.8, 96.6, 96.8]) b.box(u - 0.02, -49.95, u + 0.02, -49.88, 1.3, 2.1, M.steel);
+      b.box(91.04, -58.76, 100, -49.6, 0, 0.6, M.slab, true); for (let i = 1; i < 4; i++) b.box(91.04 - i * 0.42, -57.2, 91.04, -50, 0, 0.6 - i * 0.15, M.slab, true);
+      for (const v of [-57.1, -50.1]) b.railing([[91, v], [89.9, v]], 0.3);
+      b.railing([[92.4, -58.5], [99.2, -58.5]], 0.6);
+      b.box(98.5, -55.4, 99.2, -53.2, 1.25, 1.34, M.dark, true); for (const v of [-55, -53.6]) b.box(98.6, v - 0.06, 99.1, v + 0.06, 0.6, 1.25, M.dark); // table by the wall
+    }
+    { // north and east
+      const a: P = [100, -58.3], c: P = [144, -58.3];
+      front([91.5, -58.3], a, A, { n: 3, fh: 3.55, G: 0, base: 7.65, ac: 0.2 });
+      front(a, c, A, { n: 4, fh: 3.55, solid: [[0, 1], [20.6, 23.4], [39.5, 44]], ext: 0, ac: 0.5 });
+      for (const s of [1, 7.53, 14.07, 20.6, 23.4, 29.84, 36.28, 39.5]) fin(a, c, s, 0.6, H, 0.35);
+      front(c, [144, -38.4], A, { n: 4, fh: 3.55, solid: [[0, 5], [14.5, 19.9]] });
+      front([144, -38.4], [132.6, -38.4], A, { n: 4, fh: 3.55 }); front([132.6, -38.4], [121, -38.4], A, { n: 2, fh: 3.55, G: 0, base: 11.2, ext: 0 });
+    }
+    { // toward the court: windows in concrete boxes with vents between, plain fields and a recess at the west end
+      const a: P = [121, -38.4], c: P = [91.5, -38.4], slim = LV.map((y) => pane(0.6, y + 1, y + 2.4)(22.8)), nook = LV.map((y) => pane(1.6, y + 0.7, y + 2.5)(27.35));
+      b.skin(a, c, H, [...slim, ...nook], 0, true, T, { mat: conc, base: 4.1 }); b.skin(a, c, 4.1, [pane(0.6, 1.4, 2.7)(22.8), pane(1.6, 1.5, 2.9)(27.35)], 0, false, T, { mat: brick });
+      for (let i = 0; i < 8; i++) {
+        const s = 1.6 + i * 2.35, edge = i === 7 || i === 3;
+        boxed(a, c, s, 0.75, 1.6, 2.5); if (i % 3 === 0) slats(a, c, s, 0.05); if (i % 2) cooler(a, c, s, 3.35);
+        for (const y of LV) {
+          boxed(a, c, s, y + 0.85, 1.5, 1.75); const k = rnd(i * 5 + y);
+          if (k < 0.35) slats(a, c, s, y + 0.02); else if (k < 0.6) cooler(a, c, s, y + 0.15);
+          if (!edge) for (const q of [0.95, 1.4]) panel(a, c, s + q - 0.17, s + q + 0.17, y + 2.25, y + 2.65, T + 0.02, 0.03, M.dark);
+        }
+      }
+      panel(a, c, 0, 19.5, 3.8, 4.4, T + 0.02, 0.05, brick); panel(a, c, 0, 19.5, 7.3, 7.75, T + 0.02, 0.05, brick);
+      for (const s of [9.83, 19.9]) fin(a, c, s, 0.75, H); fin(a, c, 25.7, 0.7, H); fin(a, c, 29.2, 0.75, H, 0.6);
+      for (const [s0, s1] of [[20.3, 22.42], [23.18, 25.3]] as const) fields(a, c, s0, s1, LV, 3.55); bands(a, c, 20.3, 25.3, [...LV, R]); bands(a, c, 26.1, 28.8, LV);
+    }
+
+    // ---- Link block: the same front to the court and to the car park. 「營建工程系」 on a brick portal.
     mass(121, -38.4, 132.6, -22, 0, 11.5);
-    const grid = (s: number, w: number): Opening[] => [pane(w, 0.7, 3.3, 2)(s), pane(w, 4.6, 7.2, 1)(s), pane(w, 8.4, 10.8, 1)(s)];
-    b.skin([121, -22], [121, -38.4], 12.1, [...grid(3, 4), ...grid(13.6, 4), { s: 8.2, w: 4.2, y0: 0, y1: 3.4, rails: 1, fill: [[0, 3.4, 'glass']] }, ...each([6.8, 8.2, 9.6], lattice(0.6, 5.2, 7, 'louvre')), pane(4, 8.4, 10.8)(8.2)], 0, true, T, { mat: conc });
-    panel([121, -22], [121, -38.4], 5.6, 6.1, 0, 4.7, T + 0.03, 0.12, brick); panel([121, -22], [121, -38.4], 10.3, 10.8, 0, 4.7, T + 0.03, 0.12, brick); panel([121, -22], [121, -38.4], 5.6, 10.8, 3.5, 4.7, T + 0.03, 0.12, brick);
-    sign('工程五館', 3.4, 0.8, 121 - T - 0.12, 4.1, -30.2, -Math.PI / 2, '#5a4726');
-    b.skin([132.6, -38.4], [132.6, -21.4], 12.1, [...grid(3.4, 3.4), ...grid(8.2, 3.4), ...grid(13, 3.4)], 0, true, T, { mat: conc });
-    // South block.
-    mass(101, -22, 127, -5.9, 0, 15);
-    const p: Front = { n: 3, fh: 3.6 };
-    front([101, -5.9], [101, -22], A, { ...p, solid: [[0, 3], [13, 17]] }); front([101, -22], [121, -22], A, { ...p, ext: 0 });
-    b.skin([111.1, -5.9], [101, -5.9], 15.5, [pane(4, 0.8, 7.4, 4)(2.8), pane(4, 0.8, 7.4, 4)(7.4), pane(4, 9, 11)(2.8), pane(4, 9, 11)(7.4), pane(4, 12.4, 14.2)(2.8), pane(4, 12.4, 14.2)(7.4)], T, true, T, { mat: conc });
-    for (const s of [0.5, 5.1, 9.7]) panel([111.1, -5.9], [101, -5.9], s - 0.35, s + 0.35, 0, 8, T + 0.05, 0.16, brick); panel([111.1, -5.9], [101, -5.9], 0, 10.1, 7.6, 8.2, T + 0.05, 0.16, brick);
-    b.box(111.1, -6.2, 127.3, -5.6, 8.2, 15.5, conc); b.box(126.7, -22.3, 127.3, -5.9, 8.2, 15.5, conc); b.box(126.6, -22.4, 127.4, -5.5, 15.5, 15.62, M.coping); b.box(121, -22.3, 127, -22, 11, 15.5, conc); b.box(111, -6.2, 126.6, -5.5, 15.5, 15.62, M.coping);
-    for (const y of [10, 13]) { b.box(112, -5.62, 126, -5.55, y, y + 1.6, M.glass); for (let u = 112; u <= 126; u += 2) b.box(u - 0.05, -5.6, u + 0.05, -5.5, y, y + 1.6, white); b.box(127.3, -20, 127.36, -8, y, y + 1.6, M.glass); for (let v = -20; v <= -8; v += 2) b.box(127.3, v - 0.05, 127.4, v + 0.05, y, y + 1.6, white); b.box(127.3, -22.3, 127.34, -5.6, y + 1.75, y + 2.2, brick); }
-    for (const v of [-20.6, -15.4, -10.2]) b.solar(103, 119.5, v, v + 4.6, 15);
-    head(120.4, -21, 126.4, -12, 15, 17.8, conc);
-    // Curved roof and upright yellow louvres at its west end.
-    const [l0, m0, l1, m1] = LOUVRE_BOX;
-    b.box(l0 + 0.6, m0 + 0.4, l1 - T, m1 - 0.4, 0, 0.15, M.slab, true); for (const v of [m0 + 0.5, m1 - 0.5]) b.box(l0 + 0.4, v - 0.35, l0 + 1.1, v + 0.35, 0, 11.4, conc, true);
-    for (const y of [4.1, 7.7]) { b.box(l0 + 0.5, m0 + 0.4, l1 - T, m1 - 0.4, y, y + 0.3, conc, true); b.box(l0 + 0.5, m0 + 0.4, l0 + 0.65, m1 - 0.4, y + 0.3, y + 1.2, conc); }
-    for (const v of row(m0 + 1.2, m1 - 1.2, 0.55)) b.box(l0 - 0.1, v - 0.05, l0 + 0.25, v + 0.05, 3.2, 11.3, ochre);
-    for (const y of [4.3, 7.6, 10.9]) b.box(l0 + 0.2, m0 + 1, l0 + 0.32, m1 - 1, y, y + 0.12, M.steel);
-    for (let i = 0; i < 6; i++) { const x = l0 - 0.7 + i * 1.12; b.add(new BoxGeometry(1.24, 0.16, m1 - m0 + 1.6).rotateZ(0.5 - i * 0.13), M.dark, x + 0.5, 11.3 + Math.sin((i + 0.5) * 0.27) * 2.1, (m0 + m1) / 2); }
-    // The round hall: brick frames with teal glass on the plaza side, tall fins toward the trees.
+    for (const [a, c, u, out] of [[[121, -22], [121, -38.4], 121, -1], [[132.6, -38.4], [132.6, -21.4], 132.6, 1]] as const) {
+      const wide = [2.95, 13.45], slits = [6.8, 8.2, 9.6];
+      b.skin(a, c, 12.1, [...each(wide, pane(4.5, 0.7, 3.5, 0), pane(4.5, 4.7, 7.3, 0), pane(4.5, 8.4, 10.9, 0)), pane(4.2, 0.15, 3.5, 0)(8.2), ...slits.map(pane(0.72, 5.1, 7.3)), pane(4.3, 8.4, 10.9, 0)(8.2)], 0, true, T, { mat: conc });
+      for (const s of wide) {
+        bars(a, c, s - 2.25, s + 2.25, 0.7, 3.5, 6, 3);
+        for (const y of [4.7, 8.4]) { bars(a, c, s - 2.25, s + 2.25, y, y + 0.75, 6, 2); bars(a, c, s - 2.25, s + 2.25, y + 0.75, y + (y < 5 ? 2.6 : 2.5), 6, 1); }
+        for (const y of [3.65, 7.45]) panel(a, c, s - 2.3, s + 2.3, y, y + 0.8, T + 0.02, 0.05, brick);
+        panel(a, c, s - 2.3, s + 2.3, 0, 0.55, T + 0.02, 0.05, brick); for (const y of [4.55, 8.25]) panel(a, c, s - 2.35, s + 2.35, y, y + 0.14, T + 0.12, 0.3, conc);
+      }
+      bars(a, c, 6.05, 10.35, 8.4, 10.9, 5, 2); bars(a, c, 6.1, 10.3, 0.15, 2.45, 4, 1); bars(a, c, 6.1, 10.3, 2.45, 3.5, 6, 1);
+      for (const s of [7.02, 7.2, 9.2, 9.38]) panel(a, c, s - 0.02, s + 0.02, 0.9, 1.7, PANE + 0.22, 0.04, M.steel);
+      for (const s of [7.5, 8.9]) panel(a, c, s - 0.3, s + 0.3, 4.85, 5.6, T + 0.01, 0.03, M.dark); // the notches between the narrow windows
+      const w0 = u + out * T, w1 = w0 + out * 1.1, lo = Math.min(w0, w1), hi = Math.max(w0, w1);
+      for (const v of [-32.9, -28.1]) b.box(lo, v, hi, v + 0.6, 0, 3.55, brick, true); b.box(lo, -32.9, hi, -27.5, 3.55, 4.8, brick); b.box(lo, -32.3, hi, -28.1, 3.47, 3.55, white);
+      b.box(Math.min(w0, w0 + out * 3.4), -33.2, Math.max(w0, w0 + out * 3.4), -27.2, 0, 0.15, M.slab, true);
+      sign('營 建 工 程 系', 4, 0.8, w1 + out * 0.02, 4.2, -30.2, (out * Math.PI) / 2, silver);
+    }
+
+    // ---- South block, three storeys.
+    const TOP = 12.8, SV = [4.1, 7.7];
+    mass(101, -22, 127, -5.9, 0, 12.2);
+    { // north, to the court: two wide bays between piers, windows set back behind the beams
+      const a: P = [101, -22], c: P = [121, -22], bays = [0.8, 10.4];
+      b.skin(a, c, TOP, bays.flatMap((s) => SV.flatMap((y) => [pane(4.4, y + 1.15, y + 2.6, 0)(s + 4.4), pane(1.2, y + 1.15, y + 2.6)(s + 1.1), pane(1.2, y + 1.15, y + 2.6)(s + 7.7)])), T, true, T, { mat: conc, base: 4.1 });
+      b.skin(a, c, 4.1, bays.flatMap((s) => [pane(1.1, 1.1, 3.3)(s + 1.1), pane(1.5, 1.1, 3.3)(s + 4.4), pane(1.1, 1.1, 3.3)(s + 7.7)]), T, false, T, { mat: brick });
+      for (const s of [0.2, 10, 19.6]) fin(a, c, s, 0.85, TOP); for (const [y0, y1] of [[3.75, 4.25], [7.35, 7.85], [11, TOP]] as const) panel(a, c, 0, 20, y0, y1, T + 0.24, 0.48, conc, true);
+      for (const s of bays) {
+        for (const k of [1.1, 4.4, 7.7]) bars(a, c, s + k - (k === 4.4 ? 0.75 : 0.55), s + k + (k === 4.4 ? 0.75 : 0.55), 1.1, 3.3, 2, 1);
+        for (const y of SV) { bars(a, c, s + 2.2, s + 6.6, y + 1.15, y + 2.6, 6, 1); for (const k of [2.05, 6.75]) fin(a, c, s + k, 0.18, y + 3.3, 0.42, y); for (const k of [1.1, 7.7]) { slats(a, c, s + k, y + 0.25, 1.6); if (rnd(s + k + y) < 0.6) cooler(a, c, s + k, y + 0.95, T - 0.06); } panel(a, c, s + 2.1, s + 6.7, y + 0.1, y + 1.05, T + 0.34, 0.08, lav); }
+        for (const k of [1.1, 7.7]) slats(a, c, s + k, 0.12, 1.6); cooler(a, c, s + 6.4, 0.3); panel(a, c, s + 3.7, s + 5.1, 0.25, 0.8, T + 0.02, 0.03, M.dark);
+      }
+    }
+    { // west end: fields between brick bands; doors on to the galleries
+      const a: P = [101, -5.9], c: P = [101, -22];
+      b.skin(a, c, TOP, SV.map((y) => pane(1.9, y + 0.1, y + 2.5)(2.6)), T, true, T, { mat: conc });
+      panel(a, c, 11.9, 15.4, 0.35, 3.72, T + 0.02, 0.05, brick); fields(a, c, 11.9, 15.4, SV, 3.6); bands(a, c, 11.9, 15.4, [4.1, 7.7, 11.3]); fin(a, c, 15.75, 0.75, TOP, 0.6); fin(a, c, 11.5, 0.7, TOP, 0.6);
+    }
+    { // south front: 「資訊工程系」 on a brick portal, three boxed windows over it
+      const a: P = [111.1, -5.9], c: P = [101, -5.9];
+      b.skin(a, c, TOP, [pane(3.6, 0.5, 3.9, 0)(5.1), ...[1.6, 3.9, 6.2, 8.5].map(pane(0.75, 9.3, 10.9))], 0, true, T, { mat: conc });
+      for (const [s0, s1, y0, y1] of [[0, 3.25, 0, 7], [6.95, 9.4, 0, 7], [3.25, 6.95, 3.95, 7]] as const) panel(a, c, s0, s1, y0, y1, T + 0.02, 0.05, brick);
+      for (const s of [2.9, 5.1, 7.3]) boxed(a, c, s, 5.35, 1.25, 2.6, 0.55);
+      bars(a, c, 3.3, 6.9, 0.5, 2.7, 4, 1); bars(a, c, 3.3, 6.9, 2.7, 3.9, 4, 2); for (const s of [4.95, 5.25]) panel(a, c, s - 0.02, s + 0.02, 1.2, 2, PANE + 0.22, 0.04, M.steel);
+      fin(a, c, 9.8, 0.7, TOP, 0.35);
+      for (const u of [103.6, 107.8]) b.box(u, -5.44, u + 0.6, -4.3, 0, 3.95, brick, true); b.box(103.6, -5.44, 108.4, -4.3, 3.95, 5.1, brick); b.box(104.2, -5.44, 107.8, -4.3, 3.88, 3.95, white);
+      sign('資 訊 工 程 系', 3.9, 0.8, 106, 4.5, -4.28, 0, '#33241d');
+      b.box(96.7, -5.5, 110.6, -3, 0, 0.45, M.slab, true); for (let i = 1; i < 3; i++) b.box(103, -3, 110.6, -3 + i * 0.4, 0, 0.45 - i * 0.15, M.slab, true);
+      b.railing([[96.8, -3.1], [102.8, -3.1]], 0.45);
+    }
+    // Its upper storeys behind the round hall.
+    b.box(111.1, -6.2, 127.3, -5.6, 8.2, TOP, conc); b.box(126.7, -22.3, 127.3, -5.9, 8.2, TOP, conc); b.box(121, -22.3, 127, -22, 11, TOP, conc);
+    b.box(126.6, -22.4, 127.4, -5.5, TOP, TOP + 0.12, M.coping); b.box(111, -6.3, 126.6, -5.5, TOP, TOP + 0.12, M.coping); b.box(121, -22.4, 126.6, -21.9, TOP, TOP + 0.12, M.coping);
+    b.box(112, -5.62, 126, -5.55, 9.6, 11.1, M.glass); for (let u = 112; u <= 126; u += 2) b.box(u - 0.05, -5.6, u + 0.05, -5.5, 9.6, 11.1, white); b.box(127.3, -20, 127.36, -8, 9.6, 11.1, M.glass); for (let v = -20; v <= -8; v += 2) b.box(127.3, v - 0.05, 127.4, v + 0.05, 9.6, 11.1, white);
+    b.box(127.3, -22.3, 127.34, -5.6, 11.3, 11.8, brick); b.box(111.1, -5.62, 127.3, -5.56, 11.3, 11.8, brick);
+    for (const v of [-21, -17.2, -13.4, -9.6]) b.solar(102.5, 119.5, v, v + 3, 12.2);
+    head(120.4, -21, 126.4, -12, 12.2, 14.4, conc);
+
+    // ---- Winding stair at the west end: a cream drum, half landings, five yellow posts, a dark round roof; open galleries beside it.
+    {
+      const cu = 98.4, cv = -13.2, rail = 3.05, [l0, m0] = LOUVRE_BOX;
+      b.add(new CylinderGeometry(1.9, 1.9, 12.3, 28), cream, cu, 6.15, cv); b.box(cu, cv - 1.6, 101, cv + 1.6, 0, 12.3, cream, true); b.solid(cu - 0.5, cv, 2.6, 12, 3);
+      for (const [y0, rise] of [[2.05, 2.05], [5.9, 1.8]] as const) {
+        for (let i = 0; i < 12; i++) {
+          const q = (Math.PI * (i + 0.5)) / 12, du = -Math.sin(q), dv = -Math.cos(q), turn = Math.atan2(Math.cos(q), -Math.sin(q)), y = y0 + (rise * (i + 1)) / 12;
+          b.add(new BoxGeometry(1.35, 0.17, 0.82), conc, cu + du * 2.45, y - 0.085, cv + dv * 2.45, turn); b.add(new BoxGeometry(1.3, 0.3, 0.8), cream, cu + du * 2.42, y - 0.32, cv + dv * 2.42, turn);
+          b.add(new CylinderGeometry(0.022, 0.022, 0.95, 6), M.steel, cu + du * rail, y + 0.47, cv + dv * rail, 0, false);
+          for (const k of [0.5, 0.95]) b.add(new BoxGeometry(0.06, 0.06, 0.84).rotateX(Math.atan(rise / (Math.PI * rail))), M.steel, cu + du * rail, y + k, cv + dv * rail, turn, false);
+        }
+        b.add(new CylinderGeometry(1.6, 1.25, 0.5, 24), cream, cu, y0 - 0.4, cv - 2.5); b.add(new CylinderGeometry(1.62, 1.62, 0.16, 24), conc, cu, y0 - 0.08, cv - 2.5);
+        for (const k of [0.5, 0.95]) b.add(new TorusGeometry(1.5, 0.03, 6, 20, Math.PI).rotateX(-Math.PI / 2), M.steel, cu, y0 + k, cv - 2.5, 0, false);
+        for (let i = 0; i <= 8; i++) { const q = (Math.PI * i) / 8; b.add(new CylinderGeometry(0.02, 0.02, 0.95, 6), M.steel, cu + Math.cos(q) * 1.5, y0 + 0.47, cv - 2.5 - Math.sin(q) * 1.5, 0, false); }
+      }
+      b.box(l0 + 0.2, cv - 2.8, l0 + 0.75, cv + 2.8, 0, 0.5, conc, true); for (const v of row(cv - 2.2, cv + 2.2, 1.1)) b.box(l0 + 0.38, v - 0.09, l0 + 0.58, v + 0.09, 0.5, 12.4, ochre);
+      b.add(new CylinderGeometry(3.95, 4.25, 0.4, 28, 1, false, Math.PI, Math.PI), slate, cu, 12.55, cv); b.box(cu, cv - 4.2, 101 - T, cv + 4.2, 12.35, 12.75, slate);
+      const g0 = 95.9, v0 = -10.6, v1 = -5.7;
+      b.box(g0, v0, 101, v1, 0, 0.45, M.slab, true); for (let i = 1; i < 3; i++) b.box(g0 - i * 0.4, v0, g0, v1, 0, 0.45 - i * 0.15, M.slab, true);
+      b.box(g0, -6.6, g0 + 0.85, v1, 0, 11.2, conc, true); b.box(g0 + 2.5, v0 - 0.3, 101, v0 + 0.1, 0, 11.2, cream, true);
+      for (const y of SV) {
+        b.box(g0 + 0.06, v0 + 0.02, 101, v1 - 0.06, y - 0.3, y, cream, true); b.box(g0 + 0.85, v1 - 0.25, 101, v1, y - 0.6, y + 0.15, brick); b.box(g0, v0, g0 + 0.25, -6.6, y - 0.6, y + 0.15, brick);
+        b.railing([[g0 + 0.9, v1 - 0.12], [100.5, v1 - 0.12]], y + 0.1); b.railing([[g0 + 0.12, v0 + 0.1], [g0 + 0.12, -6.7]], y + 0.1);
+      }
+      b.box(g0 - 0.15, v0, 101, v1 + 0.2, 11.2, 11.85, conc); b.box(g0 + 0.2, v0 + 0.2, 100.5, v1 - 0.2, 11.16, 11.2, cream);
+      b.box(l0 + 0.75, cv - 3.4, 101 - T, m0 + 0.4, 0, 0.12, M.slab);
+    }
+
+    // ---- The round hall: brick pilasters, concrete grids of upright fins with orange tile below; white frames and green nets by the south door.
     const pts = HALLS.find((q) => q.id === 296668601)!.pts, arc = pts.slice(9), D = 8.7;
     b.add(poly([...arc, [111.1, -14], [121, -14], [121, -21.4]], D - 0.6, 3), M.roof);
     for (let i = 0; i + 1 < arc.length; i++) {
-      const a = arc[i]!, c = arc[i + 1]!, l = Math.hypot(c[0] - a[0], c[1] - a[1]), south = i >= 6;
-      b.skin(a, c, D, l > 3 ? [{ s: l / 2, w: l - 0.8, y0: 0.9, y1: 7.6, rails: 4, fill: [[0.9, 7.6, 'glass']] }] : [], 0.2, true, T, { mat: south ? brick : conc });
-      if (l <= 3) continue;
-      if (south) panel(a, c, 0.4, l - 0.4, 0.9, 7.6, PANE + 0.04, 0.03, teal);
-      else { panel(a, c, 0, l, 0, 0.9, T + 0.02, 0.05, brick); for (const s of row(0.5, l - 0.5, 0.95)) panel(a, c, s - 0.06, s + 0.06, 0.9, 7.9, T + 0.1, 0.45, M.plinth); }
+      const a = arc[i]!, c = arc[i + 1]!, l = Math.hypot(c[0] - a[0], c[1] - a[1]), door = i >= 8, w = l - 1.5;
+      b.skin(a, c, D, [{ s: l / 2, w, y0: 2.05, y1: 4.5, rails: 0, fill: [[2.05, 4.5, 'glass']] }, { s: l / 2, w, y0: 4.75, y1: 7.6, rails: 0, fill: [[4.75, 7.6, 'glass']] }], 0.2, true, T, { mat: conc });
+      panel(a, c, 0.6, l - 0.6, 0.12, 1.95, T + 0.02, 0.05, brick);
+      for (const s of [0.3, l - 0.3]) panel(a, c, s - 0.32, s + 0.32, 0, 7.7, T + 0.1, 0.24, brick);
+      if (door) {
+        bars(a, c, l / 2 - w / 2, l / 2 + w / 2, 2.05, 4.5, 4, 2); bars(a, c, l / 2 - w / 2, l / 2 + w / 2, 4.75, 7.6, 4, 2);
+        if (i !== 10) panel(a, c, 0.75, l - 0.75, 2, 7.6, PANE + 0.2, 0.03, teal);
+      } else {
+        const ss = row(0.7, l - 0.7, 0.95);
+        for (const s of ss) panel(a, c, s - 0.07, s + 0.07, 0, 7.7, T + 0.3, 0.6, conc, true);
+        for (const y of [1.95, 4.55, 7.55]) panel(a, c, 0.63, l - 0.63, y, y + 0.15, T + 0.28, 0.56, conc);
+        ss.slice(1).forEach((s, k) => { if ((k + i) % 3) panel(a, c, ss[k]!, s, 4.7, 7.55, PANE + 0.06, 0.04, conc); else panel(a, c, ss[k]!, s, 2.1, 2.7, PANE + 0.06, 0.04, conc); });
+        if (i >= 6) panel(a, c, 0.7, l - 0.7, 2.1, 7.6, T + 0.5, 0.02, teal);
+        panel(a, c, -0.1, l + 0.1, 7.7, 8.55, T + 0.3, 0.6, slate, true);
+      }
+      if (i % 2 === 1 || i === 8) { panel(a, c, -0.45, 0.45, 2.1, 3.5, T + 0.5, 0.42, white); for (const y of [2.47, 3.12]) panel(a, c, -0.33, 0.13, y - 0.25, y + 0.25, T + 0.72, 0.02, M.dark); }
     }
     b.solid(128, -7, 26, D - 0.6, 14); b.solid(128, 1, 18, D - 0.6, 10); b.solid(130, -16, 14, D - 0.6, 8);
     for (const u of [127.6, 130.6]) for (let i = 0; i < 6; i++) b.box(u, -4 + i * 1.8, u + 1.9, -2.7 + i * 1.8, D - 0.5, D + 0.9, white);
+    for (const [u, v] of [[136.5, -18.4], [140.6, -15.4], [143, -10.6], [143.4, 0.4]] as const) b.box(u - 0.5, v - 0.4, u + 0.5, v + 0.4, D - 0.6, D + 0.6, white); // coolers along the rim
     for (const v of [-56, -51.4, -46.8, -42.2]) for (const u of [112, 126]) b.solar(u, u + 13, v, v + 3, R);
     head(92.5, -48, 98.4, -39.4, R, R + 3.4, conc, brick); head(133, -45, 142, -39.4, R, R + 3.4, conc, brick);
-    stepsEast(b, 121 - T - 2.2, -31.9, -28.5, 0.15, 2, concrete);
   }
 }
