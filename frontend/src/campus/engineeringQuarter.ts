@@ -204,7 +204,7 @@ export function createEngineeringQuarter(
   // Solar street lamps on the plaza, dark lamps on the paths, bollards at the north link.
   for (const [u, v] of [[64, 25.8], [82, 25.8], [49, 25.6]] as const) { g.add(new CylinderGeometry(0.07, 0.09, 5.2, 10), white, u, 2.6, v); g.add(new BoxGeometry(1.7, 0.06, 1).rotateZ(0.2), M.solar, u, 4.5, v); g.add(new BoxGeometry(0.35, 0.5, 0.35), white, u, 5.3, v); g.solid(u, v, 0.3, 5, 0.3); }
   const lamp = (u: number, v: number): void => { g.add(new CylinderGeometry(0.06, 0.08, 4, 10), M.dark, u, 2, v); g.add(new SphereGeometry(0.24, 12, 8), white, u, 4.15, v, 0, false); g.solid(u, v, 0.2, 4, 0.2); };
-  for (const [u, v] of [[91, 8.4], [91, -16], [85.2, -40], [91, -62], [103.4, 26.4], [103, 48], [56, 40], [56, 64], [40, 74.6], [80, 74.6], [120, 26.9], [146, 26.6], [148, 60], [148, 88], [30, 26.4], [30.6, 7.4], [45.4, -32.6]] as const) lamp(u, v);
+  for (const [u, v] of [[91, 8.4], [91, -16], [85.2, -40], [91, -62], [103.4, 26.4], [103, 48], [56, 40], [56, 64], [40, 74.6], [80, 74.6], [119.9, 28.4], [146, 26.6], [148, 60], [148, 88], [30, 26.4], [30.6, 7.4], [45.4, -32.6]] as const) lamp(u, v);
   for (const [u, v] of [[93.6, -25.6], [102, -25.6], [110, -25.6], [118, -25.6], [97, -34.8], [106, -34.8], [115, -34.8]] as const) { g.add(new CylinderGeometry(0.1, 0.1, 0.95, 10), M.dark, u, 0.48, v); g.add(new CylinderGeometry(0.105, 0.105, 0.14, 10), white, u, 0.8, v, 0, false); }
   for (const u of [86.6, 88.9]) { for (const k of [-0.7, 0.7]) g.add(new CylinderGeometry(0.05, 0.05, 0.85, 8), M.orange, u + k, 0.42, -69); g.add(new CylinderGeometry(0.05, 0.05, 1.4, 8).rotateZ(Math.PI / 2), M.orange, u, 0.85, -69); }
 
@@ -265,6 +265,17 @@ export function createEngineeringQuarter(
     const juniper = std(0x4a6b38, { roughness: 1, flatShading: true });
     for (const [u, v] of [[137.6, -35.8], [137.8, -24.6], [141.4, -24.2]] as const) { for (let k = 0; k < 9; k++) g.add(new ConeGeometry(0.55 + rnd(k + u) * 0.3, 1.7 + rnd(k + v) * 1.1, 7), k % 3 ? juniper : M.hedge, u + Math.cos(k * 2.4) * (0.2 + k * 0.1), 1.2 + rnd(k) * 1.3, v + Math.sin(k * 2.4) * (0.2 + k * 0.1), k); g.solid(u, v, 1.4, 2.4, 1.4); }
     rock(105.6, -24.6, 0.55); rock(104.4, -25, 0.4); shrubs(g, 101.4, -23.4, 104.2, -22.8, 10, 0.4, 0.4); shrubs(g, 113.6, -23.6, 117, -22.9, 14, 0.4, 0.4);
+  }
+  { // round 六館: strips and gratings before the college door, hoops and benches by the east door, low yellow hoops where the walk meets the road
+    for (const [u0, v0, u1, v1] of [[104.5, 9.6, 104.95, 34.8], [98, 14.6, 104.5, 15.05], [98, 20, 104.5, 20.45], [133.4, 25.6, 150, 25.9]] as const) floor(u0, v0, u1, v1, lattice, 0.088);
+    floor(103.4, 24.6, 107.6, 28.2, red, 0.0665); floor(107.6, 27, 133.4, 28.2, red, 0.0664); floor(104, 9.6, 110, 17, red, 0.0663);
+    floor(140, 9.8, 145, 24, red, 0.0695); floor(144.8, 9.8, 145.1, 24, lattice, 0.088);
+    for (const [u, v] of [[105.4, 28.6], [105.4, 15.2], [134.6, 26.6], [118, 29.4]] as const) { g.box(u - 0.55, v - 0.35, u + 0.55, v + 0.35, 0.06, 0.1, M.steel); for (let k = -0.45; k < 0.5; k += 0.15) g.box(u + k - 0.03, v - 0.28, u + k + 0.03, v + 0.28, 0.1, 0.105, M.dark); }
+    const hoop = (u: number, v: number, w: number, h: number, mat: Material): void => { for (const k of [-w / 2, w / 2]) g.add(new CylinderGeometry(0.04, 0.04, h, 8), mat, u, h / 2, v + k); g.add(new CylinderGeometry(0.04, 0.04, w + 0.08, 8).rotateX(Math.PI / 2), mat, u, h, v); g.solid(u, v, 0.12, h, w); };
+    for (const v of [17.4, 20, 22.6]) hoop(143.4, v, 1.5, 0.8, M.steel);
+    const yellow = std(0xe3b52c, { roughness: 0.6 }); for (const v of [26.4, 28.3, 34.7]) hoop(150.4, v, 1.2, 0.55, yellow);
+    for (const v of [12.6, 23]) { g.box(146.4, v - 1.3, 147, v + 1.3, 0.4, 0.52, M.slab, true); for (const k of [-0.9, 0.9]) g.box(146.45, v + k - 0.12, 146.95, v + k + 0.12, 0, 0.4, rockMat); }
+    shrubs(g, 145.6, 15, 147, 20, 16, 0.3, 0.42);
   }
   // Benches of stone slabs by 五館.
   for (const [u, v] of [[104, 3.4], [100, 7.2], [66, 27.4]] as const) { g.box(u - 1.6, v - 0.35, u + 1.6, v + 0.35, 0.38, 0.52, M.slab, true); for (const k of [-1.1, 1.1]) g.box(u + k - 0.15, v - 0.28, u + k + 0.15, v + 0.28, 0, 0.38, rockMat); }
@@ -357,7 +368,7 @@ export function createEngineeringQuarter(
     g.add(new CylinderGeometry(0.08, 0.26, h, 8), trunkMat, u, h / 2, v); g.solid(u, v, 0.5, 4, 0.5);
     for (let y = 1.6, k = 0; y < h; y += 0.62, k++) { const r = 2.4 * (1 - y / h) ** 0.8 * (0.85 + rnd(k + u) * 0.3) + 0.3; g.add(new ConeGeometry(r, 0.8, 9, 1), k % 3 ? needles : needlesLight, u, y, v, k * 0.4 + u); }
   };
-  for (const [u, v, h] of [[148.6, 37.4, 13], [143, 22, 13.5], [144.8, 14.6, 12], [148.4, 6, 13], [147.4, -19.6, 13], [149.4, -9.6, 12], [147.2, -3, 11.5], [95.6, -61.4, 10], [113, -63.9, 11], [120.6, -64, 12]] as const) pine(u, v, h);
+  for (const [u, v, h] of [[148.6, 37.4, 13], [146.4, 10.6, 12], [148.4, 6, 13], [147.4, -19.6, 13], [149.4, -9.6, 12], [147.2, -3, 11.5], [95.6, -61.4, 10], [113, -63.9, 11], [120.6, -64, 12]] as const) pine(u, v, h);
   /** Small layered pines on the grass between 一館 and 五館. */
   for (const [u, v] of [[92.8, -24.4], [94.8, -23.8]] as const) { g.add(new CylinderGeometry(0.08, 0.13, 2.4, 7).rotateZ(0.12), trunkMat, u, 1.2, v); for (let k = 0; k < 4; k++) g.add(new OctahedronGeometry(0.95 - k * 0.15, 1).scale(1.3, 0.35, 1.1), needlesLight, u + (k % 2 ? 0.5 : -0.4), 1.5 + k * 0.5, v, k); }
   return kit.finish();

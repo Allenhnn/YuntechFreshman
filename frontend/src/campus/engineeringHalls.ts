@@ -20,7 +20,7 @@ export const HALLS: readonly { id: number; height: number; levels: number; pts: 
   { id: 296668601, height: 19, levels: 5, pts: [
     [101, -5.9], [101, -22], [121, -22], [121, -38.4], [91.5, -38.4], [91.5, -58.3], [144, -58.3], [144, -38.4], [132.6, -38.4], [132.6, -21.4],
     [138.5, -20], [143.2, -15.3], [145.5, -9.1], [144.7, -2.4], [141.5, 3.2], [136.6, 6], [129.8, 7.1], [122.7, 6.5], [116.6, 4.6], [112.2, 0.3], [111.1, -5.8]] },
-  { id: 296668602, height: 18.6, levels: 5, pts: [[107.4, 27], [107.4, 13.6], [110.8, 10.2], [131, 10.2], [131, 9.6], [139.5, 9.6], [139.5, 17.6], [133, 17.6], [133, 27]] },
+  { id: 296668602, height: 19.2, levels: 5, pts: [[107.4, 27], [107.4, 13.9], [108.1, 12.4], [109.6, 11.75], [113.5, 11.75], [113.5, 10.2], [131, 10.2], [131, 9.6], [139.5, 9.6], [139.5, 17.6], [133, 17.6], [133, 27]] },
 ];
 
 /** 校徽（使用者 2026-12-27 給的圖）：六片中空菱形花瓣，兩兩之間一道 V 形。r: half its height in metres. */
@@ -140,10 +140,6 @@ export function createEngineeringHalls(kit: StoneKit, parts: ReturnType<typeof q
   const cols = (us: readonly number[], v: number, y1: number, mat: Mat, w = 0.85): void => { for (const u of us) b.box(u - w / 2, v - w / 2, u + w / 2, v + w / 2, 0, y1, mat, true); };
   const row = (from: number, to: number, pitch: number): number[] => { const n = Math.max(1, Math.round((to - from) / pitch)); return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n); };
   const sign = (text: string, w: number, h: number, u: number, y: number, v: number, turn: number, ink = '#a98a3c'): void => { b.add(new PlaneGeometry(w, h), words(w, h, [[text, 0.74, 0.53]], ink), u, y, v, turn, false); };
-  /** Name written downward beside a door. */
-  const tall = (text: string, w: number, h: number, u: number, y: number, v: number, turn: number, ink: string): void => {
-    b.add(new PlaneGeometry(w, h), words(w, h, [...text].map((q, i) => [q, 0.19, (i + 0.55) / text.length] as const), ink), u, y, v, turn, false);
-  };
   const slit = (s: number, y0: number, y1: number, w = 0.9): Opening => ({ s, w, y0, y1, rails: Math.round((y1 - y0) / 1.3), fill: [[y0, y1, 'glass']] });
 
   // ---------------------------------------------------------------- 工程一館：三層，兩翼夾一條東向開口的林蔭中庭；南翼西半底層架空，有通道直通中庭
@@ -577,38 +573,159 @@ export function createEngineeringHalls(kit: StoneKit, parts: ReturnType<typeof q
     head(105.4, 37, 108.6, 51, 11.7, 13, pale); b.units(111, 45, 4, 11.7); head(109.6, 97, 118, 106, 8.35, 9.3, pale);
   }
 
-  // ---------------------------------------------------------------- 工程六館：學院大門面向廣場，西北角藍綠玻璃圓梯；東側高塔與格柵雨遮
+  // ---------------------------------------------------------------- 工程六館：西面學院大門（斜玻璃雨遮、工程學院金字）與三層露台，西北角半圓梯塔、磚鰭與直立格柵；東半四層、東側高塔、黑格柵雨遮下的大門與坡道
   {
-    const G = 4.1, H = 12.3, R = 11.7;
-    mass(110, 10.2, 133, 27, 0, R); mass(107.4, 13.6, 110, 27, 0, R); mass(131, 9.6, 139.5, 17.6, 0, 18);
-    front([107.4, 27], [107.4, 13.6], B, { n: 2, teal: true, ac: 0, pitch: 2.9, low: [pane(1.5, 0.9, 3, 4)(1.8), pane(1.5, 0.9, 3, 4)(4.2), { s: 7.2, w: 3.6, y0: 0, y1: 3.1, rails: 1, fill: [[0, 3.1, 'glass']] }, pane(1.5, 0.9, 3, 4)(10.4)] });
-    b.box(105.2, 15.2, 107, 26.4, 3.35, 3.5, M.steel); for (const v of row(15.2, 26.4, 1.4)) b.box(105.2, v - 0.05, 107, v + 0.05, 3.5, 3.62, M.white); // canopy
-    sign('工 程 學 院', 7, 1.15, 107.4 - T - 0.03, 4.75, 20.6, -Math.PI / 2, '#b39448');
-    b.box(106.3, 13.2, 107, 14, 0, 17.4, coral, true); // fin beside the stair
-    b.add(new CylinderGeometry(3, 3, 12.4, 32), teal, 110, G + 6.2, 12.6); b.add(new CylinderGeometry(3.06, 3.06, G, 32), coral, 110, G / 2, 12.6); b.solid(110, 12.6, 5, 16.5, 5);
-    for (let y = G; y < 16.6; y += 1.55) b.add(new CylinderGeometry(3.1, 3.1, 0.22, 32), y > 15 ? coral : lav, 110, y, 12.6, 0, false);
-    for (let i = 0; i < 16; i++) b.box(110 + Math.cos(i * 0.3927) * 3.04 - 0.05, 12.6 + Math.sin(i * 0.3927) * 3.04 - 0.05, 110 + Math.cos(i * 0.3927) * 3.04 + 0.05, 12.6 + Math.sin(i * 0.3927) * 3.04 + 0.05, G, 16.4, M.steel);
-    b.add(new CylinderGeometry(3.1, 3.1, 0.3, 32), coral, 110, 16.7, 12.6);
-    front([110.8, 10.2], [131, 10.2], B, { n: 2, ac: 0.3, solid: [[0, 3]], ext: 0 });
-    front([133, 27], [107.4, 27], B, { n: 2, teal: true, ac: 0.1, low: span(1.2, 24.6, 3, pane(1.7, 0.9, 3, 4)) });
-    front([133, 17.6], [133, 27], B, { n: 2, solid: [[5.6, 10]], ac: 0, low: [{ s: 3, w: 4, y0: 0, y1: 3.4, rails: 1, fill: [[0, 3.4, 'glass']] }, pane(1.4, 0.9, 2.8, 4)(6.8)] });
-    tall('工程六館', 0.8, 3.5, 133 + T + 0.03, 4.9, 26.3, Math.PI / 2, '#8f9a86');
-    // Pergola beams round the roof terrace.
-    for (const [u0, v0, u1, v1] of [[113.6, 26.6, 133.4, 27.1], [107, 13.4, 107.5, 27.1], [120, 12, 120.4, 27]] as const) b.box(u0, v0, u1, v1, 13.8, 14.2, coral);
-    for (const u of [107.25, 113.8, 120.2, 126.6, 133]) b.box(u - 0.2, 26.6, u + 0.2, 27, H, 13.8, coral);
-    b.solar(121.5, 130, 12, 18, R); b.box(121.6, 19, 131.6, 25.6, R, R + 0.12, red);
-    // East tower: coral ledges at every floor, corner windows.
-    for (const [a, c, k] of [[[131, 9.6], [139.5, 9.6], 0], [[139.5, 9.6], [139.5, 17.6], 1], [[139.5, 17.6], [133, 17.6], 2]] as [P, P, number][]) {
-      b.skin(a, c, 18.6, k === 2 ? span(4.1, 18, 3.6, (y) => [slit(3.6, y - 1, y + 0.5, 2.4)]) : span(4.1, 18, 3.6, (y) => [slit(6.2, y - 1, y + 1, 1.2)]), T, true, T, { mat: lav, base: G });
-      b.skin(a, c, G, [], T, false, T, { mat: k === 2 ? coral : lav });
-      for (const y of [4.1, 7.7, 11.3, 14.9, 18.2]) panel(a, c, 0, Math.hypot(c[0] - a[0], c[1] - a[1]) + T + 0.3, y, y + 0.35, T + 0.1, 0.4, coral);
+    const LOW = 5.2, MID = 11.8, R4 = 15.5, TOP = 16.1, TW = 19.2, WY = [6, 9.55], WH = 1.6, cream = std(0xe6dcc0, { roughness: 0.85 }), sand = std(0xcbbd9d, { roughness: 0.95 }), silver = std(0xb9bfc0, { roughness: 0.5, metalness: 0.2 }), rosy = washed('#cf9384', 'rgba(120,70,60,0.35)');
+    const rose = std(0xffffff, { roughness: 0.75, map: canvas(256, 256, (g) => { // 1.2 m: small square tiles
+      g.fillStyle = '#9a6450'; g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 144; i++) { const k = rnd(i + 21); g.fillStyle = `rgb(${206 + k * 20},${128 + k * 16},${102 + k * 14})`; g.fillRect((i % 12) * 21.33 + 1, Math.floor(i / 12) * 21.33 + 1, 19.6, 19.6); }
+    }, [1 / 1.2, 1 / 1.2]) });
+    const net = std(0x2f9a80, { transparent: true, opacity: 0.5, roughness: 0.9 }), glassy = std(0xb9cdd0, { transparent: true, opacity: 0.6, roughness: 0.2 });
+    const fin = (a: P, c: P, s: number, w: number, y0: number, y1: number, mat: Mat, d = 0.2): void => panel(a, c, s - w / 2, s + w / 2, y0, y1, T + d / 2, d, mat, true);
+    const course = (a: P, c: P, s0: number, s1: number, ys: readonly number[], h = 0.14): void => { for (const y of ys) panel(a, c, s0, s1, y, y + h, T + 0.05, 0.12, coral); };
+    /** White iron grille over a window. */
+    const grille = (a: P, c: P, s: number, w: number, y0: number, y1: number): void => {
+      const nx = Math.max(2, Math.round(w / 0.24)), ny = Math.round((y1 - y0) / 0.3);
+      for (let i = 0; i <= nx; i++) { const q = s - w / 2 + 0.03 + ((w - 0.06) * i) / nx; panel(a, c, q - 0.02, q + 0.02, y0, y1, T - 0.1, 0.04, white); }
+      for (let i = 0; i <= ny; i++) { const y = y0 + 0.03 + ((y1 - y0 - 0.06) * i) / ny; panel(a, c, s - w / 2, s + w / 2, y - 0.02, y + 0.02, T - 0.1, 0.04, white); }
+    };
+    const unit = (a: P, c: P, s: number, y: number, out = T): void => { panel(a, c, s - 0.42, s + 0.42, y, y + 0.62, out + 0.18, 0.34, white); panel(a, c, s - 0.3, s + 0.12, y + 0.08, y + 0.54, out + 0.36, 0.02, M.dark); };
+    /** Middles of windows of the widths `ws`, `gap` apart, from `s0` on. */
+    const along = (s0: number, ws: readonly number[], gap: number): [number, number][] => { let s = s0; return ws.map((w) => { const q: [number, number] = [s + w / 2, w]; s += w + gap; return q; }); };
+    const panes = (list: readonly [number, number][], y0: number, y1: number, rails = 1): Opening[] => list.map(([s, w]) => pane(w, y0, y1, rails)(s));
+    /** Deep windows between concrete fins over one sill, most of them behind green netting. */
+    const deep = (a: P, c: P, list: readonly [number, number][], y: number, gap: number, nets: number, ac: number): void => {
+      const f = list[0]!, l = list[list.length - 1]!, s0 = f[0] - f[1] / 2, s1 = l[0] + l[1] / 2;
+      panel(a, c, s0 - 0.1, s1 + 0.1, y - 0.16, y, T + 0.09, 0.18, conc); panel(a, c, s0 - 0.1, s1 + 0.1, y + WH, y + WH + 0.12, T + 0.06, 0.12, conc);
+      list.forEach(([s, w], i) => {
+        if (i) fin(a, c, s - w / 2 - gap / 2, gap, y, y + WH, conc, 0.16);
+        const k = rnd(s * 7 + y + a[1]);
+        if (w > 1 && k < ac) unit(a, c, s, y + 0.85, 0.02); if (rnd(s * 3 + y * 5 + a[0]) < nets) panel(a, c, s - w / 2, s + w / 2, y, y + WH, T - 0.02, 0.02, net);
+      });
+    };
+    /** Coral parapet with white balusters under a top rail. */
+    const parapet = (a: P, c: P, s0: number, s1: number, y: number): void => {
+      panel(a, c, s0, s1, y, y + 0.65, T / 2, T, rosy, true); panel(a, c, s0, s1, y + 1.2, y + 1.38, T / 2, T, rosy, true);
+      for (const s of row(s0 + 0.18, s1 - 0.18, 2.4)) panel(a, c, s - 0.18, s + 0.18, y + 0.65, y + 1.2, T / 2, T - 0.02, rosy);
+      for (let s = s0 + 0.45; s < s1 - 0.3; s += 0.2) panel(a, c, s - 0.02, s + 0.02, y + 0.65, y + 1.2, T / 2, 0.04, white);
+      const len = Math.hypot(c[0] - a[0], c[1] - a[1]), k = (s0 + s1) / 2 / len; b.solid(a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, s1 - s0, 1.4, 0.3, y, Math.atan2(c[1] - a[1], a[0] - c[0]));
+    };
+    mass(107.4, 16, 120.4, 27, 0, 11.7); mass(109.6, 11.75, 113.5, 16, 0, 13.8); mass(113.5, 10.2, 131, 16, 0, R4); mass(120.4, 16, 133, 27, 0, R4); mass(131, 9.6, 139.5, 17.6, 0, TW - 0.6);
+
+    { // west: four bays between the corner pier and the fin, the college's door in the third
+      const a: P = [107.4, 27], c: P = [107.4, 16.6], at = along(1.4, [1.75, 1.75, 1.75, 1.75], 0.35), door = at[2]![0];
+      b.skin(a, c, LOW, at.map(([s]) => (s === door ? { s, w: 1.75, y0: 0, y1: 4, rails: 2, fill: [[0.6, 4, 'glass']] } : pane(1.75, 0.75, 4, 1)(s))), T, false, T, { mat: rose });
+      b.skin(a, c, MID, WY.flatMap((y) => panes(at, y, y + WH)), T, false, T, { mat: lav, base: LOW });
+      for (const [s] of at) if (s !== door) grille(a, c, s, 1.75, 0.75, 4);
+      for (const k of [2.45 + 0.875, 5.425, 7.525]) fin(a, c, k, 0.35, 0, 4.25, conc, 0.3);
+      for (const y of WY) deep(a, c, at, y, 0.35, 1, 0);
+      for (let i = 0; i < 3; i++) panel(a, c, door - 0.87, door + 0.87, 0, 0.6 - i * 0.2, T / 2 + 0.15 + i * 0.3, T + 0.3 + i * 0.6, M.slab, true);
+      for (const s of [door - 0.12, door + 0.12]) panel(a, c, s - 0.02, s + 0.02, 1.4, 2.4, PANE + 0.14, 0.04, M.steel); panel(a, c, door - 0.87, door + 0.87, 3.05, 3.15, PANE + 0.06, 0.1, white);
+      for (const s of [0, 0.02]) panel(a, c, 1.5 + s, 9.9, 5.3, 5.95, T + 0.012, 0.02, conc);
+      [...'工程學院'].forEach((q, i) => sign(q, 1.15, 1.15, 107.4 - T - 0.05, 5.6, 25.1 - 2.3 * (3 - i) + 0.1, -Math.PI / 2, '#86621a'));
+      parapet(a, c, 0.9, 10.4, MID); panel(a, c, -T - 0.02, 0.9, MID, 13.6, T / 2, T + 0.06, lav, true); panel(a, c, -T - 0.06, 0.94, 13.6, 13.72, T / 2, T + 0.14, M.coping);
+      // Sloping glass canopy on steel brackets.
+      const tilt = 0.24, len = 9.9, mid = 21.7;
+      b.add(new BoxGeometry(2.3, 0.05, len).rotateZ(tilt), glassy, 105.85, 4.66, mid); for (const v of row(mid - len / 2 + 0.03, mid + len / 2 - 0.03, 1.1)) b.add(new BoxGeometry(2.3, 0.09, 0.06).rotateZ(tilt), silver, 105.85, 4.61, v, 0, false);
+      for (const k of [-1.12, 0, 1.12]) b.box(105.85 + k - 0.04, mid - len / 2, 105.85 + k + 0.04, mid + len / 2, 4.55 + k * 0.24, 4.65 + k * 0.24, silver);
+      for (const v of row(mid - len / 2 + 0.1, mid + len / 2 - 0.1, 3.2)) b.add(new BoxGeometry(1.75, 0.06, 0.06).rotateZ(-0.12), silver, 106.1, 4.35, v, 0, false);
     }
-    b.box(131, 10.2, 131.2, 17.6, 12.2, 18.5, lav);
-    b.add(new BoxGeometry(6.6, 0.2, 7).rotateZ(0.16), M.dark, 136.8, 5, 21.2); for (let i = 0; i < 6; i++) b.add(new BoxGeometry(6.6, 0.1, 0.1).rotateZ(0.16), white, 136.8, 4.86, 18.4 + i * 1.12, 0, false);
-    b.box(133.4, 18, 139.4, 24.6, 0, 0.3, M.slab, true); b.railing([[139.3, 18.2], [139.3, 21.2]], 0.3);
-    for (const u of [114, 119.5, 125]) { b.box(u - 2.2, 27.5, u + 2.2, 28.7, 0, 0.55, coral, true); b.box(u - 2.1, 27.6, u + 2.1, 28.6, 0.55, 1.25, M.hedge); }
-    // High walkway across to 四館.
-    b.box(113.4, 27 + T, 116.8, 35.8 - T, 8.2, 8.55, coral, true); for (const u of [113.4, 116.6]) { b.box(u, 27 + T, u + 0.2, 35.8 - T, 8.55, 8.95, coral); b.box(u, 27 + T, u + 0.2, 35.8 - T, 9.4, 9.6, coral); for (const v of row(27.8, 35, 1.8)) b.box(u, v - 0.1, u + 0.2, v + 0.1, 8.9, 9.4, coral); }
+    { // north-west corner: the tall fin, the half-round stair in green netting, upright ribs before the landing
+      const cu = 109.6, cv = 13.9, r = 2.15, half = (q: number, y0: number, y1: number, mat: Mat, cast = false): void => { b.add(new CylinderGeometry(q, q, y1 - y0, 24, 1, false, Math.PI, Math.PI), mat, cu, (y0 + y1) / 2, cv, 0, cast); };
+      const block = (u0: number, y0: number, y1: number, mat: Mat, k = 0): void => b.box(u0, cv - r - k, 113.5, cv + r, y0, y1, mat);
+      b.box(105.9, 16.05, 107.45, 16.6, 0, 16.9, rose, true); b.box(107.4, 16.05, 109.6, 16.6, 11.7, 16.9, rose);
+      b.box(108.25, 15.5, 109.62, 16.06, 0, 13.8, lav); // closes the wedge between drum and fin
+      half(r + 0.2, 0, 0.85, rose, true); half(r, 0.85, 13.8, lav, true); half(r + 0.03, 2.65, 3.15, rose); b.solid(cu - 0.6, cv, 2.9, 13.8, 4);
+      for (const y of [4.3, 7.45, 10.6, 13.55]) half(r + 0.3, y, y + 0.5, conc); for (const y of [6, 9.15, 12.3]) half(r + 0.03, y, y + 0.4, coral);
+      half(r + 0.33, 4.8, 13.55, net);
+      const q = 2 * Math.PI - 0.62; for (const [y, h, w] of [[0.95, 1.9, 0.8], [3.3, 0.8, 0.7], [5.1, 1.5, 0.8], [8.25, 1.5, 0.8], [11.4, 1.5, 0.8]] as const) { b.add(new BoxGeometry(w, h, 0.1), white, cu + Math.sin(q) * r, y + h / 2, cv + Math.cos(q) * r, q, false); for (const k of [-0.25, 0.25]) b.add(new BoxGeometry(w / 2 - 0.08, h - 0.14, 0.12).translate(k * w, 0, 0), M.glass, cu + Math.sin(q) * r, y + h / 2, cv + Math.cos(q) * r, q, false); }
+      // Open crown: a post and ring beam over the last landing.
+      b.add(new CylinderGeometry(r + 0.05, r + 0.05, 0.55, 24, 1, true, Math.PI, Math.PI), conc, cu, 15.95, cv); b.add(new CylinderGeometry(r - 0.35, r - 0.35, 0.55, 24, 1, true, Math.PI, Math.PI), std(0x969a9d, { side: 1 }), cu, 15.95, cv);
+      b.add(new TorusGeometry(r - 0.15, 0.22, 4, 24, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), coral, cu, 16.25, cv); b.box(cu, cv - r - 0.05, 113.5, cv - r + 0.35, 15.68, 16.4, coral);
+      b.add(new CylinderGeometry(0.17, 0.17, 2, 12), conc, cu - 1.7, 14.8, cv); b.box(cu + 0.1, cv - r, cu + 0.4, cv - r + 0.3, 13.8, 15.7, conc); block(cu, 13.8, 13.95, M.coping);
+      // Ribs on the north side of the landing.
+      b.box(cu, cv - r - 0.03, 113.1, cv - r, 0.85, 13.4, M.dark); b.box(cu, cv - r - 0.5, 113.05, cv - r, 0, 0.85, rose, true);
+      for (const u of row(cu + 0.2, 112.9, 0.56)) b.box(u - 0.12, cv - r - 0.5, u + 0.12, cv - r, 0.85, 15.7, rose); for (const y of [4.4, 7.5, 10.65, 13.6]) b.box(cu, cv - r - 0.2, 113.1, cv - r - 0.02, y, y + 0.35, conc);
+      b.box(cu, cv - r - 0.24, 113.1, cv - r - 0.21, 4.8, 13.6, net);
+    }
+    { // north: roll-up gate, tiled foot with small grilles, slim coral courses between the windows
+      const a: P = [113.5, 10.2], c: P = [131, 10.2], ys = [5.9, 9.5, 13.1], at = along(1.6, [1.3, 1.1, 1.1, 1.3, 1.1, 1.1, 1.3, 1.1], 0.95), lines = [4.35, 5.7, 7.6, 9.3, 11.2, 12.9, 14.8], low = [7.4, 9.6, 13.2, 15.4];
+      b.skin(a, c, TOP, ys.flatMap((y) => panes(at, y, y + 1.5)), T, true, T, { mat: lav, base: 4.1 });
+      b.skin(a, c, 4.1, [{ s: 3.2, w: 3.8, y0: 0, y1: 3.5, fill: [[0, 1.9, 'shutter'], [1.9, 3.5, 'grille']] }, ...low.map(pane(1.1, 2, 3.2))], T, false, T, { mat: lav });
+      for (const [s0, s1, y0, y1] of [[0.9, 1.28, 0, 3.9], [5.12, 5.5, 0, 3.9], [1.28, 5.12, 3.52, 3.9], [5.5, 17.4, 0, 0.35], [6.2, 10.8, 0.5, 1.85], [12, 16.6, 0.5, 1.85]] as const) panel(a, c, s0, s1, y0, y1, T + 0.02, 0.06, rose);
+      for (const s of low) grille(a, c, s, 1.1, 2, 3.2); course(a, c, -T, 17.4, lines);
+      const w0: P = [113.5, 16], w1: P = [113.5, 10.2]; b.skin(w0, w1, TOP, [], 0, true, T, { mat: lav }); course(w0, w1, 4.7, 5.8 + T, [2.1, ...lines]);
+      for (const f of ys) for (const [s] of at) if (rnd(s * 5 + f) < 0.4) unit(a, c, s + 0.2, f - 0.72);
+      for (const s of [6, 8.5, 11.4, 14.3]) { b.add(new TorusGeometry(0.16, 0.035, 6, 10, Math.PI).rotateY(Math.PI / 2), white, 113.5 + s, 3.75, 10.2 - T - 0.14, 0, false); panel(a, c, s - 0.14, s + 0.14, 3.95, 4.15, T + 0.14, 0.24, silver); }
+      panel(a, c, 11.1, 11.22, 0, TOP - 0.3, T + 0.1, 0.12, silver);
+    }
+    { // south: tiled ground floor under white grilles, deep windows, a roll-up gate; the east half carries a fourth storey of green glass
+      const a: P = [133, 27], c: P = [107.4, 27], m: P = [120.4, 27], e1 = along(0.75, [0.55, 1.3, 1.3, 1.3], 0.27), e2 = along(6.55, [1.3, 1.3, 1.3, 0.55], 0.27), w1 = along(18.6, [1.35, 1.35, 1.35, 1.35], 0.3), w2 = along(13.5, [1.35, 1.35, 1.35, 1.35, 1.35, 1.35], 0.55);
+      b.skin(a, c, LOW, [...[e1, e2, w1].flatMap((l) => panes(l, 0.9, 3.55)), { s: 15.7, w: 4, y0: 0, y1: 3.6, fill: [[0, 2, 'shutter'], [2, 3.6, 'grille']] }], T, false, T, { mat: rose });
+      b.skin(a, c, MID, WY.flatMap((y) => [e1, e2, w2].flatMap((l) => panes(l, y, y + WH))), T, false, T, { mat: lav, base: LOW });
+      [e1, e2, w1].forEach((l, i) => {
+        const g = i === 2 ? 0.3 : 0.27, s0 = l[0]![0] - l[0]![1] / 2, s1 = l[3]![0] + l[3]![1] / 2;
+        panel(a, c, s0 - 0.12, s1 + 0.12, 3.55, 3.85, T + 0.04, 0.08, conc); panel(a, c, s0 - 0.12, s1 + 0.12, 0.6, 0.9, T + 0.04, 0.08, conc);
+        l.forEach(([s, w], k) => { grille(a, c, s, w, 0.9, 3.55); if (k) { fin(a, c, s - w / 2 - g / 2, g, 0.6, 3.75, conc, 0.24); if (k % 2) b.add(new TorusGeometry(0.2, 0.04, 6, 10, Math.PI).rotateY(Math.PI / 2), white, 133 - s + w / 2, 4, 27 + T + 0.18, 0, false); } if (w > 1 && rnd(s * 9) < 0.5) unit(a, c, s, 2.6, -0.06); });
+      });
+      for (const y of WY) { deep(a, c, e1, y, 0.27, 0.6, 0.45); deep(a, c, e2, y, 0.27, 0.6, 0.45); deep(a, c, w2, y, 0.55, 0.6, 0.3); }
+      for (const s of [2.4, 5.9, 9.3, 16, 20.6]) panel(a, c, s - 0.015, s + 0.015, LOW, 5.84, T + 0.004, 0.01, M.dark); // panel joints
+      fin(a, c, 12.6, 0.5, 0, TOP + 0.1, rose, 0.34); fin(a, c, 0.16, 0.5, 0, TOP, rose, 0.2);
+      const wide = along(0.75, [2.5, 2.5, 2.5, 2.5], 0.32);
+      b.skin(a, m, TOP, panes(wide, 12.75, 15.1, 0), T, true, T, { mat: rosy, base: MID });
+      for (const [s, w] of wide) { panel(a, m, s - w / 2, s + w / 2, 12.75, 15.1, PANE + 0.05, 0.03, teal); for (const k of [-0.5, -0.17, 0.17, 0.5]) panel(a, m, s + k * (w - 0.08) - 0.04, s + k * (w - 0.08) + 0.04, 12.75, 15.1, PANE + 0.1, 0.07, white); for (const y of [13.1, 13.4, 13.7]) panel(a, m, s - w / 2, s + w / 2, y, y + 0.05, T - 0.06, 0.05, white); }
+      parapet(a, c, 12.86, 16.2, MID); parapet(a, c, 19.6, 25.6, MID);
+      // Fourth storey toward the terrace.
+      b.skin(m, [120.4, 16], TOP, [...span(1, 7, 3, pane(1.8, 13, 14.7)), { s: 8.8, w: 1.5, y0: 11.85, y1: 14.2, rails: 1, fill: [[11.85, 14.2, 'glass']] }], 0, true, T, { mat: lav, base: MID - 0.1 });
+      b.skin([120.4, 16], [113.5, 16], TOP, span(0.7, 6.3, 2.8, pane(1.5, 13, 14.7)), 0, true, T, { mat: lav, base: MID - 0.1 });
+    }
+    { // east end: grey between slim coral lines, a balcony on top, the hall's name down the corner pier
+      const a: P = [133, 17.6], c: P = [133, 27];
+      b.skin(a, c, LOW, [pane(1.5, 1, 3.1)(3.6)], 0, false, T, { mat: rose }); grille(a, c, 3.6, 1.5, 1, 3.1); for (const s of [2.7, 4.5]) fin(a, c, s, 0.24, 0.8, 3.3, conc, 0.24);
+      b.skin(a, c, MID, WY.map((y) => pane(1.45, y, y + 1.75)(3.7)), 0, false, T, { mat: lav, base: LOW });
+      for (const y of WY) { for (const s of [2.85, 4.55]) fin(a, c, s, 0.2, y - 0.15, y + 1.9, conc, 0.2); course(a, c, 0.9, 7.5, [y - 0.28, y + 1.9]); }
+      b.skin(a, c, TOP, [{ s: 4, w: 4.6, y0: 12.6, y1: 14.7, fill: [[12.6, 14.7, 'louvre']] }], 0, true, T, { mat: rosy, base: MID });
+      panel(a, c, 1.7, 6.3, 12.6, 12.75, T - 0.05, 0.1, white); panel(a, c, 1.7, 6.3, 13.4, 13.5, T - 0.05, 0.1, white); for (let s = 1.8; s < 6.3; s += 0.18) panel(a, c, s - 0.025, s + 0.025, 12.7, 13.45, T - 0.05, 0.05, white);
+      fin(a, c, 0.45, 0.9, 0, TOP + 0.4, rose, 0.25); panel(a, c, 7.6, 9.4 + T + 0.03, LOW, TOP + 0.02, T + 0.06, 0.12, lav); panel(a, c, 7.6, 9.4 + T + 0.03, 0, LOW, T + 0.06, 0.12, rose);
+      [...'工程六館'].forEach((q, i) => { const y = 6.15 - i * 0.82; b.box(133 + T + 0.12, 25.6, 133 + T + 0.17, 26.26, y - 0.33, y + 0.33, std(0x9aa79c)); sign(q, 0.62, 0.62, 133 + T + 0.18, y, 25.93, Math.PI / 2, '#4c5a50'); });
+    }
+    { // tower: coral ledges at every floor; stacked windows in the south, tall slits in the east, tile toward the north
+      const n0: P = [131, 9.6], n1: P = [139.5, 9.6], x: P = [139.5, 12.4], s0: P = [139.5, 17.6], s1: P = [133, 17.6], F = [4.1, 7.9, 11.7];
+      b.skin([131, 10.2], n0, TW, [], 0, true, T, { mat: lav }); b.skin(n0, n1, TW, [], T, true, T, { mat: rose }); b.skin(n1, x, TW, [pane(0.8, 1.4, 2.8)(1.5), ...F.map((y) => pane(0.8, y + 1.3, y + 2.6)(1.5))], T, true, T, { mat: rose });
+      for (const s of [0.35, 1.25]) fin(n0, n1, s, 0.45, 0, TW - 0.2, conc, 0.22); for (const y of [...F, R4]) { panel(n0, n1, 1.5, 8.5 + T, y, y + 0.4, T + 0.03, 0.08, conc); panel(n1, x, -T, 2.8, y, y + 0.4, T + 0.03, 0.08, conc); }
+      b.skin(x, s0, TW, F.map((y) => pane(0.75, y + 0.8, y + 3.2, 3)(1.9)), 0, true, T, { mat: lav }); fin(x, s0, 0.4, 0.8, 0, TW - 0.1, conc, 0.35);
+      b.skin(s0, s1, TW, [{ s: 4.1, w: 3.5, y0: 0, y1: 3.45, rails: 0, fill: [[0, 3.45, 'glass']] }, ...F.flatMap((y) => [pane(1.6, y + 0.65, y + 1.65, 0)(1.75), pane(1.6, y + 2.15, y + 3.15, 0)(1.75)])], T, true, T, { mat: lav });
+      for (const y of F) { panel(s0, s1, 0.85, 2.65, y + 1.72, y + 2.08, T + 0.14, 0.28, conc); for (const s of [0.88, 2.62]) fin(s0, s1, s, 0.12, y + 0.55, y + 3.25, conc, 0.14); }
+      for (const y of [...F, R4, TW - 0.42]) { b.box(133 + T, 17.6, 140.25, 18.32, y, y + 0.42, coral); b.box(139.5, 13.2, 140.25, 17.6, y, y + 0.42, coral); }
+      b.skin([131, 17.6], n0, TW, [], T, true, T, { mat: lav, base: R4 }); b.skin(s1, [131, 17.6], TW, [], 0, true, T, { mat: lav, base: R4 });
+      unit(x, s0, 1.9, 2.6); unit(x, s0, 1.9, 3.35); for (const s of [2.85, 3.25]) panel(x, s0, s - 0.02, s + 0.02, 0.4, 4, T + 0.12, 0.04, white); for (let y = 0.6; y < 4; y += 0.32) panel(x, s0, 2.85, 3.25, y, y + 0.04, T + 0.12, 0.04, white);
+      // The door: cream surround, white bars, the red running-text board; black lattice canopy, blade column, platform and ramp.
+      for (const [p, q, y0, y1] of [[2, 2.35, 0, 3.95], [5.85, 6.04, 0, 3.95], [2.35, 5.85, 3.45, 3.95]] as const) panel(s0, s1, p, q, y0, y1, T + 0.03, 0.06, cream);
+      for (const s of [2.4, 2.85, 3.25, 4.1, 4.95, 5.35, 5.8]) panel(s0, s1, s - 0.04, s + 0.04, 0.3, 3.45, PANE + 0.12, 0.08, white); for (const y of [0.34, 2.55, 3.4]) panel(s0, s1, 2.4, 5.8, y - 0.04, y + 0.04, PANE + 0.12, 0.08, white);
+      for (const y of [0.95, 1.5, 2.05]) for (const [p, q] of [[2.4, 3.25], [4.95, 5.8]] as const) panel(s0, s1, p, q, y - 0.03, y + 0.03, PANE + 0.12, 0.08, white);
+      panel(s0, s1, 3.2, 5, 2.75, 3.2, PANE + 0.2, 0.1, M.dark); panel(s0, s1, 3.35, 4.85, 2.88, 3.07, PANE + 0.26, 0.02, std(0xd5322c, { emissive: 0x8a1a16 }));
+      const cv = 20.8, at = (u: number, w: number, d: number, dv: number, h: number, dy: number, mat: Mat): void => { b.add(new BoxGeometry(w, h, d).translate(0, dy, dv).rotateX(-0.1), mat, u, 4.75, cv, 0, false); };
+      at(136.8, 6.5, 5.2, 0, 0.04, 0.12, glassy); for (const u of row(133.6, 140, 0.8)) at(u, 0.09, 5.2, 0, 0.16, 0, M.dark); for (const v of row(-2.55, 2.55, 0.73)) at(136.8, 6.5, 0.09, v, 0.16, 0.005, M.dark);
+      b.add(new BoxGeometry(0.06, 0.06, 3).rotateX(-0.42), silver, 138.6, 5.7, 19.7, 0, false);
+      b.box(138.5, 18.06, 139, 19.7, 0, 4.45, conc, true); b.box(138.44, 18.06, 139.06, 19.76, 4.1, 4.5, conc);
+      b.box(133 + T, 17.6 + T, 140.7, 24.8, 0, 0.3, pale, true); b.box(133 + T, 24.8, 140.7, 25.15, 0, 0.15, M.slab, true);
+      b.add(new CylinderGeometry(1.35, 1.35, 0.012, 32), std(0x36539a), 136.4, 0.307, 22.4, 0, false); b.add(new CylinderGeometry(1.05, 1.05, 0.012, 32).scale(1, 1, 0.62), white, 136.55, 0.314, 22.2, 0, false); b.add(new CylinderGeometry(0.5, 0.5, 0.012, 24).scale(1.3, 1, 0.5), std(0x5a86c4), 136.7, 0.32, 22.3, 0, false);
+      b.add(new BoxGeometry(1.5, 0.12, 6.6).rotateX(0.045 * -1), pale, 141.0 - 0.05, 0.1, 15); b.solid(140.95, 15, 1.5, 0.12, 6.6);
+      b.railing([[140.62, 24.6], [140.62, 18.6]], 0.3); b.railing([[141.62, 18.3], [141.62, 12]], 0.1);
+    }
+    // Planters under the south windows; hydrant by the lane.
+    for (const [u0, u1] of [[107.6, 114.6], [120.7, 126.5], [126.9, 133.3]] as const) { b.box(u0, 27 + T, u1, 28.7, 0, 0.6, rose, true); b.box(u0 - 0.03, 28.62, u1 + 0.03, 28.78, 0.6, 0.68, M.slab); b.box(u0 + 0.1, 27.7, u1 - 0.1, 28.58, 0.6, 1.12, M.hedge); parts.shrubs(b, u0 + 0.2, 27.75, u1 - 0.2, 28.5, 26, 1.08, 0.27); }
+    b.add(new CylinderGeometry(0.08, 0.08, 0.75, 10), red, 112.4, 0.37, 10.8); b.add(new CylinderGeometry(0.07, 0.07, 0.6, 10).rotateZ(Math.PI / 2), red, 112.4, 0.7, 10.8);
+    // Roofs as in the aerial view: a bare sand-coloured terrace, panels in the north, two red-brown fields, coolers.
+    b.box(107.4, 16.6, 120.4 - T, 27, 11.7, 11.74, sand); b.solar(115, 123.6, 11, 14.8, R4); b.units(125, 11.6, 3, R4); b.units(125, 13.6, 2, R4);
+    for (const v of [17.8, 22.2]) { b.box(121.6, v, 131.4, v + 3.6, R4, R4 + 0.12, terrace); b.box(121.4, v - 0.12, 131.6, v, R4, R4 + 0.4, pale); } b.box(131.8, 10.4, 138.6, 16.8, TW - 0.6, TW - 0.55, std(0x5b5f63, { roughness: 0.95 }));
+    // High walkway across to 四館's roof: coral beams, cream panels under the deck, balusters.
+    const u0 = 113.4, u1 = 116.8, v0 = 27 + T, v1 = 35.8 - T;
+    b.box(u0, 27, u1, v1, 11.25, 11.72, conc, true); b.box(u0 + 0.3, v0, u1 - 0.3, v1, 11.18, 11.25, cream); for (const v of row(v0 + 0.15, v1 - 0.15, 2.6)) b.box(u0 + 0.2, v - 0.15, u1 - 0.2, v + 0.15, 10.85, 11.26, rosy);
+    for (const u of [u0 - 0.06, u1 - 0.24]) {
+      b.box(u, 27, u + 0.3, v1, 10.8, 12.35, rosy, true); b.box(u, 27, u + 0.3, v1, 12.95, 13.15, rosy); for (const v of row(27.2, v1 - 0.2, 2.1)) b.box(u + 0.01, v - 0.17, u + 0.29, v + 0.17, 12.35, 12.95, rosy);
+      for (let v = 27.5; v < v1 - 0.3; v += 0.2) b.box(u + 0.13, v - 0.02, u + 0.17, v + 0.02, 12.35, 12.95, white);
+    }
   }
 
   // ---------------------------------------------------------------- 工程五館：北棟五層、西北角兩層高門廊；連接棟（營建工程系）三層；南棟三層（資訊工程系），西端旋轉梯與黃色立柱；東南兩層圓弧大廳
