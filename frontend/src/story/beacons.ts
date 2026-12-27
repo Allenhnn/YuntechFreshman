@@ -14,6 +14,7 @@ import {
   type Scene,
 } from 'three';
 import type { ResourceTracker } from '../core/resources';
+import { moundAt } from '../campus/mound';
 import { drawIcon, iconOf } from '../ui/icons';
 
 /**
@@ -87,7 +88,7 @@ export function createBeacons(scene: Scene, tracker: ResourceTracker): Beacons {
     const sprite = new Sprite(tracker.material(new SpriteMaterial({ map: badge(b.icon, b.color), depthTest: false, transparent: true })));
     sprite.renderOrder = 10;
     group.add(beam, core, ring, sprite);
-    group.position.set(b.x, 0, b.z);
+    group.position.set(b.x, moundAt(b.x, b.z), b.z);
     scene.add(group);
     return { group, beam, core, ring, sprite, b, seed: Math.random() * 10 };
   };
@@ -102,7 +103,7 @@ export function createBeacons(scene: Scene, tracker: ResourceTracker): Beacons {
         const cur = live.get(b.key);
         if (cur && (cur.b.icon !== b.icon || cur.b.color !== b.color || cur.b.main !== b.main)) { scene.remove(cur.group); live.delete(b.key); }
         const l = live.get(b.key);
-        if (l) { l.group.position.set(b.x, 0, b.z); l.b = b; } else live.set(b.key, make(b));
+        if (l) { l.group.position.set(b.x, moundAt(b.x, b.z), b.z); l.b = b; } else live.set(b.key, make(b));
       }
     },
     update(time, px, pz) {

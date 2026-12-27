@@ -12,6 +12,7 @@ import {
   type Scene,
 } from 'three';
 import type { ResourceTracker } from '../core/resources';
+import { MOUND_BOX, moundAt } from '../campus/mound';
 
 /** Ground guide for navigation: a flowing chevron ribbon along the route and a bobbing pin at the goal. */
 export interface NavLine {
@@ -73,6 +74,7 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
         ribbon.visible = pin.visible = false;
         return;
       }
+      path = overMound(path);
       const pos: number[] = [], uv: number[] = [], idx: number[] = [];
       let along = 0;
       for (let i = 0; i + 5 < path.length; i += 3) {
@@ -81,7 +83,8 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
         if (len < 0.05) continue;
         const sx = (-(bz - az) / len) * (WIDTH / 2), sz = ((bx - ax) / len) * (WIDTH / 2);
         const v = pos.length / 3;
-        pos.push(ax + sx, ay, az + sz, bx + sx, by, bz + sz, bx - sx, by, bz - sz, ax - sx, ay, az - sz);
+        const la = ay - moundAt(ax, az), lb = by - moundAt(bx, bz); // over the ground; the edges follow a slope across the line
+        for (const [x, l, z] of [[ax + sx, la, az + sz], [bx + sx, lb, bz + sz], [bx - sx, lb, bz - sz], [ax - sx, la, az - sz]] as const) pos.push(x, l + moundAt(x, z), z);
         uv.push(along / TILE, 1, (along + len) / TILE, 1, (along + len) / TILE, 0, along / TILE, 0);
         idx.push(v, v + 2, v + 1, v, v + 3, v + 2, v, v + 1, v + 2, v, v + 2, v + 3); // both faces
         along += len;
@@ -108,6 +111,19 @@ export function createNavLine(scene: Scene, tracker: ResourceTracker): NavLine {
       all.removeFromParent();
     },
   };
+}
+
+/** The same path with a point every metre where it crosses the raised ground, so the ribbon follows the slopes. */
+function overMound(p: readonly number[]): number[] {
+  const out = [...p.slice(0, 3)];
+  for (let i = 0; i + 5 < p.length; i += 3) {
+    const [ax, ay, az, bx, by, bz] = p.slice(i, i + 6) as [number, number, number, number, number, number];
+    const near = Math.max(ax, bx) > MOUND_BOX.x0 && Math.min(ax, bx) < MOUND_BOX.x1 && Math.max(az, bz) > MOUND_BOX.z0 && Math.min(az, bz) < MOUND_BOX.z1;
+    const n = near ? Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az))) : 1, la = ay - moundAt(ax, az), lb = by - moundAt(bx, bz);
+    for (let k = 1; k < n; k++) { const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; out.push(x, la + (lb - la) * t + moundAt(x, z), z); }
+    out.push(bx, by, bz);
+  }
+  return out;
 }
 
 /** The point of a leg [x, y, z, …] nearest the player, on their floor where the leg has one there. */

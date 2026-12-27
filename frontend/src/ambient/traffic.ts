@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CircleGeometry, MeshBasicMaterial, SRGBColorSpace, TextureLoader } from 'three';
+import { moundAt } from '../campus/mound';
 import type { CampusData, CampusRoad } from '../campus/campusTypes';
 import type { ResourceTracker } from '../core/resources';
 import { isLongtanMain } from '../campus/longtanConst';
@@ -612,7 +613,7 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         a.yaw += dy * Math.min(1, dt * 5);
 
-        base.compose(pos.set(a.x, 0, a.z), q.setFromAxisAngle(yAxis, a.yaw), one);
+        base.compose(pos.set(a.x, moundAt(a.x, a.z), a.z), q.setFromAxisAngle(yAxis, a.yaw), one);
         a.phase += a.cur * dt;
         if (a.kind === 'walker' && a.fall > 0) {
           // Knocked over: tip backwards, lie there, get up.

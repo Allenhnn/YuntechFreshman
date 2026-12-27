@@ -1,5 +1,6 @@
 import { mulberry32 } from '../core/math';
 import type { CampusData } from './campusTypes';
+import { moundAt } from './mound';
 
 const SPACING = 32;
 const MAX_COINS = 60;
@@ -27,7 +28,7 @@ export function campusCoinSpots(data: CampusData): [number, number, number][] {
       let t = carry;
       while (t < len) {
         const x = ax + (dx * t) / len, z = az + (dz * t) / len;
-        if (pointInRing(x, z, data.boundary)) candidates.push([x, COIN_HEIGHT, z]);
+        if (pointInRing(x, z, data.boundary)) candidates.push([x, moundAt(x, z) + COIN_HEIGHT, z]);
         t += SPACING;
       }
       carry = t - len;

@@ -2,6 +2,8 @@ import * as Comlink from 'comlink';
 import type { CampusData, ChunkBuild, Ring } from './campusTypes';
 import type { FacadeData } from './facadeTypes';
 import type { Entrance } from './entrances';
+import { CHUNK_SIZE } from './campusTypes';
+import { liftChunk } from './mound';
 import { ChunkBuilder, transferablesOf } from './chunkBuilder';
 
 /**
@@ -16,7 +18,7 @@ const api = {
   },
   build(cx: number, cz: number): ChunkBuild {
     if (!builder) throw new Error('campus worker not initialised');
-    const result = builder.build(cx, cz);
+    const result = liftChunk(builder.build(cx, cz), CHUNK_SIZE);
     return Comlink.transfer(result, transferablesOf(result));
   },
 };

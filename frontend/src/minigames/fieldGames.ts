@@ -16,6 +16,7 @@ import {
 import type { ResourceTracker } from '../core/resources';
 import { actions, gameStore, type SportHud } from '../state/store';
 import { FX, successFx } from '../ui/fx';
+import { moundAt } from '../campus/mound';
 import type { FieldSite, Frame } from '../campus/sportsArea';
 import type { SportsGames } from './sportsGames';
 
@@ -238,6 +239,8 @@ export function createFieldGames(scene: Scene, tracker: ResourceTracker, sites: 
 
   // --- Baseball -------------------------------------------------------------------------------------------
   const bb = sites.baseball;
+  /** The diamond's own level: it lies on the raised ground (mound.ts). */
+  const bbY = bb ? moundAt(bb.x, bb.z) : 0;
   /** Distance from home to the fence along local angle phi (0 = first-base line, π/2 = third-base line). */
   const fenceAt = (phi: number): number => {
     if (!bb) return 100;
@@ -306,7 +309,7 @@ export function createFieldGames(scene: Scene, tracker: ResourceTracker, sites: 
         pitches = runs = 0;
         rivalRuns = 4 + Math.floor(Math.random() * 7);
         const [mx, mz] = toWorld(bb.home, 13.04, 13.04);
-        pitcher.position.set(mx, 0.25, mz);
+        pitcher.position.set(mx, bbY + 0.25, mz);
         pitcher.rotation.y = Math.atan2(-bb.dx, -bb.dz);
         pitcher.visible = true;
         nextPitch();
@@ -451,9 +454,9 @@ export function createFieldGames(scene: Scene, tracker: ResourceTracker, sites: 
           if (pitchT > 1.3) {
             bbPhase = 'pitch';
             pitchT = 0;
-            pitchFrom.set(pitcher.position.x - bb.dx * 0.6, 1.9, pitcher.position.z - bb.dz * 0.6);
+            pitchFrom.set(pitcher.position.x - bb.dx * 0.6, bbY + 1.9, pitcher.position.z - bb.dz * 0.6);
             const [hx, hz] = toWorld(bb.home, 0.1, 0.1);
-            pitchTo.set(hx, 0.85 + (Math.random() - 0.5) * 0.3, hz);
+            pitchTo.set(hx, bbY + 0.85 + (Math.random() - 0.5) * 0.3, hz);
             bball.visible = true;
             if (swingAt >= 0) swingAt = -1; // a swing before the pitch doesn't count
           }
@@ -497,10 +500,10 @@ export function createFieldGames(scene: Scene, tracker: ResourceTracker, sites: 
           const r = Math.hypot(lx, lz), phi = Math.atan2(lz, lx);
           const fair = phi >= -0.02 && phi <= Math.PI / 2 + 0.02;
           const fence = fenceAt(Math.max(0, Math.min(Math.PI / 2, phi)));
-          if (!hitDone && fair && r >= fence - 0.5 && hitP.y > 1.3) {
+          if (!hitDone && fair && r >= fence - 0.5 && hitP.y > bbY + 1.3) {
             hitDone = true; runs += 4; say('全壘打！+4', 2); successFx('全壘打！', { color: FX.goal, big: true });
           }
-          if (hitP.y <= 0.09 || pitchT > 6) {
+          if (hitP.y <= bbY + 0.09 || pitchT > 6) {
             if (!hitDone) {
               if (!fair) say('界外球', 1.4);
               else if (r < 28) say('滾地出局', 1.4);

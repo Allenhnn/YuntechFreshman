@@ -127,6 +127,8 @@ import { activityWalkClearings, createActivityWalks, relayActivityWalks } from '
 import { DESIGN, createDesignQuarter, designBikes, designBlockers, designClearings, reshapeDesign } from './campus/designQuarter';
 import { DORM_G_LOT, createDormGLot, dormGLotBlockers, dormGLotClearings, dormGLotRing, reshapeDormGLot } from './campus/dormGLot';
 import { FUTURE, createFutureQuarter, futureBikes, futureBlockers, futureClearings, reshapeFuture } from './campus/futureQuarter';
+import { moundAt } from './campus/mound';
+import { createMound } from './campus/moundScene';
 import { RESEARCH, createResearchQuarter, researchBlockers, researchClearings, reshapeResearch } from './campus/researchQuarter';
 import { HUMANITIES, createHumanitiesQuarter, humanitiesBikes, humanitiesBlockers, humanitiesClearings, reshapeHumanities } from './campus/humanitiesQuarter';
 import { sunkenGrounds } from './campus/sunkenGrounds';
@@ -411,6 +413,7 @@ async function boot(): Promise<void> {
     facades,
     entrances: traced?.entrances,
   });
+  const mound = createMound(scene, physics, sceneResources, env.materials.ground); // 產學研、應用科技大樓、棒球場一帶的隆起（使用者 2026-12-27）
   const library = createHandBuiltBuilding(librarySrc, scene, physics, renderer, env.materials, sceneResources, {
     facadeStyle: facadeStyleOf(facades, campus, librarySrc.osmReplaces[0] ?? librarySrc.name),
     closed: true, // 使用者 2026-12-16：圖書館內部移除，只留外觀
@@ -422,7 +425,7 @@ async function boot(): Promise<void> {
     const custom = gameStore.getState().customSpawn;
     if (!custom) return startPoint();
     const site = constructionAreas.find((r) => inRing(custom.x, custom.z, r));
-    return { ...custom, ...(site ? outsideRing(site, custom.x, custom.z) : {}), y: 0 };
+    return { ...custom, ...(site ? outsideRing(site, custom.x, custom.z) : {}), y: moundAt(custom.x, custom.z) };
   };
   // Every other campus building: generated interiors streamed in near the player.
   const interiors = createInteriorManager(scene, physics, renderer, env.materials, campus, facades, sceneResources, traced);
@@ -610,7 +613,7 @@ async function boot(): Promise<void> {
     const ux = dx / len, uz = dz / len, inx = -uz, inz = ux; // rings are CCW: (−dz, dx) points into the building
     doorSpecs.push({
       x: r[e.edge * 2]! + ux * e.along - inx * -SHELL_WALL / 2, z: r[e.edge * 2 + 1]! + uz * e.along - inz * -SHELL_WALL / 2,
-      ux, uz, width: DOOR_WIDTH, height: DOOR_HEIGHT - 0.05,
+      ux, uz, width: DOOR_WIDTH, height: DOOR_HEIGHT - 0.05, ...(moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) ? { baseY: moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) } : {}),
     });
   }
   // 管理一館 1F／2F 迴廊雙開門（mgmtFeatures.ts 的門框，plan x 72、y 11.36–13.64）：門扇是對開門（鉸鏈在兩側），靠近才拉開、關著擋人。
@@ -634,7 +637,9 @@ async function boot(): Promise<void> {
     doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: 2.36, dark: true, slide: -1 });
   }
   if (mgmtCourtyard) doorSpecs.push(...mgmtCourtyard.doors); // 雲鄉's front door (使用者 2026-12-19：感應門)
+  mound.lift();
   const autoDoors = createAutoDoors(scene, physics, sceneResources, doorSpecs);
+  mound.skip();
   // Asked for many times a frame: a new list only when an interior has streamed in or out.
   let allBuildings: readonly HandBuiltBuilding[] = [], allRevision = -1;
   const buildings = (): readonly HandBuiltBuilding[] => {
@@ -679,6 +684,7 @@ async function boot(): Promise<void> {
   const courts = createCourts(scene, physics, campus, sceneResources);
   // Ball games on the courts and pitch, plus 跳遠 / 鉛球 / 棒球打擊 at the field events (fieldGames.ts).
   const sports = combineGames(createSportsGames(scene, sceneResources, courts, playground?.pitch ?? null), createFieldGames(scene, sceneResources, fieldEventSites(campus)));
+  mound.skip(); // coins, player, ball games
   addCafeteriaSign(scene, campus, sceneResources);
   const mainGate = createMainGate(scene, physics, campus, sceneResources);
   const guanyun = createGuanyunTower(scene, physics, campus, sceneResources);
@@ -693,6 +699,7 @@ async function boot(): Promise<void> {
   const longtanSidewalks = createLongtanSidewalks(scene, physics, campus, sceneResources, [...humanitiesCornerGround(), ...longtanJunctionGround()]);
   const streetscape = createStreetscape(scene, physics, campus, sceneResources, keepClear);
   const sensorGates = createSensorGates(scene, physics, sceneResources);
+  mound.lift();
   // Navigation obstacles: every building (entered through its door) and the ponds.
   const navObstacles = [
     ...campus.buildings.map((b) => {
@@ -890,7 +897,7 @@ async function boot(): Promise<void> {
     sitAt: (x, z, standX, standZ) => {
       const st = buildings().flatMap((b) => b.seats).find((q) => q.kind === 'chair' && Math.hypot(q.x - x, q.z - z) < 0.3);
       if (st) sitOn(st, { x: standX, y: st.base, z: standZ });
-      else { teleport(standX, 0.1, standZ); renderSyncSystem(world, 1); }
+      else { teleport(standX, moundAt(standX, standZ) + 0.1, standZ); renderSyncSystem(world, 1); }
     },
     sitWind: (i, s, y) => sitOn({ kind: 'chair', x: s.x, y: y + 0.45, z: s.z, base: y, yaw: s.yaw, building: WIND_SEATS, room: String(i) }, { x: s.standX, y, z: s.standZ }),
     openStall: (menu) => {
@@ -914,7 +921,7 @@ async function boot(): Promise<void> {
       }, 350);
     },
     shove: (dx, dz) => shiftPlayer(dx, dz),
-    teleportTo: (x, z) => { teleport(x, 0.3, z); renderSyncSystem(world, 1); },
+    teleportTo: (x, z) => { teleport(x, moundAt(x, z) + 0.3, z); renderSyncSystem(world, 1); },
     goHome: () => {
       if (seat) standUp();
       bikes.dismount();
@@ -962,7 +969,7 @@ async function boot(): Promise<void> {
     lastFall = fall;
     if (!live || riding || seat || knock || inWater || speed < 0.5 || CharacterMotor.grounded[eid] !== 1) return;
     const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
-    const surface = y < -3 || navigator.indoors({ x, y, z }) ? 'indoor' : Math.abs(y) > 0.05 ? 'hard' : groundSurface(x, z);
+    const surface = y < -3 || navigator.indoors({ x, y, z }) ? 'indoor' : Math.abs(y - moundAt(x, z)) > 0.05 ? 'hard' : groundSurface(x, z);
     foley.step(surface, crouching ? 'crouch' : speed > CHARACTER.walkSpeed + 0.8 ? 'run' : 'walk');
   };
   const moveMods: MoveModifiers = { fly: false, noclip: false, speed: 1, bike: false, blocked: null };
@@ -1338,10 +1345,12 @@ async function boot(): Promise<void> {
 
   /** Standing height at (x, z): the first floor below 2.5 m (library 1F / B1 slab or the ground). */
   const groundHeightAt = (x: number, z: number): number => {
-    const ray = new RAPIER.Ray({ x, y: 2.5, z }, { x: 0, y: -1, z: 0 });
+    const raised = moundAt(x, z), top = raised + 2.5;
+    const ray = new RAPIER.Ray({ x, y: top, z }, { x: 0, y: -1, z: 0 });
     const hit = physics.castRay(ray, 20, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid], undefined,
       (c) => c.handle !== env.groundCollider.handle || !(library.isOverBasement(x, z) || activity?.isOverBasement(x, z) || !!court?.contains(x, z) || dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!pondAt(x, z)));
-    return hit ? 2.5 - hit.timeOfImpact : 0;
+    const y = hit ? top - hit.timeOfImpact : 0;
+    return raised > 0 ? Math.max(y, raised) : y; // a ray exactly on the grid of the raised ground's heightfield slips through
   };
 
   // --- Area banner: which named place the player is in (building + storey, sports ground, gate).
@@ -1442,7 +1451,7 @@ async function boot(): Promise<void> {
     // 路跑: the course itself (what the cones fence off), not another way to the same checkpoint.
     const course = navRoads ? story.raceLeg(to.x, to.z) : null;
     const path = course ? pathAhead(course, x, z) : navRoute(x, z, to.x, to.z), leg: number[] = [];
-    for (let i = 0; i < path.length; i += 2) leg.push(path[i]!, 0, path[i + 1]!);
+    for (let i = 0; i < path.length; i += 2) leg.push(path[i]!, moundAt(path[i]!, path[i + 1]!), path[i + 1]!);
     return { leg, via: null, path, partial: false };
   };
   const showRoute = (nav: NavGoal, r: NavRoute, x: number, z: number): void => {
@@ -1482,7 +1491,7 @@ async function boot(): Promise<void> {
     const left = nav.via || navRoads ? Infinity : legLength(legAhead(nav.leg, x, y, z)) + nearestOnLeg(nav.leg, x, y, z).off;
     // Arrived: near it, on its floor, and (indoors) past the walls in between.
     // Or at the end of the line, when the goal itself is shut off (a locked room, a closed building).
-    if (left < 1.5 || (Math.hypot(nav.x - x, nav.z - z) < NAV_ARRIVE && Math.abs((nav.y ?? 0) - y) < 2 && (navRoads || left < (indoors ? 3 : NAV_ARRIVE + 2)))) {
+    if (left < 1.5 || (Math.hypot(nav.x - x, nav.z - z) < NAV_ARRIVE && Math.abs((nav.y ?? moundAt(nav.x, nav.z)) - y) < 2 && (navRoads || left < (indoors ? 3 : NAV_ARRIVE + 2)))) {
       actions.setNav(null);
       navLine.set(null);
       actions.toast(`🏁 已抵達 ${nav.name}`);
@@ -1554,7 +1563,7 @@ async function boot(): Promise<void> {
         sports.cancel();
         streamAt = save;
         actions.setFading(true);
-        void env.loadAround(save.x, save.z).then(() => awaitFloor(save.x, save.y, save.z)).then((floor) => {
+        void env.loadAround(save.x, save.z).then(() => awaitFloor(save.x, Math.max(save.y, save.y < -0.5 ? -Infinity : moundAt(save.x, save.z)), save.z)).then((floor) => {
           // An indoor spot saved under an older interior layout may now be inside a wall: use the respawn point.
           const stale = save.layout !== INTERIOR_LAYOUT && insideBuilding(save.x, save.z);
           const shut = constructionAreas.some((a) => inRing(save.x, save.z, a));
@@ -1616,7 +1625,7 @@ async function boot(): Promise<void> {
         if (seat) standUp();
         knock = null;
         const p = loadCheckpoint() ?? spawn;
-        teleport(p.x, p.y, p.z, p.facing);
+        teleport(p.x, p.y < -0.5 ? p.y : Math.max(p.y, moundAt(p.x, p.z)), p.z, p.facing);
         renderSyncSystem(world, 1);
         rig.snap(readFocus(), p.facing + Math.PI);
         actions.toast('↩️ 回到上一個紀錄點');
@@ -2330,7 +2339,7 @@ async function boot(): Promise<void> {
         knock.speed *= Math.exp(-3.2 * FIXED_DT);
         Transform.rotY[eid] = Transform.prevRotY[eid] = knock.facing;
         if (knock.t >= knock.total) knock = null;
-      } else if (playing && !seat && !ui.tester.noclip && !ui.tester.fly && Math.abs(Transform.y[eid]!) < 1.5) {
+      } else if (playing && !seat && !ui.tester.noclip && !ui.tester.fly && Math.abs(Transform.y[eid]! - moundAt(Transform.x[eid]!, Transform.z[eid]!)) < 1.5) {
         // People and vehicles are solid; a moving vehicle (or running into one fast) knocks you down.
         // Only at street level: not from upstairs (or the underground dorm rooms) above / below where they walk.
         const c = traffic.collide(Transform.x[eid]!, Transform.z[eid]!, bikes.ridden >= 0 ? 0.55 : 0.32, Velocity.x[eid]!, Velocity.z[eid]!);
@@ -2745,6 +2754,7 @@ async function boot(): Promise<void> {
     dormGLot.dispose();
     futureQuarter.dispose();
     researchQuarter.dispose();
+    mound.dispose();
     libraryQuarter.dispose();
     designRoad.dispose();
     activityWalks.dispose();

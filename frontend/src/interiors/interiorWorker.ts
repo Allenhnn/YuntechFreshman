@@ -6,6 +6,7 @@ import type { BuildingSource, TracedIndex } from '../buildings/buildingTypes';
 import { buildBuildingMeshes, type BuildingMeshes, type BuildingPart } from '../buildings/buildingMesh';
 import { dormVendingPart, generateInterior } from './generateInterior';
 import { clipToShells } from './clipToShells';
+import { moundAt } from '../campus/mound';
 
 /**
  * Off-main-thread interior generation: plan layout + the hand-built mesh pipeline take up to
@@ -34,6 +35,18 @@ function transferables(m: BuildingMeshes): ArrayBuffer[] {
   return out;
 }
 
+/** Storeys, stairs and landings up by the raised ground the building stands on (應用科技大樓). */
+function onGround(s: BuildingSource): BuildingSource {
+  const h = moundAt(...s.transform.worldCentroid);
+  if (!h) return s;
+  return {
+    ...s,
+    levels: s.levels.map((l) => ({ ...l, elevation: l.elevation + h })),
+    stairs: s.stairs?.map((q) => ({ ...q, low: q.low + h, high: q.high + h })),
+    landings: s.landings?.map((q) => ({ ...q, elevation: q.elevation + h })),
+  };
+}
+
 const api = {
   init(data: CampusData, facades: FacadeData | null, tracedIndex: TracedIndex | null, base: string): void {
     campus = data;
@@ -58,6 +71,7 @@ const api = {
       source = generateInterior(b, buildingEntrance(b, campus.roads, photoEdges.get(b.id)), undefined, dormVendingPart(b, campus.buildings))?.source ?? null;
     }
     if (!source) return null;
+    source = onGround(source);
     const meshes = buildBuildingMeshes(source);
     // The campus extrusion is the shell: drop the generated exterior before transfer.
     meshes.exterior = { facade: null, paint: null, standardPaint: null, standardFloor: null, roof: null, floor: null, ceiling: null, glass: null, curtain: null, concrete: null, darkGlass: null, colliders: [] };

@@ -2,6 +2,7 @@ import { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from '../campus/campusTypes';
 import type { HandBuiltBuilding } from '../buildings/buildingWorld';
 import { finishSteps, type Steps } from '../core/steps';
+import { MOUND_BOX, moundAt } from '../campus/mound';
 import { SIDEWALK_W, isLongtanMain } from '../campus/longtanConst';
 import { NavGrid, meshSolids, solidsFromPhysics, type NavField, type NavSolid } from './navGrid';
 
@@ -208,6 +209,7 @@ export function createNavigator(d: Deps): Navigator {
         if (r % 8 === 0) yield;
       }
     };
+    yield* within([MOUND_BOX.x0, MOUND_BOX.z0, MOUND_BOX.x1, MOUND_BOX.z1], (i) => { g.y[i] = moundAt(g.x(i), g.z(i)); });
     for (const box of d.pitBoxes) yield* within(box, (i) => {
       if (pit[i] || !d.isPit(g.x(i), g.z(i))) return;
       pit[i] = 1; g.y[i] = NaN;
@@ -268,7 +270,7 @@ export function createNavigator(d: Deps): Navigator {
   };
   /** The storey (x, y, z) is on, or null outdoors. */
   const zoneOf = (p: { x: number; y?: number; z: number }): Zone | null => {
-    const y = p.y ?? 0;
+    const y = p.y ?? moundAt(p.x, p.z);
     let best: Zone | null = null, bestD = 1.9;
     for (const b of d.buildings()) for (const l of b.navLevels) {
       const dy = Math.abs(y - l.base);
@@ -302,10 +304,10 @@ export function createNavigator(d: Deps): Navigator {
       const [wx, wz] = z.b.planToWorld(px, py);
       x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz);
     }
-    const onGround = Math.abs(z.base) < 0.05;
+    const onGround = Math.abs(z.base - moundAt((x0 + x1) / 2, (z0 + z1) / 2)) < 0.05;
     const g = new NavGrid(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5, IN_CELL, onGround ? 0 : NaN);
     const og = outdoor();
-    if (onGround) for (let i = 0; i < g.y.length; i++) if (pit[og.at(g.x(i), g.z(i))]) g.y[i] = NaN;
+    if (onGround) for (let i = 0; i < g.y.length; i++) g.y[i] = pit[og.at(g.x(i), g.z(i))] ? NaN : moundAt(g.x(i), g.z(i));
     const win = { x0: x0 - 2, z0: z0 - 2, x1: x1 + 2, z1: z1 + 2, y0: z.base - 0.7, y1: z.base + 2.2 };
     const near = (s: NavSolid): boolean => s.y0 < win.y1 && s.y1 > win.y0;
     const solids = solidsFromPhysics(d.physics, win);
@@ -518,13 +520,13 @@ export function createNavigator(d: Deps): Navigator {
     if (line && course?.line !== line) course = { line, off: outdoor().offCourse(line, COURSE_REACH) };
     off = line ? course!.off : null;
     const links = d.links();
-    let goal: Spot = { x: to.x, y: to.y ?? 0, z: to.z };
+    let goal: Spot = { x: to.x, y: to.y ?? moundAt(to.x, to.z), z: to.z };
     const zs = zoneOf(from), zg = zoneOf(goal);
     let partial = false;
     if (zg && to.y === undefined) goal.y = zg.base; // a ground floor up a few steps
     if (!zg && goal.y < 2) {
       const block = d.blocks.find((b) => inRing(goal.x, goal.z, b.ring));
-      if (block) { partial = true; if (block.door) goal = { x: block.door.x, y: 0, z: block.door.z }; }
+      if (block) { partial = true; if (block.door) goal = { x: block.door.x, y: moundAt(block.door.x, block.door.z), z: block.door.z }; }
     }
     const A = zs ? yield* explore(from, zs, links, false) : null;
     const id = `${goal.x},${goal.y},${goal.z}`;
@@ -544,7 +546,7 @@ export function createNavigator(d: Deps): Navigator {
       if (++tries >= 8) break;
     }
     // No way onto that storey at all: as far as the building.
-    const p = yield* solve(from, { x: goal.x, y: 0, z: goal.z }, null, A, links);
+    const p = yield* solve(from, { x: goal.x, y: moundAt(goal.x, goal.z), z: goal.z }, null, A, links);
     return p && build(p, partial);
   };
   let job: Steps<NavRoute | null> | null = null;

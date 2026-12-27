@@ -1,7 +1,8 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, OctahedronGeometry, PlaneGeometry, Shape,
+  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, ExtrudeGeometry, OctahedronGeometry, PlaneGeometry, Shape,
   SphereGeometry, Vector3, type Material, type MeshStandardMaterial, type Scene,
 } from 'three';
+import { pointInRing } from '../bikes/bikeStations';
 import type { ResourceTracker } from '../core/resources';
 import type { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from './campusTypes';
@@ -15,7 +16,8 @@ import { createStoneKit, ringOf, span, wingRing, world, type Frame, type Opening
  *
  *  - 南棟：八層長條磚牆，北面百葉與內凹陽台交錯，中段退縮成屋頂露台，東北角四、五樓挑空；屋頂太陽能板。不開放。
  *  - 北棟：三層 L 形（公開資料：北 3 層、南 8 層、空橋連通），長條外廊加白色斜撐，東端懸挑在柱廊上。不開放。
- *  - 兩棟之間：折板大雨遮、玻璃門入口、白色格柵、「Dream Hub」立體字與動物塑像；東側石磚廣場。
+ *  - 兩棟之間：折板大雨遮、玻璃門入口、白色格柵、「Dream Hub」立體字與動物塑像；東側石磚廣場與不鏽鋼葉形雕像。
+ *    這裡全部照 y = 0 建，整區再由 mound.ts 抬高（地形隆起）。
  *  - 應用科技大樓：八層，照俯視圖縮掉北側空地、切出採光凹槽；仍可進入（外框由 campus 擠出，這裡只包外皮）。
  *    街景停在 2024-07 施工中，牆面細節是依俯視圖與鷹架裡看得到的量體推估。
  *
@@ -57,9 +59,9 @@ export function reshapeResearch(campus: CampusData): void {
   }
   const ring = campus.roads.find((r) => r.points.some((x, i) => i % 2 === 0 && Math.hypot(x - 269.72, r.points[i + 1]! - 412.52) < 0.3) && r.points.some((x, i) => i % 2 === 0 && Math.hypot(x - 450, r.points[i + 1]! - 385.17) < 0.3));
   if (ring) for (let i = 0; i + 3 < ring.points.length; i += 2) if (Math.hypot(ring.points[i]! - 269.72, ring.points[i + 1]! - 412.52) < 0.3) { ring.points.splice(i + 2, 0, ...RING_ROAD); break; }
-  const court = s(9, -9), east = s(81, -4), lawn = s(81, 21), front = s(61, 33), back = s(38.6, 21), yard = s(38.8, 70);
-  hidden(3, [427.82, 211.84], s(57, -25), court);
-  hidden(3, [396.87, 208.64], n(88, -8), s(57, -25), s(57.6, -13.5), s(62, -9.5), east, lawn);
+  const court = s(23, -12), pass = s(57.4, -20), leaf = s(58.8, -25), east = s(81, -4), lawn = s(81, 21), front = s(61, 33), back = s(38.6, 21), yard = s(38.8, 70);
+  hidden(3, [427.82, 211.84], leaf, pass, s(24, -16), court); // past the leaf sculpture
+  hidden(3, [396.87, 208.64], n(88, -8), s(55.4, -33.5), leaf, pass, s(57.6, -13.5), s(62, -9.5), east, lawn);
   hidden(3, end, n(-1.4, 32.5), n(-1, 40.7), n(14.6, 40.7), s(-8, 20.4), back, s(57, 21), lawn);
   hidden(3, back, front, s(61.25, 40));
   hidden(3, front, s(39, 36), yard, s(38.8, 109), s(38.8, 116), RING_ROAD);
@@ -75,12 +77,18 @@ const BEDS: readonly (readonly P[])[] = [
 const BAYS: readonly (readonly [number, number])[] = [[-20.4, -15.4], [-9.2, -4.2]]; // the two rows west of 北棟, u from / to
 const [BAY0, BAY1, BAY_W] = [2, 29.5, 2.5];
 const RAMP: Wing = [32.4, 40, 36.6, 62, 1];
+/** The doors between the two buildings stand at this u, facing east (使用者 2026-12-27：照街景往前挪，門口緊接 Dream Hub 字牆). */
+const DOOR_U = 14;
+/** 「Dream Hub」 screen: slantwise from 南棟's wall to the doors' left jamb. */
+const HUB: readonly [P, P] = [[DOOR_U + 6.6, -0.5], [DOOR_U + 0.8, -6.8]];
+/** Leaf sculpture on the plaza: middle of its base, and the way its long tail points (local +x, yaw in S). */
+const LEAF = { u: 55.8, v: -25, turn: Math.atan2(0.923, -0.384) };
 const LOT: Wing = [44, 111, 74, 124, 0]; // car park south of 應用科技大樓: cars along its north side
 
 /** Routes go round these. */
 export const researchBlockers = (): Ring[] => [
-  ...BEDS.map((b) => ringOf(S, b)), wingRing(S, RAMP), wingRing(S, [4, -13.6, 7.4, -12.6, 0]), wingRing(S, [4, -6.8, 7.4, 0, 0]),
-  ...BAYS.map(([a, b]) => wingRing(N, [a, BAY0, b, BAY1, 0])), wingRing(N, [0, -3.2, 50, 0, 0]), wingRing(S, [48, 111.4, 74, 116.6, 0]), wingRing(S, [77.4, -37.6, 80.6, -34.4, 0]),
+  ...BEDS.map((b) => ringOf(S, b)), wingRing(S, RAMP), wingRing(S, [DOOR_U, -14, DOOR_U + 1.5, 0, 0]), ringOf(S, [[DOOR_U, 0], [DOOR_U + 0.5, -6.8], [20.4, -11.9], [26.2, -5.6], [26.2, 0]]),
+  ...BAYS.map(([a, b]) => wingRing(N, [a, BAY0, b, BAY1, 0])), wingRing(N, [0, -3.2, 50, 0, 0]), wingRing(S, [48, 111.4, 74, 116.6, 0]), wingRing(S, [LEAF.u - 2.1, LEAF.v - 2.7, LEAF.u + 2.1, LEAF.v + 2.7, 0]),
 ];
 /** No scattered trees or props: planted by hand below. */
 export const researchClearings = (): Ring[] => [
@@ -137,7 +145,7 @@ export function createResearchQuarter(
   }) });
   const slabs = speckled('#c9c1b1', 'rgba(80,70,56,0.16)'), gravel = speckled('#4a4b4c', 'rgba(20,20,20,0.35)');
   const zinc = std(0xbfc1c0, { roughness: 0.55, metalness: 0.25, side: DoubleSide }), lining = std(0xd6d5cf, { side: DoubleSide });
-  const terracotta = std(0xa9644a, { roughness: 0.9 }), mint = std(0xa9c4ac, { roughness: 0.6 }), teal = std(0x1f8a8c, { roughness: 0.5 }), leafGreen = std(0x4f9b4a, { roughness: 0.5 });
+  const terracotta = std(0xa9644a, { roughness: 0.9 }), mint = std(0xa9c4ac, { roughness: 0.6 }), teal = std(0x1f8a8c, { roughness: 0.5 });
   const black = std(0x26282a, { roughness: 0.55 });
 
   // ---------------------------------------------------------------- Builders
@@ -275,27 +283,81 @@ export function createResearchQuarter(
     const folds = (lift: number): V3[][] => Array.from({ length: 9 }, (_, i) => { const u = -6 + i * 3.4, k = i % 2 ? 0.85 : -0.35; return [[u, 15 + lift, -T], [u, 14.6 + k + lift, -5], [u, 13.2 - k + lift, -10.4], [u, 12.7 + lift, -14.2 - (u + 6) * 0.09]] as V3[]; });
     sheet(h, folds(0), lining); sheet(h, folds(0.28), zinc);
     for (const i of [0, 8]) sheet(h, [folds(0)[i]!, folds(0.28)[i]!], zinc);
-    for (const u of [0.8, 14]) { column(h, u, -4.6, 0, 14.4, 0.26, fair); column(h, u + 1, -11.6, 0, 13.1, 0.26, fair); }
+    for (const u of [0.8, 9.6]) { column(h, u, -4.6, 0, 14.4, 0.26, fair); column(h, u + 1, -11.6, 0, 13.1, 0.26, fair); }
     // Concrete portal with glazed doors, closed; star-pattern screens beside it.
-    const U = 4;
+    const U = DOOR_U;
     for (const [v0, v1] of [[-12.6, -11.9], [-7.5, -6.8]] as const) h.box(U, v0, U + 1.5, v1, 0, 4.6, fair, true);
     h.box(U, -12.6, U + 1.5, -6.8, 3.8, 4.6, fair); h.box(U + 0.6, -11.9, U + 0.66, -7.5, 0, 3.8, M.glass, true);
     for (let k = 0; k <= 4; k++) h.box(U + 0.6, -11.9 + k * 1.08, U + 0.74, -11.82 + k * 1.08, 0, 3.8, M.frame); for (const y of [0, 2.5, 3.7]) h.box(U + 0.6, -11.9, U + 0.74, -7.5, y, y + 0.09, M.frame);
     h.add(new PlaneGeometry(4.2, 0.5), words(4.2, 0.5, [['產學研大樓', 0.86, 0.54]], '#34373a'), U + 1.52, 4.2, -9.7, Math.PI / 2, false);
-    for (const [v0, v1] of [[-6.8, -T - 0.05], [-14, -12.6]] as const) { screen(h, U + 0.4, v0, U + 0.4, v1, 0, 3.6, star, 1.3); h.box(U + 0.34, v0, U + 0.46, v1, 3.55, 3.68, white); h.solid(U + 0.4, (v0 + v1) / 2, 0.2, 3.6, v1 - v0); }
-    // Dark gravel bed with the white letters.
-    h.box(U + 0.6, -6.7, U + 3.4, -T - 0.1, 0, 0.16, gravel, true);
-    const face = words(5.6, 1.25, [['Dream Hub', 0.98, 0.52]], '#f6f6f2'), side = words(5.6, 1.25, [['Dream Hub', 0.98, 0.52]], '#c6c7c4'); face.side = side.side = DoubleSide;
-    for (let i = 0; i < 7; i++) h.add(new PlaneGeometry(5.6, 1.25), i === 6 ? face : side, U + 1.7 + i * 0.04, 0.8, -3.6, Math.PI / 2, i === 6);
-    // Painted animals sitting in front.
-    const animal = (u: number, v: number, turn: number, k: number, body: Mat, limb: Mat, head: Mat): void => {
-      const at = (x: number, y: number, z: number, r: number, m: Mat, sy = 1): void => { h.add(new SphereGeometry(r * k, 14, 10).scale(1, sy, 1), m, u + (x * Math.cos(turn) + z * Math.sin(turn)) * k, y * k, v + (-x * Math.sin(turn) + z * Math.cos(turn)) * k); };
-      at(0, 0.5, 0, 0.42, body, 1.2); at(0.12, 1.12, 0, 0.3, head); at(0.38, 1.05, 0, 0.13, head); at(0.5, 1.08, 0, 0.05, black);
-      for (const z of [-0.2, 0.2]) { at(0.05, 1.4, z, 0.1, limb); at(0.36, 0.14, z * 1.3, 0.16, limb); at(0.3, 0.6, z * 1.7, 0.13, limb, 1.7); at(0.37, 1.2, z * 0.6, 0.045, black); }
-      h.solid(u, v, 0.8 * k, 1.4 * k, 0.8 * k);
-    };
-    const dog = std(0xd9a259), bear = std(0x2b2a2c);
-    animal(9.2, -1.7, 0.2, 0.8, dog, white, dog); animal(9.6, -3.2, -0.1, 0.65, white, dog, white); animal(8.6, -6.9, 0, 1.05, bear, bear, bear); animal(9.8, -13, 0.3, 1, white, bear, white);
+    { // right of the doors, up to 北棟's corner; left of them the slanting one behind the letters
+      screen(h, U + 0.4, -15.2, U + 0.4, -12.6, 0, 3.6, star, 1.6); h.box(U + 0.34, -15.2, U + 0.46, -12.6, 3.55, 3.68, white); h.solid(U + 0.4, -13.9, 0.2, 3.6, 2.6);
+      const [[ua, va], [ub, vb]] = HUB, L = Math.hypot(ub - ua, vb - va), along: P = [(ub - ua) / L, (vb - va) / L], out: P = [-along[1], along[0]], turn = -Math.atan2(along[1], along[0]);
+      /** `x` metres from the middle of the screen toward the doors, `z` in front of it. */
+      const at = (x: number, z: number): P => [(ua + ub) / 2 + along[0] * x + out[0] * z, (va + vb) / 2 + along[1] * x + out[1] * z];
+      screen(h, ua, va, ub, vb, 0.1, 3.9, star, 1.6); h.solid(...at(0, 0), L, 3.9, 0.2, 0, turn);
+      for (const y of [0.1, 3.85]) h.add(new BoxGeometry(L, 0.13, 0.12), white, at(0, 0)[0], y, at(0, 0)[1], turn);
+      // Kerbed bed of dark gravel, the letters standing in it.
+      const bed: P[] = [at(-L / 2, 0), at(L / 2, 0), at(L / 2 - 0.3, 1.5), at(-L / 2 + 0.2, 1.9)];
+      const q = new Shape(); bed.forEach(([u, v], k) => (k ? q.lineTo(u, -v) : q.moveTo(u, -v))); q.closePath();
+      h.add(new ExtrudeGeometry(q, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2), gravel); h.solid(...at(0, 0.85), L - 0.5, 0.2, 1.7, 0, turn);
+      const W = 7, H = 2.3, face = words(W, H, [['Dream Hub', 0.98, 0.52]], '#f6f6f2'), side = words(W, H, [['Dream Hub', 0.98, 0.52]], '#5e6264'); face.side = side.side = DoubleSide;
+      for (let i = 0; i < 8; i++) { const [u, v] = at(0, 0.75 + i * 0.045); h.add(new PlaneGeometry(W, H), i === 7 ? face : side, u, 1.5, v, turn, i === 7); }
+      h.add(new BoxGeometry(L - 1, 0.62, 0.7), gravel, at(0, 0.9)[0], 0.51, at(0, 0.9)[1], turn); // low wall that carries them
+
+      // Painted animals on the paving, as they stand in the street view: `x` along the screen, `z` in front; `look`: turned away from facing you.
+      type Pose = 'stand' | 'sit' | 'lie';
+      interface Paint { body: Mat; head?: Mat; limb?: Mat; wear?: Mat; ear?: Mat; ears?: 'flop' | 'round' | 'none'; belly?: Mat }
+      const animal = (x: number, z: number, look: number, pose: Pose, { body, head = body, limb = body, wear, ear = limb, ears = 'flop', belly }: Paint, k = 1): void => {
+        const [u, v] = at(x, z), yaw = turn + look;
+        /** Ellipsoid at (sideways, up, forward) with half axes r. */
+        const blob = (sx: number, y: number, f: number, r: V3, m: Mat, pitch = 0): void => {
+          h.add(new SphereGeometry(1, 16, 12).scale(r[0] * k, r[1] * k, r[2] * k).rotateX(pitch), m, u + (sx * Math.cos(yaw) + f * Math.sin(yaw)) * k, y * k, v + (-sx * Math.sin(yaw) + f * Math.cos(yaw)) * k, yaw);
+        };
+        const face = (y: number, f: number): void => {
+          blob(0, y, f, [0.29, 0.27, 0.28], head); blob(0, y - 0.07, f + 0.22, [0.15, 0.11, 0.13], belly ?? head); blob(0, y - 0.02, f + 0.35, [0.055, 0.04, 0.03], black);
+          for (const e of [-1, 1]) {
+            blob(e * 0.12, y + 0.07, f + 0.245, [0.032, 0.04, 0.025], black);
+            if (ears === 'round') blob(e * 0.2, y + 0.24, f - 0.02, [0.1, 0.1, 0.06], ear); else if (ears === 'flop') blob(e * 0.29, y - 0.02, f + 0.02, [0.06, 0.2, 0.12], ear);
+          }
+        };
+        if (pose === 'stand') {
+          blob(0, 0.72, 0, [0.31, 0.3, 0.58], body); if (wear) blob(0, 0.74, 0.02, [0.335, 0.32, 0.36], wear);
+          for (const e of [-1, 1]) for (const f of [-0.4, 0.38]) { blob(e * 0.18, 0.32, f, [0.105, 0.36, 0.115], limb); blob(e * 0.18, 0.07, f + 0.05, [0.12, 0.08, 0.16], limb); }
+          blob(0, 0.86, -0.62, [0.05, 0.05, 0.2], body, 0.5); face(1.02, 0.6);
+        } else if (pose === 'sit') {
+          blob(0, 0.42, -0.12, [0.44, 0.44, 0.46], body); blob(0, 0.72, 0.02, [0.33, 0.44, 0.32], wear ?? body); if (belly) blob(0, 0.6, 0.14, [0.23, 0.36, 0.23], belly);
+          for (const e of [-1, 1]) { blob(e * 0.17, 0.32, 0.32, [0.1, 0.34, 0.11], limb); blob(e * 0.17, 0.08, 0.42, [0.12, 0.08, 0.17], limb); blob(e * 0.36, 0.13, 0.2, [0.15, 0.13, 0.32], limb); }
+          face(1.24, 0.08);
+        } else {
+          blob(0, 0.32, -0.12, [0.42, 0.33, 0.66], body); if (wear) blob(0, 0.35, -0.02, [0.435, 0.335, 0.4], wear);
+          for (const e of [-1, 1]) { blob(e * 0.24, 0.1, 0.62, [0.11, 0.1, 0.28], limb); blob(e * 0.4, 0.14, -0.45, [0.16, 0.14, 0.26], limb); }
+          face(0.42, 0.62);
+        }
+        h.solid(u, v, 0.85 * k, (pose === 'lie' ? 0.7 : 1.3) * k, 1.3 * k, 0, yaw);
+      };
+      const c1 = (hex: number): Mat => std(hex, { roughness: 0.45 });
+      /** Spots, stripes or stars painted over a colour. */
+      const print = (ground: string, paint: (g: CanvasRenderingContext2D) => void): Mat => std(0xffffff, { roughness: 0.5, map: canvas(256, 128, (g) => { g.fillStyle = ground; g.fillRect(0, 0, 256, 128); paint(g); }) });
+      const chalk = c1(0xf1efe8), coal = c1(0x232226), fawn = c1(0xd9a867), sky = c1(0x5fb1de), rose = c1(0xe6c6d3), blue = c1(0x2c5fa8), red = c1(0xb03a37);
+      const spots = print('#c08a45', (g) => { g.fillStyle = '#3a2718'; for (let i = 0; i < 90; i++) { g.beginPath(); g.ellipse(rnd(i) * 256, rnd(i + 99) * 128, 5, 4, 0, 0, 7); g.fill(); } });
+      const wrap = print('#e4e2da', (g) => { g.strokeStyle = '#8f8c84'; g.lineWidth = 2; for (let y = -20; y < 150; y += 11) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y + (y % 3) * 6); g.stroke(); } });
+      const stars = print('#24365f', (g) => { g.strokeStyle = '#cfd9ee'; g.lineWidth = 1.5; for (let i = 0; i < 12; i++) for (let a = 0; a < 8; a++) { const [x, y] = [rnd(i) * 256, rnd(i + 40) * 128]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a * 0.785) * 11, y + Math.sin(a * 0.785) * 11); g.stroke(); } });
+      const kimono = print('#b23a34', (g) => { g.fillStyle = '#f0e6da'; for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 13, 128); });
+      const scarf = print('#2f7a45', (g) => { g.fillStyle = '#1b4d2b'; for (let i = 0; i < 40; i++) g.fillRect(rnd(i) * 256, rnd(i + 60) * 128, 9, 9); });
+      animal(-4.0, 3.4, -0.9, 'stand', { body: chalk, wear: red });
+      animal(-2.6, 3.3, 2.3, 'lie', { body: fawn, limb: chalk, belly: chalk });
+      animal(-1.0, 3.3, 0.5, 'sit', { body: stars, ears: 'round' });
+      animal(0.4, 3.2, 0, 'stand', { body: blue, head: coal, limb: blue, ears: 'none' }, 0.95);
+      animal(2.0, 3.3, 0.1, 'sit', { body: spots, head: fawn, ear: spots, belly: chalk });
+      animal(3.4, 3.5, -0.9, 'lie', { body: rose, head: chalk });
+      animal(-4.9, 6.6, -0.5, 'stand', { body: chalk, wear: blue, ear: rose }, 1.1);
+      animal(-3.1, 6.7, -0.35, 'sit', { body: coal, belly: coal, ears: 'round' }, 1.05);
+      animal(-0.9, 6.7, 0, 'lie', { body: rose, head: sky, limb: sky, belly: chalk, ears: 'round' });
+      animal(0.9, 6.6, 0.35, 'lie', { body: wrap, limb: wrap, ears: 'none' });
+      animal(2.5, 6.8, 0.25, 'sit', { body: kimono, head: chalk, limb: coal, ears: 'round' });
+      animal(4.0, 6.2, 0.05, 'sit', { body: fawn, head: chalk, wear: scarf, ear: fawn });
+    }
     // Two enclosed air bridges to 北棟's west leg.
     for (const y of [4.7, 8.2]) { h.box(-14.6, 6, 0, 9, y, y + 0.3, fair); h.box(-14.6, 6.1, 0, 8.9, y + 0.3, y + 2.8, M.glass); h.box(-14.6, 5.9, 0, 9.1, y + 2.8, y + 3.1, fair); for (let u = -14; u < 0; u += 2) for (const v of [6, 8.94]) h.box(u, v, u + 0.1, v + 0.06, y + 0.3, y + 2.8, white); }
   }
@@ -347,16 +409,50 @@ export function createResearchQuarter(
     h.add(poly(ring.map(([u, v]): P => { const m = ring.reduce((t, p) => [t[0] + p[0] / ring.length, t[1] + p[1] / ring.length] as [number, number], [0, 0] as [number, number]); return [m[0] + (u - m[0]) * 0.92, m[1] + (v - m[1]) * 0.92]; }), i === 3 ? 0.31 : 0.51, 2.4), i === 3 ? terracotta : M.shutter, 0, 0, 0, 0, false);
     ring.forEach((p, k) => { const r = ring[(k + 1) % ring.length]!; h.solid((p[0] + r[0]) / 2, (p[1] + r[1]) / 2, Math.hypot(r[0] - p[0], r[1] - p[1]), 0.5, 0.2, 0, -Math.atan2(r[1] - p[1], r[0] - p[0])); });
     const us = ring.map((p) => p[0]), vs = ring.map((p) => p[1]), [a0, a1, b0, b1] = [Math.min(...us) + 2.4, Math.max(...us) - 3, Math.min(...vs) + 1.8, Math.max(...vs) - 1.8];
-    if (i !== 3) shrubs(h, a0, b0, a1, b1, 34, 0.7, 0.55); else h.add(new BoxGeometry(11, 0.5, 4).rotateX(0.16), terracotta, 67.6, 0.5, -32.4, 0.1);
+    if (i !== 3) {
+      // Only where the whole bush fits in the slanting bed.
+      const clear = (u: number, v: number): boolean => ring.every(([pu, pv], k) => { const [qu, qv] = ring[(k + 1) % ring.length]!; return Math.abs((qu - pu) * (v - pv) - (qv - pv) * (u - pu)) / Math.hypot(qu - pu, qv - pv) > 0.8; });
+      for (let k = 0; k < 60; k++) { const u = a0 + rnd(k * 3 + b0) * (a1 - a0), v = b0 + rnd(k * 5 + a1) * (b1 - b0); if (pointInRing(u, v, ring.flat()) && clear(u, v)) h.add(new OctahedronGeometry(0.4 + rnd(k + a0) * 0.32, 1).scale(1, 0.9, 1), k % 4 ? M.hedge : M.frond, u, 0.7, v, k, false); }
+    } else h.add(new BoxGeometry(11, 0.5, 4).rotateX(0.16), terracotta, 67.6, 0.5, -32.4, 0.1);
   });
-  // White and green leaf sculpture on a round base by the south side gate; stone balls.
+  // Leaf sculpture (使用者 2026-12-27 街景照): a sprout of polished steel on a two-step granite oval, a green leaf over its broad blade.
   {
-    const [u, v] = [79, -36];
-    h.add(new CylinderGeometry(1.5, 1.6, 0.4, 28), fair, u, 0.2, v); h.solid(u, v, 2.6, 0.5, 2.6);
-    [[white, 3.6, 0.25, 0], [leafGreen, 3, -0.35, 0.9], [white, 2.5, 0.5, 2]].forEach(([m, H, lean, turn]) => {
-      const q = new Shape(), y = H as number; q.moveTo(0, 0); q.quadraticCurveTo(y * 0.34, y * 0.4, 0, y); q.quadraticCurveTo(-y * 0.34, y * 0.4, 0, 0);
-      h.add(new ExtrudeGeometry(q, { depth: 0.14, bevelEnabled: false }).rotateZ(lean as number), m as Mat, u, 0.4, v, turn as number);
-    });
+    const { u: U, v: V, turn } = LEAF;
+    const chrome = std(0xdfe4e8, { metalness: 1, roughness: 0.13, envMapIntensity: 2.6 }), satin = std(0xc9cccc, { metalness: 0.55, roughness: 0.38, envMapIntensity: 1.6 });
+    const enamel = std(0x1f9a3f, { metalness: 0.2, roughness: 0.22, envMapIntensity: 1.6, side: DoubleSide }), granite = speckled('#a3a4a3', 'rgba(50,50,52,0.3)'), lens = std(0x8b9196, { metalness: 0.5, roughness: 0.3 });
+    /** Placed by (x: along the sculpture, z: across it). */
+    const put = (geo: BufferGeometry, mat: Mat, x = 0, y = 0, z = 0): void => { h.add(geo, mat, U + x * Math.cos(turn) + z * Math.sin(turn), y, V - x * Math.sin(turn) + z * Math.cos(turn), turn); };
+    const oval = (a0: number, b0: number, y0: number, y1: number, x: number, z: number): void => {
+      put(new CylinderGeometry(1, 1, y1 - y0, 56).scale(a0, 1, b0), granite, x, (y0 + y1) / 2, z);
+      h.solid(U + x * Math.cos(turn) + z * Math.sin(turn), V - x * Math.sin(turn) + z * Math.cos(turn), a0 * 1.75, y1 - y0, b0 * 1.6, y0, turn);
+    };
+    oval(2.6, 1.95, 0, 0.36, 0, 0); oval(1.8, 1.35, 0.36, 0.58, -0.45, -0.25);
+    put(new SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.45, 0.3, 1.05), satin, -0.45, 0.57, -0.25);
+    put(new SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.46, 0.16, 0.3), satin, 1.75, 0.35, 0.45);
+    for (const [x, z] of [[-1.95, 0.1], [-0.7, 0.88], [0.75, 0.55]] as const) put(new CylinderGeometry(0.1, 0.1, 0.03, 18), lens, x, 0.585, z);
+    /** Smooth body along a spine: points [x, y, z, half width in the upright plane, half thickness across]. */
+    const sweep = (spine: readonly (readonly [number, number, number, number, number])[], mat: Mat, steps = 44, around = 18): void => {
+      const curve = new CatmullRomCurve3(spine.map(([x, y, z]) => new Vector3(x, y, z)), false, 'centripetal'), last = spine.length - 1;
+      const pos: number[] = [], idx: number[] = [], P0 = new Vector3(), D = new Vector3(), up = new Vector3(), sideways = new Vector3(0, 0, 1);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, j = Math.min(last - 1, Math.floor(t * last)), f = t * last - j, e = f * f * (3 - 2 * f), p = spine[j]!, q = spine[j + 1]!;
+        curve.getPoint(t, P0); curve.getTangent(t, D); up.crossVectors(sideways, D).normalize();
+        const w = p[3] + (q[3] - p[3]) * e, d = p[4] + (q[4] - p[4]) * e;
+        for (let k = 0; k <= around; k++) { const a0 = (k / around) * Math.PI * 2, c0 = Math.cos(a0) * w, s0 = Math.sin(a0) * d; pos.push(P0.x + up.x * c0, P0.y + up.y * c0, P0.z + up.z * c0 + s0); }
+        if (i) for (let k = 0; k < around; k++) { const m = i * (around + 1) + k, o = m - around - 1; idx.push(o, o + 1, m, m, o + 1, m + 1); }
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      put(geo, mat, -0.05, 0.12, -0.2);
+    };
+    // The blade: from its pointed tip high on one side, broad in the middle, down to the foot.
+    sweep([[-2.75, 2.75, 0.1, 0.02, 0.02], [-2.1, 2.3, 0.08, 0.46, 0.1], [-1.35, 1.72, 0.04, 0.62, 0.15], [-0.6, 1.12, 0, 0.46, 0.17], [-0.05, 0.62, 0, 0.21, 0.17]], chrome);
+    // The shoot: up from the foot, over in a loop, down into a drop, then out in a long flat point.
+    sweep([[0.02, 0.6, 0, 0.2, 0.17], [-0.24, 1.15, 0.02, 0.15, 0.18], [-0.3, 1.68, 0.05, 0.12, 0.17], [0.02, 2.04, 0.08, 0.08, 0.16], [0.42, 1.98, 0.1, 0.09, 0.17], [0.72, 1.68, 0.1, 0.2, 0.23], [1.12, 1.6, 0.1, 0.3, 0.27], [1.5, 1.86, 0.1, 0.22, 0.2], [1.78, 2.16, 0.08, 0.1, 0.14], [2.4, 2.3, 0.05, 0.055, 0.12], [3.7, 2.42, 0, 0.012, 0.03]], chrome, 90);
+    // The green leaf lying along the blade's upper edge.
+    sweep([[-3.25, 3.62, 0.12, 0.01, 0.01], [-2.5, 3.24, 0.12, 0.13, 0.26], [-1.6, 2.8, 0.1, 0.17, 0.34], [-0.85, 2.28, 0.06, 0.09, 0.18], [-0.3, 1.76, 0.03, 0.012, 0.02]], enamel, 40);
+    h.solid(U + 1.2 * Math.cos(turn + Math.PI), V + 1.2 * Math.sin(turn), 2, 2, 0.4, 0.6, turn);
+    // Stone balls along the east side.
     for (let i = 0; i < 9; i++) { const [x, z] = [81.6, -31 + i * 3.4]; h.add(new SphereGeometry(0.32, 16, 12), fair, x, 0.32, z); h.solid(x, z, 0.5, 0.6, 0.5); }
   }
   // South side gate: white posts, raised barrier, speed sign.

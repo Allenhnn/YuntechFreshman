@@ -470,7 +470,7 @@ export function FullMap(): ReactNode {
     return [...places, ...telemetry.vehicles.map(vehiclePlace)]
       .filter((p) => p.name.toLowerCase().includes(q))
       .map((p) => ({ p, d: Math.hypot(p.x - telemetry.x, p.z - telemetry.z) }))
-      .sort((a, b) => Number(!a.p.name.startsWith(query.trim())) - Number(!b.p.name.startsWith(query.trim())) || a.d - b.d)
+      .sort((a, b) => Number(a.p.name !== query.trim()) - Number(b.p.name !== query.trim()) || Number(!a.p.name.startsWith(query.trim())) - Number(!b.p.name.startsWith(query.trim())) || a.d - b.d)
       .slice(0, 8);
   }, [query, places]);
 

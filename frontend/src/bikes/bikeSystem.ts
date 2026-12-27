@@ -21,6 +21,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BIKE } from '../config';
+import { moundAt } from '../campus/mound';
 import type { ResourceTracker } from '../core/resources';
 import { keepSeparate } from '../core/staticMerge';
 import { PARKED_REACH } from '../core/instanceCulling';
@@ -241,17 +242,18 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   stations.forEach((s, si) => {
     const rackYaw = Math.atan2(-s.az, s.ax); // the rack's local +X runs along the road
     q.setFromAxisAngle(up, rackYaw);
-    p.set(s.x, 0, s.z);
+    const base = moundAt(s.x, s.z);
+    p.set(s.x, base, s.z);
     m.compose(p, q, one);
     racks.setMatrixAt(si, m);
-    p.set(s.x + s.nx * 0.5, 0, s.z + s.nz * 0.5);
+    p.set(s.x + s.nx * 0.5, base, s.z + s.nz * 0.5);
     m.compose(p, q, one);
     pads.setMatrixAt(si, m);
     const half = (BIKES_PER_STATION * SLOT_SPACING) / 2 + 0.9;
-    p.set(s.x + s.ax * half - s.nx, 0, s.z + s.az * half - s.nz);
+    p.set(s.x + s.ax * half - s.nx, base, s.z + s.az * half - s.nz);
     m.compose(p, q, one);
     poles.setMatrixAt(si, m);
-    p.y = 2.05;
+    p.y = base + 2.05;
     // The board faces the road: BoxGeometry's textured sides are ±Z.
     q.setFromAxisAngle(up, Math.atan2(-s.nx, -s.nz));
     m.compose(p, q, one);
@@ -259,7 +261,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     for (let k = 0; k < BIKES_PER_STATION; k++) {
       const off = (k - (BIKES_PER_STATION - 1) / 2) * SLOT_SPACING;
       const i = bikes.length;
-      bikes.push({ x: s.x + s.ax * off - s.nx * 0.35, y: 0, z: s.z + s.az * off - s.nz * 0.35, yaw: Math.atan2(s.nx, s.nz), wheel: 0, crank: k * 1.3 });
+      bikes.push({ x: s.x + s.ax * off - s.nx * 0.35, y: base, z: s.z + s.az * off - s.nz * 0.35, yaw: Math.atan2(s.nx, s.nz), wheel: 0, crank: k * 1.3 });
       FRAME_COLORS[(si + k) % FRAME_COLORS.length]!.toArray(everyColour, i * 3);
       write(i);
     }
@@ -428,7 +430,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
       if (i === ridden) { nextSpare = (nextSpare + 1) % SPARES; i = spareStart + nextSpare; }
       nextSpare = (nextSpare + 1) % SPARES;
       const b = bikes[i]!;
-      b.x = x; b.y = 0; b.z = z; b.yaw = yaw;
+      b.x = x; b.y = moundAt(x, z); b.z = z; b.yaw = yaw;
       write(i);
       return i;
     },
