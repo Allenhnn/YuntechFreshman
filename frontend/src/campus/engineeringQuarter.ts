@@ -24,7 +24,7 @@ const FORE_LAWNS: readonly (readonly P[])[] = [
   [[-8.6, 2.6], [8.4, 2.6], [8.4, 10], [-8.6, 10]],
   [[-8, 19], [8.4, 19], [8.4, 23.4], [-0.4, 23.4], [-0.4, 29.4], [-8, 29.4]],
 ];
-const SHEDS: readonly (readonly [number, number])[] = [[-52, -24], [40, 66], [70, 100]]; // cycle sheds along the west walls, v from / to
+const SHEDS: readonly (readonly [number, number])[] = [[-52, -24], [40, 66], [70, 109]]; // cycle sheds along the west walls, v from / to
 const TRELLIS = [39.4, 79.9, 66.6, 82.9] as const;
 const STONE: P = [79.5, 38.5]; // the long rock lying in the lawn
 
@@ -67,6 +67,7 @@ export function engineeringBikes(): LooseVehicle[] {
   const out: LooseVehicle[] = [];
   const put = (u: number, v: number, du: number, dv: number): void => { const [x, z] = e(u, v), [a, c] = e(u + du, v + dv); out.push({ x, z, y: 0.09, yaw: Math.atan2(a - x, c - z), kind: 'bike' }); };
   for (const [v0, v1] of SHEDS) for (let v = v0 + 1; v < v1 - 1; v += 1) if (rnd(v * 3.7) < 0.42) put(-2.6, v, 1, (rnd(v) - 0.5) * 0.3);
+  for (let u = 6; u < 19.4; u += 0.9) if (rnd(u * 8.3) < 0.6) put(u, 115, (rnd(u + 2) - 0.5) * 0.3, -1); // round 二館's low hall
   for (let u = 42; u < 66; u += 1) if (rnd(u * 5.1) < 0.35) put(u, 109.4, (rnd(u) - 0.5) * 0.3, -1);
   return out;
 }
@@ -100,7 +101,7 @@ export function createEngineeringQuarter(
     for (let i = 0; i <= nu; i++) { const u = u0 + ((u1 - u0) * i) / nu; floor(u - 0.32, v0, u + 0.32, v1, lattice, 0.085); }
     for (let i = 0; i <= nv; i++) { const v = v0 + ((v1 - v0) * i) / nv; floor(u0, v - 0.32, u1, v + 0.32, lattice, 0.086); }
   };
-  floor(-16.4, 0.6, 26, 32.4, grey); floor(26, 0.6, 46, 19.4, grey, 0.065); floor(26, 19.4, 46, 32.4, earth, 0.06); // forecourt, banyan grove
+  floor(-16.4, 0.6, 26, 32.4, grey); floor(26, 0.6, 46, 32.4, grey, 0.065); area([[46, 24.6], [46, 32.4], [52, 32.4], [50, 28.4], [47.6, 24.6]], grey, 0.0655); // forecourt, the grove
   fields(46, 9.6, 98, 24.6, 7, 2); // the plaza
   area([[98, 9.6], [98, 24.6], [99, 35], [103.4, 35], [103.4, 24.6], [106.9, 24.6], [106.9, 13], [104, 9.6]], red, 0.07); // on to the college door
   floor(99, 28, 150, 35, red, 0.071); for (const v of [28.2, 34.8]) floor(99, v - 0.2, 150, v + 0.2, lattice, 0.086); for (let u = 106; u < 150; u += 6.2) floor(u - 0.2, 28, u + 0.2, 35, lattice, 0.087);
@@ -112,7 +113,7 @@ export function createEngineeringQuarter(
   floor(98.8, 35, 102.4, 76, red, 0.069); for (const u of [99, 102.2]) floor(u - 0.18, 35, u + 0.18, 76, lattice, 0.084);
   floor(30, 75.4, 102.6, 79.8, grey, 0.066); floor(60.8, 79.8, 101, 84, grey, 0.066);
   for (const u of [26.4, 101.8]) floor(u, 90.2, u + (u < 50 ? 2.9 : 4.8), 113, u < 50 ? grey : red, 0.068);
-  floor(24.2, 69.4, 30, 90.2, grey, 0.067);
+  floor(25, 70.6, 29.4, 90.2, grey, 0.067);
   // 四館's court: pale tiles in a wide cross grid.
   floor(103, 57, 112.9, 90, M.slab, 0.07); for (const u of [105.4, 109.2]) floor(u - 0.45, 57, u + 0.45, 90, lattice, 0.085); for (let v = 60; v < 90; v += 5.6) floor(103, v - 0.45, 112.9, v + 0.45, lattice, 0.086);
   // 一館's court: grey cobbles in the west, a path between two beds under the trees; the walk to the back door.
@@ -183,11 +184,11 @@ export function createEngineeringQuarter(
     for (const [a, c, r] of [[86.4, 36, 0.5], [71, 42, 0.45], [69.6, 40.6, 0.7], [89, 43, 0.4]] as const) rock(a, c, r);
   }
   g.box(82.2, -34, 82.8, -33.4, 0, 1, M.slab, true); g.add(new OctahedronGeometry(0.34, 1).scale(1, 0.8, 1), white, 82.5, 1.2, -33.7); // stone lantern at the way into the court
-  rock(94.6, 6.2, 0.9, 2.4, 0.8); rock(97.4, 3.4, 0.6); rock(99, 4.6, 0.45); rock(95, -29, 0.8); rock(93.2, -35.8, 0.6); rock(41, 24, 0.9, 0.9, 1.2);
+  rock(94.6, 6.2, 0.9, 2.4, 0.8); rock(97.4, 3.4, 0.6); rock(99, 4.6, 0.45); rock(95, -29, 0.8); rock(93.2, -35.8, 0.6); rock(43.6, 22, 0.9, 0.9, 1.2);
   // Solar street lamps on the plaza, dark lamps on the paths, bollards at the north link.
   for (const [u, v] of [[64, 25.8], [82, 25.8], [49, 25.6]] as const) { g.add(new CylinderGeometry(0.07, 0.09, 5.2, 10), white, u, 2.6, v); g.add(new BoxGeometry(1.7, 0.06, 1).rotateZ(0.2), M.solar, u, 4.5, v); g.add(new BoxGeometry(0.35, 0.5, 0.35), white, u, 5.3, v); g.solid(u, v, 0.3, 5, 0.3); }
   const lamp = (u: number, v: number): void => { g.add(new CylinderGeometry(0.06, 0.08, 4, 10), M.dark, u, 2, v); g.add(new SphereGeometry(0.24, 12, 8), white, u, 4.15, v, 0, false); g.solid(u, v, 0.2, 4, 0.2); };
-  for (const [u, v] of [[91, 8.4], [91, -16], [85.2, -40], [91, -62], [103.4, 26.4], [103, 48], [56, 40], [56, 64], [40, 74.6], [80, 74.6], [120, 26.9], [146, 26.6], [148, 60], [148, 88], [30, 27], [30.6, 7.4], [45.4, -32.6]] as const) lamp(u, v);
+  for (const [u, v] of [[91, 8.4], [91, -16], [85.2, -40], [91, -62], [103.4, 26.4], [103, 48], [56, 40], [56, 64], [40, 74.6], [80, 74.6], [120, 26.9], [146, 26.6], [148, 60], [148, 88], [30, 26.4], [30.6, 7.4], [45.4, -32.6]] as const) lamp(u, v);
   for (const [u, v] of [[93.6, -25.6], [102, -25.6], [110, -25.6], [118, -25.6], [97, -34.8], [106, -34.8], [115, -34.8]] as const) { g.add(new CylinderGeometry(0.1, 0.1, 0.95, 10), M.dark, u, 0.48, v); g.add(new CylinderGeometry(0.105, 0.105, 0.14, 10), white, u, 0.8, v, 0, false); }
   for (const u of [86.6, 88.9]) { for (const k of [-0.7, 0.7]) g.add(new CylinderGeometry(0.05, 0.05, 0.85, 8), M.orange, u + k, 0.42, -69); g.add(new CylinderGeometry(0.05, 0.05, 1.4, 8).rotateZ(Math.PI / 2), M.orange, u, 0.85, -69); }
 
@@ -217,6 +218,36 @@ export function createEngineeringQuarter(
   for (const v of [-9.2, -5.2, -1.2]) g.box(91.6, v, 95, v + 2.6, 0, 0.5, M.hedge); // planters by 五館's louvres
   // Benches of stone slabs by 五館.
   for (const [u, v] of [[104, 3.4], [100, 7.2], [66, 27.4]] as const) { g.box(u - 1.6, v - 0.35, u + 1.6, v + 0.35, 0.38, 0.52, M.slab, true); for (const k of [-1.1, 1.1]) g.box(u + k - 0.15, v - 0.28, u + k + 0.15, v + 0.28, 0, 0.38, rockMat); }
+  // ---------------------------------------------------------------- Round 二館: the scrap-metal gardener, the court garden, bikes at the south end
+  {
+    const steel = std(0xaeb4b6, { roughness: 0.4, metalness: 0.55 }), rust = std(0x9a4a2a, { roughness: 0.9 }), u = 53.4, v = 29;
+    const bar = (r0: number, l: number, tilt: number, du: number, y: number, mat: Material = steel, turn = 0): void => { g.add(new CylinderGeometry(r0, r0, l, 10).rotateZ(tilt), mat, u + du, y, v, turn); };
+    g.add(new CylinderGeometry(0.42, 0.42, 0.7, 18), white, u, 0.6, v); g.add(new SphereGeometry(0.42, 16, 8, 0, 6.3, 0, 1.57).scale(1, 0.6, 1), white, u, 0.95, v); g.add(new CylinderGeometry(0.44, 0.46, 0.28, 18), rust, u, 0.14, v);
+    bar(0.11, 0.9, 0, 0, 1.6); bar(0.16, 0.8, Math.PI / 2, 0.05, 2.05); bar(0.07, 0.55, 0.5, -0.42, 1.85); bar(0.08, 0.6, -0.9, 0.62, 1.9); bar(0.07, 0.6, -0.15, 0.86, 1.45); bar(0.05, 0.3, 0.9, 0.8, 1.1, M.dark);
+    g.add(new CylinderGeometry(0.13, 0.17, 0.28, 12), std(0xb08a3c, { metalness: 0.5, roughness: 0.4 }), u - 0.52, 1.5, v); g.add(new CylinderGeometry(0.17, 0.11, 0.95, 12), steel, u, 2.6, v);
+    for (let i = 0; i < 26; i++) { const a = i * 2.4, k = 0.1 + rnd(i) * 0.2; g.add(new CylinderGeometry(0.012, 0.02, 0.34, 4).translate(0, 0.17, 0).rotateZ(-k * 3), rust, u, 3.05, v, a, false); }
+    g.solid(u, v, 1.1, 3, 1);
+  }
+  { // court garden: hibiscus in flower, a great boulder, pots, the marble plaque
+    const bloom = std(0xd3202a, { roughness: 0.8 }), gold = std(0xe2b52e, { roughness: 0.8 }), pot = std(0x9c5238, { roughness: 0.9 });
+    area([[45, 66], [45, 75], [54, 75], [54, 66]], earth, 0.061);
+    for (const [u, v, h, f] of [[46, 68, 2.6, 0], [48, 69.6, 2.9, 0], [50.4, 68.2, 2.5, 1], [52.4, 70, 2.3, 0], [47, 72.4, 2.4, 1], [30.4, 58.6, 1.2, 0], [37, 58.4, 1.3, 0]] as const) {
+      for (let k = 0; k < 4; k++) g.add(new CylinderGeometry(0.02, 0.04, h, 5).translate(0, h / 2, 0).rotateZ(0.25), trunkMat, u, 0, v, k * 1.6 + u, false);
+      for (let i = 0; i < 11; i++) { const a = i * 2.4, q = 0.25 + rnd(i + u) * 0.6; g.add(new OctahedronGeometry(0.4 + rnd(i) * 0.2, 1), i % 4 ? M.hedge : bright, u + Math.cos(a) * q, h * (0.45 + rnd(i + v) * 0.5), v + Math.sin(a) * q, i, false); }
+      for (let i = 0; i < 9; i++) { const a = i * 2.1 + v; g.add(new OctahedronGeometry(0.1, 0), f ? gold : bloom, u + Math.cos(a) * 1, h * (0.45 + rnd(i * 3 + u) * 0.5), v + Math.sin(a) * 1, i, false); }
+      g.solid(u, v, 0.8, 1.6, 0.8);
+    }
+    rock(43, 70.6, 1.3, 1.5, 0.85); rock(41.4, 72, 0.55);
+    for (const [u, v] of [[52.6, 67], [53.2, 68], [26, 69.8]] as const) { g.add(new CylinderGeometry(0.38, 0.26, 0.6, 14), pot, u, 0.3, v); shrubs(g, u - 0.25, v - 0.25, u + 0.25, v + 0.25, 5, 0.85, 0.36); g.solid(u, v, 0.7, 0.9, 0.7); }
+    g.box(54.2, 65.3, 54.5, 66.2, 0, 1.7, white, true); g.add(new PlaneGeometry(0.7, 1.3), words(0.7, 1.3, [['工程', 0.2, 0.3], ['二館', 0.2, 0.55]], '#a03a34'), 54.52, 0.95, 65.75, Math.PI / 2, false);
+  }
+  { // bikes round the low hall: red paving, hoops, kerbs, bronze figures on the grass
+    floor(-0.5, 101, 1.2, 118, red, 0.066); floor(1.2, 113.4, 20.6, 117.6, red, 0.0665);
+    rack(g, 5.4, 19.6, 114.3); g.box(1.6, 117.5, 20.6, 117.8, 0, 0.3, M.slab, true); g.box(-5, 109.6, -0.6, 109.9, 0, 0.3, M.slab, true);
+    const bronze = std(0x4a4038, { roughness: 0.5, metalness: 0.4 }), u = -5.4, v = 114.4;
+    g.box(u - 0.7, v - 0.5, u + 0.7, v + 0.5, 0, 0.95, std(0x8b8f8e), true);
+    for (const k of [-0.32, 0.32]) { g.add(new CylinderGeometry(0.17, 0.24, 0.95, 9).rotateZ(-k * 0.9), bronze, u + k, 1.42, v); g.add(new SphereGeometry(0.17, 12, 9), bronze, u + k * 1.9, 2.05, v); for (const s of [-1, 1]) g.add(new CylinderGeometry(0.05, 0.07, 0.8, 7).translate(0, 0.4, 0).rotateZ(s * 0.75 - k), bronze, u + k * 1.4, 1.75, v + s * 0.12); }
+  }
   // Cars: by 一館's court and along the east side.
   for (const [u, v, t, i] of [[92.6, -20, Math.PI / 2, 0], [92.8, -8.4, 0.2, 2]] as const) kit.car(g, u, v, t, i);
 
@@ -234,10 +265,9 @@ export function createEngineeringQuarter(
     ...line(6, (t) => [-9.6, -57 + t * 40], 1.2), ...line(9, (t) => [-9.4, 39 + t * 68], 1.25), // west, along the road
     ...line(11, (t) => [2 + t * 78, -66.6], 1.25).filter(([u]) => u < 14.5 || u > 22), ...line(4, (t) => [116 + t * 28, -66], 1.3), // north
     ...line(5, (t) => [148.4, -54 + t * 32], 1.25), ...line(3, (t) => [148.6, -14 + t * 32], 1.3), ...line(6, (t) => [148.2, 40 + t * 62], 1.25), // east
-    ...line(5, (t) => [26 + t * 14, 109.6], 1.1).slice(3), [-6, 109, 1.3], [8, 115.4, 1.2],
+    ...line(5, (t) => [26 + t * 14, 109.6], 1.1).slice(3), [-6, 109, 1.3], [23.4, 116.4, 1.2],
   ]);
   plant(banyan, [
-    ...[24, 29].flatMap((v) => [21, 28.4, 35.6, 42.6].map((u, i): [number, number, number] => [u, v + (rnd(u + v) - 0.5) * 1.4, 0.98 + rnd(i + v) * 0.16])), // the grove east of the bridge
     [94, 3.6, 1.5], [46.6, 5, 1.25],
     ...[48.6, 54.4, 60.2, 66, 71.8, 77.6].map((u, i): [number, number, number] => [u, -32.9 + rnd(i) * 0.5, 1.12 + rnd(i + 3) * 0.16]), ...[48.2, 54.2, 60.4, 66.2, 71.4].map((u, i): [number, number, number] => [u, -24.7 + rnd(i) * 0.4, 1.08 + rnd(i + 9) * 0.16]), // 一館's shaded court
   ]);
@@ -265,7 +295,7 @@ export function createEngineeringQuarter(
       }
     }
   };
-  for (const [u, v, h] of [[19.6, 5, 6], [24.6, 8.6, 6.4], [26.6, 4.4, 5.6], [36.8, 5.4, 6.2], [40.6, 9, 6.6], [43, 4.6, 5.6], [36, 10.2, 5.8]] as const) tiered(u, v, h);
+  for (const [u, v, h] of [[19.6, 5, 6], [24.6, 8.6, 6.4], [26.6, 4.4, 5.6], [36.8, 5.4, 6.2], [40.6, 9, 6.6], [43, 4.6, 5.6], [36, 10.2, 5.8], [20, 22.4, 7.4], [26.4, 25, 8], [33.2, 22.2, 7.6], [40, 24.8, 8.2], [22, 29.4, 6.6], [30.4, 29.6, 7], [37.2, 29.4, 6.6], [45, 29, 7.2]] as const) tiered(u, v, h);
   plant(rain, [
     ...line(5, (t) => [63.6, 30 + t * 40], 1.05), ...line(5, (t) => [95.6, 31 + t * 40], 1.1), ...line(3, (t) => [70 + t * 18, 71.6], 1), // round the lawn
     [40, 66, 1.05], [48, 64, 1.1], [48.6, 71, 1], [33, 63.6, 1], [128, -30, 1.05],
