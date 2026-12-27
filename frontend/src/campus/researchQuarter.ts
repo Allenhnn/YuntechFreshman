@@ -2,7 +2,7 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, ExtrudeGeometry, OctahedronGeometry, PlaneGeometry, Shape,
   SphereGeometry, Vector3, type Material, type MeshStandardMaterial, type Scene,
 } from 'three';
-import { pointInRing } from '../bikes/bikeStations';
+import { pointInRing } from '../bikes/buildingTest';
 import type { ResourceTracker } from '../core/resources';
 import type { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from './campusTypes';

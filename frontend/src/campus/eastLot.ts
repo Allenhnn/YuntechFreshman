@@ -44,9 +44,6 @@ const TARPS: readonly (readonly [number, number, number, number])[] = [[3, 7.6, 
 
 const rect = (u0: number, v0: number, u1: number, v1: number): Ring => wingRing(LOT, [u0, v0, u1, v1, 0]);
 
-let osmLanes: { loop: CampusData['roads'][number]; was: CampusData['roads']; exit: CampusData['roads'][number]; exitWas: number[] } | null = null;
-/** Roads with the lanes as they were: the bike stations are drawn at random from this list, and a change here would move them all over campus. */
-export const roadsBeforeEastLot = (campus: CampusData): CampusData['roads'] => campus.roads.flatMap((r) => (r === osmLanes?.loop ? osmLanes.was : r === osmLanes?.exit ? [{ ...r, points: osmLanes.exitWas }] : [r]));
 
 /** The three OSM lanes become one loop (hidden: laid here), joined to the exit west; footpaths through the sheds and north to the yard. */
 export function reshapeEastLot(campus: CampusData): void {
@@ -56,7 +53,6 @@ export function reshapeEastLot(campus: CampusData): void {
   const [mx, mz] = loop.points.slice(-2) as [number, number], mouth = p(-3.8, S);
   const exit = campus.roads.find((r) => r !== loop && r !== arm && r.kind === 'service' && Math.hypot(r.points[0]! - mx, r.points[1]! - mz) < 0.3);
   if (!exit) return;
-  osmLanes = { loop, was: [{ ...loop }, { ...arm }], exit, exitWas: [...exit.points] };
   // The way out runs on from the south lane, three metres further north than on the map: the scooter sheds need the room.
   const [nx, nz] = exit.points.slice(2, 4) as [number, number], [ex, ez] = p(-11.9, S + 1.35);
   for (const r of campus.roads) for (let i = 0; i < r.points.length; i += 2) if (Math.hypot(r.points[i]! - nx, r.points[i + 1]! - nz) < 0.3) { r.points[i] = ex; r.points[i + 1] = ez; }

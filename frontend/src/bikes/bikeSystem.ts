@@ -3,20 +3,16 @@ import {
   Mesh,
   Group,
   BoxGeometry,
-  CanvasTexture,
   Color,
   CylinderGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
-  PlaneGeometry,
   Quaternion,
-  SRGBColorSpace,
   TorusGeometry,
   Vector3,
   type BufferGeometry,
-  type Material,
   type Scene,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -26,15 +22,13 @@ import type { ResourceTracker } from '../core/resources';
 import { keepSeparate } from '../core/staticMerge';
 import { PARKED_REACH } from '../core/instanceCulling';
 import type { VehicleBody } from '../ecs/systems/characterController';
-import type { BikeStation } from './bikeStations';
-import { drawIcon } from '../ui/icons';
 
 /**
  * Parked and ridden bikes as instanced meshes (one draw call per part, at most a few hundred
  * triangles per bike). Parked bikes write their matrices once; only the ridden bike updates each
  * frame. Bikes are walk-through: like trees and kerbs they have no collider.
  */
-/** A rideable vehicle standing on its own (no rack): dorm bike parking, the dorm scooter. */
+/** A rideable vehicle standing on its own: dorm bike parking, the dorm scooter. */
 export interface LooseVehicle {
   x: number;
   z: number;
@@ -95,8 +89,6 @@ export interface BikeSystem {
   dispose(): void;
 }
 
-const BIKES_PER_STATION = 4;
-const SLOT_SPACING = 1;
 const WHEEL_R = 0.27;
 const AXLE_Z = 0.46;
 const CRANK = new Vector3(0, 0.24, -0.02);
@@ -132,27 +124,7 @@ function merge(parts: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
-function signTexture(tracker: ResourceTracker): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  const g = c.getContext('2d');
-  if (g) {
-    g.fillStyle = '#1f8f4a';
-    g.fillRect(0, 0, 256, 128);
-    g.fillStyle = '#fffdf6';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    drawIcon(g, 'bike', 128, 42, 64, '#fffdf6', 2.2);
-    g.font = "800 32px system-ui, 'PingFang TC', sans-serif";
-    g.fillText('腳踏車站', 128, 100);
-  }
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return tracker.texture(t);
-}
-
-export function createBikeSystem(scene: Scene, stations: readonly BikeStation[], tracker: ResourceTracker, loose: readonly LooseVehicle[] = [], slots: readonly ParkingSlot[] = []): BikeSystem {
+export function createBikeSystem(scene: Scene, tracker: ResourceTracker, loose: readonly LooseVehicle[] = [], slots: readonly ParkingSlot[] = []): BikeSystem {
   const looseBikes = loose.filter((v) => v.kind === 'bike');
   const powered = loose.filter(v => v.kind !== 'bike');
   // --- Shared geometry (forward = +Z, ground at y = 0) ----------------------------------------
@@ -176,25 +148,15 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     tube([0.06, 0, 0], [-0.06, 0, 0], 0.03), tube([0.06, 0, 0], [0.06, 0.15, 0], 0.012), tube([-0.06, 0, 0], [-0.06, -0.15, 0], 0.012),
     box(0.09, 0.02, 0.05, 0.12, 0.15, 0), box(0.09, 0.02, 0.05, -0.12, -0.15, 0),
   ]));
-  const rackLen = BIKES_PER_STATION * SLOT_SPACING + 0.6;
-  const rackGeo = tracker.geometry(merge([
-    tube([-rackLen / 2, 0.55, 0], [rackLen / 2, 0.55, 0], 0.03), tube([-rackLen / 2, 0, 0], [-rackLen / 2, 0.55, 0], 0.03), tube([rackLen / 2, 0, 0], [rackLen / 2, 0.55, 0], 0.03),
-  ]));
-  const padGeo = tracker.geometry(new PlaneGeometry(rackLen + 1.4, 3.2).rotateX(-Math.PI / 2));
-  const poleGeo = tracker.geometry(tube([0, 0, 0], [0, 2.3, 0], 0.04));
-  const boardGeo = tracker.geometry(new BoxGeometry(0.9, 0.46, 0.05));
 
   // --- Materials -------------------------------------------------------------------------------
   const paint = tracker.material(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.2 }));
   const dark = tracker.material(new MeshStandardMaterial({ color: 0x24272a, roughness: 0.7 }));
-  const steel = tracker.material(new MeshStandardMaterial({ color: 0x9aa3a8, roughness: 0.4, metalness: 0.6 }));
-  const pad = tracker.material(new MeshStandardMaterial({ color: 0xb9b4a8, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
-  const face = tracker.material(new MeshStandardMaterial({ map: signTexture(tracker), roughness: 0.6 }));
 
   // --- Instances --------------------------------------------------------------------------------
   /** Spare bikes, parked out of sight until one is needed (taken from a cyclist). */
   const SPARES = 4;
-  const count = stations.length * BIKES_PER_STATION + looseBikes.length + SPARES;
+  const count = looseBikes.length + SPARES;
   const frames = new InstancedMesh(frameGeo, paint, count);
   const darks = new InstancedMesh(darkGeo, dark, count);
   const wheels = new InstancedMesh(wheelGeo, dark, count * 2);
@@ -203,16 +165,6 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
   /** Where every bike's parts are. The meshes hold only the bikes near the camera (`showNear`). */
   const everyFrame = new Float32Array(count * 16), everyWheel = new Float32Array(count * 32), everyCrank = new Float32Array(count * 16), everyColour = new Float32Array(count * 3);
   let moved = true, shownX = Infinity, shownZ = Infinity;
-  const statics: InstancedMesh[] = [];
-  const stationMesh = (geo: BufferGeometry, mat: Material | Material[]): InstancedMesh => {
-    const m = new InstancedMesh(geo, mat, stations.length);
-    statics.push(m);
-    return m;
-  };
-  const racks = stationMesh(rackGeo, steel);
-  const pads = stationMesh(padGeo, pad);
-  const poles = stationMesh(poleGeo, steel);
-  const boards = stationMesh(boardGeo, [steel, steel, steel, steel, face, face]);
 
   const m = new Matrix4(), q = new Quaternion(), qs = new Quaternion(), p = new Vector3(), v = new Vector3(), one = new Vector3(1, 1, 1);
   const up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0);
@@ -238,34 +190,6 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     m.compose(v, qs, one);
     m.toArray(everyCrank, i * 16);
   };
-
-  stations.forEach((s, si) => {
-    const rackYaw = Math.atan2(-s.az, s.ax); // the rack's local +X runs along the road
-    q.setFromAxisAngle(up, rackYaw);
-    const base = moundAt(s.x, s.z);
-    p.set(s.x, base, s.z);
-    m.compose(p, q, one);
-    racks.setMatrixAt(si, m);
-    p.set(s.x + s.nx * 0.5, base, s.z + s.nz * 0.5);
-    m.compose(p, q, one);
-    pads.setMatrixAt(si, m);
-    const half = (BIKES_PER_STATION * SLOT_SPACING) / 2 + 0.9;
-    p.set(s.x + s.ax * half - s.nx, base, s.z + s.az * half - s.nz);
-    m.compose(p, q, one);
-    poles.setMatrixAt(si, m);
-    p.y = base + 2.05;
-    // The board faces the road: BoxGeometry's textured sides are ±Z.
-    q.setFromAxisAngle(up, Math.atan2(-s.nx, -s.nz));
-    m.compose(p, q, one);
-    boards.setMatrixAt(si, m);
-    for (let k = 0; k < BIKES_PER_STATION; k++) {
-      const off = (k - (BIKES_PER_STATION - 1) / 2) * SLOT_SPACING;
-      const i = bikes.length;
-      bikes.push({ x: s.x + s.ax * off - s.nx * 0.35, y: base, z: s.z + s.az * off - s.nz * 0.35, yaw: Math.atan2(s.nx, s.nz), wheel: 0, crank: k * 1.3 });
-      FRAME_COLORS[(si + k) % FRAME_COLORS.length]!.toArray(everyColour, i * 3);
-      write(i);
-    }
-  });
 
   looseBikes.forEach((v, k) => {
     const i = bikes.length;
@@ -361,9 +285,9 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     frames.instanceColor!.needsUpdate = true;
   };
 
-  for (const mesh of [...bikeMeshes, ...statics]) {
+  for (const mesh of bikeMeshes) {
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = mesh !== pads;
+    mesh.castShadow = true;
     mesh.receiveShadow = true;
     // Instances span the whole campus and one of them moves: per-object culling buys nothing.
     mesh.frustumCulled = false;
@@ -484,7 +408,7 @@ export function createBikeSystem(scene: Scene, stations: readonly BikeStation[],
     },
     dispose() {
       for (const s of vehicles) s.group.removeFromParent();
-      for (const mesh of [...bikeMeshes, ...statics]) {
+      for (const mesh of bikeMeshes) {
         mesh.removeFromParent();
         mesh.dispose();
       }

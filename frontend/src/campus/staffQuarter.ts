@@ -28,27 +28,20 @@ const YARD = [-71, 169.8, -35.8, 176.6] as const;
 /** Lane widths (m) by the lane's first vertex: the terraces and blocks stand close to them. */
 const LANES: readonly (readonly [x: number, z: number, width: number])[] = [[-386.2, -288.9, 4.8], [-373.4, -217.3, 5.4], [-353.3, -170.1, 5], [-388.2, -137.6, 4.4], [-383.7, -106.2, 5], [-378.5, -70.6, 5.6], [-361.6, -207.5, 6]];
 
-const was = { widths: new Map<CampusRoad, number>(), houses: new Map<CampusBuilding, CampusBuilding | null>() };
-/** This corner as it was before `reshapeStaff`, for placing the bike stations: they are drawn at random, and a changed lane or outline here would move them all over campus. */
-export const beforeStaff = (campus: CampusData): CampusData => ({
-  ...campus, roads: campus.roads.map((r) => (was.widths.has(r) ? { ...r, width: was.widths.get(r)! } : r)),
-  buildings: campus.buildings.flatMap((b) => { const o = was.houses.get(b); return o === undefined ? [b] : o ? [o] : []; }),
-});
-
 export function reshapeStaff(campus: CampusData): void {
   const own = { inCampus: true, sealed: true, doorless: true, replacedBy: STAFF } as const;
-  const change = (id: number, o: Partial<CampusBuilding>): void => { const b = campus.buildings.find((q) => q.id === id); if (b) was.houses.set(b, { ...b }), Object.assign(b, own, { holes: [] }, o); };
+  const change = (id: number, o: Partial<CampusBuilding>): void => { const b = campus.buildings.find((q) => q.id === id); if (b) Object.assign(b, own, { holes: [] }, o); };
   // One name for the four rows, below them, as on the school's own map.
   for (const [id, u0, u1, v0, , n] of TERRACES) change(id, { outer: rect(u0, v0 + 0.2, u1, v0 + 12.3), height: 8.4, levels: 2, mapLabel: { at: h(36, 91) } }), void n;
   for (const b of blocks) change(b.id, { outer: wingRing(b.frame, [0, 0, b.l, BLOCK_DEEP, 0]), height: 21.4, levels: 7 });
   change(296668614, { outer: rect(-81.5, 268, -62, 278), height: 4.5, levels: 1 });
   change(296668631, { height: 16.5, levels: 5 });
-  const add = (id: number, name: string | undefined, outer: Ring, height: number, o: Partial<CampusBuilding> = {}): void => { const b: CampusBuilding = { id, ...(name ? { name } : {}), outer, holes: [], height, levels: 1, ...own, ...o }; campus.buildings.push(b); was.houses.set(b, null); };
+  const add = (id: number, name: string | undefined, outer: Ring, height: number, o: Partial<CampusBuilding> = {}): void => { const b: CampusBuilding = { id, ...(name ? { name } : {}), outer, holes: [], height, levels: 1, ...own, ...o }; campus.buildings.push(b); };
   add(-4501, '誠敬幼兒園', ringOf(HOMES, PRESCHOOL), 5.1);
   add(-4502, '四維路警衛室', rect(...GUARD), 4.6, { mapLabel: { text: '警衛室' } }); // the school's map just says 警衛室; the two other ones keep the plain name for quests and search
   add(-4503, undefined, ringOf(HOMES, COTTAGE), 6.2);
   add(-4504, undefined, rect(...LANE_HUT), 3.8);
-  for (const [x, z, width] of LANES) { const r = campus.roads.find((q) => q.kind !== 'walkway' && Math.hypot(q.points[0]! - x, q.points[1]! - z) < 0.5); if (r) { was.widths.set(r, r.width); r.width = width; if (width === 4.8 || width === 5.4) r.plain = true; } } // no markings between the houses
+  for (const [x, z, width] of LANES) { const r = campus.roads.find((q) => q.kind !== 'walkway' && Math.hypot(q.points[0]! - x, q.points[1]! - z) < 0.5); if (r) { r.width = width; if (width === 4.8 || width === 5.4) r.plain = true; } } // no markings between the houses
 }
 
 export const staffBlockers = (): Ring[] => [
@@ -57,7 +50,7 @@ export const staffBlockers = (): Ring[] => [
 export const staffClearings = (): Ring[] => [ringOf(HOMES, [[west(-24), -24], [92, -24], [92, 100], [92, 236], [40, south(40)], [-59.8, south(-59.8)], [-100, 318], [west(300), 300]]), rect(FENCE - 2.5, 98, FENCE + 2.5, 292), rect(85, 217, 99, 238)];
 
 export function createStaffQuarter(
-  scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, campus: CampusData, stations: readonly { x: number; z: number }[],
+  scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, campus: CampusData,
   mats: { trunk: Material; canopy: MeshStandardMaterial }, tree: { trunk: BufferGeometry },
 ): { dispose(): void } {
   const kit = createStoneKit(scene, physics, tracker), parts = quarterParts(kit), { M, std, canvas } = kit, { concrete, words, speckled, shrubs } = parts;
@@ -139,7 +132,7 @@ export function createStaffQuarter(
   // Ivy over the block wall south of the gate, on the campus side and spilling over the top.
   for (let v = 128; v < 262; v += 0.55) { const k = rnd(v * 3.7); if (Math.sin(v * 0.13) + k < 0.15) continue; g.add(new OctahedronGeometry(0.34 + k * 0.3, 1).scale(0.42, 1, 1.25), k > 0.5 ? M.hedge : M.frond, west(v) + 0.12 + k * 0.1, 0.7 + rnd(v) * 1.3, v, 0.21, false); }
 
-  // ---------------------------------------------------------------- Trees: big spreading ones wherever there is room between houses, lanes and stations
+  // ---------------------------------------------------------------- Trees: big spreading ones wherever there is room between houses and lanes
   const outlines = campus.buildings.filter((b) => b.inCampus).map((b) => b.outer), lanes: CampusRoad[] = campus.roads.filter((r) => !r.offMap);
   const seg = (x: number, z: number, a: number, b: number, c: number, d: number): number => { const dx = c - a, dz = d - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * t, z - b - dz * t); };
   const inside = (x: number, z: number, r: Ring): boolean => { let q = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const a = r[i * 2]!, b = r[i * 2 + 1]!, c = r[j * 2]!, d = r[j * 2 + 1]!; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) q = !q; } return q; };
@@ -155,7 +148,6 @@ export function createStaffQuarter(
       const u = u0 + rnd(seed + i * 1.37) * (u1 - u0), v = v0 + rnd(seed * 3 + i * 2.11) * (v1 - v0);
       if (u < west(v) + 2.8 || v > south(u) - 3.4 || stand.some(([a, b]) => Math.hypot(a - u, b - v) < gap) || open.some(([a, b, c, d]) => u > a - 1 && u < c + 1 && v > b - 1 && v < d + 1)) continue;
       const [x, z] = h(u, v);
-      if (stations.some((s) => Math.hypot(s.x - x, s.z - z) < 5.5)) continue;
       let off = false; for (const r of lanes) for (let q = 0; q + 3 < r.points.length && !off; q += 2) off = seg(x, z, r.points[q]!, r.points[q + 1]!, r.points[q + 2]!, r.points[q + 3]!) < r.width / 2 + 1.5;
       if (off) continue;
       const room = Math.min(...outlines.map((r) => away(x, z, r))), k = Math.min(lo + rnd(i + seed) * (hi - lo), (room - 0.6) / 2.5);

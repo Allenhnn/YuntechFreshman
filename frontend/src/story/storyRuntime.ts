@@ -65,7 +65,6 @@ export interface StoryDeps {
   goOutsideDorm(after: () => void): void;
   /** The dorm's front door (world) and the outward unit normal, toward the courtyard; null if unknown. */
   dormDoor: { x: number; z: number; outX: number; outZ: number } | null;
-  bikeStations: readonly { name: string; x: number; z: number }[];
   /** Walkable surface height at (x, z) (raised plazas, steps). */
   groundAt(x: number, z: number): number;
   /** Places nothing should be put (sunken courtyards). */
@@ -217,8 +216,6 @@ export const storyEvents = {
   /** Went into a pond (by name). */
   lake: (_name: string): void => undefined,
   bikeMoved: (_metres: number): void => undefined,
-  mount: (): void => undefined,
-  dismount: (_x: number, _z: number): void => undefined,
   sport: (_kind: string, _score: number): void => undefined,
   /** Sat down on a chair / lay down on a bed (building name), and got up again. */
   sit: (_kind: 'chair' | 'bed', _building: string): void => undefined,
@@ -1195,8 +1192,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       add('lost1', d.placeOf('行政大樓'), '🪪', 0x4fc3f7);
       GUARD_SPOTS.forEach((p, i) => add(`lost${i + 2}`, p, '🪪', 0x4fc3f7));
     }
-    const bike = side('bikeReturn');
-    if (bike?.state === 'active') { const t = d.bikeStations.find((b) => b.name === bike.target); if (t) add('bike', t, '🚲', 0xd8553a); }
     if (side('foodie')?.state === 'active') add('foodie', d.placeOf(CAFETERIA), '🍱', 0xf2c230);
     const promo = side('promo');
     if (promo?.state === 'active') add('promo', d.placeOf('街宣'), '📣', 0xf2c230);
@@ -1239,9 +1234,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
 
   // --- Side quests ----------------------------------------------------------------------------
   const side = (id: string) => prog().side[id];
-  const startSide = (id: string, target?: string): void => {
+  const startSide = (id: string): void => {
     if (!on() || side(id)) return;
-    storyActions.update((p) => ({ ...p, side: { ...p.side, [id]: { state: 'active', done: [], ...(target ? { target } : {}) } } }));
+    storyActions.update((p) => ({ ...p, side: { ...p.side, [id]: { state: 'active', done: [] } } }));
     toast(`📌 新支線：${sideById.get(id)?.title ?? id}`);
     d.sound('open');
   };
@@ -1625,19 +1620,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (Math.floor(m / 50) !== Math.floor((prog().flags.safeMetres ?? 0) / 50)) setFlags({ safeMetres: m });
     else storyStore.setState((s) => ({ progress: { ...s.progress, flags: { ...s.progress.flags, safeMetres: m } } }));
     if (m >= 1000) unlock('safeRider');
-  };
-  storyEvents.mount = () => {
-    if (!on() || side('bikeReturn')) return;
-    const me = { x: lastX, z: lastZ };
-    const far = d.bikeStations.filter((s) => Math.hypot(s.x - me.x, s.z - me.z) > 150);
-    const target = far[Math.floor(Math.random() * far.length)];
-    if (target) startSide('bikeReturn', target.name);
-  };
-  storyEvents.dismount = (x, z) => {
-    const s = side('bikeReturn');
-    if (!s || s.state !== 'active') return;
-    const target = d.bikeStations.find((b) => b.name === s.target);
-    if (target && Math.hypot(target.x - x, target.z - z) < 10) sideProgress('bikeReturn', 'returned');
   };
   const sportDone = (kind: SportKind): void => {
     const step = currentStep();

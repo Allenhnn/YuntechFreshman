@@ -67,17 +67,12 @@ const flat = (r: readonly P[]): number[] => r.flatMap(([x, z]) => [x, z]);
 const near = (r: CampusRoad, i: number, x: number, z: number): boolean => Math.hypot(r.points[i]! - x, r.points[i + 1]! - z) < 0.6;
 const indexOf = (r: CampusRoad, x: number, z: number): number => { for (let i = 0; i < r.points.length; i += 2) if (near(r, i, x, z)) return i; return -1; };
 
-let before: CampusRoad[] | null = null;
-/** The roads before this fix, for placing the bike stations (drawn at random over the roads: any change would move them all). */
-export const beforeMgmtCorner = (campus: CampusData): CampusData => (before ? { ...campus, roads: before } : campus);
-
 /** Runs after the other road fixes. */
 export function relayMgmtCorner(campus: CampusData): void {
   const car = (x: number, z: number): CampusRoad | undefined => campus.roads.find((r) => r.kind !== 'walkway' && indexOf(r, x, z) >= 0), foot = (x: number, z: number, x2: number, z2: number): CampusRoad | undefined => campus.roads.find((r) => r.kind === 'walkway' && indexOf(r, x, z) >= 0 && indexOf(r, x2, z2) >= 0);
   const ring = campus.roads.find((r) => r.kind === 'service' && indexOf(r, -250, -120.2) > 0), east = car(-216.3, -108.4), lot = car(-223.6, -105.4), lane = car(-250.9, -99.1);
   const south = foot(-222.6, -100.4, -254.1, -119.3), north = foot(-234.6, -115.4, -266.3, -240.8), kerb = foot(-234.6, -115.4, -223.4, -113.3), lawn = foot(-70.8, -148.8, -234.6, -115.4);
   if (!ring || !east || !lot || !lane || !south || !north || !kerb || !lawn) { console.warn('管院西南角：找不到原本的路，沒有重排'); return; }
-  before = campus.roads;
   const hide = { hidden: true } as const, tail = (r: CampusRoad, x: number, z: number, skip = 0): number[] => r.points.slice(indexOf(r, x, z) + skip), head = (r: CampusRoad, x: number, z: number): number[] => r.points.slice(0, indexOf(r, x, z));
   const n = at(NORTH, 0, 0), sw = at(NORTH, 0, -HN - 1.4), se = at(EAST, 0, HE + 1.4), nw = at(NORTH, 0, HN + 1.4), ne = at(EAST, 0, -HE - 1.05);
   // The path through the lawn runs on to the inner footpath.

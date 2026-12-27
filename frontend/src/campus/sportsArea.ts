@@ -33,7 +33,7 @@ import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusBuilding, CampusData, Ring } from './campusTypes';
 import { campusTreeGeometry } from './campusWorld';
-import { pointInRing } from '../bikes/bikeStations';
+import { pointInRing } from '../bikes/buildingTest';
 import { trackLayout, type TrackLayout } from '../playground/trackLayout';
 import { SCOOTER_LOTS } from './scooterLots';
 import { HOME } from './baseballField';

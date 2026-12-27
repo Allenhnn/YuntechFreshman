@@ -34,7 +34,6 @@ import { useTopTimer, useTopTimerState } from './topTimer';
 /** Hints for side quests not started yet. */
 const SIDE_HINTS: Record<string, string> = {
   lostFound: '走在人行道上，留意地上發亮的東西',
-  bikeReturn: '到腳踏車站騎一台腳踏車看看',
   tour: '從大學路的校門口開始',
   photo: '用手機相機（P → 相機）拍一張照片',
   athlete: '先到籃球場玩一次投籃挑戰',
@@ -60,7 +59,7 @@ function sideText(id: string, p: StoryProgress): string {
   const s = p.side[id]!;
   const list = id === 'tour' ? TOUR_STOPS : id === 'photo' ? PHOTO_SPOTS : null;
   const next = list?.find((x) => !s.done.includes(x)) ?? '';
-  return q.text.replace('{n}', String(s.done.length)).replace('{total}', String(q.total)).replace('{target}', s.target ?? next);
+  return q.text.replace('{n}', String(s.done.length)).replace('{total}', String(q.total)).replace('{target}', next);
 }
 
 
