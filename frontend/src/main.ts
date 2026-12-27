@@ -143,6 +143,7 @@ import { adminQuadBikes, adminQuadBlockers, adminQuadClearings, createAdminQuad,
 import { createHumanitiesCorner, humanitiesCornerClearings, humanitiesCornerGround } from './campus/humanitiesCorner';
 import { createLongtanJunction, longtanJunctionClearings, longtanJunctionGround, relayLongtanJunction } from './campus/longtanJunction';
 import { createLongtanSidewalks } from './campus/longtanRoad';
+import { createStaffGates, insideStaff, staffDetour } from './campus/staffGates';
 import { beforeMgmtCorner, createMgmtCorner, mgmtCornerGround, relayMgmtCorner } from './campus/mgmtCorner';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
 import { SCOOTER_LOTS, createScooterLots } from './campus/scooterLots';
@@ -720,6 +721,7 @@ async function boot(): Promise<void> {
   const scooterLots = createScooterLots(scene, physics, campus, sceneResources);
   const longtanSidewalks = createLongtanSidewalks(scene, physics, campus, sceneResources, [...humanitiesCornerGround(), ...longtanJunctionGround()]);
   const streetscape = createStreetscape(scene, physics, campus, sceneResources, keepClear);
+  const staffGates = createStaffGates(scene, physics, sceneResources); // 學人宿舍兩個出口：只出不進（使用者 2026-12-27）
   const sensorGates = createSensorGates(scene, physics, sceneResources);
   mound.lift();
   // Navigation obstacles: every building (entered through its door) and the ponds.
@@ -820,7 +822,7 @@ async function boot(): Promise<void> {
     {kind:'formula', x:carX, z:carZ, y:B1_FLOOR, yaw:carYaw},
     ...dormRideables(), ...adminQuadBikes(), ...humanitiesBikes(), ...designBikes(), ...futureBikes(), ...engineeringBikes(), ...yunxuBikes(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
-  const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas);
+  const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas, insideStaff);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
   let raceMode = false;
   const applyAmbient = (a: GameState['ambient']): void => {
@@ -1474,7 +1476,8 @@ async function boot(): Promise<void> {
   const NAV_ARRIVE = 6, NAV_OFF_ROUTE = 15;
   /** The route to a goal from where the player stands; the road race follows the roads instead. */
   type NavGoal = { name: string; x: number; y?: number; z: number };
-  const planRoute = (x: number, z: number, to: NavGoal): NavRoute => {
+  const planRoute = (x: number, z: number, wanted: NavGoal): NavRoute => {
+    const to = staffDetour(x, z, wanted); // 學人宿舍只出不進：帶到門口
     // 路跑: the course itself (what the cones fence off), not another way to the same checkpoint.
     const course = navRoads ? story.raceLeg(to.x, to.z) : null;
     const path = course ? pathAhead(course, x, z) : navRoute(x, z, to.x, to.z), leg: number[] = [];
@@ -1493,7 +1496,8 @@ async function boot(): Promise<void> {
     const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
     if (navRoads) { routing = null; showRoute(goal, planRoute(x, z, goal), x, z); return; }
     routing = { goal, x, y, z };
-    navigator.begin({ x, y, z }, goal.y === undefined ? { x: goal.x, z: goal.z } : { x: goal.x, y: goal.y, z: goal.z }, story.courseTo(goal.x, goal.z));
+    const to = staffDetour(x, z, goal);
+    navigator.begin({ x, y, z }, to.y === undefined ? { x: to.x, z: to.z } : { x: to.x, y: to.y, z: to.z }, story.courseTo(goal.x, goal.z));
   };
   const workOnRoute = (): void => {
     if (!routing) return;
@@ -2415,6 +2419,9 @@ async function boot(): Promise<void> {
     if (gateMoved && playing) audio.foley?.door('gate', gateMoved === 'open', gateMoved === 'open' ? 0.9 : 0.6);
     if (playing && !ui.fading && !story.confined && inLobbyCurtain(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!)) dormUnitTravel(true);
     const gateEvent = sensorGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, ui.inventory.some((s) => s?.id === 'studentCard'));
+    const staffEvent = staffGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, traffic.leaving);
+    if (playing && staffEvent === 'opened') audio.foley?.door('gate', true, 0.9);
+    else if (playing && staffEvent === 'blocked') actions.toast('🚫 學人宿舍出口，只出不進');
     if (playing && gateEvent === 'opened') { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
     else if (playing && gateEvent === 'noCard') actions.toast('🚫 需要學生證感應才能通過');
     if (!playing) lastSave = time;
@@ -2823,6 +2830,7 @@ async function boot(): Promise<void> {
     longtanSidewalks.dispose();
     streetscape.dispose();
     blockWalls.dispose();
+    staffGates.dispose();
     sensorGates.dispose();
     env.dispose();
     player.despawn();

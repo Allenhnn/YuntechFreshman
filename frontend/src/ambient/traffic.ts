@@ -32,6 +32,8 @@ import { isLongtanMain } from '../campus/longtanConst';
  */
 export interface Traffic {
   setEnabled(kind: 'people' | 'vehicles', on: boolean): void;
+  /** Someone is about to go out through the gate at (x, z), or is just past it. */
+  leaving(x: number, z: number): boolean;
   /** Headlights and tail lights glow after dark (0 day … 1 night). */
   setNight(night: number): void;
   /** A cyclist within `r` of (x, z) (you could take their bike). */
@@ -69,6 +71,8 @@ interface Edge {
   half: number;
   /** Divided road: centre offset of each carriageway. */
   lane: number;
+  /** One-way out of the 學人宿舍: 1 only from a to b, −1 only from b to a. */
+  way: 0 | 1 | -1;
 }
 
 interface Graph {
@@ -150,12 +154,14 @@ function ringDistance(x: number, z: number, r: readonly number[]): number {
 
 /** Stretches of road shorter than this on their own (cut off by a closed area) carry nobody. */
 const MIN_NET = 30;
+/** How many of those passing the way out of the 學人宿舍 take it; the others stay among the houses, so the gates are mostly shut. */
+const LEAVE = 0.12;
 
 /**
  * `open(x, z, margin)`: people may be here, `margin` metres clear of anything closed. Roads are cut to the
  * stretches that are (使用者 2026-12-21：封鎖區域不會有 NPC 產生和走動), not only tested at their ends.
  */
-function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boolean, open: ((x: number, z: number, margin: number) => boolean) | null, blocked?: (x: number, z: number) => boolean): Graph {
+function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boolean, open: ((x: number, z: number, margin: number) => boolean) | null, blocked?: (x: number, z: number) => boolean, exitOnly?: (x: number, z: number) => boolean): Graph {
   const nodes = new Map<string, number>();
   const node = (x: number, z: number): number => {
     const k = `${Math.round(x)},${Math.round(z)}`;
@@ -177,7 +183,8 @@ function buildGraph(roads: readonly CampusRoad[], keep: (r: CampusRoad) => boole
       const half = Math.max(0.3, r.width / 2 - (r.parkingSide ? 2.5 : 0)); // 停車格那段：車流讓出路邊 2.5 m
       const add = (t0: number, t1: number): void => {
         const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
-        edges.push({ ax: x0, az: z0, bx: x1, bz: z1, len: len * (t1 - t0), a: node(x0, z0), b: node(x1, z1), half, lane });
+        const from = exitOnly?.(x0, z0) ?? false, to = exitOnly?.(x1, z1) ?? false;
+        edges.push({ way: from === to ? 0 : from ? 1 : -1, ax: x0, az: z0, bx: x1, bz: z1, len: len * (t1 - t0), a: node(x0, z0), b: node(x1, z1), half, lane });
       };
       if (!open) { add(0, 1); continue; }
       // Every metre of it, as wide as people walk and ride there.
@@ -221,6 +228,7 @@ function sampleEdge(g: Graph, px: number, pz: number, rMin: number, rMax: number
     let lo = 0, hi = g.cum.length - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (g.cum[mid]! < v) lo = mid + 1; else hi = mid; }
     const e = g.edges[lo]!;
+    if (e.way) continue; // nobody starts out on the way to a gate: it would hardly ever be shut
     const d = Math.hypot((e.ax + e.bx) / 2 - px, (e.az + e.bz) / 2 - pz);
     if (d >= rMin && d <= rMax) return lo;
   }
@@ -250,14 +258,15 @@ const streetByGate = (r: CampusRoad): boolean => r.kind !== 'walkway' && !!r.nam
 /**
  * `blocked`: places people must not walk over (sunken courtyards cut into the ground). `closed`: fenced-off areas
  * (施工圍籬): like the 禁止進入 zone outside the campus boundary, nobody walks or rides in them.
+ * `exitOnly`: people come out of here but never go in (學人宿舍的閘門).
  */
-export function createTraffic(scene: Scene, campus: CampusData, tracker: ResourceTracker, blocked?: (x: number, z: number) => boolean, closed: readonly (readonly number[])[] = []): Traffic {
+export function createTraffic(scene: Scene, campus: CampusData, tracker: ResourceTracker, blocked?: (x: number, z: number) => boolean, closed: readonly (readonly number[])[] = [], exitOnly?: (x: number, z: number) => boolean): Traffic {
   const open = (x: number, z: number, margin: number): boolean =>
     inRing(x, z, campus.boundary) && ringDistance(x, z, campus.boundary) > margin
     && closed.every((r) => !inRing(x, z, r) && ringDistance(x, z, r) > margin);
   const nets: Record<Net, Graph> = {
-    walk: buildGraph(campus.roads, (r) => r.kind === 'walkway' || r.kind === 'service', open, blocked),
-    bike: buildGraph(campus.roads, (r) => r.kind === 'service' || r.kind === 'minor', open, blocked),
+    walk: buildGraph(campus.roads, (r) => r.kind === 'walkway' || r.kind === 'service', open, blocked, exitOnly),
+    bike: buildGraph(campus.roads, (r) => r.kind === 'service' || r.kind === 'minor', open, blocked, exitOnly),
     // Scooters and cars stay off campus: only the streets by the main gate (大學路, 龍潭路).
     motor: buildGraph(campus.roads, streetByGate, null),
     car: buildGraph(campus.roads, streetByGate, null),
@@ -375,7 +384,7 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
     if (e < 0) return false;
     const edge = a.net.edges[e]!;
     a.edge = e;
-    a.forward = Math.random() < 0.5;
+    a.forward = edge.way ? edge.way > 0 : Math.random() < 0.5;
     a.s = Math.random() * edge.len;
     const [lo, hi] = SPEED[a.kind];
     a.speed = rand(lo, hi);
@@ -388,8 +397,9 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
   const turn = (a: Agent): void => {
     const e = a.net.edges[a.edge]!;
     const nodeId = a.forward ? e.b : e.a;
-    const options = a.net.at[nodeId]!.filter((i) => i !== a.edge);
+    const options = a.net.at[nodeId]!.filter((i) => { const n = a.net.edges[i]!; return i !== a.edge && n.way !== (n.a === nodeId ? -1 : 1) && (!n.way || Math.random() < LEAVE); });
     if (!options.length) { // dead end: turn back
+      if (e.way) { a.edge = -1; a.far = true; return; } // not through the gate again: someone else, elsewhere
       a.forward = !a.forward;
       a.s = 0;
       return;
@@ -451,6 +461,14 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
     };
   }
   return {
+    leaving(x, z) {
+      if (!enabled.people) return false;
+      return agents.some((a) => {
+        if (a.hidden || a.edge < 0 || !a.net.edges[a.edge]!.way) return false;
+        const dx = x - a.x, dz = z - a.z, ahead = dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw);
+        return ahead > -2.5 && ahead < 3 + a.speed * 2.2 && dx * dx + dz * dz < 256;
+      });
+    },
     setEnabled(kind, on) {
       enabled = { ...enabled, [kind]: on };
     },
@@ -489,7 +507,7 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
       if (walker && edge >= 0 && ed < 25) {
         const e = g.edges[edge]!;
         walker.edge = edge;
-        walker.forward = Math.random() < 0.5;
+        walker.forward = e.way ? e.way > 0 : Math.random() < 0.5;
         walker.s = (walker.forward ? et : 1 - et) * e.len;
         walker.x = NaN;
         walker.fall = 2.2;
@@ -595,9 +613,11 @@ export function createTraffic(scene: Scene, campus: CampusData, tracker: Resourc
         while (a.s > e.len && guard++ < 8) {
           const over = a.s - e.len;
           turn(a);
+          if (a.edge < 0) break;
           a.s += over;
           e = a.net.edges[a.edge]!;
         }
+        if (a.edge < 0) { hide(a); continue; }
         dx = (e.bx - e.ax) / e.len; dz = (e.bz - e.az) / e.len;
         let sx = e.ax + dx * a.s, sz = e.az + dz * a.s;
         if (!a.forward) { sx = e.bx - dx * a.s; sz = e.bz - dz * a.s; dx = -dx; dz = -dz; }

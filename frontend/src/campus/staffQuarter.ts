@@ -21,7 +21,7 @@ const GATE: Frame = { o: [-430.9, -204.25], c: 0.9752, s: 0.2217 };
 /** Campus boundary along 四維路 and 龍潭路, in HOMES. */
 const west = (v: number): number => -42.5 - 0.2106 * v, south = (u: number): number => 306.4 - 0.083 * u;
 /** Iron fence between the houses and the ring road, down to the scooter bays on 龍潭路; open for the two lanes (使用者 2026-12-27). */
-const FENCE = 88, FENCE_RUNS: readonly P[] = [[-21, 98.6], [108.8, 227.1], [233.6, 289.4]];
+const FENCE = 88, FENCE_RUNS: readonly P[] = [[-23.7, 98.6], [108.8, 227.1], [233.6, 289.4]];
 /** Cars beside the third block: u, nose. */
 const YARD = [-71, 169.8, -35.8, 176.6] as const;
 
@@ -127,9 +127,8 @@ export function createStaffQuarter(
   { // round traffic mirror at the lane's corner
     g.box(-9.1, 97.4, -9.02, 97.48, 0, 2.5, iron, true); g.add(new CylinderGeometry(0.42, 0.42, 0.06, 24).rotateX(Math.PI / 2), M.orange, -9.06, 2.35, 97.42, 0.7); g.add(new SphereGeometry(0.62, 20, 8, 0, Math.PI * 2, 0, 0.62).rotateX(Math.PI / 2), M.steel, -9.06 - Math.sin(0.7) * 0.45, 2.35, 97.42 - Math.cos(0.7) * 0.45, 0.7, false);
   }
-  { // The lane from the ring road (街景): a yellow barrier post with its arm up, signs, a warning triangle facing the ring road (使用者 2026-12-27)
+  { // The lane from the ring road (街景): a yellow barrier post (its arm: staffGates.ts), signs, a warning triangle facing the ring road (使用者 2026-12-27)
     g.box(89.2, 233.3, 89.6, 233.75, 0, 1.05, yellow, true); g.box(89.15, 233.25, 89.65, 233.8, 1.05, 1.12, iron);
-    for (let i = 0; i < 7; i++) g.add(new BoxGeometry(0.09, 0.62, 0.09).translate(0, 0.31 + i * 0.62, 0).rotateX(-0.2), i % 2 ? M.white : M.orange, 89.4, 1, 233.5);
     g.box(88.13, 234.92, 88.19, 235.88, 0.98, 1.52, M.white);
     g.add(new CylinderGeometry(0.04, 0.04, 2.5, 8), M.steel, 97.4, 1.25, 235.6); g.solid(97.4, 235.6, 0.12, 2.5, 0.12); g.add(new CylinderGeometry(0.42, 0.42, 0.04, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), M.white, 97.45, 2.3, 235.6); g.add(new CylinderGeometry(0.33, 0.33, 0.05, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), M.orange, 97.47, 2.3, 235.6, 0, false);
   }
