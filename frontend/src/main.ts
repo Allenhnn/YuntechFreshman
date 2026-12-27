@@ -127,6 +127,7 @@ import { activityWalkClearings, createActivityWalks, relayActivityWalks } from '
 import { DESIGN, createDesignQuarter, designBikes, designBlockers, designClearings, reshapeDesign } from './campus/designQuarter';
 import { DORM_G_LOT, createDormGLot, dormGLotBlockers, dormGLotClearings, dormGLotRing, reshapeDormGLot } from './campus/dormGLot';
 import { FUTURE, createFutureQuarter, futureBikes, futureBlockers, futureClearings, reshapeFuture } from './campus/futureQuarter';
+import { RESEARCH, createResearchQuarter, researchBlockers, researchClearings, reshapeResearch } from './campus/researchQuarter';
 import { HUMANITIES, createHumanitiesQuarter, humanitiesBikes, humanitiesBlockers, humanitiesClearings, reshapeHumanities } from './campus/humanitiesQuarter';
 import { sunkenGrounds } from './campus/sunkenGrounds';
 import { createLibraryQuarter, libraryQuarterClearings, reshapeLibraryQuarter } from './campus/libraryQuarter';
@@ -318,6 +319,7 @@ async function boot(): Promise<void> {
   reshapeDesign(campus); // 設計一、二、三館與中間的設計學院：外框與外觀都由 designQuarter.ts 做（使用者 2026-12-27）
   reshapeDormGLot(campus); // 宿舍 G 區後方停車場（使用者 2026-12-27）
   reshapeFuture(campus); // 未來學院、設計工坊、卡璐佶：外框與外觀都由 futureQuarter.ts 做（使用者 2026-12-27）
+  reshapeResearch(campus); // 產學研大樓北棟、南棟、應用科技大樓：外框與外觀都由 researchQuarter.ts 做（使用者 2026-12-27）
   reshapeLibraryQuarter(campus); // 圖書館、藝術中心外框照各層平面圖；雲泰北端的步道讓開新台階（使用者 2026-12-26）
   widenCampusRoads(campus);
   widenCentralAxis(campus);
@@ -402,7 +404,7 @@ async function boot(): Promise<void> {
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
   const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...humanitiesClearings(), ...designClearings(), ...futureClearings(), ...dormGLotClearings(), ...libraryQuarterClearings(), ...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...adminQuadClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...humanitiesClearings(), ...designClearings(), ...futureClearings(), ...researchClearings(), ...dormGLotClearings(), ...libraryQuarterClearings(), ...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...adminQuadClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
     groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, ...lowGround.rings, lakeBank.hole, lakeBank.farRing, PONDS[1]!.ring],
@@ -568,6 +570,7 @@ async function boot(): Promise<void> {
   const designQuarter = createDesignQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 設計一、二、三館與四周
   const dormGLot = createDormGLot(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 宿舍 G 區後方停車場
   const futureQuarter = createFutureQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 未來學院、設計工坊、卡璐佶與荷花池四周
+  const researchQuarter = createResearchQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 產學研大樓、應用科技大樓與四周
   const libraryQuarter = createLibraryQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 圖書館、藝術中心、雲泰表演廳直牆與四周
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
@@ -708,6 +711,7 @@ async function boot(): Promise<void> {
     ...designBlockers().map((ring) => ({ ring, door: null })), // 設計三棟的門樓台階、坡道、矮牆
     ...dormGLotBlockers().map((ring) => ({ ring, door: null })), // 宿舍 G 區後方停車場的車格
     ...futureBlockers().map((ring) => ({ ring, door: null })), // 未來學院台階平台、工坊棚架、卡璐佶平台
+    ...researchBlockers().map((ring) => ({ ring, door: null })), // 產學研廣場花台、停車格、地下室坡道
     ...humanitiesBlockers().map((ring) => ({ ring, door: null })), // 人科兩館的台階、坡道、機房、貨櫃
     ...adminQuadBlockers().map((ring) => ({ ring, door: null })), // 行政大樓／國際會議廳連廊的柱列：走門樓
     ...dormYard.blockers.map((ring) => ({ ring, door: null })), // dorm courtyard walls: through the gates
@@ -752,7 +756,7 @@ async function boot(): Promise<void> {
   const navigator = createNavigator({
     physics, campus, buildings,
     groundMeshes: () => env.groundMeshes(),
-    blocks: navObstacles.slice(0, campus.buildings.length).filter((_, i) => !campus.buildings[i]!.replacedBy || campus.buildings[i]!.replacedBy === HUMANITIES || campus.buildings[i]!.replacedBy === DESIGN || campus.buildings[i]!.replacedBy === FUTURE),
+    blocks: navObstacles.slice(0, campus.buildings.length).filter((_, i) => !campus.buildings[i]!.replacedBy || campus.buildings[i]!.replacedBy === HUMANITIES || campus.buildings[i]!.replacedBy === DESIGN || campus.buildings[i]!.replacedBy === FUTURE || campus.buildings[i]!.replacedBy === RESEARCH),
     planned: handBuilt.filter((b) => !underground.has(b)),
     closed: [PONDS[1]!.ring, ...constructionAreas, ...campus.buildings.filter((b) => b.sealed && b.name && (b.replacedBy === 'library')).map((b) => b.outer)], // 圖書館不開放：外框整塊不能走
     isPit: (x, z) => inPit(x, z),
@@ -2740,6 +2744,7 @@ async function boot(): Promise<void> {
     designQuarter.dispose();
     dormGLot.dispose();
     futureQuarter.dispose();
+    researchQuarter.dispose();
     libraryQuarter.dispose();
     designRoad.dispose();
     activityWalks.dispose();

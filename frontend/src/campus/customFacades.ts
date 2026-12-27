@@ -189,11 +189,14 @@ export const PARTY_WALLS: Readonly<Record<number, Readonly<Record<number, number
 export const QUAD_IDS = { admin: 234786945, info: 296668632, hall: 296668586 } as const;
 /** 雲泰表演廳: the curved front in buildings/yuntayExterior.ts, the straight walls in campus/libraryQuarter.ts. */
 export const YUNTAY_ID = 234786942;
+/** 應用科技大樓: outline and outside in campus/researchQuarter.ts. */
+export const APPLIED_ID = 234786956;
 /** Main doors placed by hand (edge of the reshaped outline, metres along it) instead of facing the nearest road. */
 export const CUSTOM_ENTRANCES: Readonly<Record<number, { edge: number; along: number }>> = {
   [QUAD_IDS.admin]: { edge: 2, along: 5 },
   [QUAD_IDS.info]: { edge: 2, along: 4 },
   [QUAD_IDS.hall]: { edge: 5, along: 13.7 },
+  [APPLIED_ID]: { edge: 21, along: 12.75 }, // north front
 };
 
 /** Facade style by building id for the split pieces (facades.json only knows the OSM id). */
@@ -219,6 +222,7 @@ export const CUSTOM_FACADE_EDGES: Readonly<Record<number, readonly number[]>> = 
   [QUAD_IDS.info]: [0, 1, 2, 3, 4, 5],
   [QUAD_IDS.hall]: [0, 1, 2, 3, 4, 5, 6, 7],
   [YUNTAY_ID]: Array.from({ length: 80 }, (_, i) => i), // every wall (使用者 2026-12-26)
+  [APPLIED_ID]: Array.from({ length: 22 }, (_, i) => i),
   // buildings/dormCFacade.ts
   // C1 (使用者照片 2026-11-24): every wall, so neither procedural details nor a shut door land on it.
   [DORM_C.c1]: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], // 12 edges once sealBuildings fills the north-east notch
