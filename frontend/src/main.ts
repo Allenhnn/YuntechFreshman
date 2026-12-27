@@ -131,6 +131,7 @@ import { moundAt } from './campus/mound';
 import { createMound } from './campus/moundScene';
 import { baseballBlockers, baseballClearings, createBaseballField, reshapeBaseball } from './campus/baseballField';
 import { RINK_LOT, createRinkQuarter, reshapeRink, rinkBlockers, rinkClearings, rinkLotRing } from './campus/rinkQuarter';
+import { createEastLot, eastLotBlockers, eastLotClearings, reshapeEastLot, roadsBeforeEastLot } from './campus/eastLot';
 import { YUNXU, createYunxuQuarter, reshapeYunxu, yunxuBikes, yunxuBlockers, yunxuClearings } from './campus/yunxuQuarter';
 import { ENGINEERING, createEngineeringQuarter, engineeringBikes, engineeringBlockers, engineeringClearings, reshapeEngineering } from './campus/engineeringQuarter';
 import { RESEARCH, createResearchQuarter, researchBlockers, researchClearings, reshapeResearch } from './campus/researchQuarter';
@@ -334,6 +335,7 @@ async function boot(): Promise<void> {
   reshapeLibraryQuarter(campus); // 圖書館、藝術中心外框照各層平面圖；雲泰北端的步道讓開新台階（使用者 2026-12-26）
   widenCampusRoads(campus);
   widenCentralAxis(campus);
+  reshapeEastLot(campus); // 中山路龍潭路口的汽機車停車場（使用者 2026-12-27）
   streetscapeFixes(campus);
   relayDesignRoad(campus); // 設計學院前南北路：路、停車格、兩側人行道重排（使用者 2026-12-22），地圖和導航跟著改
   relayActivityWalks(campus); // 活動中心前：灰石磚、紅石磚兩條走道和兩條斑馬線（使用者 2026-12-25）
@@ -413,9 +415,9 @@ async function boot(): Promise<void> {
     : undefined;
   remapSplitTraced(traced, campus);
   // 橋南端、往 G 棟步道旁那座腳踏車站拿掉（使用者 2026-12-03）。
-  const bikeStations = placeBikeStations(campus).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
+  const bikeStations = placeBikeStations({ ...campus, roads: roadsBeforeEastLot(campus) }).filter((st) => Math.hypot(st.x - 13.9, st.z - 251.9) > 6);
   actions.setBikeStations(bikeStations);
-  const keepClear = [...humanitiesClearings(), ...designClearings(), ...futureClearings(), ...researchClearings(), ...engineeringClearings(), ...yunxuClearings(), ...rinkClearings(), ...baseballClearings(), ...dormGLotClearings(), ...libraryQuarterClearings(), ...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...adminQuadClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
+  const keepClear = [...humanitiesClearings(), ...designClearings(), ...futureClearings(), ...researchClearings(), ...engineeringClearings(), ...yunxuClearings(), ...eastLotClearings(), ...rinkClearings(), ...baseballClearings(), ...dormGLotClearings(), ...libraryQuarterClearings(), ...buildingFootprintRings(librarySrc), ...handBuiltSrcs.flatMap(buildingFootprintRings), ...handBuiltSrcs.flatMap(buildingGroundHoles), ...stationClearings(bikeStations), ...gateTreeExclusions(), ...SCOOTER_LOTS.map((l) => l.ring), ...(court ? [court.treeFree, court.walkwayFree, court.yunxiangFree] : []), ...handBuiltSrcs.filter((s) => s.id === 'ma').map(entranceTreeFree), mgmtFrontageTreeFree(), ...yuntayTreeFree(), ...dormTreeFree(), ...dormCFacadeTreeFree(campus), dormPit.treeFree, ...dormYardClearings(), ...dormPavingClearings(), ...dormCPlantsClearings(), ...dormLawnPathClearings(), ...dormCJunctionClearings(), ...humanitiesCornerClearings(), ...adminQuadClearings(), ...designRoadClearings(), ...activityWalkClearings(), ...longtanJunctionClearings(), ...mdTreeFree(), ...grassParkingClearings(campus), ...constructionTreeFree(campus), ...dormGTreeFree(), ...reviewStandTreeFree(campus), ...sportsAreaClearings(campus), lakeBank.hole, lakeBank.farRing, ...PONDS.slice(1).map((p) => p.ring), [157.43, 235.45, 168.81, 233.24, 169.86, 238.64, 158.48, 240.85] /* 學生餐廳 entrance steps */];
   const env = createCampusWorld(scene, physics, renderer, campus, sceneResources, {
     treeExclusions: keepClear,
     groundHoles: [...handBuiltSrcs.flatMap(buildingGroundHoles), ...(court?.rings ?? []), dormPit.ring, gPit.ring, ...lowGround.rings, lakeBank.hole, lakeBank.farRing, PONDS[1]!.ring],
@@ -587,6 +589,7 @@ async function boot(): Promise<void> {
   const researchQuarter = createResearchQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 產學研大樓、應用科技大樓與四周
   const engineeringQuarter = createEngineeringQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 工程一館～六館與四周
   const yunxuQuarter = createYunxuQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 雲旭樓、營建材料檢測中心與四周
+  const eastLot = createEastLot(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 中山路龍潭路口停車場
   const libraryQuarter = createLibraryQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 圖書館、藝術中心、雲泰表演廳直牆與四周
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
@@ -734,6 +737,7 @@ async function boot(): Promise<void> {
     ...[...rinkBlockers(), ...baseballBlockers(), ...tennisFence(campus)].map((ring) => ({ ring, door: null })),
     ...researchBlockers().map((ring) => ({ ring, door: null })), // 產學研廣場花台、停車格、地下室坡道
     ...engineeringBlockers().map((ring) => ({ ring, door: null })), // 工程學院前庭草坪、車棚、四館凸窗、臥石
+    ...eastLotBlockers().map((ring) => ({ ring, door: null })), // 工程四館後停車場的車格與機車棚
     ...yunxuBlockers().map((ring) => ({ ring, door: null })), // 雲旭樓鐵棚、銅像、黃色小屋、砂石槽
     ...humanitiesBlockers().map((ring) => ({ ring, door: null })), // 人科兩館的台階、坡道、機房、貨櫃
     ...adminQuadBlockers().map((ring) => ({ ring, door: null })), // 行政大樓／國際會議廳連廊的柱列：走門樓
@@ -2774,6 +2778,7 @@ async function boot(): Promise<void> {
     researchQuarter.dispose();
     engineeringQuarter.dispose();
     yunxuQuarter.dispose();
+    eastLot.dispose();
     mound.dispose();
     libraryQuarter.dispose();
     designRoad.dispose();
