@@ -14,7 +14,7 @@ import { createStoneKit, ringOf, wingRing, world } from './stoneKit';
 /**
  * 工程學院（工程一館～六館，使用者 2026-12-27：照 Google 街景與俯視圖重做外觀與四周）。六棟都不開放進入，外觀在 engineeringHalls.ts。
  * 四周：西側車道旁的前庭（灰色連鎖磚、兩塊修平樹冠的草坪、立石與黑色立牆）→ 空橋底下 → 榕樹林 → 紅磚格線廣場（工程學院大門）→ 大草坪與臥石；
- * 一館南側草地上的追日太陽能板、三館前的爬藤棚架、三四館之間通往龍潭路的通道、沿路樹林、停車與腳踏車棚。
+ * 一館南側草地上的追日太陽能板、三館前的紅磚廣場與南側爬藤腳踏車棚、三四館之間通往龍潭路的通道、沿路樹林、停車與腳踏車棚。
  */
 export const ENGINEERING = 'engineeringQuarter';
 const e = (u: number, v: number): P => world(ENG, u, v);
@@ -25,7 +25,10 @@ const FORE_LAWNS: readonly (readonly P[])[] = [
   [[-8, 19], [8.4, 19], [8.4, 23.4], [-0.4, 23.4], [-0.4, 29.4], [-8, 29.4]],
 ];
 const SHEDS: readonly (readonly [number, number])[] = [[-52, -24], [40, 66], [70, 109]]; // cycle sheds along the west walls, v from / to
-const TRELLIS = [39.4, 79.9, 66.6, 82.9] as const;
+/** Steps and planter along 三館's front. */
+const PORCH = [38.3, 80.9, 76.4, 84.5] as const;
+/** Planting strip and ramp at 三館's front east of the tower; the plant room by its east wall. */
+const THREE_BED = [81.4, 80.6, 100.4, 84.5] as const, THREE_PLANT = [101.2, 85.4, 102.7, 95.4] as const;
 const STONE: P = [79.5, 38.5]; // the long rock lying in the lawn
 
 export function reshapeEngineering(campus: CampusData): void {
@@ -57,18 +60,18 @@ export const engineeringBlockers = (): Ring[] => [
   ...FORE_LAWNS.map((l) => ringOf(ENG, [l[l.length - 1]!, ...l.slice(0, -1)])),
   ...SHEDS.map(([a, c]) => wingRing(ENG, [-4.6, a, -0.6, c, 0])),
   ...TEETH.map((v) => wingRing(ENG, [142.9, v, 146, v + 4.6, 0])),
-  ...([LOUVRE_BOX, FOUR_STEPS, TRELLIS, [98.9, -61.3, 109.7, -58.3], [STONE[0] - 4, STONE[1] - 1.6, STONE[0] + 4, STONE[1] + 1.6]] as const).map(([a, c, d, f]) => wingRing(ENG, [a, c, d, f, 0])),
+  ...([LOUVRE_BOX, FOUR_STEPS, PORCH, THREE_BED, THREE_PLANT, [98.9, -61.3, 109.7, -58.3], [STONE[0] - 4, STONE[1] - 1.6, STONE[0] + 4, STONE[1] + 1.6]] as const).map(([a, c, d, f]) => wingRing(ENG, [a, c, d, f, 0])),
 ];
 /** No scattered trees or props: planted by hand below. */
 export const engineeringClearings = (): Ring[] => [wingRing(ENG, [-16.5, -69.5, 149, 110, 0]), wingRing(ENG, [83, -78, 113, -69, 0])];
 
-/** Bikes in the west sheds and along 三館's trellis. */
+/** Bikes in the west sheds and under 三館's creepers. */
 export function engineeringBikes(): LooseVehicle[] {
   const out: LooseVehicle[] = [];
   const put = (u: number, v: number, du: number, dv: number): void => { const [x, z] = e(u, v), [a, c] = e(u + du, v + dv); out.push({ x, z, y: 0.09, yaw: Math.atan2(a - x, c - z), kind: 'bike' }); };
   for (const [v0, v1] of SHEDS) for (let v = v0 + 1; v < v1 - 1; v += 1) if (rnd(v * 3.7) < 0.42) put(-2.6, v, 1, (rnd(v) - 0.5) * 0.3);
   for (let u = 6; u < 19.4; u += 0.9) if (rnd(u * 8.3) < 0.6) put(u, 115, (rnd(u + 2) - 0.5) * 0.3, -1); // round 二館's low hall
-  for (let u = 42; u < 66; u += 1) if (rnd(u * 5.1) < 0.35) put(u, 109.4, (rnd(u) - 0.5) * 0.3, -1);
+  for (let u = 42; u < 61; u += 0.9) if (rnd(u * 5.1) < 0.55) put(u, 109.4, (rnd(u) - 0.5) * 0.3, -1);
   return out;
 }
 
@@ -111,7 +114,7 @@ export function createEngineeringQuarter(
   floor(90.4, -5, 100, 1.4, red, 0.068); floor(97, -70.6, 111, -58.4, red, 0.069);
   floor(56.4, 24.6, 60.8, 80, red, 0.067); for (const u of [56.6, 60.6]) floor(u - 0.18, 24.6, u + 0.18, 76, lattice, 0.084);
   floor(98.8, 35, 102.4, 76, red, 0.069); for (const u of [99, 102.2]) floor(u - 0.18, 35, u + 0.18, 76, lattice, 0.084);
-  floor(30, 75.4, 102.6, 79.8, grey, 0.066); floor(60.8, 79.8, 101, 84, grey, 0.066);
+  floor(30, 75.4, 102.6, 79.8, grey, 0.066); fields(50, 74, 98.8, 80.7, 8, 1); floor(76.4, 80.7, 81.4, 84.5, red, 0.07); floor(20.8, 104.6, 26.4, 112.4, red, 0.066); floor(29.3, 105, 40, 112, red, 0.0665);
   for (const u of [26.4, 101.8]) floor(u, 90.2, u + (u < 50 ? 2.9 : 4.8), 113, u < 50 ? grey : red, 0.068);
   floor(25, 70.6, 29.4, 90.2, grey, 0.067);
   // 四館's court: pale tiles in a wide cross grid.
@@ -193,24 +196,36 @@ export function createEngineeringQuarter(
   for (const u of [86.6, 88.9]) { for (const k of [-0.7, 0.7]) g.add(new CylinderGeometry(0.05, 0.05, 0.85, 8), M.orange, u + k, 0.42, -69); g.add(new CylinderGeometry(0.05, 0.05, 1.4, 8).rotateZ(Math.PI / 2), M.orange, u, 0.85, -69); }
 
   // ---------------------------------------------------------------- 三館's trellis, hedges, sheds
-  {
-    const [u0, v0, u1, v1] = TRELLIS;
-    for (let u = u0 + 0.4; u < u1; u += 3.7) for (const v of [v0 + 0.3, v1 - 0.3]) { g.box(u - 0.09, v - 0.09, u + 0.09, v + 0.09, 0, 2.7, M.frame); }
-    for (const v of [v0 + 0.3, (v0 + v1) / 2, v1 - 0.3]) g.box(u0, v - 0.05, u1, v + 0.05, 2.7, 2.82, M.frame);
-    for (let i = 0; i < 120; i++) g.add(new OctahedronGeometry(0.42 + rnd(i) * 0.36, 1).scale(1.3, 0.55, 1.1), i % 3 ? M.hedge : bright, u0 + rnd(i + 50) * (u1 - u0), 2.9 + rnd(i + 90) * 0.25, v0 + rnd(i + 130) * (v1 - v0), i, false);
-    g.solid((u0 + u1) / 2, (v0 + v1) / 2, u1 - u0, 1, v1 - v0);
-    for (let u = u0 + 1; u < u1 - 2; u += 5) g.box(u, 81, u + 2.6, 81.6, 0.4, 0.5, M.slab);
+  { // south side: bike frames under creepers, a small shed, brick planters, bushes by the walk
+    const u0 = 41, u1 = 61.4, v0 = 108.6, v1 = 111;
+    for (let u = u0; u <= u1 + 0.1; u += 3.4) { for (const v of [v0, v1]) g.box(u - 0.05, v - 0.05, u + 0.05, v + 0.05, 0, 2.2, M.steel, true); g.box(u - 0.04, v0, u + 0.04, v1, 2.15, 2.23, M.steel); }
+    for (const v of [v0, (v0 + v1) / 2, v1]) g.box(u0, v - 0.04, u1, v + 0.04, 2.2, 2.28, M.steel);
+    for (let i = 0; i < 170; i++) { const edge = i % 3 === 0; g.add(new OctahedronGeometry(0.3 + rnd(i) * 0.28, 1).scale(1.3, edge ? 0.9 : 0.5, 1.1), i % 4 ? M.hedge : bright, u0 + rnd(i + 50) * (u1 - u0), edge ? 2.15 - rnd(i + 5) * 0.35 : 2.35 + rnd(i + 90) * 0.2, edge ? (i % 2 ? v0 : v1) : v0 + rnd(i + 130) * (v1 - v0), i, false); }
+    for (const u of [63.2, 67.4]) for (const v of [108.8, 111]) g.box(u - 0.05, v - 0.05, u + 0.05, v + 0.05, 0, 2.5, M.steel, true);
+    g.add(new BoxGeometry(5, 0.07, 2.9).rotateX(0.1), white, 65.3, 2.55, 109.9); for (let v = 108.9; v < 111; v += 0.4) g.box(63.18, v, 63.22, v + 0.03, 0, 2.4, M.steel);
+    const planter = std(0xa85b3e);
+    for (const [a, c] of [[70, 76], [77.4, 84], [85.4, 92.6]] as const) { g.box(a, 108.6, c, 109.9, 0, 0.55, planter, true); shrubs(g, a + 0.3, 108.8, c - 0.3, 109.7, 14, 0.75, 0.4); }
+    g.box(94.6, 109.2, 97.6, 109.8, 0.42, 0.52, M.dark, true); for (const u of [95, 97.2]) g.box(u - 0.05, 109.25, u + 0.05, 109.75, 0, 0.42, M.steel); // bench
+    g.box(29.9, 105.4, 37.6, 106.5, 0, 0.5, planter, true); shrubs(g, 30.2, 105.6, 37.3, 106.3, 16, 0.7, 0.4); rack(g, 30.4, 39, 108.6);
+    shrubs(g, 42, 112.1, 92, 112.6, 70, 0.35, 0.5);
+  }
+  { // front of 三館: clipped hedge before the windows, a ramp with rails, a white arch on the lawn
+    g.box(82, 80.9, 99.8, 81.9, 0, 0.75, M.hedge, true); shrubs(g, 82, 81, 99.8, 81.8, 60, 0.75, 0.3); shrubs(g, 82, 82.6, 99.6, 83.4, 26, 0.3, 0.45);
+    g.add(new BoxGeometry(4.4, 0.1, 1.5).rotateZ(-0.09), M.plinth, 79, 0.2, 83.2); g.railing([[77, 82.4], [81.2, 82.4]]);
+    const arch = std(0xe9ebec, { roughness: 0.35 }), u = 80, v = 69.6, turn = -0.95;
+    for (let i = 0; i < 12; i++) { const at = ((i + 0.5) * Math.PI) / 12, k = 1.1 * Math.cos(at); g.add(new BoxGeometry(0.12, 0.32, 0.9).rotateZ(at), arch, u + Math.cos(turn) * k, 1.28 + 1.1 * Math.sin(at), v - Math.sin(turn) * k, turn); }
+    for (const k of [-1.1, 1.1]) { const du = Math.cos(turn) * k, dv = -Math.sin(turn) * k; g.add(new BoxGeometry(0.12, 1.3, 0.9), arch, u + du, 0.65, v + dv, turn); g.solid(u + du, v + dv, 0.7, 2, 0.7); }
+    g.add(new CylinderGeometry(0.04, 0.05, 1, 8), M.dark, 87, 0.5, 72.8); g.add(new BoxGeometry(0.9, 0.05, 0.6).rotateX(0.5), M.dark, 87, 1.05, 72.8);
   }
   for (const [v0, v1] of SHEDS) {
     for (let v = v0 + 0.3; v < v1; v += 3.6) { g.box(-1.4, v - 0.05, -1.3, v + 0.05, 0, 2.2, M.steel, true); g.add(new BoxGeometry(3.6, 0.07, 0.07).rotateZ(-0.12), M.steel, -2.8, 2.3, v); }
     g.add(new BoxGeometry(3.7, 0.06, v1 - v0).rotateZ(-0.12), white, -2.8, 2.4, (v0 + v1) / 2);
     for (let v = v0 + 0.6; v < v1; v += 0.75) g.add(new CylinderGeometry(0.02, 0.02, 0.5, 5), M.steel, -2.2, 0.25, v, 0, false);
   }
-  rack(g, 41, 67, 109.4); rack(g, 72, 98, 109.4);
-  g.box(41, 107.9, 98, 108.4, 0, 0.45, std(0xa85b3e), true); shrubs(g, 42, 108, 97, 108.3, 46, 0.55, 0.3); // brick planter at 三館's south foot
+  rack(g, 41.4, 61, 109.8);
   for (const [u0, v0, u1, v1, h] of [
     [2, -63.6, 15, -62.8, 0.6], [21.6, -63.6, 82, -62.8, 0.6], [112, -62.4, 143, -61.6, 0.6], [92.2, -61.2, 97.6, -60.6, 0.55], [98, 25.4, 98.6, 27.6, 0.6],
-    [22, 56.8, 54, 57.8, 0.8], [62, 73.6, 97, 74.4, 0.6], [122, 108.4, 141, 109.2, 0.7],
+    [22, 56.8, 54, 57.8, 0.8], [122, 108.4, 141, 109.2, 0.7],
   ] as const) g.hedge(u0, v0, u1, v1, h);
   g.box(102.5, 36.6, 103.4, 54, 0, 0.7, M.hedge, true);
   shrubs(g, 92, -25.4, 100, -23, 12, 0.3, 0.4); shrubs(g, 92.4, -37.6, 119, -36.8, 16, 0.3, 0.4); shrubs(g, 102, -25, 119, -23.2, 14, 0.3, 0.4);
@@ -297,7 +312,7 @@ export function createEngineeringQuarter(
   };
   for (const [u, v, h] of [[19.6, 5, 6], [24.6, 8.6, 6.4], [26.6, 4.4, 5.6], [36.8, 5.4, 6.2], [40.6, 9, 6.6], [43, 4.6, 5.6], [36, 10.2, 5.8], [20, 22.4, 7.4], [26.4, 25, 8], [33.2, 22.2, 7.6], [40, 24.8, 8.2], [22, 29.4, 6.6], [30.4, 29.6, 7], [37.2, 29.4, 6.6], [45, 29, 7.2]] as const) tiered(u, v, h);
   plant(rain, [
-    ...line(5, (t) => [63.6, 30 + t * 40], 1.05), ...line(5, (t) => [95.6, 31 + t * 40], 1.1), ...line(3, (t) => [70 + t * 18, 71.6], 1), // round the lawn
+    ...line(5, (t) => [63.6, 30 + t * 40], 1.05), ...line(5, (t) => [95.6, 31 + t * 40], 1.1), [84.4, 81.4, 0.8], [91.2, 81.4, 0.85], [97.4, 81.4, 0.8], // round the lawn
     [40, 66, 1.05], [48, 64, 1.1], [48.6, 71, 1], [33, 63.6, 1], [128, -30, 1.05],
   ]);
   plant(autumn, [[93.6, -14, 0.75], [96.6, -21, 0.8], [96, -36.2, 0.7]]);
