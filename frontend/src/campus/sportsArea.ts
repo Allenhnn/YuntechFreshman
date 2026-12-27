@@ -1180,9 +1180,14 @@ export function createSportsArea(
         hull(seg, [[rx0, 0, zB], [rx1, 0, zB], [rx0, hR, zB], [rx1, hR, zB], [rx0, hR, zC], [rx1, hR, zC], [rx0, 0, zC], [rx1, 0, zC]]);
         hull(seg, [[rx0, 0, zC], [rx1, 0, zC], [rx0, hR, zC], [rx1, hR, zC], [rx0, 0, zD], [rx1, 0, zD]]);
         const wallH = RISE * STEPS + 0.25;
-        profileX(seg, M.orangeCurb, [[r0 - 0.9, 0], [r0 - 0.9, wallH], [r0 + STEPS * TREAD, wallH], [r0 + len, 0.3], [r0 + len, 0]], far - 0.15, far + 0.15);
-        hull(seg, [[far - 0.15, 0, r0 - 0.9], [far + 0.15, 0, r0 - 0.9], [far - 0.15, wallH, r0 - 0.9], [far + 0.15, wallH, r0 - 0.9],
-          [far - 0.15, wallH, r0 + STEPS * TREAD], [far + 0.15, wallH, r0 + STEPS * TREAD], [far - 0.15, 0, r0 + len], [far + 0.15, 0, r0 + len]]);
+        // It closes the end of the raised bank: level as far as the crest, then down the bank to the kerb at its
+        // foot. Lower than the bank, the hollow under the grass showed (使用者 2026-12-27：司令台旁破圖).
+        const zFoot = 80 - (3 * (100 - far)) / 193, zCrest = zFoot - 5; // the frame's west edge and SLOPE, above
+        // As thick as the ramp's edge allows: the first bend terrace's square end reaches 0.25 m past the bank.
+        const wx0 = Math.min(far - sF * 0.3, far + sF * 0.15), wx1 = Math.max(far - sF * 0.3, far + sF * 0.15);
+        const wallP: [number, number][] = [[r0 - 0.9, 0], [r0 - 0.9, wallH], [zCrest + 0.15, wallH], [zFoot + 0.25, 0.35], [zFoot + 0.25, 0]];
+        profileX(seg, M.orangeCurb, wallP, wx0, wx1);
+        hull(seg, wallP.flatMap(([z, y]): [number, number, number][] => [[wx0, y, z], [wx1, y, z]]));
         // Grey parapet on the stand side, following the ramp, a steel rail along its top.
         const px = -far + sF * 0.05;
         profileX(seg, M.gymLow, rampP.map(([z, y]) => [z, y + (y > 0.01 ? 0.85 : 0)] as [number, number]).map(([z, y], i) => (i === 0 || i === rampP.length - 1 ? [z, 0] : [z, y]) as [number, number]), px - 0.1, px + 0.1);
