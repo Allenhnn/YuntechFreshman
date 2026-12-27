@@ -1,0 +1,240 @@
+import {
+  BoxGeometry, ConeGeometry, CylinderGeometry, OctahedronGeometry, PlaneGeometry, SphereGeometry,
+  type BufferGeometry, type Material, type MeshStandardMaterial, type Scene,
+} from 'three';
+import type { ResourceTracker } from '../core/resources';
+import type { LooseVehicle } from '../bikes/bikeSystem';
+import type { RAPIER } from '../physics/physics';
+import type { CampusData, Ring } from './campusTypes';
+import { ENG, FOUR_STEPS, HALLS, LOUVRE_BOX, TEETH, createEngineeringHalls } from './engineeringHalls';
+import { poly, rnd, type P } from './groundMesh';
+import { quarterParts } from './quarterParts';
+import { createStoneKit, ringOf, wingRing, world } from './stoneKit';
+
+/**
+ * 工程學院（工程一館～六館，使用者 2026-12-27：照 Google 街景與俯視圖重做外觀與四周）。六棟都不開放進入，外觀在 engineeringHalls.ts。
+ * 四周：西側車道旁的前庭（灰色連鎖磚、兩塊修平樹冠的草坪、立石與黑色立牆）→ 空橋底下 → 榕樹林 → 紅磚格線廣場（工程學院大門）→ 大草坪與臥石；
+ * 一館南側草地上的追日太陽能板、三館前的爬藤棚架、三四館之間通往龍潭路的通道、沿路樹林、停車與腳踏車棚。
+ */
+export const ENGINEERING = 'engineeringQuarter';
+const e = (u: number, v: number): P => world(ENG, u, v);
+
+/** Clipped lawns of the west forecourt, corners in ENG. */
+const FORE_LAWNS: readonly (readonly P[])[] = [
+  [[-8.6, 2.6], [8.4, 2.6], [8.4, 10], [-8.6, 10]],
+  [[-8, 19], [8.4, 19], [8.4, 23.4], [-0.4, 23.4], [-0.4, 29.4], [-8, 29.4]],
+];
+const SHEDS: readonly (readonly [number, number])[] = [[-52, -24], [40, 66], [70, 100]]; // cycle sheds along the west walls, v from / to
+const TRELLIS = [39.4, 79.9, 66.6, 82.9] as const;
+const STONE: P = [79.5, 38.5]; // the long rock lying in the lawn
+
+export function reshapeEngineering(campus: CampusData): void {
+  for (const { id, height, levels, pts } of HALLS) {
+    const b = campus.buildings.find((q) => q.id === id);
+    if (b) Object.assign(b, { outer: ringOf(ENG, pts), holes: [], height, levels, sealed: true, doorless: true, replacedBy: ENGINEERING });
+  }
+  const near = (r: CampusData['roads'][number], i: number, x: number, z: number): boolean => Math.hypot(r.points[i]! - x, r.points[i + 1]! - z) < 0.3;
+  /** A corner added to the footpath between two of its corners, so that the hidden walks below join it. */
+  const joint = (x0: number, z0: number, x1: number, z1: number, at: P): P => {
+    for (const r of campus.roads) for (let i = 0; i + 3 < r.points.length; i += 2) if (near(r, i, x0, z0) && near(r, i + 2, x1, z1)) { r.points.splice(i + 2, 0, ...at); return at; }
+    return at;
+  };
+  const north = joint(142.82, -335.9, 306.12, -367.6, e(88, -72.7)), east = joint(306.12, -367.6, 341.07, -189.87, e(152.5, 31.5)), south = joint(341.07, -189.87, 220.38, -154.82, e(104.2, 112.75));
+  // The footpath between 二館 and 三館 keeps to the gap; it begins in front of 三館 now.
+  const lawnW = e(58.6, 77.6), passage = e(104, 77.6);
+  const lane = campus.roads.find((r) => near(r, 0, 236.83, -207.09));
+  if (lane) lane.points = [...lawnW, ...e(44, 77.6), ...e(29.6, 76), ...e(27.6, 82), ...e(27.6, 105), 220.38, -154.82];
+  const hidden = (width: number, ...pts: P[]): void => { campus.roads.push({ kind: 'walkway', width, points: pts.flat(), hidden: true, noBollards: true } as CampusData['roads'][number]); };
+  const hub = e(88, 15), gate = e(101.5, 21), mid = e(58.6, 16.5);
+  hidden(4, [154.92, -249.54], e(-11, 14.6), e(13, 14.6), e(30, 15.4), mid, hub, gate, e(102, 31.5), e(120, 31.5), east);
+  hidden(3, hub, e(87.8, 0), e(87.8, -30), north);
+  hidden(3, mid, lawnW, e(84, 77.6), passage);
+  hidden(3, gate, e(100.6, 34), e(100.6, 56), passage, e(104.2, 92), south);
+}
+
+/** Routes go round these. */
+export const engineeringBlockers = (): Ring[] => [
+  ...FORE_LAWNS.map((l) => ringOf(ENG, [l[l.length - 1]!, ...l.slice(0, -1)])),
+  ...SHEDS.map(([a, c]) => wingRing(ENG, [-4.6, a, -0.6, c, 0])),
+  ...TEETH.map((v) => wingRing(ENG, [142.9, v, 146, v + 4.6, 0])),
+  ...([LOUVRE_BOX, FOUR_STEPS, TRELLIS, [98.9, -61.3, 109.7, -58.3], [STONE[0] - 4, STONE[1] - 1.6, STONE[0] + 4, STONE[1] + 1.6]] as const).map(([a, c, d, f]) => wingRing(ENG, [a, c, d, f, 0])),
+];
+/** No scattered trees or props: planted by hand below. */
+export const engineeringClearings = (): Ring[] => [wingRing(ENG, [-16.5, -69.5, 149, 110, 0]), wingRing(ENG, [83, -78, 113, -69, 0])];
+
+/** Bikes in the west sheds and along 三館's trellis. */
+export function engineeringBikes(): LooseVehicle[] {
+  const out: LooseVehicle[] = [];
+  const put = (u: number, v: number, du: number, dv: number): void => { const [x, z] = e(u, v), [a, c] = e(u + du, v + dv); out.push({ x, z, y: 0.09, yaw: Math.atan2(a - x, c - z), kind: 'bike' }); };
+  for (const [v0, v1] of SHEDS) for (let v = v0 + 1; v < v1 - 1; v += 1) if (rnd(v * 3.7) < 0.42) put(-2.6, v, 1, (rnd(v) - 0.5) * 0.3);
+  for (let u = 42; u < 66; u += 1) if (rnd(u * 5.1) < 0.35) put(u, 109.4, (rnd(u) - 0.5) * 0.3, -1);
+  return out;
+}
+
+export function createEngineeringQuarter(
+  scene: Scene, physics: RAPIER.World, tracker: ResourceTracker,
+  mats: { trunk: Material; canopy: MeshStandardMaterial }, tree: { trunk: BufferGeometry; canopy: BufferGeometry },
+): { dispose(): void } {
+  const kit = createStoneKit(scene, physics, tracker);
+  const { site, M, std, canvas } = kit;
+  const parts = quarterParts(kit);
+  const { over, speckled, words, rack, shrubs, white } = parts;
+  createEngineeringHalls(kit, parts);
+  const g = site(ENG, '工程學院四周'), flat = site({ o: [0, 0], c: 1, s: 0 }, '工程學院鋪面');
+
+  // ---------------------------------------------------------------- Paving
+  const paver = (tone: (k: number) => string, joint: string, n: number, size: number): MeshStandardMaterial => std(0xffffff, { roughness: 0.95, ...over, polygonOffsetFactor: -3, polygonOffsetUnits: -6, map: canvas(256, 256, (q) => {
+    q.fillStyle = joint; q.fillRect(0, 0, 256, 256);
+    const w = 256 / n, h = w / 2;
+    for (let y = 0; y < n * 2; y++) for (let x = -1; x < n; x++) { q.fillStyle = tone(rnd(x * 7 + y * 31 + n)); q.fillRect(x * w + (y % 2) * (w / 2) + 1, y * h + 1, w - 2, h - 2); if (x === -1 && y % 2) q.fillRect(256 - w / 2 + 1, y * h + 1, w - 2, h - 2); }
+  }, [1 / size, 1 / size]) });
+  const red = paver((k) => `rgb(${158 + k * 28},${108 + k * 22},${98 + k * 20})`, '#7d6a60', 6, 1.5), grey = paver((k) => `rgb(${150 + k * 26},${147 + k * 25},${138 + k * 24})`, '#77746a', 6, 1.5);
+  const lattice = std(0xb4ac9c, { roughness: 0.95, ...over, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
+  const earth = speckled('#8a775c', 'rgba(50,38,24,0.2)'), bright = std(0x8fb04a, { roughness: 1 }), rockMat = std(0xb9b5aa, { flatShading: true }), trunkMat = std(0x6b5a48);
+  earth.polygonOffsetFactor = -1; earth.polygonOffsetUnits = -2;
+  const area = (pts: readonly P[], mat: MeshStandardMaterial, y = 0.065): void => { flat.add(poly(pts.map(([u, v]) => e(u, v)), y, 1), mat, 0, 0, 0, 0, false); };
+  const floor = (u0: number, v0: number, u1: number, v1: number, mat: MeshStandardMaterial, y = 0.065): void => area([[u0, v0], [u0, v1], [u1, v1], [u1, v0]], mat, y);
+  /** Red paving in fields between pale strips. */
+  const fields = (u0: number, v0: number, u1: number, v1: number, nu: number, nv: number): void => {
+    floor(u0, v0, u1, v1, red, 0.07);
+    for (let i = 0; i <= nu; i++) { const u = u0 + ((u1 - u0) * i) / nu; floor(u - 0.32, v0, u + 0.32, v1, lattice, 0.085); }
+    for (let i = 0; i <= nv; i++) { const v = v0 + ((v1 - v0) * i) / nv; floor(u0, v - 0.32, u1, v + 0.32, lattice, 0.086); }
+  };
+  floor(-16.4, 0.6, 26, 32.4, grey); floor(26, 1.2, 46, 32.4, earth, 0.06); floor(26, 11.4, 46, 19.4, grey, 0.066); // forecourt, banyan grove
+  fields(46, 9.6, 98, 24.6, 7, 2); // the plaza
+  area([[98, 9.6], [98, 24.6], [99, 35], [103.4, 35], [103.4, 24.6], [106.9, 24.6], [106.9, 13], [104, 9.6]], red, 0.07); // on to the college door
+  floor(99, 28, 150, 35, red, 0.071); for (const v of [28.2, 34.8]) floor(99, v - 0.2, 150, v + 0.2, lattice, 0.086); for (let u = 106; u < 150; u += 6.2) floor(u - 0.2, 28, u + 0.2, 35, lattice, 0.087);
+  floor(133.4, 24, 150, 28, red, 0.07);
+  floor(85.6, -70.6, 90.4, 9.6, red, 0.07); for (const u of [85.8, 90.2]) floor(u - 0.2, -70.6, u + 0.2, 9.6, lattice, 0.086); // between 一館 and 五館
+  floor(90.4, -34.2, 120.4, -26.2, red, 0.069); for (const v of [-34, -26.4]) floor(90.4, v - 0.2, 120.4, v + 0.2, lattice, 0.086);
+  floor(90.4, -5, 100, 1.4, red, 0.068); floor(97, -70.6, 111, -58.4, red, 0.069);
+  floor(56.4, 24.6, 60.8, 80, red, 0.067); for (const u of [56.6, 60.6]) floor(u - 0.18, 24.6, u + 0.18, 76, lattice, 0.084);
+  floor(98.8, 35, 102.4, 76, red, 0.069); for (const u of [99, 102.2]) floor(u - 0.18, 35, u + 0.18, 76, lattice, 0.084);
+  floor(30, 75.4, 102.6, 79.8, grey, 0.066); floor(60.8, 79.8, 101, 84, grey, 0.066);
+  for (const u of [26.4, 101.8]) floor(u, 90.2, u + (u < 50 ? 2.9 : 4.8), 113, u < 50 ? grey : red, 0.068);
+  floor(24.2, 69.4, 30, 90.2, grey, 0.067);
+  // 四館's court: pale tiles in a wide cross grid.
+  floor(103, 57, 112.9, 90, M.slab, 0.07); for (const u of [105.4, 109.2]) floor(u - 0.45, 57, u + 0.45, 90, lattice, 0.085); for (let v = 60; v < 90; v += 5.6) floor(103, v - 0.45, 112.9, v + 0.45, lattice, 0.086);
+  // Strips under the trees: west of the halls, by the road in the north, east.
+  floor(-6, -58, -0.6, -22, grey, 0.063); floor(-6, 34, 1, 112, grey, 0.063); floor(147, 38, 149, 104, grey, 0.063); floor(30, 107.6, 100, 111, grey, 0.062);
+
+  // ---------------------------------------------------------------- Forecourt
+  const rock = (u: number, v: number, r: number, sx = 1.3, sy = 0.7): void => { g.add(new OctahedronGeometry(r, 1).scale(sx, sy, 1), rockMat, u, r * sy * 0.45, v, u); g.solid(u, v, r * sx * 1.4, r * sy * 1.3, r * 1.4); };
+  for (const l of FORE_LAWNS) area(l, std(0x5e7f3a, { roughness: 1, ...over }), 0.075);
+  /** Trees grown together into one level green roof on a few bent trunks. */
+  const roofTree = (u0: number, v0: number, u1: number, v1: number, trunks: readonly P[]): void => {
+    g.box(u0 + 0.5, v0 + 0.5, u1 - 0.5, v1 - 0.5, 3.3, 4.6, M.hedge);
+    const nu = Math.round((u1 - u0) / 1.5), nv = Math.round((v1 - v0) / 1.5);
+    for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) {
+      const q = i * 13 + k * 7 + u0, edge = i === 0 || k === 0 || i === nu || k === nv;
+      g.add(new OctahedronGeometry(1.05 + rnd(q) * 0.35, 1).scale(1.1, edge ? 0.9 : 0.6, 1.1), rnd(q + 3) < 0.35 ? bright : M.hedge, u0 + ((u1 - u0) * i) / nu, edge ? 3.9 : 4.5, v0 + ((v1 - v0) * k) / nv, q);
+    }
+    for (const [u, v] of trunks) {
+      g.add(new CylinderGeometry(0.2, 0.34, 3.5, 8), trunkMat, u, 1.75, v);
+      for (let k = 0; k < 4; k++) g.add(new CylinderGeometry(0.06, 0.12, 2.6, 6).translate(0, 1.3, 0).rotateX(1.05), trunkMat, u, 2.3, v, k * 1.57 + u, false);
+      g.solid(u, v, 0.6, 3.3, 0.6);
+    }
+  };
+  roofTree(-8.4, 2.8, 8.2, 9.8, [[-5, 6.4], [0.4, 6.2], [5.6, 6.4]]);
+  roofTree(-7.8, 19.2, -0.6, 29.2, [[-4.4, 22.4], [-4.2, 27]]); roofTree(0.6, 19.2, 8.2, 23.2, [[4.6, 21.2]]);
+  g.add(new OctahedronGeometry(1.5, 1).scale(1, 1.25, 0.5), rockMat, -1.6, 1.2, 9, 0.2); g.solid(-1.6, 9, 2.4, 2.4, 1); // inscribed stone
+  g.box(-9.6, 25, -9.1, 29, 0, 2, M.dark, true); g.add(new PlaneGeometry(3.4, 0.8), words(3.4, 0.8, [['工 程 學 院', 0.62, 0.53]], '#d9dcd8'), -9.63, 1.35, 27, -Math.PI / 2, false);
+  for (const [u, v] of [[-8.9, 11.2], [0, 11.2], [8.6, 11.2], [-8.6, 18], [0, 18], [8.6, 18]] as const) { g.add(new CylinderGeometry(0.09, 0.09, 0.9, 10), M.dark, u, 0.45, v); g.add(new CylinderGeometry(0.1, 0.1, 0.12, 10), white, u, 0.86, v, 0, false); }
+  { // finger post by the road
+    g.box(-15.4, 0.7, -14.4, 0.95, 0, 3, white, true); g.add(new PlaneGeometry(0.9, 2.6), words(0.9, 2.6, [['工程一館 ↑', 0.05, 0.14], ['工程二館 →', 0.05, 0.27], ['工程三館 →', 0.05, 0.4], ['工程四館 ↑', 0.05, 0.53], ['工程五館 ↑', 0.05, 0.66], ['工程六館 ↑', 0.05, 0.79]], '#ffffff', '#2f7f96'), -15.42, 1.6, 0.825, -Math.PI / 2, false);
+  }
+
+  // ---------------------------------------------------------------- Plaza and lawn
+  g.box(47, 7.9, 74, 8.9, 0, 0.75, M.hedge, true); // clipped hedge along 一館's lawn
+  for (const [u, v, r] of [[63.5, 6.4, 0.9], [66.6, 6.1, 1], [70.4, 5.9, 0.85], [60.4, 6.6, 0.7]] as const) g.add(new SphereGeometry(r, 14, 10), M.hedge, u, r * 0.85, v);
+  shrubs(g, 72, 6.4, 75, 8.6, 10, 0.4, 0.5); shrubs(g, 48, 6.4, 58, 7.6, 14, 0.35, 0.45);
+  { // sun-following solar panels on a post
+    const u = 78.4, v = 5.2;
+    g.box(u - 0.9, v - 0.7, u + 0.9, v + 0.7, 0, 0.9, M.slab, true); g.add(new CylinderGeometry(0.16, 0.2, 2.2, 12), M.steel, u, 1.9, v);
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
+      const q = new BoxGeometry(1.5, 1.42, 0.07).translate((k - 1) * 1.55 + (r - 1) * 0.55, (1 - r) * 1.5, 0).rotateX(-0.75);
+      g.add(q, M.solar, u, 4.3, v, 0.5);
+      for (const y of [-0.35, 0.35]) g.add(new BoxGeometry(1.5, 0.03, 0.02).translate((k - 1) * 1.55 + (r - 1) * 0.55, (1 - r) * 1.5 + y, 0.045).rotateX(-0.75), M.steel, u, 4.3, v, 0.5, false);
+    }
+    for (const k of [-0.9, 0.9]) g.add(new BoxGeometry(0.09, 4.4, 0.09).translate(k, 0, -0.12).rotateX(-0.75), M.steel, u, 4.3, v, 0.5);
+  }
+  { // the long rock on the lawn, and the small ones round it
+    const [u, v] = STONE;
+    for (let i = 0; i < 6; i++) g.add(new OctahedronGeometry(1.35 + rnd(i) * 0.3, 1).scale(1.25, 0.62, 1), rockMat, u - 3 + i * 1.2, 0.55, v + (rnd(i + 4) - 0.5) * 0.5, i * 1.3);
+    g.box(u - 3.4, v - 1.1, u + 3.6, v + 1, 0.9, 1.35, rockMat); g.solid(u, v, 7.6, 1.35, 2.4);
+    for (const [a, c, r] of [[86.4, 36, 0.5], [71, 42, 0.45], [69.6, 40.6, 0.7], [89, 43, 0.4]] as const) rock(a, c, r);
+  }
+  rock(94.6, 6.2, 0.9, 2.4, 0.8); rock(97.4, 3.4, 0.6); rock(99, 4.6, 0.45); rock(95, -29, 0.8); rock(93.2, -35.8, 0.6); rock(41, 24, 0.9, 0.9, 1.2);
+  // Solar street lamps on the plaza, dark lamps on the paths, bollards at the north link.
+  for (const [u, v] of [[64, 25.8], [82, 25.8], [49, 25.6]] as const) { g.add(new CylinderGeometry(0.07, 0.09, 5.2, 10), white, u, 2.6, v); g.add(new BoxGeometry(1.7, 0.06, 1).rotateZ(0.2), M.solar, u, 4.5, v); g.add(new BoxGeometry(0.35, 0.5, 0.35), white, u, 5.3, v); g.solid(u, v, 0.3, 5, 0.3); }
+  const lamp = (u: number, v: number): void => { g.add(new CylinderGeometry(0.06, 0.08, 4, 10), M.dark, u, 2, v); g.add(new SphereGeometry(0.24, 12, 8), white, u, 4.15, v, 0, false); g.solid(u, v, 0.2, 4, 0.2); };
+  for (const [u, v] of [[91, 8.4], [91, -16], [85.2, -40], [91, -62], [103.4, 26.4], [103, 48], [56, 40], [56, 64], [40, 74.6], [80, 74.6], [120, 26.9], [146, 26.6], [148, 60], [148, 88], [30, 27], [30, 6]] as const) lamp(u, v);
+  for (const [u, v] of [[93.6, -25.6], [102, -25.6], [110, -25.6], [118, -25.6], [97, -34.8], [106, -34.8], [115, -34.8]] as const) { g.add(new CylinderGeometry(0.1, 0.1, 0.95, 10), M.dark, u, 0.48, v); g.add(new CylinderGeometry(0.105, 0.105, 0.14, 10), white, u, 0.8, v, 0, false); }
+  for (const u of [86.6, 88.9]) { for (const k of [-0.7, 0.7]) g.add(new CylinderGeometry(0.05, 0.05, 0.85, 8), M.orange, u + k, 0.42, -69); g.add(new CylinderGeometry(0.05, 0.05, 1.4, 8).rotateZ(Math.PI / 2), M.orange, u, 0.85, -69); }
+
+  // ---------------------------------------------------------------- 三館's trellis, hedges, sheds
+  {
+    const [u0, v0, u1, v1] = TRELLIS;
+    for (let u = u0 + 0.4; u < u1; u += 3.7) for (const v of [v0 + 0.3, v1 - 0.3]) { g.box(u - 0.09, v - 0.09, u + 0.09, v + 0.09, 0, 2.7, M.frame); }
+    for (const v of [v0 + 0.3, (v0 + v1) / 2, v1 - 0.3]) g.box(u0, v - 0.05, u1, v + 0.05, 2.7, 2.82, M.frame);
+    for (let i = 0; i < 120; i++) g.add(new OctahedronGeometry(0.42 + rnd(i) * 0.36, 1).scale(1.3, 0.55, 1.1), i % 3 ? M.hedge : bright, u0 + rnd(i + 50) * (u1 - u0), 2.9 + rnd(i + 90) * 0.25, v0 + rnd(i + 130) * (v1 - v0), i, false);
+    g.solid((u0 + u1) / 2, (v0 + v1) / 2, u1 - u0, 1, v1 - v0);
+    for (let u = u0 + 1; u < u1 - 2; u += 5) g.box(u, 81, u + 2.6, 81.6, 0.4, 0.5, M.slab);
+  }
+  for (const [v0, v1] of SHEDS) {
+    for (let v = v0 + 0.3; v < v1; v += 3.6) { g.box(-1.4, v - 0.05, -1.3, v + 0.05, 0, 2.2, M.steel, true); g.add(new BoxGeometry(3.6, 0.07, 0.07).rotateZ(-0.12), M.steel, -2.8, 2.3, v); }
+    g.add(new BoxGeometry(3.7, 0.06, v1 - v0).rotateZ(-0.12), white, -2.8, 2.4, (v0 + v1) / 2);
+    for (let v = v0 + 0.6; v < v1; v += 0.75) g.add(new CylinderGeometry(0.02, 0.02, 0.5, 5), M.steel, -2.2, 0.25, v, 0, false);
+  }
+  rack(g, 41, 67, 109.4); rack(g, 72, 98, 109.4);
+  g.box(41, 107.9, 98, 108.4, 0, 0.45, std(0xa85b3e), true); shrubs(g, 42, 108, 97, 108.3, 46, 0.55, 0.3); // brick planter at 三館's south foot
+  for (const [u0, v0, u1, v1, h] of [
+    [6, -62.4, 82, -61.6, 0.6], [112, -62.4, 143, -61.6, 0.6], [92.2, -61.2, 97.6, -60.6, 0.55], [98, 25.4, 98.6, 27.6, 0.6],
+    [22, 56.8, 54, 57.8, 0.8], [62, 73.6, 97, 74.4, 0.6], [122, 108.4, 141, 109.2, 0.7],
+  ] as const) g.hedge(u0, v0, u1, v1, h);
+  g.box(102.5, 36.6, 103.4, 54, 0, 0.7, M.hedge, true);
+  shrubs(g, 92, -25.4, 100, -23, 12, 0.3, 0.4); shrubs(g, 92.4, -37.6, 119, -36.8, 16, 0.3, 0.4); shrubs(g, 102, -25, 119, -23.2, 14, 0.3, 0.4);
+  shrubs(g, 30, 57, 53, 59, 30, 0.6, 0.6); // ivy and bushes at 二館's south foot
+  for (const v of [-9.2, -5.2, -1.2]) g.box(91.6, v, 95, v + 2.6, 0, 0.5, M.hedge); // planters by 五館's louvres
+  // Benches of stone slabs by 五館.
+  for (const [u, v] of [[104, 3.4], [100, 7.2], [66, 27.4]] as const) { g.box(u - 1.6, v - 0.35, u + 1.6, v + 0.35, 0.38, 0.52, M.slab, true); for (const k of [-1.1, 1.1]) g.box(u + k - 0.15, v - 0.28, u + k + 0.15, v + 0.28, 0, 0.38, rockMat); }
+  // Cars: by 一館's court and along the east side.
+  for (const [u, v, t, i] of [[92.6, -20, Math.PI / 2, 0], [92.8, -8.4, 0.2, 2]] as const) kit.car(g, u, v, t, i);
+
+  // ---------------------------------------------------------------- Planting
+  const tint = (hex: number): MeshStandardMaterial => { const m = tracker.material(mats.canopy.clone()); m.color.setHex(hex); return m; };
+  const camphor = tint(0x6f9a42), banyan = tint(0x3f7032), rain = tint(0x7fa848), autumn = tint(0xa9803f);
+  const plant = (m: Material, list: readonly (readonly [number, number, number])[]): void => {
+    for (const [u, v, s] of list) {
+      for (const [geo, q] of [[tree.trunk, mats.trunk], [tree.canopy, m]] as const) g.add(geo.clone(), q, u, 0, v, u * 2 + v).scale.setScalar(s);
+      g.solid(u, v, 0.5 * s, 3, 0.5 * s);
+    }
+  };
+  const line = (n: number, at: (t: number) => P, s: number): [number, number, number][] => Array.from({ length: n }, (_, i) => { const [u, v] = at(n > 1 ? i / (n - 1) : 0); return [u + (rnd(i * 3 + u) - 0.5) * 1.2, v + (rnd(i * 5 + v) - 0.5) * 1, s + rnd(i + u) * 0.25]; });
+  plant(camphor, [
+    ...line(6, (t) => [-9.6, -57 + t * 40], 1.2), ...line(9, (t) => [-9.4, 39 + t * 68], 1.25), // west, along the road
+    ...line(11, (t) => [2 + t * 78, -66.4], 1.25), ...line(4, (t) => [116 + t * 28, -66], 1.3), // north
+    ...line(5, (t) => [148.4, -54 + t * 32], 1.25), ...line(3, (t) => [148.6, -14 + t * 32], 1.3), ...line(6, (t) => [148.2, 40 + t * 62], 1.25), // east
+    ...line(5, (t) => [26 + t * 14, 109.6], 1.1).slice(3), [-6, 109, 1.3], [8, 115.4, 1.2],
+  ]);
+  plant(banyan, [
+    ...[4.6, 24, 29].flatMap((v) => [21, 28.4, 35.6, 42.6].map((u, i): [number, number, number] => [u, v + (rnd(u + v) - 0.5) * 1.4, 0.98 + rnd(i + v) * 0.16])), // the grove east of the bridge
+    [94, 3.6, 1.5], [46.6, 5, 1.25],
+    [36, -28, 1.35], [44, -31.6, 1.25], [44, -24.6, 1.25], [52, -31.6, 1.3], [52, -24.6, 1.25], [60, -31.6, 1.3], [60, -24.8, 1.25], [68, -31.8, 1.3], [68, -24.6, 1.2], [77, -31.6, 1.2], [78, -26, 1.15], // 一館's shaded court
+  ]);
+  plant(rain, [
+    ...line(5, (t) => [63.6, 30 + t * 40], 1.05), ...line(5, (t) => [95.6, 31 + t * 40], 1.1), ...line(3, (t) => [70 + t * 18, 71.6], 1), // round the lawn
+    [40, 66, 1.05], [48, 64, 1.1], [48.6, 71, 1], [33, 63.6, 1], [128, -30, 1.05],
+  ]);
+  plant(autumn, [[93.6, -14, 0.75], [96.6, -21, 0.8], [96, -36.2, 0.7]]);
+  const needles = std(0x35552f, { roughness: 1, flatShading: true }), needlesLight = std(0x466b39, { roughness: 1, flatShading: true });
+  /** Norfolk pine: straight stem, flat tiers. */
+  const pine = (u: number, v: number, h: number): void => {
+    g.add(new CylinderGeometry(0.08, 0.26, h, 8), trunkMat, u, h / 2, v); g.solid(u, v, 0.5, 4, 0.5);
+    for (let y = 1.6, k = 0; y < h; y += 0.62, k++) { const r = 2.4 * (1 - y / h) ** 0.8 * (0.85 + rnd(k + u) * 0.3) + 0.3; g.add(new ConeGeometry(r, 0.8, 9, 1), k % 3 ? needles : needlesLight, u, y, v, k * 0.4 + u); }
+  };
+  for (const [u, v, h] of [[104.6, 35.4, 14], [106.2, 57.6, 12.5], [148.6, 37.4, 13], [143, 22, 13.5], [144.8, 14.6, 12], [148.4, 6, 13], [142.8, -25.6, 11], [113, -63.9, 11], [120.6, -64, 12]] as const) pine(u, v, h);
+  /** Small layered pines on the grass between 一館 and 五館. */
+  for (const [u, v] of [[92.8, -24.4], [94.8, -23.8]] as const) { g.add(new CylinderGeometry(0.08, 0.13, 2.4, 7).rotateZ(0.12), trunkMat, u, 1.2, v); for (let k = 0; k < 4; k++) g.add(new OctahedronGeometry(0.95 - k * 0.15, 1).scale(1.3, 0.35, 1.1), needlesLight, u + (k % 2 ? 0.5 : -0.4), 1.5 + k * 0.5, v, k); }
+  return kit.finish();
+}
