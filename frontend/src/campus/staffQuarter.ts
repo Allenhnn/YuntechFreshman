@@ -6,7 +6,7 @@ import type { RAPIER } from '../physics/physics';
 import type { CampusBuilding, CampusData, CampusRoad, Ring } from './campusTypes';
 import { poly, rnd, type P } from './groundMesh';
 import { quarterParts } from './quarterParts';
-import { BLOCK_DEEP, CARPORTS, CARPORT_V, COTTAGE, GUARD, HOMES, PRESCHOOL, TERRACES, blocks, createStaffHomes } from './staffHomes';
+import { BLOCK_DEEP, CARPORTS, CARPORT_V, COTTAGE, GUARD, HOMES, LANE_HUT, PRESCHOOL, TERRACES, blocks, createStaffHomes } from './staffHomes';
 import { createStoneKit, ringOf, wingRing, world, type Frame } from './stoneKit';
 
 /**
@@ -20,8 +20,8 @@ const rect = (u0: number, v0: number, u1: number, v1: number): Ring => wingRing(
 const GATE: Frame = { o: [-430.9, -204.25], c: 0.9752, s: 0.2217 };
 /** Campus boundary along 四維路 and 龍潭路, in HOMES. */
 const west = (v: number): number => -42.5 - 0.2106 * v, south = (u: number): number => 306.4 - 0.083 * u;
-/** Iron fence east of the terraces, open where the footpath goes through. */
-const FENCE = 88, FENCE_RUNS: readonly P[] = [[-21, 52.3], [57.1, 98.6]];
+/** Iron fence between the houses and the ring road, down to the scooter bays on 龍潭路; open for the two lanes (使用者 2026-12-27). */
+const FENCE = 88, FENCE_RUNS: readonly P[] = [[-21, 98.6], [108.8, 227.1], [233.6, 289.4]];
 /** Cars beside the third block: u, nose. */
 const YARD = [-71, 169.8, -35.8, 176.6] as const;
 
@@ -47,13 +47,14 @@ export function reshapeStaff(campus: CampusData): void {
   add(-4501, '誠敬幼兒園', ringOf(HOMES, PRESCHOOL), 5.1);
   add(-4502, '四維路警衛室', rect(...GUARD), 4.6, { mapLabel: { text: '警衛室' } }); // the school's map just says 警衛室; the two other ones keep the plain name for quests and search
   add(-4503, undefined, ringOf(HOMES, COTTAGE), 6.2);
+  add(-4504, undefined, rect(...LANE_HUT), 3.8);
   for (const [x, z, width] of LANES) { const r = campus.roads.find((q) => q.kind !== 'walkway' && Math.hypot(q.points[0]! - x, q.points[1]! - z) < 0.5); if (r) { was.widths.set(r, r.width); r.width = width; if (width === 4.8 || width === 5.4) r.plain = true; } } // no markings between the houses
 }
 
 export const staffBlockers = (): Ring[] => [
   ...CARPORTS.map(([a, b]) => rect(a, CARPORT_V[0], b, CARPORT_V[1])), ...FENCE_RUNS.map(([a, b]) => rect(FENCE - 0.2, a, FENCE + 0.2, b)), rect(-50.2, 46.4, -42.2, 60.6),
 ];
-export const staffClearings = (): Ring[] => [ringOf(HOMES, [[west(-24), -24], [92, -24], [92, 100], [92, 236], [40, south(40)], [-59.8, south(-59.8)], [-100, 318], [west(300), 300]])];
+export const staffClearings = (): Ring[] => [ringOf(HOMES, [[west(-24), -24], [92, -24], [92, 100], [92, 236], [40, south(40)], [-59.8, south(-59.8)], [-100, 318], [west(300), 300]]), rect(FENCE - 2.5, 98, FENCE + 2.5, 292), rect(85, 217, 99, 238)];
 
 export function createStaffQuarter(
   scene: Scene, physics: RAPIER.World, tracker: ResourceTracker, campus: CampusData, stations: readonly { x: number; z: number }[],
@@ -122,9 +123,15 @@ export function createStaffQuarter(
   }
   for (const v of [26, 34, 42, 72, 80]) { g.add(new CylinderGeometry(0.95, 0.85, 0.5, 20), concrete, 80.5, 0.25, v); g.solid(80.5, v, 1.6, 0.6, 1.6); shrubs(g, 80, v - 0.5, 81, v + 0.5, 6, 0.65, 0.42); }
   const lamp = (u: number, v: number): void => { g.add(new CylinderGeometry(0.045, 0.07, 3, 8), iron, u, 1.5, v); g.add(new CylinderGeometry(0.17, 0.1, 0.32, 8), glow, u, 3.14, v, 0, false); g.add(new CylinderGeometry(0.05, 0.24, 0.12, 8), iron, u, 3.36, v); g.solid(u, v, 0.16, 3, 0.16); };
-  for (const [u, v] of [[77.2, 22], [77.2, 44], [77.2, 64], [-8.2, 30], [-8.2, 70], [20, 98.4], [46, 98.4], [70, 98.4], [-22, 98.2], [3.6, 122], [4.6, 150], [5.4, 190], [-28.4, 180], [-28.4, 214], [-36.8, 236.8 + 3.2], [-10, 238.8], [-47, 262], [-58.6, 262], [-1, 290], [-30, 286]] as const) lamp(u, v);
+  for (const [u, v] of [[77.2, 22], [77.2, 44], [77.2, 64], [-8.2, 30], [-8.2, 70], [20, 98.4], [46, 98.4], [70, 98.4], [-22, 98.2], [3.6, 122], [4.6, 150], [5.4, 190], [97, 217.4], [-28.4, 180], [-28.4, 214], [-36.8, 236.8 + 3.2], [-10, 238.8], [-47, 262], [-58.6, 262], [-1, 290], [-30, 286]] as const) lamp(u, v);
   { // round traffic mirror at the lane's corner
     g.box(-9.1, 97.4, -9.02, 97.48, 0, 2.5, iron, true); g.add(new CylinderGeometry(0.42, 0.42, 0.06, 24).rotateX(Math.PI / 2), M.orange, -9.06, 2.35, 97.42, 0.7); g.add(new SphereGeometry(0.62, 20, 8, 0, Math.PI * 2, 0, 0.62).rotateX(Math.PI / 2), M.steel, -9.06 - Math.sin(0.7) * 0.45, 2.35, 97.42 - Math.cos(0.7) * 0.45, 0.7, false);
+  }
+  { // The lane from the ring road (街景): a yellow barrier post with its arm up, signs, a warning triangle facing the ring road (使用者 2026-12-27)
+    g.box(89.2, 233.3, 89.6, 233.75, 0, 1.05, yellow, true); g.box(89.15, 233.25, 89.65, 233.8, 1.05, 1.12, iron);
+    for (let i = 0; i < 7; i++) g.add(new BoxGeometry(0.09, 0.62, 0.09).translate(0, 0.31 + i * 0.62, 0).rotateX(-0.2), i % 2 ? M.white : M.orange, 89.4, 1, 233.5);
+    g.box(88.13, 234.92, 88.19, 235.88, 0.98, 1.52, M.white);
+    g.add(new CylinderGeometry(0.04, 0.04, 2.5, 8), M.steel, 97.4, 1.25, 235.6); g.solid(97.4, 235.6, 0.12, 2.5, 0.12); g.add(new CylinderGeometry(0.42, 0.42, 0.04, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), M.white, 97.45, 2.3, 235.6); g.add(new CylinderGeometry(0.33, 0.33, 0.05, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), M.orange, 97.47, 2.3, 235.6, 0, false);
   }
   // Hedges and bougainvillea by the blocks.
   for (const [u0, v0, u1, v1] of [[-64, 153.6, -44, 154.6], [-26, 151.6, -4, 152.6], [-47, 119.6, -20, 120.6]] as const) g.hedge(u0, v0, u1, v1, 0.9);
@@ -138,7 +145,7 @@ export function createStaffQuarter(
   const seg = (x: number, z: number, a: number, b: number, c: number, d: number): number => { const dx = c - a, dz = d - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * t, z - b - dz * t); };
   const inside = (x: number, z: number, r: Ring): boolean => { let q = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const a = r[i * 2]!, b = r[i * 2 + 1]!, c = r[j * 2]!, d = r[j * 2 + 1]!; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) q = !q; } return q; };
   const away = (x: number, z: number, r: Ring): number => { if (inside(x, z, r)) return -1; let q = Infinity; for (let i = 0, n = r.length; i < n; i += 2) q = Math.min(q, seg(x, z, r[i]!, r[i + 1]!, r[(i + 2) % n]!, r[(i + 3) % n]!)); return q; };
-  const open: readonly (readonly [number, number, number, number])[] = [[-51, 45, -40, 63], [-37, 61, -25, 66], [-41.5, 106, -27.5, 120], [-36, 97, -33, 108], YARD, [-81, 238, -37, 248], [-7.5, 238, 6.5, 250.5], [-34, 238, -28, 252], [-74, 247, -69, 268], [-82, 262, -61, 268], [-24, 23, -6, 28], [78, 22, 83, 84], [-65.5, 85, -46, 100]];
+  const open: readonly (readonly [number, number, number, number])[] = [[-51, 45, -40, 63], [-37, 61, -25, 66], [-41.5, 106, -27.5, 120], [-36, 97, -33, 108], YARD, [86.6, 98, 89.4, 293], [85, 217, 99, 238], [-81, 238, -37, 248], [-7.5, 238, 6.5, 250.5], [-34, 238, -28, 252], [-74, 247, -69, 268], [-82, 262, -61, 268], [-24, 23, -6, 28], [78, 22, 83, 84], [-65.5, 85, -46, 100]];
   const places: Matrix4[] = [], tints: Color[] = [], stand: [number, number, number][] = [], up = new Vector3(0, 1, 0), greens = [0x5d8a3c, 0x6d9a46, 0x4f7a37, 0x77a24e, 0x588040];
   const put = (u: number, v: number, k: number, tint: number, wide = 1.3): void => {
     const [x, z] = h(u, v); stand.push([u, v, k]);
@@ -157,6 +164,7 @@ export function createStaffQuarter(
     }
   };
   put(-12, 214, 1.15, 0xe39ab4, 1.2); put(-18, 176.5, 0.95, 0xe39ab4, 1.2); // pink-flowering ones on the lawn
+  for (const [u, v, k] of [[84.6, 220.4, 1.7], [90.8, 216.6, 1.5], [91.4, 238.6, 1.8], [84.8, 246, 1.6], [91.2, 251.4, 1.5]] as const) put(u, v, k, 0x4f7a37); // the big ones round the hut
   grove(-62, -21, -9, 90, 7.6, 1.6, 2.35, 11); grove(-8, -22, 94, -6, 8, 1.6, 2.2, 23); grove(-6, 87.5, 92, 99, 8.5, 1.5, 2, 31); grove(-60, 98, 95, 114, 8.5, 1.6, 2.2, 47);
   grove(14, 108, 35, 236, 7.8, 1.5, 2.2, 53); grove(-14, 108, 4, 156, 8, 1.3, 1.9, 61); grove(-68, 108, -17, 124, 8, 1.3, 1.9, 67); grove(-96, 100, -48, 238, 8, 1.3, 2, 71); grove(-28, 172, 3, 230, 17, 1, 1.4, 83);
   grove(-99, 280, 34, 306, 7.8, 1.5, 2.2, 89); grove(-98, 250, -44, 282, 7.8, 1.3, 1.9, 97); grove(1, 250, 34, 290, 8, 1.4, 2, 101); grove(82, 106, 93, 226, 11, 1.2, 1.7, 107); grove(76, -6, 87, 98, 13, 1, 1.4, 113);

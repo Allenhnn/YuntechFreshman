@@ -168,7 +168,7 @@ export function createMgmtRaisedWalks(scene: Scene, physics: RAPIER.World, campu
   const colliders: RAPIER.Collider[] = [];
   const up = new Vector3(0, 1, 0), q = new Quaternion();
   for (const r of campus.roads) {
-    if (r.kind !== 'walkway') continue;
+    if (r.kind !== 'walkway' || r.hidden) continue; // hidden: laid by hand elsewhere
     const p = r.points, hw = r.width / 2;
     const segs: [number, number][] = [];
     for (let i = 0; i + 3 < p.length; i += 2) {

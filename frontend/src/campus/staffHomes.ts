@@ -1,4 +1,4 @@
-import { CylinderGeometry, DoubleSide, ExtrudeGeometry, OctahedronGeometry, PlaneGeometry, Shape, SphereGeometry, type MeshStandardMaterial } from 'three';
+import { BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, OctahedronGeometry, PlaneGeometry, Shape, SphereGeometry, type MeshStandardMaterial } from 'three';
 import { rnd, type P } from './groundMesh';
 import type { quarterParts } from './quarterParts';
 import type { Frame, StoneKit } from './stoneKit';
@@ -32,6 +32,8 @@ export const blocks = BLOCKS.map(([id, a, b, north, roof]) => {
 /** Single-storey houses under the trees, outlines in HOMES. */
 export const PRESCHOOL: readonly P[] = [[-36, 47], [-14, 47], [-14, 83.5], [-25, 83.5], [-25, 61], [-36, 61]];
 export const GUARD = [-56.4, 77, -49.6, 86] as const;
+/** The hut beside the lane from the ring road (街景). */
+export const LANE_HUT = [88.5, 221.6, 92.1, 227.1] as const;
 export const COTTAGE: readonly P[] = [[-28, 3], [-19, 3], [-19, 10], [-15, 14], [-15, 22], [-30, 22], [-30, 14], [-28, 10]];
 export const CARPORTS: readonly P[] = [[-80, -60.4], [-58, -38.4]];
 export const CARPORT_V = [240.4, 246.8] as const;
@@ -211,6 +213,23 @@ export function createStaffHomes(kit: StoneKit, parts: ReturnType<typeof quarter
     gable(g, 'v', v0, v1, u0, u1, 3, 4.6, grey, brown, 0.6); prism(g, 'v', v1, v1 + 0.06, [[u0 + 0.6, 3.1], [(u0 + u1) / 2, 4.35], [u1 - 0.6, 3.1]], stucco);
     win(g, 's', v1, u0 + 1.9, 1, 1.9, 1.35); bar(g, 's', v1, u1 - 2, u1 - 1, 0, 2.15, 0, 0.07, wood); win(g, 'e', u1, v1 - 2, 1, 2.2, 1.35, { n: 3 }); win(g, 'e', u1, v0 + 2.2, 1, 1.4, 1.2); win(g, 'w', u0, v1 - 2.4, 1, 1.3, 1.3); win(g, 'w', u0, v0 + 2.4, 1, 2, 1.3);
     cooler(g, 'e', u1, v0 + 4.4, 0.4); g.box(u1 - 2.2, v1, u1 - 0.8, v1 + 0.8, 0, 0.14, grey);
+  }
+
+  // ================================================================ Hut at the east entrance: pale plaster over a grey base, windows round the corner to the lane, hipped clay roof
+  {
+    const [u0, v0, u1, v1] = LANE_HUT, dado = std(0x9b958b), H = 2.75, o = 0.5, top = H + 1.05, c = (u0 + u1) / 2, r = (u1 - u0) / 2;
+    g.box(u0, v0, u1, v1, 0, H, plaster, true); g.box(u0 - 0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 0.75, dado); g.box(u0 - o, v0 - o, u1 + o, v1 + o, H, H + 0.13, rim);
+    /** One slope of the roof: eaves a–b, ridge c–d (the same point on the short sides), tiles running down. */
+    const slope = (pts: readonly (readonly [number, number, number])[]): void => {
+      const [a, b] = pts as [readonly [number, number, number], readonly [number, number, number]], l = Math.hypot(b[0] - a[0], b[2] - a[2]), e = [(b[0] - a[0]) / l, (b[2] - a[2]) / l] as const, pos: number[] = [], uv: number[] = [];
+      for (const t of pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) { const p = pts[t]!, x = p[0] - a[0], z = p[2] - a[2], s = x * e[0] + z * e[1]; pos.push(...p); uv.push(Math.hypot(x - e[0] * s, z - e[1] * s, p[1] - a[1]), s); }
+      const geo = new BufferGeometry(); geo.setAttribute('position', new Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); g.add(geo, clay, 0, 0, 0);
+    };
+    const y = H + 0.13, a0 = u0 - o, a1 = u1 + o, b0 = v0 - o, b1 = v1 + o, r0 = v0 + r - 0.2, r1 = v1 - r + 0.2;
+    slope([[a1, y, b1], [a1, y, b0], [c, top, r0], [c, top, r1]]); slope([[a0, y, b0], [a0, y, b1], [c, top, r1], [c, top, r0]]); slope([[a0, y, b1], [a1, y, b1], [c, top, r1]]); slope([[a1, y, b0], [a0, y, b0], [c, top, r0]]);
+    g.box(c - 0.12, r0, c + 0.12, r1, top - 0.05, top + 0.12, clay);
+    win(g, 'e', u1, v1 - 1.25, 0.95, 1.6, 1.35, { n: 2, frame: black }); win(g, 's', v1, u1 - 1.15, 0.95, 1.5, 1.35, { n: 2, frame: black }); bar(g, 's', v1, u0 + 0.35, u0 + 1.25, 0, 2.1, 0, 0.07, black); win(g, 'n', v0, c, 1.3, 1.2, 0.8);
+    bar(g, 'e', u1, v1 - 2.35, v1 - 0.15, 0.68, 0.8, 0, 0.18, rim); cooler(g, 'w', u0, v0 + 1.4, 1.7);
   }
 
   // ================================================================ Cottage under the trees by 大學路

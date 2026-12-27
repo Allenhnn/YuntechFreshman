@@ -21,7 +21,7 @@ const ROWS: readonly { start: readonly [number, number]; side: 1 | -1 }[] = [
   { start: [-188.46 + LAWN_PARKING_SHIFT[0], -97.32 + LAWN_PARKING_SHIFT[1]], side: 1 },
   { start: [-184.89 + LAWN_PARKING_SHIFT[0], -83.24 + LAWN_PARKING_SHIFT[1]], side: 1 },
 ];
-const C_START: readonly [number, number] = [-224.72, -109.53];
+const C_START: readonly [number, number] = [-223.85, -106.86]; // moved onto 北環路's centre line by mgmtCorner.ts
 /** East ends stop short of walkway 200; west ends 0.3 m short of the asphalt end. */
 const X_MAX = -191;
 const END_GAP = 0.3;
@@ -48,7 +48,7 @@ function cDirection(c: CampusRoad, x: number, z: number, side: 1 | -1): Pt {
 function bays(campus: CampusData): Quad[] {
   const out: Quad[] = [];
   // C（35）從轉角往南走；北環路加寬段（campusFixes.ts widenLawnRoads）也從同一點開始、往東走，要排除。
-  const c = campus.roads.find((r) => r.kind !== 'walkway' && Math.hypot(r.points[0]! - C_START[0], r.points[1]! - C_START[1]) < 0.5 && r.points[3]! - r.points[1]! > Math.abs(r.points[2]! - r.points[0]!));
+  const c = campus.roads.find((r) => r.kind !== 'walkway' && Math.hypot(r.points[0]! - C_START[0], r.points[1]! - C_START[1]) < 1 && r.points[3]! - r.points[1]! > Math.abs(r.points[2]! - r.points[0]!));
   if (!c) return out;
   const hc = c.width / 2;
   for (const row of ROWS) {
