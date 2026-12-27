@@ -3,6 +3,7 @@ export const ITEMS = {
   formulaKey: { name: '方程式賽車鑰匙', icon: '🔑', maxStack: 1, description: '雲科大方程式賽車隊的車鑰匙。' },
   iceCube: {name:'冰塊',icon:'🧊',maxStack:10,description:'從學生活動中心製冰機取得的冰塊。'},
   tissuePack: {name:'隨身衛生紙',icon:'🧻',maxStack:10,description:'活動中心販賣機販售的小包衛生紙。'},
+  poop: { name: '大便', icon: '💩', maxStack: 1, description: '從活動中心馬桶上撿到的咖啡色方塊。' },
   condom: {name:'保險套',icon:'📦',maxStack:10,description:'活動中心販賣機販售的獨立包裝保險套。'},
   studentCard: { name: '學生證', icon: '🪪', maxStack: 1, description: '雲科大學生證。進出圖書館與宿舍都需要它。' },
   waterBottle: { name: '水壺', icon: '🧴', maxStack: 1, description: '裝滿水的隨行水壺，跑完操場記得補水。' },
