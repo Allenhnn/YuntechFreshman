@@ -206,7 +206,9 @@ export interface StoryRuntime {
 
 /** Game events reported from elsewhere (session, main loop, UI). No-ops until the runtime exists. */
 export const storyEvents = {
-  buy: (_menu: string | undefined): void => undefined,
+  toiletTreasure: (): void => undefined,
+  lakeSenior: (): void => undefined,
+  buy: (_menu: string | undefined, _item?: ItemId): void => undefined,
   eat: (_item: ItemId): void => undefined,
   steal: (_item: ItemId): void => undefined,
   photo: (_area: string | null, _selfie?: boolean): void => undefined,
@@ -1298,6 +1300,13 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   storyEvents.leaveStamp = () => d.sound('thud');
   storyEvents.leftBefore = () => !!prog().flags.left;
   storyEvents.finishScene = (r) => {
+    const scene = st().scene;
+    if (scene?.kind === 'dialog' && scene.id === 'lakeSenior') {
+      storyActions.openScene(null);
+      d.closeStoryModal();
+      unlock('lakeSenior');
+      return;
+    }
     const id = pendingScene;
     pendingScene = null;
     storyActions.openScene(null);
@@ -1563,7 +1572,13 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
 
   // --- Events ---------------------------------------------------------------------------------
-  storyEvents.buy = (menu) => {
+  storyEvents.toiletTreasure = () => unlock('toiletTreasure');
+  storyEvents.lakeSenior = () => {
+    if (st().scene) return;
+    open({ kind: 'dialog', id: 'lakeSenior', lines: [{ who: '學長', text: '咕嚕咕嚕咕嚕' }] });
+  };
+  storyEvents.buy = (menu, item) => {
+    if (item === 'condom') unlock('responsibleAdult');
     const step = currentStep();
     if (on() && step?.cond.t === 'buy') {
       if ((step.cond.shop === 'hilife') === (menu === 'hilife')) advance();

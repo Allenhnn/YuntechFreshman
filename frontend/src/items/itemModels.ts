@@ -29,7 +29,7 @@ export interface ItemModel {
   dispose(): void;
 }
 
-type Shape = 'broom' | 'mop' | 'card' | 'sheet' | 'book' | 'bottle' | 'can' | 'cup' | 'carton' | 'bowl' | 'bun' | 'box' | 'rice' | 'egg' | 'usb' | 'keyring' | 'packet';
+type Shape = 'cube' | 'broom' | 'mop' | 'card' | 'sheet' | 'book' | 'bottle' | 'can' | 'cup' | 'carton' | 'bowl' | 'bun' | 'box' | 'rice' | 'egg' | 'usb' | 'keyring' | 'packet';
 
 const SHAPE: Record<ItemId, Shape> = {
   studentCard: 'card', lostCard: 'card',
@@ -49,7 +49,7 @@ const SHAPE: Record<ItemId, Shape> = {
   usbDrive: 'usb', catFood: 'can', keychain: 'keyring',
   energyDrink: 'can', energyGel: 'carton', bananaPeel: 'bun', mysteryDrink: 'cup', heavyShoes: 'box',
   brunchSet: 'box', latte: 'cup', waffle: 'bun', friedRice: 'bowl', friedNoodles: 'bowl', dumplings: 'box', wontonSoup: 'bowl', sideDish: 'box',
-  iceCube: 'box', tissuePack: 'box', condom: 'packet',
+  poop: 'cube', iceCube: 'box', tissuePack: 'box', condom: 'packet',
 };
 
 const COLOR: Partial<Record<ItemId, string>> = {
@@ -60,7 +60,7 @@ const COLOR: Partial<Record<ItemId, string>> = {
   energyDrink: '#ffd600', energyGel: '#43a047', bananaPeel: '#fdd835', mysteryDrink: '#8e24aa', heavyShoes: '#546e7a',
   brunchSet: '#f2c230', latte: '#c8a17a', waffle: '#e3b062', friedRice: '#f5f5f0', friedNoodles: '#f5f5f0', dumplings: '#b5562b', wontonSoup: '#f5f5f0', sideDish: '#6d4c41',
   bread: '#e8a94e', bento: '#c62828', buffet: '#2e7d32', onigiri: '#fafafa', teaEgg: '#6d4c41',
-  iceCube: '#e1f5fe', tissuePack: '#f5f5f5', condom: '#d8120e',
+  poop: '#794022', iceCube: '#e1f5fe', tissuePack: '#f5f5f5', condom: '#d8120e',
 };
 
 /** Who the card belongs to (the player's name and full student number). */
@@ -410,6 +410,9 @@ export function createItemModel(id: ItemId, who?: CardInfo): ItemModel {
     }
     case 'bun':
       add(new SphereGeometry(0.42, 24, 16), face, 0, 0, 0).scale.set(1, 0.62, 1);
+      break;
+    case 'cube':
+      add(new BoxGeometry(.68, .68, .68), plain, 0, 0, 0);
       break;
     case 'box':
       add(new BoxGeometry(0.9, 0.22, 0.62), mat('#212121'), 0, -0.04, 0);

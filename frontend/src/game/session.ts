@@ -320,7 +320,7 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
       } else {
         actions.toast(id === 'coopProof' ? '入股成功！入會證明已放進背包' : `買了 ${ITEMS[id].name}，放進背包了`);
         audio.play('coin');
-        storyEvents.buy(get().shop?.menu);
+        storyEvents.buy(get().shop?.menu, id);
       }
     },
     navigateTo(x, z, name, y) {
