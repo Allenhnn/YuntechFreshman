@@ -19,7 +19,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
-import type { CampusData } from '../campus/campusTypes';
+import type { CampusData, Ring } from '../campus/campusTypes';
 
 /**
  * The outdoor courts west of 司令台 (the three OSM `court` areas): the north and south areas are
@@ -68,6 +68,41 @@ export const TN = { L: 23.77, W: 10.97, SW: 8.23, service: 6.4, netH: 0.914, pos
 /** Tennis centre layout: court blocks (a, b) and the fence (half sizes in the area frame). */
 const TENNIS_BLOCKS: [number, number][] = [-51.75, -17.25, 17.25, 51.75].flatMap((a) => [[a, -8.75], [a, 8.75]] as [number, number][]);
 const FENCE = { a: 70.5, b: 18, h: 3.6, gate: 2.4 };
+
+/** The tennis area: its middle, unit along its long side (about east) and across it (about south). */
+function tennisArea(campus: CampusData): { field: CampusData['fields'][number]; at: (a: number, b: number) => [number, number] } | null {
+  for (const field of campus.fields) {
+    const o = field.outer;
+    if (field.kind !== 'court' || o.length !== 8) continue;
+    for (const [i, j] of [[0, 2], [2, 4]] as const) {
+      const dx = o[j]! - o[i]!, dz = o[j + 1]! - o[i + 1]!, l = Math.hypot(dx, dz);
+      if (l < 100) continue;
+      const s = dx < 0 ? -1 / l : 1 / l, ux = dx * s, uz = dz * s, cx = (o[0]! + o[2]! + o[4]! + o[6]!) / 4, cz = (o[1]! + o[3]! + o[5]! + o[7]!) / 4;
+      return { field, at: (a, b) => [cx + ux * a - uz * b, cz + uz * a + ux * b] };
+    }
+  }
+  return null;
+}
+/** 網球場：地圖地標（可搜尋、導航、當重生點，使用者 2026-12-27）；路線從四邊的門進出（隱藏步道接到四周的路）。 */
+export function markTennis(campus: CampusData): void {
+  const t = tennisArea(campus);
+  if (!t) return;
+  t.field.name = '網球場';
+  const { a: A, b: B } = FENCE, walk = (...pts: [number, number][]): void => { campus.roads.push({ kind: 'walkway', width: 2, points: pts.flat(), hidden: true, offMap: true, noBollards: true } as CampusData['roads'][number]); };
+  walk(t.at(0, 0), t.at(0, -B - 2), [303.1, 150.4]);
+  walk(t.at(0, 0), t.at(0, B + 2), [295.9, 229.1]);
+  walk(t.at(0, B + 2), [396.9, 208.6]);
+  walk(t.at(0, 0), t.at(A + 2, 0), [389.9, 164.4]);
+  walk(t.at(0, 0), t.at(-A - 2, 0), [230.3, 242.4]);
+}
+/** The tennis fence, open at its four gates: routes go through those. */
+export function tennisFence(campus: CampusData): Ring[] {
+  const t = tennisArea(campus);
+  if (!t) return [];
+  const { a: A, b: B } = FENCE, g = FENCE.gate / 2, w = 0.1;
+  const panel = (a0: number, b0: number, a1: number, b1: number): Ring => [t.at(a0 - w, b1 + w), t.at(a0 - w, b0 - w), t.at(a1 + w, b0 - w), t.at(a1 + w, b1 + w)].flat();
+  return [-1, 1].flatMap((s) => [panel(-A, s * B, -g, s * B), panel(g, s * B, A, s * B), panel(s * A, -B, s * A, -g), panel(s * A, g, s * A, B)]);
+}
 
 export function createCourts(scene: Scene, physics: RAPIER.World, campus: CampusData, tracker: ResourceTracker): Courts {
   const areas = campus.fields.filter((f) => f.kind === 'court' && f.outer.length === 8)

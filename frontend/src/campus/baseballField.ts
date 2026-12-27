@@ -29,7 +29,7 @@ const SHEDS: readonly (readonly [number, number, number, number])[] = [[-6.2, 25
 const inF = (u: number, v: number): P => world(F, u, v);
 
 export function reshapeBaseball(campus: CampusData): void {
-  const hidden = (...pts: P[]): void => { campus.roads.push({ kind: 'walkway', width: 3, points: pts.flat(), hidden: true, noBollards: true } as CampusData['roads'][number]); };
+  const hidden = (...pts: P[]): void => { campus.roads.push({ kind: 'walkway', width: 3, points: pts.flat(), hidden: true, offMap: true, noBollards: true } as CampusData['roads'][number]); };
   const n = (GATE_N[0] + GATE_N[1]) / 2, w = (GATE_W[0] + GATE_W[1]) / 2;
   hidden([337.4, 281.6], inF(n, -1.2), inF(n, 6), inF(60, 34), inF(45, 45), inF(5, w), inF(-4, w), [252.95, 336]);
 }

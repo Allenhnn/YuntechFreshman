@@ -43,18 +43,19 @@ const oval = (r: number, n = 16): P[] => [
 export function reshapeRink(campus: CampusData): void {
   const field = campus.fields.find((f) => f.kind === 'court' && Math.hypot(f.outer[0]! - 345.9, f.outer[1]! - 166.3) < 1);
   if (field) { field.name = '溜冰場'; field.outer = ringOf(K, oval(R).reverse()); }
-  // The walk round the old lawn: its north side is the open forecourt now, its east side runs beside the tennis courts.
+  // The walk round the old lawn: its north side is the open forecourt now, its east side beside the tennis courts is lawn（使用者 2026-12-27 要求拿掉）.
   const walk = campus.roads.find((r) => r.kind === 'walkway' && r.points.length === 6 && Math.hypot(r.points[0]! - 333.7, r.points[1]! - 137.3) < 0.5 && Math.hypot(r.points[4]! - 396.9, r.points[5]! - 208.6) < 0.5);
   const hidden = (width: number, ...pts: P[]): void => { campus.roads.push({ kind: 'walkway', width, points: pts.flat(), hidden: true, noBollards: true } as CampusData['roads'][number]); };
   if (!walk) return;
-  const a: P = [walk.points[0]!, walk.points[1]!], end: P = [walk.points[4]!, walk.points[5]!], low = k(28, 14.2);
-  walk.points = [...low, ...k(28, 40), ...end];
+  const a: P = [walk.points[0]!, walk.points[1]!], low = k(28, 14.2);
+  campus.roads.splice(campus.roads.indexOf(walk), 1);
   hidden(3, a, k(-14, -19), k(15.6, -19), k(15.6, -13.4), k(22.4, -1), k(23.4, 9), k(24.6, 11.6), low);
   hidden(3, k(15.6, -13.4), k(12.8, -12.2), k(6.5, -12), k(6.5, -7), k(0, 0));
   hidden(3, k(-14, -19), k(-25.4, -12), k(-26.4, -6), k(-24, 6));
   hidden(3, low, k(37.6, 12.5), k(37.6, 0.2), k(43.2, 0));
   hidden(3, k(15.6, -19), k(40, -22));
-  hidden(3, k(28, 41.6), k(43.2, 41.6), k(50.3, 41.6), k(50.3, 54.4));
+  hidden(3, k(43.2, 41.6), k(50.3, 41.6), k(50.3, 53.6));
+  hidden(3, k(50.3, 53.6), [398.4, 203.4], [396.9, 208.6]); // along the pavement to the crossing on the ring road
   hidden(3, k(43.2, 41.6), k(43.2, 0), k(49.3, 0), k(49.3, 41.6)); hidden(3, k(49.3, 0), k(55.4, 0), k(55.4, 41.6), k(50.3, 41.6));
 }
 /** Routes go round these. */
@@ -150,15 +151,6 @@ export function createRinkQuarter(
   KERB.slice(1).forEach((q, i) => run(KERB[i]!, q, 0, 0.42, 0.45, concrete, true));
   const green = std(0x9fd0b4, { roughness: 0.85 });
   g.box(-3, 12.3, 15.5, 12.5, 0, 3, green, true); for (let u = -3; u <= 15.6; u += 3.08) g.box(u - 0.05, 12.2, u + 0.05, 12.3, 0, 3.3, frame);
-  // Batting cage in the lawn's north-east corner.
-  {
-    const net = std(0xffffff, { side: DoubleSide, alphaTest: 0.4, map: canvas(64, 64, (q) => { q.clearRect(0, 0, 64, 64); q.strokeStyle = '#2f6b52'; q.lineWidth = 5; for (const t of [0, 32, 64]) { q.beginPath(); q.moveTo(t, 0); q.lineTo(t, 64); q.moveTo(0, t); q.lineTo(64, t); q.stroke(); } }, [4, 4]) });
-    const [u0, v0, u1, v1] = [44, -13.5, 54.5, -4.5];
-    for (const u of [u0, (u0 + u1) / 2, u1]) for (const v of [v0, v1]) { pole(u, v, 0, 3.6, 0.05, frame); g.solid(u, v, 0.15, 3.6, 0.15); }
-    const side = (a: P, b: P): void => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), turn = -Math.atan2(b[1] - a[1], b[0] - a[0]), p = new PlaneGeometry(l, 3.5), uv = p.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * l, uv.getY(i) * 3.5); g.add(p, net, (a[0] + b[0]) / 2, 1.8, (a[1] + b[1]) / 2, turn, false); run(a, b, 3.52, 3.6, 0.07, frame); g.solid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l, 3.5, 0.08, 0, turn); };
-    side([u0, v0], [u1, v0]); side([u1, v0], [u1, v1]); side([u1, v1], [u0, v1]); side([u0, v1], [u0, v0 + 2.4]);
-    g.box(u0 + 0.2, v0 + 0.2, u1 - 0.2, v1 - 0.2, 0.01, 0.06, green);
-  }
   // Floodlight masts.
   for (const [u, v, h] of [[20.6, -17.6, 9], [-13, 12.2, 9], [18.6, 12.3, 9]] as const) {
     pole(u, v, 0, h, 0.09, frame); g.solid(u, v, 0.3, h, 0.3); g.box(u - 0.7, v - 0.05, u + 0.7, v + 0.05, h - 0.1, h, frame);

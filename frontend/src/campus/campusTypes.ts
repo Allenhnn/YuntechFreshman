@@ -55,6 +55,8 @@ export interface CampusRoad {
   runsOn?: boolean;
   /** Surface not drawn by the chunks: a hand-laid paving (dormPaving.ts) covers it. Still a road for the map and routing. */
   hidden?: boolean;
+  /** For routing only (across a sports field): not on the map either. */
+  offMap?: boolean;
   /** A footpath over the road at a 斑馬線: the kerb is lowered there, even where the path itself is `hidden`. */
   crossing?: boolean;
 }

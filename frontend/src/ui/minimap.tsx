@@ -102,6 +102,7 @@ function renderBaseMap(data: CampusData): BaseMap {
   for (const kind of ['walkway', 'service', 'minor', 'major'] as const) {
     g.strokeStyle = ROAD_STYLE[kind] ?? '#fff';
     for (const r of data.roads) {
+      if (r.offMap) continue;
       if (r.kind !== kind) continue;
       g.lineWidth = Math.max(1.5, r.width * PX_PER_M);
       g.beginPath();

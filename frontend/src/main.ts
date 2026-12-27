@@ -72,7 +72,7 @@ import { sportFinished } from './minigames/sportsGames';
 import { trackFinished } from './playground/playground';
 import { createPlayground } from './playground/playground';
 import { trackLayout } from './playground/trackLayout';
-import { createCourts } from './minigames/sportsCourts';
+import { createCourts, markTennis, tennisFence } from './minigames/sportsCourts';
 import { createSportsGames } from './minigames/sportsGames';
 import { combineGames, createFieldGames } from './minigames/fieldGames';
 import { RESTAURANTS } from './buildings/restaurants';
@@ -323,6 +323,7 @@ async function boot(): Promise<void> {
   reshapeDesign(campus); // 設計一、二、三館與中間的設計學院：外框與外觀都由 designQuarter.ts 做（使用者 2026-12-27）
   reshapeDormGLot(campus); // 宿舍 G 區後方停車場（使用者 2026-12-27）
   reshapeFuture(campus); // 未來學院、設計工坊、卡璐佶：外框與外觀都由 futureQuarter.ts 做（使用者 2026-12-27）
+  markTennis(campus); // 網球場地標與進出路線
   reshapeRink(campus); // 溜冰場、南側門機車停車場（使用者 2026-12-27）
   reshapeBaseball(campus);
   reshapeResearch(campus); // 產學研大樓北棟、南棟、應用科技大樓：外框與外觀都由 researchQuarter.ts 做（使用者 2026-12-27）
@@ -724,7 +725,7 @@ async function boot(): Promise<void> {
     ...designBlockers().map((ring) => ({ ring, door: null })), // 設計三棟的門樓台階、坡道、矮牆
     ...dormGLotBlockers().map((ring) => ({ ring, door: null })), // 宿舍 G 區後方停車場的車格
     ...futureBlockers().map((ring) => ({ ring, door: null })), // 未來學院台階平台、工坊棚架、卡璐佶平台
-    ...[...rinkBlockers(), ...baseballBlockers()].map((ring) => ({ ring, door: null })),
+    ...[...rinkBlockers(), ...baseballBlockers(), ...tennisFence(campus)].map((ring) => ({ ring, door: null })),
     ...researchBlockers().map((ring) => ({ ring, door: null })), // 產學研廣場花台、停車格、地下室坡道
     ...humanitiesBlockers().map((ring) => ({ ring, door: null })), // 人科兩館的台階、坡道、機房、貨櫃
     ...adminQuadBlockers().map((ring) => ({ ring, door: null })), // 行政大樓／國際會議廳連廊的柱列：走門樓
