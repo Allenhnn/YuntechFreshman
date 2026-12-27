@@ -8,6 +8,7 @@ import type { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from './campusTypes';
 import { poly, rnd, type P } from './groundMesh';
 import { quarterParts } from './quarterParts';
+import { SCOOTER_COLOURS, scooterGeometry } from './scooterLots';
 import { createStoneKit, ringOf, wingRing, world, type Frame, type Opening, type StoneKit } from './stoneKit';
 
 /**
@@ -80,12 +81,6 @@ export function futureBikes(): LooseVehicle[] {
     if (rnd(k * 7 + v0 * 3) > fill) continue;
     const v = v0 - 0.9, [x, z] = world(FUT, u, v), [a, c] = world(FUT, u + (rnd(k + v0) - 0.5) * 0.3, v + 1);
     out.push({ x, z, y: 0.08, yaw: Math.atan2(a - x, c - z), kind: 'bike' });
-  }
-  // Scooters in 設計工坊's west yard, behind the fence.
-  for (let v = 216.6, k = 0; v < 231; v += 0.85, k++) {
-    if (rnd(k * 5 + 2) > 0.8) continue;
-    const [x, z] = world(FUT, -123.1, v), [a, c] = world(FUT, -122.1, v + (rnd(k) - 0.5) * 0.25);
-    out.push({ x, z, yaw: Math.atan2(a - x, c - z), kind: 'scooter' });
   }
   return out;
 }
@@ -417,6 +412,14 @@ export function createFutureQuarter(
   for (let u = -112; u < -76; u += 6) { g.add(new CylinderGeometry(0.09, 0.09, 0.8, 10), M.dark, u, 0.4, 97.6); g.add(new SphereGeometry(0.1, 10, 6), white, u, 0.82, 97.6, 0, false); }
   const lampPost = (u: number, v: number): void => { g.add(new CylinderGeometry(0.06, 0.09, 6, 10), gutter, u, 3, v); g.box(u - 0.9, v - 0.12, u, v + 0.12, 5.95, 6.05, gutter); g.solid(u, v, 0.3, 4, 0.3); };
   for (const [u, v] of [[-90.4, 244.8], [-78.6, 184.6], [-56.8, 234], [-46, 178.4]] as const) lampPost(u, v);
+
+  // Scooters in 設計工坊's west yard, behind the fence: only to look at, not to ride (使用者 2026-12-27).
+  const scooter = scooterGeometry(), paints = SCOOTER_COLOURS.map((hex) => std(hex, { roughness: 0.45, metalness: 0.2 })), trim = std(0x24262a, { roughness: 0.7 });
+  for (let v = 216.6, k = 0; v < 231; v += 0.85, k++) {
+    if (rnd(k * 5 + 2) > 0.8) continue;
+    const turn = Math.PI / 2 - (rnd(k) - 0.5) * 0.25;
+    g.add(scooter.body, paints[Math.floor(rnd(k * 3 + 1) * paints.length)]!, -123.1, 0, v, turn); g.add(scooter.dark, trim, -123.1, 0, v, turn); g.solid(-123.1, v, 1.7, 0.9, 0.5);
+  }
 
   return kit.finish();
 }
