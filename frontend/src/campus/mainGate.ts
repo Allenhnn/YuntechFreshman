@@ -176,7 +176,7 @@ type Pt = readonly [number, number];
 
 /**
  * The roads and footpaths at the gate, before the ground is built. The forecourt's paving is laid by hand, so what lies under
- * it is only routed over (`hidden`); the car-park lane leaves the exit lane behind the wall instead of cutting through it, and
+ * it is only routed over (`hidden`); the car-park lane behind the wall is left out, and
  * the footpaths run along the lanes' kerbs rather than through the name wall and the pillar.
  */
 export function relayGateRoads(campus: CampusData): void {
@@ -207,10 +207,7 @@ export function relayGateRoads(campus: CampusData): void {
     { ...outLane, hidden: true, points: line([[11.3, PAVED_N], [11.6, 44.5], [11.9, 28.6], [-0.4, 12.4]]) },
   ]);
   const lot = find('lane', [59.4, 40.9], [-0.4, 12.4]);
-  if (lot) swap(lot, [
-    { ...lot, points: line([[59.4, 40.9], [34.8, 41.2], [24, 42.4], [PAVED_E, 43.6]]) },
-    { ...lot, hidden: true, points: line([[PAVED_E, 43.6], [11.6, 44.5]]) },
-  ]);
+  swap(lot, []); // 牆後面往機車停車場那條路拿掉（使用者 2026-12-29）
   const opening = find('lane', [-0.4, 12.4], [0.2, 0.1]);
   if (opening) opening.noZebra = [...(opening.noZebra ?? []), ...mouth];
   const east = find('walkway', [12.8, 25.6], [13.8, 95.8]);
@@ -227,7 +224,7 @@ export function relayGateRoads(campus: CampusData): void {
   ]);
 }
 
-/** The hand-laid ground reaches this far: into campus along the lanes, and east to the car-park lane. */
+/** The hand-laid ground reaches this far: into campus along the lanes, and east behind the first wall. */
 const PAVED_N = 57;
 const PAVED_E = 15.8;
 
@@ -439,10 +436,10 @@ export function createMainGate(scene: Scene, physics: RAPIER.World, campus: Camp
   wall(-19.5, -11); planter(-21, -10.8);
   wall(-29, -21.6); wall(-36, -30); planter(-36, -30);
   railing(-21.6, WALL_N, -19.5, WALL_N); railing(-30, WALL_N, -29, WALL_N); railing(FENCE_W, WALL_N, -36, WALL_N); railing(FENCE_W, 25.2, FENCE_W, WALL_N);
-  // East: three walls, with the footpath's opening between the second and the third.
+  // East: three walls, railings between them.
   wall(18, 28.6); planter(17.7, 28.9);
   wall(31, 37); wall(40.4, 46.4); planter(40.4, 46.4);
-  railing(28.6, WALL_N, 31, WALL_N); railing(46.4, WALL_N, FENCE_E, WALL_N); railing(FENCE_E, 26.2, FENCE_E, WALL_N);
+  railing(28.6, WALL_N, 31, WALL_N); railing(37, WALL_N, 40.4, WALL_N); railing(46.4, WALL_N, FENCE_E, WALL_N); railing(FENCE_E, 26.2, FENCE_E, WALL_N);
   // Folded railing gates and 禁行 signs at both ends of the drive.
   const signFace = canvasTexture(128, 128, (g) => {
     g.fillStyle = '#c62a26'; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
