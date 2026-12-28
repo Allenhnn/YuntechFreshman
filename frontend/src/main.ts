@@ -2515,6 +2515,14 @@ async function boot(): Promise<void> {
           ridePose.legL = ridePose.legR = -1.37;
           ridePose.lean = .06;
         }
+        if (bikes.riddenKind === 'scooter') { // the R3: a lower saddle, bars low and far forward, feet back on the pegs
+          ridePose.bob = 0.33;
+          ridePose.lean = 0.46;
+          ridePose.headTilt = -0.38;
+          ridePose.legL = ridePose.legR = -0.75;
+          ridePose.armLX = ridePose.armRX = -1.62;
+          ridePose.armSpread = 0.2;
+        }
         if (seated < 1) for (const key of POSE_KEYS) ridePose[key] = mix(standingPose[key], ridePose[key], seated);
         applyPose(joints, ridePose);
         joints.head.rotation.y = lookBack * 1.9; // over the shoulder while backing up
