@@ -39,6 +39,8 @@ export interface CampusRoad {
   longtanWest?: boolean;
   /** Extra 網狀線 centres [x0, z0, …] where an alley OSM leaves out meets the road. */
   boxAt?: number[];
+  /** No 斑馬線 within 6 m of these spots [x0, z0, …]. */
+  noZebra?: number[];
   /** 減速標線 (white transverse bar sets) centres [x0, z0, …]. */
   slowAt?: number[];
   /** Kerb line colour on a campus road; red (no stopping) unless the dorm roads' yellow (Street View). */

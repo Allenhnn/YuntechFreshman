@@ -119,7 +119,7 @@ import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
 import { createSportsArea, fieldEventSites, markSportsArea, sportsAreaClearings } from './campus/sportsArea';
 import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dormG';
-import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
+import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone, relayGateRoads } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
 import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, MA_NORTH_SHIFT, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, shiftMgmt1North, trimMgmt3South, turnMgmtCollege } from './buildings/mgmtSite';
@@ -147,6 +147,7 @@ import { createHumanitiesCorner, humanitiesCornerClearings, humanitiesCornerGrou
 import { createLongtanJunction, longtanJunctionClearings, longtanJunctionGround, relayLongtanJunction } from './campus/longtanJunction';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStaffGates, insideStaff, staffDetour } from './campus/staffGates';
+import { tidyCrossings } from './campus/crossingTidy';
 import { createMgmtCorner, mgmtCornerGround, relayMgmtCorner } from './campus/mgmtCorner';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
 import { SCOOTER_LOTS, createScooterLots } from './campus/scooterLots';
@@ -352,6 +353,8 @@ async function boot(): Promise<void> {
   addMgmtKerbWalk(campus); // 北環路北路緣旁新人行道（使用者 2026-12-10）
   relayLongtanJunction(campus); // 技職大樓旁的龍潭路口（使用者 2026-12-22）
   relayMgmtCorner(campus); // 管院西南角彎道修順、拿掉兩段短路（使用者 2026-12-27）
+  tidyCrossings(campus); // 車道上的磁磚、重疊的斑馬線拿掉（使用者 2026-12-28）
+  relayGateRoads(campus); // 大門依街景重做：前庭底下的車道、步道改接（使用者 2026-12-28）
   campus.parking = [...SCOOTER_LOTS.map((l) => ({ name: l.name, ring: l.ring })), { name: DORM_G_LOT, ring: dormGLotRing() }, { name: RINK_LOT, ring: rinkLotRing() }];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring })); // before the map is drawn: it is drawn once
   actions.setMapData(campus);
@@ -1014,6 +1017,8 @@ async function boot(): Promise<void> {
     const live = gameStore.getState().phase === 'playing', speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
     const cycling = live && riding && bikes.riddenKind === 'bike' && CharacterMotor.grounded[eid] === 1;
     foley.bike(cycling ? speed : 0, (input.held() & MOVE_BITS) !== 0);
+    // 機車引擎聲（使用者 2026-12-28）: idling where it stands, revving with W held; silent, but still running, while the game is paused.
+    foley.engine(riding && bikes.riddenKind === 'scooter', live ? 1 : 0, speed, (input.held() & Action.Forward) !== 0);
     foley.reversing(live && riding && bikes.riddenKind !== 'bike' && rollSpeed() < -0.2);
     const fall = Math.floor((crouching ? crouchGait : AnimState.phase[eid]!) / Math.PI + 0.5) % 2; // which leg is in front (the phase wraps at a full turn)
     if (fall === lastFall) return;
@@ -2738,7 +2743,6 @@ async function boot(): Promise<void> {
     telemetry.z = f.z;
     telemetry.facing = Transform.rotY[eid]!;
     telemetry.cameraYaw = rig.yaw;
-    telemetry.vehicles = bikes.parkedPowered();
     camera.getWorldDirection(svDir);
     updateStreetView(f.x, f.z, (Math.atan2(svDir.x, -svDir.z) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, svDir.y))) * 180) / Math.PI);
     if (CharacterMotor.jumpSeq[eid] !== lastJumpSeq) {

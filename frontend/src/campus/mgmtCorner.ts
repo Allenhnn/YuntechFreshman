@@ -58,10 +58,15 @@ const MOUTH = [laneAngle(LANE.half, R_OUT + WALK) - 0.12, laneAngle(-LANE.half, 
 /**
  * 環校道路北端的彎道（使用者 2026-12-27：凌亂破碎，修順）：一樣改走一條圓弧，路面、側溝、緣石、兩側人行道一次鋪成。
  * SOUTHWARD runs down past the staff houses, EASTWARD along the north side; the outer bend is on the right of the first and the left of the second.
+ * 東北角的彎道（使用者 2026-12-28：縫縫補補）一樣做法：TO_WEST 沿北側往西、TO_SOUTH 往南；內側沒有緊貼路緣的人行道，彎中間一條斑馬線接草地上的步道。
  */
+interface Bend { a: Arm; b: Arm; /** Footpath along the inner kerb too. */ inside: boolean; /** 斑馬線: angle round the bend's centre. */ cross?: number }
 const SOUTHWARD: Arm = { p: [-271.6, -239.9], u: unit(2.9, 15.7), half: 4 }, EASTWARD: Arm = { p: [-245, -276.15], u: unit(41.9, -8.2), half: 4 }, R_BEND = 16, FOOT = 5.4;
-const bendLine = (off: number, n: number): P[] => [at(SOUTHWARD, 0, off), ...fillet(SOUTHWARD, off, EASTWARD, -off, R_BEND + off, n).pts, at(EASTWARD, 0, -off)];
-const bendOut = (d = 0): P[] => bendLine(4 + d, 40), bendIn = (d = 0): P[] => bendLine(-4 - d, 28);
+const TO_WEST: Arm = { p: [295, -375.28], u: unit(-167.8, 32.6), half: 4 }, TO_SOUTH: Arm = { p: [321.5, -353.2], u: unit(7.1, 44), half: 4 };
+const NW: Bend = { a: SOUTHWARD, b: EASTWARD, inside: true }, NE: Bend = { a: TO_WEST, b: TO_SOUTH, inside: false, cross: -1.05 };
+const bendLine = ({ a, b }: Bend, off: number, n: number): P[] => [at(a, 0, off), ...fillet(a, off, b, -off, R_BEND + off, n).pts, at(b, 0, -off)];
+const bendCentre = ({ a, b }: Bend): P => fillet(a, 0, b, 0, R_BEND, 4).o;
+const polar = (o: P, phi: number, r: number): P => [o[0] + Math.cos(phi) * r, o[1] + Math.sin(phi) * r];
 
 const flat = (r: readonly P[]): number[] => r.flatMap(([x, z]) => [x, z]);
 const near = (r: CampusRoad, i: number, x: number, z: number): boolean => Math.hypot(r.points[i]! - x, r.points[i + 1]! - z) < 0.6;
@@ -96,18 +101,33 @@ export function relayMgmtCorner(campus: CampusData): void {
   const bend = campus.roads.find((r) => r.kind === 'service' && indexOf(r, -265.8, -270.5) > 0), wide = foot(-279.7, -259.9, -265.7, -275.8), close = foot(-266.6, -260.7, -255.9, -268.4);
   if (bend && wide && close) {
     const parts = new Map<CampusRoad, CampusRoad[]>([
-      [bend, [{ ...bend, points: [...head(bend, -256, -274), ...at(EASTWARD, 0, 0)] }, { ...bend, ...hide, points: flat(bendLine(0, 8).reverse()) }, { ...bend, points: [...at(SOUTHWARD, 0, 0), ...tail(bend, -268.7, -224.2)] }]],
-      [wide, [{ ...wide, points: [...head(wide, -279.3, -255.1), ...at(SOUTHWARD, 0, FOOT)] }, { ...wide, ...hide, points: flat(bendLine(FOOT, 8)) }, { ...wide, points: [...at(EASTWARD, 0, -FOOT), -176.4, -295.3, -130, -302.4, ...tail(wide, -265.7, -275.8, 2)] }]],
-      [close, [{ ...close, points: [...head(close, -266.3, -240.8), ...at(SOUTHWARD, 0, -FOOT)] }, { ...close, ...hide, points: flat(bendLine(-FOOT, 8)) }, { ...close, points: [...at(EASTWARD, 0, FOOT), ...tail(close, -255.9, -268.4, 2)] }]],
+      [bend, [{ ...bend, points: [...head(bend, -256, -274), ...at(EASTWARD, 0, 0)] }, { ...bend, ...hide, points: flat(bendLine(NW, 0, 8).reverse()) }, { ...bend, points: [...at(SOUTHWARD, 0, 0), ...tail(bend, -268.7, -224.2)] }]],
+      [wide, [{ ...wide, points: [...head(wide, -279.3, -255.1), ...at(SOUTHWARD, 0, FOOT)] }, { ...wide, ...hide, points: flat(bendLine(NW, FOOT, 8)) }, { ...wide, points: [...at(EASTWARD, 0, -FOOT), -176.4, -295.3, -130, -302.4, ...tail(wide, -265.7, -275.8, 2)] }]],
+      [close, [{ ...close, points: [...head(close, -266.3, -240.8), ...at(SOUTHWARD, 0, -FOOT)] }, { ...close, ...hide, points: flat(bendLine(NW, -FOOT, 8)) }, { ...close, points: [...at(EASTWARD, 0, FOOT), ...tail(close, -255.9, -268.4, 2)] }]],
     ]);
     campus.roads = campus.roads.flatMap((r) => parts.get(r) ?? [r]);
   } else console.warn('環校道路北端彎道：找不到原本的路，沒有重排');
+  // The north-east bend: the outer footpath ran over the asphalt here too, all the way down to the car park's lane.
+  const turn = campus.roads.find((r) => r.kind === 'service' && indexOf(r, 319.5, -365.6) > 0), rim = foot(314.5, -378, 327.8, -340.7), over = foot(306.1, -367.6, 309.8, -375), court = campus.roads.find((r) => r.kind === 'walkway' && r.hidden && near(r, 0, 327.8, -340.7));
+  if (turn && rim && over) {
+    const o = bendCentre(NE), kerbAt = polar(o, NE.cross!, R_BEND - 4 - KERB_W), far = polar(o, NE.cross!, R_BEND + FOOT), mid = at(TO_SOUTH, 12.6, -FOOT);
+    // The crossing's far end is a vertex of the outer footpath, so the two join for the navigation.
+    const angle = (p: P): number => Math.atan2(p[1] - o[1], p[0] - o[0]), arc = bendLine(NE, FOOT, 8), k = arc.findIndex((p, i) => i > 0 && angle(p) > NE.cross!);
+    arc.splice(k, 0, far);
+    const parts = new Map<CampusRoad, CampusRoad[]>([
+      [turn, [{ ...turn, points: [...head(turn, 319.5, -365.6), ...at(TO_SOUTH, 0, 0)] }, { ...turn, ...hide, points: flat(bendLine(NE, 0, 8).reverse()) }, { ...turn, points: [...at(TO_WEST, 0, 0), ...tail(turn, 301.8, -376.6, 2)] }]],
+      [rim, [{ ...rim, points: [...head(rim, 302.3, -383.6), 280, -379.28, ...at(TO_WEST, 0, FOOT)] }, { ...rim, ...hide, points: flat(arc) }, { ...rim, points: [...at(TO_SOUTH, 0, -FOOT), ...mid, 331.93, -322.46, ...tail(rim, 338.4, -287.9)] }]],
+      [over, [{ ...over, points: [...head(over, 309.8, -375), ...kerbAt] }, { ...over, ...hide, noBollards: true, points: [...kerbAt, ...far] }]],
+    ]);
+    campus.roads = campus.roads.flatMap((r) => parts.get(r) ?? [r]);
+    if (court) court.points.splice(0, 2, ...mid); // the way to the tennis courts starts on that footpath
+  } else console.warn('環校道路東北彎道：找不到原本的路，沒有重排');
   // The winding path south of the car park stops at its kerb: joined for the navigation, which would otherwise cut straight through the fence.
   campus.roads.push({ kind: 'walkway', width: 2, noBollards: true, ...hide, points: [-218.4, -64.8, -218.4, -69.1] });
 }
 
 /** Ground laid here: no drains or kerbs from the road builder, no scattered trees. */
-export const mgmtCornerGround = (): Ring[] => [flat([at(NORTH, 0, -8), ...fillet(NORTH, -8, EAST, HE + 4, R_OUT + 4, 8).pts.slice(0, -1), at(LOT, 0, 8), at(LOT, 0, -8), at(EAST, 0, HE + 4), at(EAST, 0, -9), at(NORTH, 0, 8)]), flat([...bendLine(8, 10), ...bendLine(-8, 8).reverse()])];
+export const mgmtCornerGround = (): Ring[] => [flat([at(NORTH, 0, -8), ...fillet(NORTH, -8, EAST, HE + 4, R_OUT + 4, 8).pts.slice(0, -1), at(LOT, 0, 8), at(LOT, 0, -8), at(EAST, 0, HE + 4), at(EAST, 0, -9), at(NORTH, 0, 8)]), ...[NW, NE].map((b) => flat([...bendLine(b, 8, 10), ...bendLine(b, -8, 8).reverse()]))];
 
 const Y = { lane: 0.046, asphalt: 0.05, gutter: 0.058, mark: 0.066 }, KERB_H = 0.12, TOP = 0.2, LOW = 0.065;
 
@@ -175,11 +195,26 @@ export function createMgmtCorner(scene: Scene, physics: RAPIER.World, tracker: R
   // A light edging where the lane meets the footpath.
   add(band(bend(RW + 0.02), bend(RW + 0.2), Y.mark, Y.mark), pale);
 
-  // --- The ring road's north bend: level with the footpaths it joins.
-  {
+  // --- The ring road's north bends: level with the footpaths they join.
+  for (const B of [NW, NE]) {
+    const o = bendCentre(B), bendOut = (d = 0): P[] => bendLine(B, 4 + d, 40), bendIn = (d = 0): P[] => bendLine(B, -4 - d, 28);
+    /** Kerbs come down at the crossing. */
+    const open = (p: P): number => (B.cross === undefined ? 1 : ease((Math.abs(Math.atan2(p[1] - o[1], p[0] - o[0]) - B.cross) * Math.hypot(p[0] - o[0], p[1] - o[1]) - 1.4) / 0.8));
     const lip = 4 - GUTTER_W - 0.2, ends = (a: Arm, k: 1 | -1): P[] => [at(a, 0, k * lip), at(a, X, k * lip), at(a, X, -k * lip), at(a, 0, -k * lip)];
-    add(poly([...bendOut(), ...ends(EASTWARD, -1), ...bendIn().reverse(), ...ends(SOUTHWARD, -1)], Y.asphalt, 6), asphalt);
-    for (const line of [bendOut, bendIn]) { kerbStone(line, () => 1); pavement(line(KERB_W), line(WALK), () => 0); add(band(line(-GUTTER_W - 0.05), line(-GUTTER_W - 0.15), Y.mark, Y.mark), red); }
+    add(poly([...bendOut(), ...ends(B.b, -1), ...bendIn().reverse(), ...ends(B.a, -1)], Y.asphalt, 6), asphalt);
+    for (const line of [bendOut, bendIn]) { kerbStone(line, open); if (line === bendOut || B.inside) pavement(line(KERB_W), line(WALK), () => 0); if (B.cross === undefined) add(band(line(-GUTTER_W - 0.05), line(-GUTTER_W - 0.15), Y.mark, Y.mark), red); }
+    if (B.cross !== undefined) {
+      // Red lines stop either side of the crossing; its bars lie along the road.
+      const side = (p: P): number => Math.atan2(p[1] - o[1], p[0] - o[0]) - B.cross!, gap = 2.1 / R_BEND;
+      for (const line of [bendOut, bendIn]) {
+        const l0 = line(-GUTTER_W - 0.05), l1 = line(-GUTTER_W - 0.15), run = (keep: (p: P) => boolean): void => { const i = l0.map((_, k) => k).filter((k) => keep(l0[k]!)); if (i.length > 1) add(band(i.map((k) => l0[k]!), i.map((k) => l1[k]!), Y.mark, Y.mark), red); };
+        run((p) => side(p) < -gap); run((p) => side(p) > gap);
+      }
+      for (let r = R_BEND - 3.2; r <= R_BEND + 3.21; r += 0.8) {
+        const arc = (q: number): P[] => Array.from({ length: 5 }, (_, i) => polar(o, B.cross! + ((i - 2) * 0.75) / R_BEND, q));
+        add(band(arc(r - 0.2), arc(r + 0.2), Y.mark, Y.mark), white);
+      }
+    }
   }
 
   // --- Crossing over the car park's lane, in line with the footpath.

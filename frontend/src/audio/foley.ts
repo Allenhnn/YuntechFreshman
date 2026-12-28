@@ -11,6 +11,8 @@ export interface Foley {
   door(kind: DoorKind, opening: boolean, volume?: number): void;
   /** Per frame: the bike under you (speed in m/s, 0 = none): the chain while you pedal, the freewheel while you coast. */
   bike(speed: number, pedalling: boolean): void;
+  /** Per frame: the engine of the scooter under you: idling at speed 0 (m/s), revving on the throttle. `level` 0 = running but unheard. */
+  engine(running: boolean, level: number, speed: number, throttle: boolean): void;
   /** Per frame: the 嗶、嗶 of a scooter or car backing up. */
   reversing(on: boolean): void;
 }
@@ -95,7 +97,34 @@ export function createFoley(ctx: AudioContext, out: AudioNode): Foley {
     wheel: loop(clicks(36, 2, [4300, 6700], 0.004, () => vary(0.8, 0.1)), 'highpass', 2200),
     tyre: loop(noise, 'bandpass', 520),
   });
-  const ease = (p: AudioParam, to: number): void => { p.setTargetAtTime(to, ctx.currentTime, 0.07); };
+  const ease = (p: AudioParam, to: number, time = 0.07): void => { p.setTargetAtTime(to, ctx.currentTime, time); };
+
+  // The scooter: a small single-cylinder engine with a belt drive. One loop holds a run of exhaust beats; its speed is the revs.
+  const BEATS = 40, BEATS_PER_SECOND = 25;
+  const beats = (): AudioBuffer => {
+    const rate = ctx.sampleRate, len = Math.round((BEATS / BEATS_PER_SECOND) * rate), buf = ctx.createBuffer(1, len, rate), d = buf.getChannelData(0);
+    for (let i = 0; i < BEATS; i++) {
+      const at = Math.round(((i + Math.random() * 0.05) / BEATS) * len), loud = vary(1, 0.12), low = (vary(92, 0.03) * 2 * Math.PI) / rate;
+      let soft = 0;
+      for (let k = 0; k < rate * 0.05; k++) {
+        const t = k / rate, rise = Math.min(1, t / 0.0012);
+        soft += ((Math.random() * 2 - 1) - soft) * 0.25; // the puff out of the exhaust
+        d[(at + k) % len]! += loud * rise * (0.6 * Math.sin(low * k) * Math.exp(-t / 0.014) + 0.3 * Math.sin(low * 2.7 * k) * Math.exp(-t / 0.007) + 0.5 * soft * Math.exp(-t / 0.006));
+      }
+    }
+    return buf;
+  };
+  let scooter: { exhaust: Loop; tone: BiquadFilterNode; rattle: Loop; belt: OscillatorNode; beltGain: GainNode } | null = null;
+  const scooterParts = (): NonNullable<typeof scooter> => {
+    if (scooter) return scooter;
+    const buffer = beats(), src = ctx.createBufferSource(), tone = ctx.createBiquadFilter(), g = ctx.createGain(), belt = ctx.createOscillator(), beltGain = ctx.createGain();
+    src.buffer = buffer; src.loop = true; tone.type = 'lowpass'; tone.frequency.value = 500; tone.Q.value = 0.8; g.gain.value = 0;
+    src.connect(tone).connect(g).connect(out); src.start();
+    belt.type = 'triangle'; belt.frequency.value = 180; beltGain.gain.value = 0;
+    belt.connect(beltGain).connect(out); belt.start();
+    return (scooter = { exhaust: { src, g }, tone, rattle: loop(buffer, 'bandpass', 1900), belt, beltGain });
+  };
+  let engineOn = false, catches = 0;
 
   let nextBeep = 0;
   /** One even beep, without the fade of `tone`. */
@@ -155,6 +184,34 @@ export function createFoley(ctx: AudioContext, out: AudioNode): Foley {
         hiss('lowpass', 900, 0.6, 0.32 * v, 0.08, 0.26);
         click(0.31, 0.14);
       }
+    },
+    engine(running, level, speed, throttle) {
+      if (!running) {
+        if (!engineOn) return;
+        engineOn = false;
+        const s = scooterParts();
+        for (const p of [s.exhaust.g.gain, s.rattle.g.gain, s.beltGain.gain]) ease(p, 0, 0.09);
+        ease(s.exhaust.src.playbackRate, 0.3, 0.15); // running down
+        return;
+      }
+      const s = scooterParts(), now = ctx.currentTime;
+      if (!engineOn) { // the starter motor turns it over, then it catches
+        engineOn = true;
+        catches = now + 0.42;
+        s.exhaust.src.playbackRate.setValueAtTime(1.5, now);
+        for (let i = 0; i < 5; i++) { hiss('bandpass', vary(950), 2.5, 0.07 * level, 0.07, i * 0.08); tone('sawtooth', 150, 118, 0.022 * level, 0.07, i * 0.08); }
+      }
+      if (now < catches) return;
+      const pace = Math.min(1, speed / 26), pull = throttle ? 1 : 0;
+      const revs = 0.62 + (throttle ? 0.75 + 0.85 * pace : 0.8 * pace); // the belt drive: high revs at once on the throttle
+      const r = 0.14 + 0.12 * (1 - pull); // quick to rev, slower to fall back
+      ease(s.exhaust.src.playbackRate, revs, r);
+      ease(s.rattle.src.playbackRate, revs, r);
+      ease(s.tone.frequency, 420 + 650 * pull + 700 * pace, r);
+      ease(s.exhaust.g.gain, level * (0.26 + 0.12 * pull + 0.06 * pace), 0.08);
+      ease(s.rattle.g.gain, level * (0.05 + 0.04 * pull), 0.08);
+      ease(s.belt.frequency, 170 + 520 * pace, r);
+      ease(s.beltGain.gain, level * 0.012 * pace, 0.1);
     },
     reversing(on) {
       if (!on || ctx.currentTime < nextBeep) return;
