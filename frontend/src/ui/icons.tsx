@@ -102,6 +102,8 @@ export const ICONS = {
   grad: ['M2 9l10-5 10 5-10 5z', 'M6 11.5V16c3 3 9 3 12 0v-4.5', 'M22 9v6'],
   door: ['M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17', 'M4 21h16', dot(14, 12)],
   user: [c(12, 8, 4), 'M4 21a8 8 0 0 1 16 0'],
+  /** Long hair and a fringe, a hand at the brow (成就「教授 您好！」). */
+  salute: ['M4 8.5a5 5 0 0 1 10 0V10a5 5 0 0 1-10 0z', 'M4 8.5c2.5 0 4.2-.8 5-2.5.8 1.7 2.5 2.5 5 2.5', 'M4 10c0 2.8-.4 4.8-1.8 6.5M14 10c0 2.2.2 3.8.9 5.2', 'M2.5 21.5c1-1.8 3-2.7 6.5-2.7 3.2 0 5.5.8 7 2.4L22 13.5 14.5 5.5'],
   handshake: ['M3 11l5-4 4 3 4-3 5 4', 'M3 11l9 9 9-9', 'M8 14l2 2M11 12l3 3'],
   bolt: ['M13 2L4 14h7l-1 8 9-12h-7z'],
   question: [c(12, 12, 9), 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7', dot(12, 17)],
@@ -166,7 +168,7 @@ const EMOJI: Record<string, IconName> = {
   '🚧': 'cone', '👀': 'eyes', '🫣': 'eyes', '🛏': 'bed', '🛒': 'cart', '🏃': 'run', '🏀': 'basketball', '🏐': 'volleyball',
   '⚽': 'soccer', '🎨': 'palette', '🎸': 'guitar', '💻': 'laptop', '📊': 'chart', '📅': 'calendar', '🐦': 'bird',
   '🦺': 'shield', '🦹': 'mask', '👍': 'thumbs', '🙏': 'pray', '💬': 'message', '📶': 'signal', '🔋': 'battery',
-  '🎉': 'party', '🎓': 'grad', '🚪': 'door', '🧑': 'user', '👩': 'user', '👦': 'user', '🤝': 'handshake', '⚡': 'bolt', '❔': 'question',
+  '🎉': 'party', '🎓': 'grad', '🚪': 'door', '🧑': 'user', '👩': 'user', '👦': 'user', '🤝': 'handshake', '🫡': 'salute', '⚡': 'bolt', '❔': 'question',
   '✊': 'fist', '👊': 'fist', '✌': 'scissorsHand', '🖐': 'palm', '✋': 'palm', '🥊': 'glove', '🃏': 'cards', '🏓': 'paddle', '🥁': 'drum',
   '💃': 'dance', '🕺': 'dance', '⚖': 'scales', '🤫': 'hush', '🎧': 'headphones', '📣': 'megaphone', '🎪': 'tent', '🎲': 'dice', '🎁': 'gift',
   '💰': 'coin', '💸': 'coin', '🎾': 'tennis', '⚾': 'baseball', '🥎': 'baseball', '😭': 'faceSad', '😌': 'faceSmile', '❓': 'question', '✔': 'check',
