@@ -132,23 +132,30 @@ function stamped(g: CanvasRenderingContext2D): void {
   for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,215,0.10)' : 'rgba(90,55,30,0.09)'; g.fillRect(rand() * 256, rand() * 256, 3, 2); }
 }
 
-/** 校徽: a rosette of eight looped petals. */
-function rosette(g: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string): void {
-  g.save();
-  g.translate(x, y);
-  g.strokeStyle = colour;
-  g.lineWidth = r * 0.15;
-  for (let k = 0; k < 8; k++) {
+/**
+ * 校徽（使用者 2026-12-28 給的圖）: six rhombs round a centre with a chevron between each pair. One quarter of it, right and
+ * up from the centre, in units of 213 to the top edge; the rest is its mirror images.
+ */
+const EMBLEM: readonly (readonly (readonly [number, number])[])[] = [
+  [[13, 0], [112.5, 58], [217.5, 20], [217.5, 1], [112.5, 38], [47, 0]], // rhomb to the side (upper half)
+  [[6.5, 13], [6.5, 126], [93.5, 198], [124.5, 180], [105.5, 68]], // rhomb by the upright axis…
+  [[23.5, 43], [23.5, 117], [108.5, 188], [90.5, 79]], // …and its opening
+  [[0, 158], [65.5, 213], [81.5, 204], [0, 136]], // chevron on the axis (right half)
+  [[134.5, 173], [151.5, 164], [135.5, 80], [217.5, 51], [217.5, 33], [117.5, 68]], // chevron between the rhombs
+];
+const EMBLEM_TEAL = '#00938b';
+
+/** 校徽 centred on (x, y), `r` from the centre to its top. */
+function emblem(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = EMBLEM_TEAL;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
     g.beginPath();
-    g.ellipse(0, -r * 0.62, r * 0.23, r * 0.32, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(0, -r * 0.3);
-    g.lineTo(0, 0);
-    g.stroke();
-    g.rotate(Math.PI / 4);
+    for (const part of EMBLEM) {
+      part.forEach(([u, v], k) => { const px = x + (sx * u * r) / 213, py = y - (sy * v * r) / 213; if (k) g.lineTo(px, py); else g.moveTo(px, py); });
+      g.closePath();
+    }
+    g.fill('evenodd');
   }
-  g.restore();
 }
 
 function flowers(g: CanvasRenderingContext2D): void {
@@ -449,16 +456,16 @@ export function createMainGate(scene: Scene, physics: RAPIER.World, campus: Camp
   }
 
   // School name on the west wall, facing the road.
-  const plateTex = canvasTexture(1024, 256, (g) => {
+  const plateTex = canvasTexture(1280, 256, (g) => {
     g.fillStyle = '#b9b8b2';
-    g.fillRect(0, 0, 1024, 256);
-    rosette(g, 116, 128, 88, '#2f7f86');
+    g.fillRect(0, 0, 1280, 256);
+    emblem(g, 140, 128, 100);
     g.fillStyle = '#33474b';
     g.textBaseline = 'middle';
-    g.font = "800 104px 'Songti TC', 'DFKai-SB', 'PingFang TC', serif";
-    g.fillText('國立雲林科技大學', 232, 104, 760);
-    g.font = "600 36px Georgia, serif";
-    g.fillText('National Yunlin University of Science & Technology', 234, 198, 756);
+    g.font = "800 116px 'Songti TC', 'DFKai-SB', 'PingFang TC', serif";
+    g.fillText('國立雲林科技大學', 290, 102, 950);
+    g.font = "600 40px Georgia, serif";
+    g.fillText('National Yunlin University of Science & Technology', 292, 200, 940);
   }, tracker);
   add(new PlaneGeometry(6.6, 1.32), std(0xffffff, 0.85, { map: plateTex }), -14.9, 1.78, WALL_N - 0.31, Math.PI).castShadow = false;
 
@@ -505,11 +512,11 @@ export function createMainGate(scene: Scene, physics: RAPIER.World, campus: Camp
     for (let i = 0; i < 64; i++) { g.fillStyle = c[(i * 7 + (i >> 2) * 3) % c.length]!; g.fillRect((i % 4) * 16, (i >> 2) * 16, 15, 15); }
   }) });
   for (const s of [-1, 1]) box(0.2, 4.6, 0.3, P.a + s * 0.74, 4.9, P.n - 1.42, mosaic);
-  const smallTex = canvasTexture(64, 256, (g) => {
-    g.fillStyle = '#c9c6bd'; g.fillRect(0, 0, 64, 256);
-    rosette(g, 32, 34, 24, '#6d6f69');
-    g.fillStyle = '#d5572f'; g.font = "800 50px 'DFKai-SB', 'Songti TC', serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
-    [...'雲科大'].forEach((ch, i) => g.fillText(ch, 32, 98 + i * 60));
+  const smallTex = canvasTexture(256, 1024, (g) => {
+    g.fillStyle = '#c9c6bd'; g.fillRect(0, 0, 256, 1024);
+    emblem(g, 128, 140, 108);
+    g.fillStyle = '#d5572f'; g.font = "800 200px 'DFKai-SB', 'Songti TC', serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+    [...'雲科大'].forEach((ch, i) => g.fillText(ch, 128, 392 + i * 240));
   }, tracker);
   add(new PlaneGeometry(0.75, 3), std(0xffffff, 0.8, { map: smallTex }), P.a + 1.33, 6.8, P.n, Math.PI / 2).castShadow = false;
 
@@ -538,7 +545,7 @@ export function createMainGate(scene: Scene, physics: RAPIER.World, campus: Camp
   for (const k of [-0.93, -0.36, 0.36, 0.93]) { const t = bay.half * k; const b = clad(0.42, 1.75, 0.34, G.a + Math.sin(t) * (bay.R - 0.2), 0.9, bay.cn - Math.cos(t) * (bay.R - 0.2), stoneMat, 2.4, false); b.rotation.y = -t; }
   const logoTex = canvasTexture(256, 256, (g) => {
     g.fillStyle = '#b4afa3'; g.fillRect(0, 0, 256, 256);
-    rosette(g, 128, 92, 82, '#3d9088');
+    emblem(g, 128, 92, 82);
     g.fillStyle = '#4b4d48'; g.font = "600 56px Georgia, serif"; g.textAlign = 'center'; g.fillText('YunTech', 128, 236, 240);
   }, tracker);
   const arc = 1.1 / (bay.R + 0.02);
