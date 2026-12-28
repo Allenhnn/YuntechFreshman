@@ -41,10 +41,13 @@ export function reshapeLibraryQuarter(campus: CampusData): void {
 }
 
 const floors = (...n: number[]): number[] => n.map((k) => (k - 1) * 4 + 1.2);
-const PLAZA: readonly P[] = [[24, -206], [35.4, -206], [36, -200], [37.7, -189.8], [45.5, -191.2], [46.5, -185.6], [53.4, -186.8], [58.6, -186.8], [55, -174], [55.4, -166], [58.6, -152], [61, -137], [62, -114.5], [35, -114.5], [35, -132], [49.6, -136.6], [44.8, -160], [28, -158], [20, -163], [17.6, -179], [24.6, -186]];
+const PLAZA: readonly P[] = [[24, -206], [35.4, -206], [36, -200], [37.7, -189.8], [45.5, -191.2], [46.5, -185.6], [53.4, -186.8], [58.6, -186.8], [62, -178], [62, -160] /* under 雲泰's curved steps */, [58.6, -152], [61, -137], [62, -114.5], [35, -114.5], [35, -132], [49.6, -136.6], [44.8, -160], [28, -158], [20, -163], [17.6, -179], [24.6, -186]];
 const YARD: readonly P[] = [[79, -134], [90, -138], [114, -144], [117, -126.5], [80, -117.6]];
 /** 雲泰 east: up to both walls and out to the sidewalk (使用者 2026-12-27 圖四的線). */
 const DRIVE: readonly P[] = [[135.5, -166.8], [155.6, -171.6], [161.1, -143], [122.1, -132.7], [118.7, -147.7], [139.3, -152.6]];
+/** The two lawns either side of the round mosaic, paved like the plaza out to 龍潭路's sidewalk (使用者 2026-12-29): west to the car park's end, east to 雲泰's walls. */
+const PLAZA_WEST: readonly P[] = [...([[46.4, 59.9], [46.4, 53.4], [56, 53.4], [56, 55.3], [66, 55.3]] as const).map(([u, v]) => world(LIB, u, v)), [36, -127], [36, -115.5], [59.5, -114.6], [59.7, -113.8], ...([[50.2, 76.3], [50.2, 59.9]] as const).map(([u, v]) => world(LIB, u, v))];
+const PLAZA_EAST: readonly P[] = [[58.5, -152.2], [63.7, -151.3], [67.25, -152.1], [69.1, -144.3], [69.6, -144.4], [70.2, -142], [68.7, -141.7], [70.9, -132.4], [80, -134.5], [81, -119], [62.6, -114.5], [62.3, -111.9], [59.5, -111.3], [59.7, -113.8], [59.6, -114.55], [61.9, -114.55], [60.9, -137]];
 /** Paved forecourt of the A門, out to the sidewalk. */
 const FORECOURT: readonly P[] = [[133.6, -204.4], [135.6, -199.8], [150.1, -201.4], [145, -227.4], [126.6, -223.2], [128.7, -213.2], [131.6, -213.9]];
 /** Fill between 行政大樓's south plaza, the lawn's stepped wall and 雲泰's terrace. */
@@ -146,11 +149,10 @@ export function createLibraryQuarter(
     block([78, 27, 84.6, 47, 24.1], { n: [], e: strip, s: [], w: [] }, { coping: false });
     b.box(65.8, 31, 78, 42.5, 0, 24.1, curtain, true);
     for (const [v0, v1] of [[43.6, 46.4], [27.4, 30]] as const) b.box(66, v0, 77.9, v1, 18.6, 20.8, M.stone);
-    for (const [face, out] of [[42.5, 1], [31, -1]] as const) { // blue canopy and fin, dark doors, a low landing
+    for (const [face, out] of [[42.5, 1], [31, -1]] as const) { // blue canopy, dark doors, a low landing (the fin beside it is gone, 使用者 2026-12-29)
       const at = (d: number): number => face + out * d;
       const lay = (u0: number, d0: number, u1: number, d1: number, y0: number, y1: number, m: MeshStandardMaterial, hit = false): void => b.box(u0, Math.min(at(d0), at(d1)), u1, Math.max(at(d0), at(d1)), y0, y1, m, hit);
       lay(70, 0, 77.6, 5.2, 3.9, 4.45, blue);
-      lay(77.1, 0, 77.5, 7.4, 0, 7.6, blue, true);
       lay(70.4, 0, 77, 0.08, 0.3, 3.9, M.dark);
       for (let u = 70.6; u < 77; u += 1.25) lay(u, 0.08, u + 1.1, 0.14, 0.4, 2.7, M.glass);
       for (let u = 70.6; u < 77; u += 1.25) lay(u, 0.08, u + 1.1, 0.14, 2.85, 3.8, M.glass);
@@ -326,6 +328,7 @@ export function createLibraryQuarter(
     lay([[a[0] + nx, a[1] + nz], [c[0] + nx, c[1] + nz], [c[0] - nx, c[1] - nz], [a[0] - nx, a[1] - nz]], M.red, PAVE + 0.012, 1.1);
   };
   lay(PLAZA, M.slab);
+  for (const ring of [PLAZA_WEST, PLAZA_EAST]) lay(ring, M.slab, PAVE + 0.002);
   lay(YARD, M.slab);
   lay(NORTH_EDGE, M.slab, PAVE + 0.004);
   lay(FORECOURT, M.slab);
@@ -335,6 +338,8 @@ export function createLibraryQuarter(
   floor(LIB, [-13, 27, 0.6, 38]);
   floor(LIB, [-13, 18.6, -1, 27]);
   floor(LIB, [65, 46.5, 88, 60]);
+  floor(LIB, [65, 42.4, 78, 46.5]); // the recesses either side of 藝術中心's two landings
+  floor(LIB, [66, 27.2, 78, 31.1]);
   for (const v of [10.5, 17.5, 24.5]) red(world(LIB, 66 + v * 0.3, v), world(LIB, 90, v));
   for (const u of [74, 81, 88]) red(world(LIB, u, 6), world(LIB, u, 26));
   red(world(LIB, -13, 32.4), world(LIB, -5.2, 32.4));
@@ -356,24 +361,22 @@ export function createLibraryQuarter(
     });
     g.add(new CircleGeometry(5.2, 56).rotateX(-Math.PI / 2), std(0xffffff, { map: tex, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), x, PAVE + 0.02, z, 0, false);
   }
-  // Flower boxes and signs before 藝術中心's north door; bronze figures, a poster stand and a stone on its south side.
+  // Flower boxes before 藝術中心's north door; bronze figures and a poster stand on its south side.
   for (const u of [57.4, 61, 64.6]) {
     b.box(u, 9.6, u + 3, 11, 0, 0.6, M.plinth, true);
     for (let i = 0; i < 22; i++) b.add(new OctahedronGeometry(0.18 + rnd(i + u) * 0.1), i % 3 ? M.ixora : M.hedge, u + 0.25 + rnd(i + u * 3) * 2.5, 0.72, 9.85 + rnd(i + u * 5) * 0.9, i, false);
   }
-  for (const [u, v, turn] of [[66, 24, Math.PI], [86.6, 50, 0]] as const) {
-    b.add(new BoxGeometry(1.5, 2.2, 0.1), M.dark, u, 1.35, v, turn);
-    b.add(new PlaneGeometry(1.3, 1.95), words(1.3, 1.95, [['藝文活動', 0.14, 0.2], ['展覽．講座．音樂', 0.07, 0.4], ['ART CENTER', 0.09, 0.85]], '#f5efe2', '#2f6470'), u, 1.38, v + 0.06 * Math.cos(turn), turn, false);
+  {
+    const [u, v] = [86.6, 50];
+    b.add(new BoxGeometry(1.5, 2.2, 0.1), M.dark, u, 1.35, v);
+    b.add(new PlaneGeometry(1.3, 1.95), words(1.3, 1.95, [['藝文活動', 0.14, 0.2], ['展覽．講座．音樂', 0.07, 0.4], ['ART CENTER', 0.09, 0.85]], '#f5efe2', '#2f6470'), u, 1.38, v + 0.06, 0, false);
     b.solid(u, v, 1.5, 2.4, 0.2);
   }
-  b.box(79, 49, 84, 51.4, 0, 0.14, M.hedge);
   [[80.2, 0.62], [81.4, 0.8], [82.6, 0.55]].forEach(([u, r], i) => {
     b.add(new OctahedronGeometry(r!, 1).scale(1.15, 0.9, 0.8), bronze, u!, 0.55, 50.2, i);
     b.add(new SphereGeometry(0.24, 10, 8), bronze, u! + 0.2, 0.55 + r! * 0.85, 50.3);
     b.solid(u!, 50.2, 0.9, 1.1, 0.8);
   });
-  b.box(60.6, 60.2, 61.6, 61.2, 0, 2.1, M.stone, true);
-  b.box(62.8, 63.4, 65.6, 64, 0.35, 0.5, M.coping, true);
   // South car park as on Street View: a smooth asphalt aisle in from the west road, bays of grass-filled paving blocks on both sides with
   // white edges, an open asphalt square before 易習堂's stairs, low hedges toward 龍潭路.
   const { tar, turf } = M, forward = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 };
@@ -468,10 +471,9 @@ export function createLibraryQuarter(
   };
   const plant = (f: Frame, list: readonly (readonly [number, number, number])[], m?: Material): void => { for (const [u, v, s] of list) { const [x, z] = world(f, u, v); shade(x, z, s, m); } };
   plant(LIB, [[-8.8, 6, 1.35], [-4.2, 9.6, 1.2], [-9, 13, 1.3], [-4.4, 16.4, 1.25], [-8.8, 22, 1.2], [-8.8, 42.4, 1.3], [-4.2, 45.6, 1.25], [-9, 49, 1.35], [-4.6, 53, 1.15]]); // along the west road
-  plant(LIB, [[-7.6, 60.6, 1.15], [4, 59.3, 0.95], [11, 59.4, 0.9], [31, 58.6, 1], [37, 58.7, 1.05], [43.4, 58.6, 1], [52.6, 61, 1.15], [53, 67, 1.2], [57, 63, 1.25], [66, 63.4, 1.1], [-3, 74.8, 1.2], [6, 75, 1.15], [15, 74.8, 1.25], [24, 75, 1.15], [33, 74.8, 1.2], [42, 75, 1.15]], light); // the south side
+  plant(LIB, [[-7.6, 60.6, 1.15], [4, 59.3, 0.95], [11, 59.4, 0.9], [31, 58.6, 1], [37, 58.7, 1.05], [43.4, 58.6, 1], [-3, 74.8, 1.2], [6, 75, 1.15], [15, 74.8, 1.25], [24, 75, 1.15], [33, 74.8, 1.2], [42, 75, 1.15]], light); // the south side
   plant(LIB, [[2, -2, 1.2], [8, -1, 1.25], [12, -6, 1.15], [6, -7, 1.2]]);
   plant(LIB, [[50, 1.4, 1.2], [54.4, 3, 1.15], [60, 5.6, 1.2], [51, -4.4, 1.25], [56, -3, 1.2]], light); // between the lawn path and the library
-  for (const [x, z, s] of [[64.4, -146, 1.5], [63.6, -138, 1.45], [66, -127.4, 1.3], [73, -126, 1.2]] as const) shade(x, z, s); // the big trees between the two buildings
   for (const [x, z, s] of [[100.6, -231, 0.9], [122.6, -228.6, 1.15], [129, -226.4, 1.1], [140.4, -196.6, 1.2], [146.6, -197.4, 1.3], [143.4, -190.4, 1.25], [149, -189, 1.2], [145, -182.6, 1.3], [151, -180.6, 1.2], [147, -175.4, 1.2]] as const) shade(x, z, s, light);
   shade(28.6, -201.4, 1.15, gold);
 
