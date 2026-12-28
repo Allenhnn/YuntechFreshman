@@ -18,13 +18,15 @@ type P3 = readonly [number, number, number];
 const Z = (px: number): number => (px - 463.5) * PX;
 const Y = (py: number): number => (503 - py) * PX;
 
-/** A little under life size, to go with the rider. */
-export const R3_SCALE = 0.9;
+/** A little over life size (使用者 2026-12-29：大台一點). */
+export const R3_SCALE = 1.08;
+/** Top of the rider's saddle (m). */
+export const R3_SEAT_H = Y(264) * R3_SCALE;
 export const R3_WHEEL_R = 92 * PX * R3_SCALE;
 /** The saddle's middle is this far behind the bike's centre. */
-export const R3_SEAT_OFFSET = 0.27;
+export const R3_SEAT_OFFSET = 0.25 * R3_SCALE;
 /** Wheel ends and grips, from the bike's centre (m). */
-export const R3_REACH = { front: (673 - 463.5 + 92) * PX * R3_SCALE, rear: (463.5 - 138) * PX * R3_SCALE, bar: 0.27, barHalf: 0.35 };
+export const R3_REACH = { front: (673 - 463.5 + 92) * PX * R3_SCALE, rear: (463.5 - 138) * PX * R3_SCALE, bar: 0.3 * R3_SCALE, barHalf: 0.385 * R3_SCALE };
 export const R3_TAIL = { y: Y(217), z: Z(188) };
 
 /** Piecewise linear through (at, value) pairs in rising order. */
