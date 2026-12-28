@@ -9,7 +9,7 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_TALKS, WIND_VN, MIXER_GOAL } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_TALKS, WIND_VN, MIXER_GOAL, type Line } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { awakeView } from '../game/awakeView';
@@ -208,6 +208,12 @@ export interface StoryRuntime {
 export const storyEvents = {
   toiletTreasure: (): void => undefined,
   lakeSenior: (): void => undefined,
+  /** 學人宿舍的警衛 (campus/staffGuard.ts) says something. */
+  staffGuard: (_lines: readonly Line[]): void => undefined,
+  /** The license was shown and the guard's lines have been read: he opens the barrier (set by main). */
+  staffGuardDone: (): void => undefined,
+  /** Let into the 學人宿舍 with the teacher's license. */
+  professor: (): void => undefined,
   buy: (_menu: string | undefined, _item?: ItemId): void => undefined,
   eat: (_item: ItemId): void => undefined,
   steal: (_item: ItemId): void => undefined,
@@ -1307,6 +1313,12 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       unlock('lakeSenior');
       return;
     }
+    if (scene?.kind === 'dialog' && scene.id === 'staffGuard') {
+      storyActions.openScene(null);
+      d.closeStoryModal();
+      storyEvents.staffGuardDone();
+      return;
+    }
     const id = pendingScene;
     pendingScene = null;
     storyActions.openScene(null);
@@ -1577,6 +1589,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (st().scene) return;
     open({ kind: 'dialog', id: 'lakeSenior', lines: [{ who: '學長', text: '咕嚕咕嚕咕嚕' }] });
   };
+  storyEvents.staffGuard = (lines) => {
+    if (!st().scene) open({ kind: 'dialog', id: 'staffGuard', lines: [...lines] });
+  };
+  storyEvents.professor = () => unlock('professor');
   storyEvents.buy = (menu, item) => {
     if (item === 'condom') unlock('responsibleAdult');
     const step = currentStep();

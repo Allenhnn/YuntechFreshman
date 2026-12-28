@@ -26,6 +26,7 @@ export const ITEMS = {
   healthForm: { name: '健康資料表', icon: '📋', maxStack: 1, description: '新生健康檢查資料表，要交到健康中心。' },
   raceBib: { name: '號碼布', icon: '🎽', maxStack: 1, description: '雲科路跑的參賽號碼布。' },
   lostCard: { name: '撿到的學生證', icon: '🪪', maxStack: 1, description: '不是你的學生證，送到行政大樓或警衛室吧。' },
+  teacherCard: { name: '教師執照', icon: '🪪', maxStack: 1, description: '在管理一館小木屋旁的藍色椅子上撿到的。拿給學人宿舍的警衛看看？' },
   brunchSet: { name: '早午餐套餐', icon: '🥪', maxStack: 5, description: '猩猩複合式餐飲的總匯三明治＋薯餅，使用後消耗一個。' },
   latte: { name: '拿鐵', icon: '☕', maxStack: 5, description: '猩猩複合式餐飲現煮的拿鐵，使用後消耗一個。' },
   waffle: { name: '鬆餅', icon: '🧇', maxStack: 5, description: '猩猩的下午茶點心，淋上蜂蜜。使用後消耗一個。' },
@@ -51,7 +52,7 @@ export const ITEMS = {
 export type ItemId = keyof typeof ITEMS;
 
 /** Never thrown away: the gates and the story need them, and there is no second one to get. */
-export const KEEP_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['studentCard', 'healthForm', 'usbDrive', 'lostCard']);
+export const KEEP_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['studentCard', 'healthForm', 'usbDrive', 'lostCard', 'teacherCard']);
 
 export interface ItemStack {
   id: ItemId;

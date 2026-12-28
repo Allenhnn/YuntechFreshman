@@ -124,6 +124,8 @@ export const MA_SHED_SITES = [{ x0: 24, x1: 51 }, { x0: 54.3, x1: 70 }] as const
 export const MA_SHED_DEPTH = 5.35;
 /** 小木屋（使用者截圖藍框＋照片）：貼管一南牆，plan x 71.5–74.5、y −0.15 到 −2.4；直條木板、單斜屋頂、門朝路，旁邊一張藍色塑膠椅。 */
 const CABIN = { x0: 71.5, x1: 74.5, yn: -0.15, ys: -2.4, hn: 2.45, hs: 2.2 } as const;
+/** The blue chair beside it (plan x, y and the top of its seat). */
+export const BLUE_CHAIR = { x: CABIN.x1 + 0.6, y: CABIN.ys + 0.5, top: 0.46 } as const;
 
 /** bikeSystem 的車：前輪軸在車身中心前 0.46 m。 */
 const AXLE_TO_CENTRE = 0.46;
@@ -1663,7 +1665,7 @@ export function createMgmtEntrance(scene: Scene, physics: RAPIER.World, tracker:
     solid((x0 + x1) / 2, hn / 2, (yn + ys) / 2, (x1 - x0) / 2, hn / 2, (yn - ys) / 2);
     // 藍色塑膠椅：小木屋西邊、面向路。
     const blue = mat({ color: 0x3f8fc4, roughness: 0.5 });
-    const cx = x1 + 0.6, cy = ys + 0.5;
+    const { x: cx, y: cy } = BLUE_CHAIR;
     box(blue, cx - 0.22, cx + 0.22, 0.42, 0.46, cy - 0.21, cy + 0.21);
     box(blue, cx - 0.22, cx + 0.22, 0.46, 0.85, cy + 0.17, cy + 0.21);
     for (const lx of [-0.19, 0.19]) for (const ly of [-0.18, 0.18]) box(blue, cx + lx - 0.02, cx + lx + 0.02, 0, 0.42, cy + ly - 0.02, cy + ly + 0.02);

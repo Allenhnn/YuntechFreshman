@@ -148,6 +148,7 @@ import { createHumanitiesCorner, humanitiesCornerClearings, humanitiesCornerGrou
 import { createLongtanJunction, longtanJunctionClearings, longtanJunctionGround, relayLongtanJunction } from './campus/longtanJunction';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStaffGates, insideStaff, staffDetour } from './campus/staffGates';
+import { createStaffGuard } from './campus/staffGuard';
 import { tidyCrossings } from './campus/crossingTidy';
 import { createMgmtCorner, mgmtCornerGround, relayMgmtCorner } from './campus/mgmtCorner';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
@@ -233,6 +234,7 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   healthForm: '📋 新生健康資料表：記得交到健康中心',
   raceBib: '🎽 雲科路跑 參賽號碼布',
   lostCard: '🪪 別人的學生證，送到行政大樓或警衛室',
+  teacherCard: '🪪 雲教授的教師執照：拿給學人宿舍柵欄機旁的警衛看',
   broom: '',
   mop: '',
   usbDrive: '🔌 阿凱的隨身碟：拿到校門口噴泉給他',
@@ -726,6 +728,13 @@ async function boot(): Promise<void> {
   const longtanSidewalks = createLongtanSidewalks(scene, physics, campus, sceneResources, [...humanitiesCornerGround(), ...longtanJunctionGround()]);
   const streetscape = createStreetscape(scene, physics, campus, sceneResources, keepClear);
   const staffGates = createStaffGates(scene, physics, sceneResources); // 學人宿舍兩個出口：只出不進（使用者 2026-12-27）
+  const staffGuard = createStaffGuard(scene, sceneResources, ma); // 藍色椅子上的教師執照、柵欄機旁的警衛（使用者 2026-12-29）
+  let shownLicense = false, turnedAway = false;
+  const talkToGuard = (): void => {
+    shownLicense = actions.hasItem('teacherCard');
+    storyEvents.staffGuard(staffGuard.lines(shownLicense));
+  };
+  storyEvents.staffGuardDone = () => { if (shownLicense) staffGates.admit(); shownLicense = false; };
   const sensorGates = createSensorGates(scene, physics, sceneResources);
   mound.lift();
   // Navigation obstacles: every building (entered through its door) and the ponds.
@@ -1822,6 +1831,14 @@ async function boot(): Promise<void> {
           storyEvents.lakeSenior();
           return;
         }
+        const guarded = staffGuard.near(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
+        if (guarded === 'card') {
+          const got = actions.giveItem('teacherCard');
+          actions.toast(got ? '🪪 撿到一張教師執照！不知道是哪位教授忘在這裡的……' : '背包滿了');
+          audio.play(got ? 'coin' : 'close');
+          return;
+        }
+        if (guarded === 'guard') { talkToGuard(); return; }
         if (nearFormulaKey()) {
           actions.toast(actions.giveItem('formulaKey') ? '怎麼有車鑰匙？' : '背包滿了');
           return;
@@ -2466,8 +2483,17 @@ async function boot(): Promise<void> {
     if (playing && !ui.fading && !story.confined && inLobbyCurtain(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!)) dormUnitTravel(true);
     const gateEvent = sensorGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, ui.inventory.some((s) => s?.id === 'studentCard'));
     const staffEvent = staffGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, traffic.leaving);
+    const hasLicense = ui.inventory.some((s) => s?.id === 'teacherCard');
+    staffGuard.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, hasLicense);
     if (playing && staffEvent === 'opened') audio.foley?.door('gate', true, 0.9);
     else if (playing && staffEvent === 'blocked') actions.toast('🚫 學人宿舍出口，只出不進');
+    else if (playing && staffEvent === 'entered') storyEvents.professor();
+    else if (playing && staffEvent === 'turnedAway') {
+      if (hasLicense) actions.toast(bikes.ridden >= 0 ? '🪪 先下車，把教師執照拿給警衛看' : '🪪 把教師執照拿給警衛看，他就會開門');
+      else if (!turnedAway && ui.modal === 'none' && !ui.fading && !sports.active && !story.racing && !storyStore.getState().scene) { turnedAway = true; talkToGuard(); }
+      else actions.toast('🚫 警衛：滾出去！');
+    }
+    turnedAway &&= Math.hypot(Transform.x[eid]! - staffGuard.x, Transform.z[eid]! - staffGuard.z) < 14; // said once each time you come
     if (playing && gateEvent === 'opened') { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
     else if (playing && gateEvent === 'noCard') actions.toast('🚫 需要學生證感應才能通過');
     if (!playing) lastSave = time;
@@ -2731,7 +2757,7 @@ async function boot(): Promise<void> {
       const kind = bikes.kindOf(i);
       return kind === 'formula' ? '按 E 啟動方程式賽車' : kind === 'scooter' ? '按 E 騎機車' : '按 E 騎腳踏車';
     };
-    const secret = nearbySecret();
+    const secret = nearbySecret(), guarded = staffGuard.near(f.x, f.y, f.z);
     actions.setInteractPrompt(
       !playing || playground?.racing ? null
         : knock ? null
@@ -2739,6 +2765,8 @@ async function boot(): Promise<void> {
           : seat ? story.seatLock() !== null ? null : (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
           : secret === 'cube' ? '按 E 拿取咖啡色方塊'
           : secret === 'hand' ? '按 E 與學長對話'
+          : guarded === 'card' ? '按 E 撿起教師執照'
+          : guarded === 'guard' ? (hasLicense ? '按 E 出示教師執照' : '按 E 和警衛說話')
           : nearFormulaKey() ? '按 E 拿取車鑰匙'
           : nearestTarget()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
@@ -2892,6 +2920,7 @@ async function boot(): Promise<void> {
     streetscape.dispose();
     blockWalls.dispose();
     staffGates.dispose();
+    staffGuard.dispose();
     sensorGates.dispose();
     env.dispose();
     player.despawn();

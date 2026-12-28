@@ -10,7 +10,7 @@ import { createStoneKit, world } from './stoneKit';
 
 /**
  * 學人宿舍靠環校道路的兩個出入口（使用者 2026-12-27）：北邊的車道是鐵柵欄推拉門，小警衛亭旁是柵欄機。平常關著，只出不進——
- * 從宿舍裡走近會自動打開，外面的人（玩家、路人、腳踏車）都進不去。
+ * 從宿舍裡走近會自動打開，外面的人（玩家、路人、腳踏車）都進不去；只有向警衛出示教師執照（staffGuard.ts），柵欄機才會讓玩家進去。
  *
  * All in the HOMES frame: u grows toward the ring road, v toward the south. The way through a gate is u0 → u1, between v0 and v1.
  */
@@ -26,23 +26,28 @@ export function insideStaff(x: number, z: number): boolean {
   const [u, v] = toUV(x, z);
   return u < 88 && u > -120 && v > -24 && v < 298.4 - 0.083 * u;
 }
+/** The guard is holding the barrier open for the player. */
+let admitted = false;
 /** Where a walk from (x, z) to `goal` has to end when it would lead in from outside: in front of the nearer gate. */
 export function staffDetour<T extends { x: number; z: number }>(x: number, z: number, goal: T): T {
-  if (insideStaff(x, z) || !insideStaff(goal.x, goal.z)) return goal;
+  if (admitted || insideStaff(x, z) || !insideStaff(goal.x, goal.z)) return goal;
   const [u, v] = toUV(x, z);
   const g = GATES.reduce((a, b) => (Math.hypot(b.u1 - u, (b.v0 + b.v1) / 2 - v) < Math.hypot(a.u1 - u, (a.v0 + a.v1) / 2 - v) ? b : a));
   const [gx, gz] = world(HOMES, g.u1 + 1.5, (g.v0 + g.v1) / 2);
   return { ...goal, x: gx, z: gz };
 }
 
-export type StaffGateEvent = 'opened' | 'blocked';
+/** `turnedAway`: at the barrier beside the guard; `blocked`: at the sliding gate; `entered`: let in and through. */
+export type StaffGateEvent = 'opened' | 'blocked' | 'turnedAway' | 'entered';
 export interface StaffGates {
   /** `leaving(x, z)`: someone is on their way out through the gate there. */
   update(dt: number, time: number, px: number, pz: number, leaving: (x: number, z: number) => boolean): StaffGateEvent | null;
+  /** The barrier stays up until the player is through, or has gone away. */
+  admit(): void;
   dispose(): void;
 }
 
-const NEAR = 6, SLIDE = 4.75, LIFT = 1.4;
+const NEAR = 6, GIVE_UP = 45, SLIDE = 4.75, LIFT = 1.4;
 
 export function createStaffGates(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker): StaffGates {
   const kit = createStoneKit(scene, physics, tracker), { M, std } = kit, { words } = quarterParts(kit), s = kit.site(HOMES, '學人宿舍出口閘門');
@@ -87,8 +92,14 @@ export function createStaffGates(scene: Scene, physics: RAPIER.World, tracker: R
   });
   const built = kit.finish();
 
-  let told = -Infinity;
+  const move = (q: (typeof gates)[number], dt: number, want: number): void => {
+    const step = dt / 1.6;
+    if (q.t !== want) { q.t += Math.max(-step, Math.min(step, want - q.t)); q.pose(q.t * q.t * (3 - 2 * q.t)); }
+  };
+  let told = -Infinity, entered = false;
+  admitted = false;
   return {
+    admit() { admitted = true; entered = false; },
     update(dt, time, px, pz, leaving) {
       let event: StaffGateEvent | null = null;
       const [u, v] = toUV(px, pz);
@@ -96,11 +107,16 @@ export function createStaffGates(scene: Scene, physics: RAPIER.World, tracker: R
         const { g } = q, beside = Math.max(0, g.v0 - v, v - g.v1), inner = u < g.u1 + 0.1;
         const close = beside < 1.5 && u > g.u0 - NEAR && u < g.u1 + 1.2;
         // It lets go of the way only for someone coming from the houses, until they are clear of it.
+        if (admitted && g.kind === 'boom') {
+          if (!q.free) { q.free = true; q.block.setEnabled(false); event = 'opened'; }
+          if (!entered && beside < 1.5 && u < g.u0 - 1.5 && u > g.u0 - NEAR - 4) { entered = true; event = 'entered'; }
+          if ((entered && !close) || Math.hypot(px - q.x, pz - q.z) > GIVE_UP) admitted = false;
+          else { move(q, dt, 1); continue; }
+        }
         if (!q.free && inner && close) { q.free = true; q.block.setEnabled(false); event = 'opened'; }
         else if (q.free && !close) { q.free = false; q.block.setEnabled(true); }
-        if (!q.free && !inner && beside < 0.5 && u < g.u1 + 1.6 && time - told > 5) { told = time; event = 'blocked'; }
-        const want = q.free || leaving(q.x, q.z) ? 1 : 0, step = dt / 1.6;
-        if (q.t !== want) { q.t += Math.max(-step, Math.min(step, want - q.t)); q.pose(q.t * q.t * (3 - 2 * q.t)); }
+        if (!q.free && !inner && beside < 0.5 && u < g.u1 + 1.6 && time - told > 5) { told = time; event = g.kind === 'boom' ? 'turnedAway' : 'blocked'; }
+        move(q, dt, q.free || leaving(q.x, q.z) ? 1 : 0);
       }
       return event;
     },
