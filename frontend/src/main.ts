@@ -95,7 +95,7 @@ import { FORMULA_SCALE, FORMULA_SEAT_OFFSET } from './bikes/formulaCar';
 import { addFormulaWorkshop } from './buildings/formulaWorkshop';
 import { addHealingGarden } from './buildings/healingGarden';
 import { addActivityAtrium } from './buildings/activityAtrium';
-import { addActivityEntrance } from './buildings/activityEntrance';
+import { activityBikes, addActivityEntrance } from './buildings/activityEntrance';
 import { createYuntayExterior, yuntayTreeFree } from './buildings/yuntayExterior';
 import { createMdExterior, mdTreeFree, reshapeMgmt3 } from './buildings/mdExterior';
 import { createDormFeatures, dormTreeFree } from './buildings/dormFeatures';
@@ -857,7 +857,7 @@ async function boot(): Promise<void> {
   const carYaw = activity!.planFacing([0,1]);
   const bikes = createBikeSystem(scene, sceneResources, [
     {kind:'formula', x:carX, z:carZ, y:B1_FLOOR, yaw:carYaw},
-    ...dormRideables(), ...adminQuadBikes(), ...humanitiesBikes(), ...designBikes(), ...futureBikes(), ...engineeringBikes(), ...yunxuBikes(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
+    ...dormRideables(), ...adminQuadBikes(), ...humanitiesBikes(), ...designBikes(), ...futureBikes(), ...engineeringBikes(), ...yunxuBikes(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000), ...activityBikes()], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
   const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas, insideStaff);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */

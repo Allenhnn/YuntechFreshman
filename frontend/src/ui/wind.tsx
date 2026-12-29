@@ -7,7 +7,7 @@ import { ROUNDS, TRAITS, useWind, type TraitId } from '../story/windGame';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
 import { Icon, type IconName } from './icons';
-import { audio, useKeys } from './storyGames';
+import { useKeys } from './storyGames';
 import { useVoice } from './story';
 import { TOUCH } from './touch';
 import './exam3d.css';
@@ -82,28 +82,6 @@ export function WindIntro(): ReactNode {
   );
 }
 
-/** A little tune of its own for whoever sings, a bit off key. */
-const TUNE = [0, 4, 7, 7, 9, 7, 4, 0, 2, 4, 2, 0, 5, 9, 7, 12];
-function sing(): () => void {
-  const c = audio();
-  if (!c) return () => undefined;
-  const out = c.createGain();
-  out.gain.value = 0.16;
-  out.connect(c.destination);
-  TUNE.forEach((n, i) => {
-    const t = c.currentTime + 0.3 + i * 0.32, o = c.createOscillator(), g = c.createGain();
-    o.type = 'triangle';
-    o.frequency.value = 330 * 2 ** ((n + (Math.random() - 0.5) * 0.7) / 12);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(1, t + 0.05);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.31);
-    o.connect(g).connect(out);
-    o.start(t);
-    o.stop(t + 0.33);
-  });
-  return () => { out.gain.value = 0; window.setTimeout(() => out.disconnect(), 50); };
-}
-
 /** Who has to change chairs, in words. */
 const whoOf = (id: TraitId, small: boolean): string => `${small ? '不是' : ''}「${shortOf(id)}」的人`;
 const TASK: Record<'grab' | 'stay' | 'safe', { icon: IconName; text: string }> = {
@@ -118,7 +96,9 @@ export function WindHud(): ReactNode {
   const modal = useGame((s) => s.modal);
   const scene = useStory((s) => s.scene);
   const show = h.on && !scene;
-  useVoice(show ? h.say?.who ?? null : null, h.say?.text ?? '', 0.9);
+  const api = useApi();
+  const singing = show && h.phase === 'sing', singer = singing ? h.say?.who ?? '你' : null;
+  useVoice(show && !singing ? h.say?.who ?? null : null, h.say?.text ?? '', 0.9);
   useEffect(() => {
     document.body.classList.toggle('wind-mode', h.on);
     return () => document.body.classList.remove('wind-mode');
@@ -126,8 +106,7 @@ export function WindHud(): ReactNode {
   // You ask 「吹什麼？」 along with the others, a hand up.
   const asking = show && h.phase === 'ask';
   useEffect(() => { if (!asking) return; storyActions.setHand(true); return () => storyActions.setHand(false); }, [asking]);
-  const singing = show && h.phase === 'sing';
-  useEffect(() => (singing ? sing() : undefined), [singing]);
+  useEffect(() => (singer ? api.sing(singer) : undefined), [singer]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!show || modal !== 'none') return null;
   return (
     <div className="wind-hud">
