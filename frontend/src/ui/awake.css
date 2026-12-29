@@ -10,10 +10,21 @@ body.awake-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.awake
 .aw-alert { position: absolute; width: calc(6 * var(--vh)); margin: calc(-15 * var(--vh)) 0 0 calc(1 * var(--vh)); opacity: 0; pointer-events: none; }
 .aw-chalk { position: absolute; width: 54px; height: 16px; border-radius: 6px; background: #fff; box-shadow: inset 0 -4px 0 #d9dbd6; opacity: 0; pointer-events: none; }
 
-.aw-key { position: absolute; right: 28px; bottom: 26px; padding: 10px 36px; border-radius: 12px; background: #fffdf6; border-bottom: 5px solid #b9bfb4; color: var(--ink); font-size: 18px; pointer-events: none; }
-.aw-key.hint { animation: aw-tap 0.3s infinite; }
-.aw-key.on { transform: translateY(5px); border-bottom-color: transparent; background: #ffd65a; }
-@keyframes aw-tap { 0%, 55%, 100% { transform: none; } 25% { transform: translateY(5px); background: #ffe9a8; } }
+/* A finger tapping the middle of the screen: the box's top left corner is the fingertip. */
+.aw-key { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; transition: opacity 0.2s; }
+.aw-key.off { opacity: 0; }
+.aw-key.dim { opacity: 0.3; }
+.aw-key svg { position: absolute; left: calc(-9.2 * var(--vh)); top: calc(-3.6 * var(--vh)); width: calc(22 * var(--vh)); overflow: visible; transform-origin: 70% 100%; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.35)); }
+.aw-key i { position: absolute; left: calc(-7 * var(--vh)); top: calc(-7 * var(--vh)); width: calc(14 * var(--vh)); height: calc(14 * var(--vh)); box-sizing: border-box; border: 5px solid #ffd65a; border-radius: 50%; opacity: 0; }
+.aw-key kbd { position: absolute; left: 0; top: calc(29.5 * var(--vh)); translate: -30% 0; padding: 5px 22px; border-radius: 10px; background: #fffdf6; border: 0; border-bottom: 4px solid #b9bfb4; color: var(--ink); font: inherit; font-size: 17px; }
+.aw-key.hint svg { animation: aw-tap 0.36s infinite; }
+.aw-key.hint i { animation: aw-ring 0.72s ease-out infinite; }
+.aw-key.hint i + i { animation-delay: 0.36s; }
+.aw-key.on svg { transform: scale(0.88); }
+.aw-key.on i { opacity: 1; scale: 0.7; }
+.aw-key.on kbd { background: #ffd65a; }
+@keyframes aw-tap { 0%, 100% { transform: translateY(calc(2 * var(--vh))) rotate(3deg); } 45% { transform: scale(0.9); } }
+@keyframes aw-ring { 0%, 20% { opacity: 0; scale: 0.3; } 30% { opacity: 1; } 100% { opacity: 0; scale: 1.15; } }
 
 .aw-exit { position: absolute; left: 24px; bottom: 24px; display: flex; align-items: center; gap: 8px; min-width: 50px; height: 50px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(38, 48, 42, 0.86); color: #fff !important; font: inherit; font-size: 16px; cursor: pointer; }
 .aw-exit svg { width: 22px; height: 22px; }
@@ -40,4 +51,4 @@ html.ui-phone .aw-say { bottom: 20px; } /* low screen: clear of the professor's 
 .aw-say .ex-start { align-self: flex-end; min-height: 44px; }
 .aw:has(.aw-say) .aw-key, .aw:has(.ex-board) .aw-bar, .aw:has(.ex-board) .aw-key { visibility: hidden; }
 
-@media (prefers-reduced-motion: reduce) { .aw-key.hint { animation: none; background: #ffe9a8; } .aw-end, .aw-tip.on { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .aw-key.hint svg, .aw-key.hint i { animation: none; } .aw-key.hint i { opacity: 1; scale: 0.7; } .aw-end, .aw-tip.on { animation: none; } }
