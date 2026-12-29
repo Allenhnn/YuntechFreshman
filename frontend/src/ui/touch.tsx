@@ -222,8 +222,8 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
 }
 
 /**
- * The keyboard-only HUD key that stays on the screen as a button: F 出拳, once you have it. 背包、地圖、任務、對話、暫停 are apps on the
- * phone (使用者 2026-12-22、2026-12-23).
+ * The keyboard-only HUD key that stays on the screen as a button: F 出拳, once you have it. 背包、地圖、任務、暫停 are apps on the
+ * phone (使用者 2026-12-22、2026-12-23); 對話 is for keyboards only (使用者 2026-12-30).
  */
 export function TouchMenu({ strong }: { strong: boolean }): ReactNode {
   if (!strong) return null;

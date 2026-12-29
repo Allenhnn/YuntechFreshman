@@ -57,6 +57,9 @@ function addShutDoor(g: GeoBuilder, ring: readonly number[], e: Entrance): void 
   quad(0.12, 0.5, 1.0, 1.06, 0.06, [0.85, 0.86, 0.86]);
 }
 
+/** Scattered trees taken out by hand, x, z: 學生餐廳西南入口的坡道上 (使用者 2026-12-30). */
+const FELLED: readonly (readonly [number, number])[] = [[142.4, 239.2]];
+
 export class GeoBuilder {
   readonly pos: number[] = [];
   readonly nrm: number[] = [];
@@ -753,7 +756,9 @@ export class ChunkBuilder {
           if (onRoad) break;
         }
         if (onRoad) continue;
-        out.push(x, z, 0.8 + rand() * 0.6, rand() * Math.PI * 2, rand());
+        const size = 0.8 + rand() * 0.6, turn = rand() * Math.PI * 2, tint = rand(); // drawn for a felled tree too, so the others stay as they are
+        if (FELLED.some(([fx, fz]) => Math.hypot(x - fx, z - fz) < 1)) continue;
+        out.push(x, z, size, turn, tint);
       }
     }
     // 龍潭路 street trees: a row down the middle of each sidewalk, every ~8 m, on both sides.

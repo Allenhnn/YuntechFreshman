@@ -226,7 +226,6 @@ export function PhoneDrawer(): ReactNode {
     { id: 'bag', label: '背包', icon: '🎒', color: '#ffe3c2', run: () => api.toggleModal('inventory') },
     // Phones and tablets have no keys for these (使用者 2026-12-22：HUD 按鈕移進手機).
     ...(TOUCH && !sport ? [{ id: 'quests', label: '任務', icon: '📋', color: '#ffe9a8', run: () => api.toggleModal('quests') }] : []),
-    ...(TOUCH ? [{ id: 'say', label: '對話', icon: '⌨️', color: '#d9f3ef', run: () => api.openModal('chat') }] : []),
     ...(TOUCH ? [{ id: 'pause', label: '暫停', icon: '⏸', color: '#ffd6c9', run: () => { api.closeModal(); api.pause(); } }] : []), // 使用者 2026-12-23
     { id: 'cam', label: '相機', icon: '📷', color: '#ffd9e0', run: api.openCamera },
     { id: 'album', label: '相簿', icon: '🖼️', color: '#fff1b8', run: () => setPage('album') },

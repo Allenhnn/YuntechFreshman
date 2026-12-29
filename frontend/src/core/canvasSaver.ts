@@ -1,4 +1,5 @@
-import { Mesh, Sprite, Texture, type Material, type Object3D, type WebGLRenderer } from 'three';
+import { Mesh, Sprite, type Texture, type Material, type Object3D, type WebGLRenderer } from 'three';
+import { texturesOf } from './materialTextures';
 
 /**
  * Phones close a page that uses too much memory and load it again (使用者 2026-12-22：玩到一半一直 reload). The game
@@ -11,7 +12,7 @@ import { Mesh, Sprite, Texture, type Material, type Object3D, type WebGLRenderer
  */
 
 /** Objects looked at per frame. */
-const NODES = 250;
+const NODES = 100;
 /** A picture stays this long after it is first seen on the GPU (its other uses are being set up). */
 const KEEP_MS = 4000;
 /** Smaller canvases are not worth the trouble (px). */
@@ -89,7 +90,7 @@ export function createCanvasSaver(renderer: WebGLRenderer, scene: Object3D): Can
         for (const m of Array.isArray(mats) ? mats : [mats]) {
           if (looked.has(m)) continue;
           looked.add(m);
-          for (const v of Object.values(m)) if (v instanceof Texture) look(v, now);
+          for (const v of texturesOf(m, now)) look(v, now);
         }
       }
       const next = busy ? undefined : queue.shift();

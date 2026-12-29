@@ -18,7 +18,7 @@ const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const PX_PER_M = 1.5;
 /** World radius (m) visible in the circular minimap. */
 const MINI_VIEW_RADIUS = 90;
-const FRAME_INTERVAL = 1000 / 30;
+const FRAME_INTERVAL = isTouchDevice() ? 1000 / 20 - 4 : 1000 / 30; // (a little less, or a frame just too early would wait for the next)
 const MARGIN = 60;
 
 interface BaseMap {
@@ -207,12 +207,16 @@ function useCanvasLoop(draw: (g: CanvasRenderingContext2D, width: number, height
     if (!canvas || !g) return;
     let raf = 0;
     let last = 0;
+    // Asking the page for a size may make it lay everything out again: only when it has changed.
+    let cw = canvas.clientWidth, ch = canvas.clientHeight;
+    const sized = new ResizeObserver(() => { cw = canvas.clientWidth; ch = canvas.clientHeight; });
+    sized.observe(canvas);
     const tick = (now: number): void => {
       raf = requestAnimationFrame(tick);
       if (now - last < FRAME_INTERVAL) return;
       last = now;
       const dpr = Math.min(window.devicePixelRatio, 2);
-      const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr);
+      const width = Math.round(cw * dpr), height = Math.round(ch * dpr);
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -220,7 +224,7 @@ function useCanvasLoop(draw: (g: CanvasRenderingContext2D, width: number, height
       drawRef.current(g, width, height);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); sized.disconnect(); };
   }, []);
   return ref;
 }

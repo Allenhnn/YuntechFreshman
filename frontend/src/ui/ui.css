@@ -1477,3 +1477,6 @@ html.touch:not(.ui-portrait) .story-card .game-quit { position: fixed; inset: 12
 html.touch:not(.ui-portrait) #ui-root:has(.top-cd) .story-screen:has(.guitar, .boxing) { padding-bottom: clamp(12px, 100 * var(--vh) - 590px, 90px); }
 /* The full map has the screen to itself (its search box sits where the quest card is). */
 html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-menu, .coins) { display: none; }
+
+/* Phones and tablets: a blurred panel over the moving picture is blurred again on every frame. */
+.touch .clock, .touch .quest-tracker, .touch .qt section { backdrop-filter: none; }

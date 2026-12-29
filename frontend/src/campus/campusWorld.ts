@@ -46,8 +46,8 @@ import { DEFAULT_CAMPUS_STYLE, DEFAULT_TOWN_STYLE, type FacadeData } from './fac
 import type { Entrance } from './entrances';
 
 /** Visual streaming radius (m, to the nearest point of a chunk) and unload hysteresis. */
-const LOAD_RADIUS = LIGHT_VIEW ? 460 : 600;
-const UNLOAD_RADIUS = LIGHT_VIEW ? 600 : 760;
+const LOAD_RADIUS = LIGHT_VIEW ? 340 : 600;
+const UNLOAD_RADIUS = LIGHT_VIEW ? 460 : 760;
 /** Building colliders only exist near the player. */
 const PHYSICS_RADIUS = 60;
 const PHYSICS_RELEASE = 120;
