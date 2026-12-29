@@ -18,6 +18,8 @@ export interface SaveData {
 }
 
 const SAVE_KEY = 'yfm.save.v1';
+/** Where 「回到上一個紀錄點」 leads (main.ts). Belongs to the progress: goes when another save takes its place. */
+export const CHECKPOINT_KEY = 'yfm.checkpoint.v1';
 
 /** Listeners told whenever stored progress changes (the cloud save uploads it). */
 export const saveListeners = new Set<() => void>();
@@ -81,6 +83,7 @@ export function clearProgress(): void {
 /** Writes progress fetched from the account without notifying listeners (it came from there). */
 export function replaceProgress(data: SaveData | null): void {
   try {
+    localStorage.removeItem(CHECKPOINT_KEY);
     if (data) localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     else localStorage.removeItem(SAVE_KEY);
   } catch {

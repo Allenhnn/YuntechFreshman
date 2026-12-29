@@ -4,7 +4,7 @@ import { storyActions, useStory } from '../state/story';
 import { ACHIEVEMENTS } from '../story/storyData';
 import { useApi } from './api';
 import { Icon, Rich } from './icons';
-import { AVATAR } from './phone';
+import { Face } from './story';
 import { TOUCH } from './touch';
 import { touchText } from './touchText';
 import { uiScale } from './uiScale';
@@ -125,7 +125,7 @@ export function Notices({ hud }: { hud: boolean }): ReactNode {
           {toast && <div key={toast.id} className="toast"><Rich t={touchText(toast.text)} /></div>}
           {shown === 'note' && note && (
             <button className="phone-notice interactive" key={note.at} onClick={() => { api.click(); actions.setPhonePage('chat'); api.toggleModal('phone'); }}>
-              <i><Rich t={AVATAR[note.from] ?? '💬'} /></i>
+              <Face who={note.from} mood="happy" />
               <span><b>{note.from}</b><small><Rich t={note.text} /></small></span>
               <em>{touchText('按 P 查看')}</em>
             </button>

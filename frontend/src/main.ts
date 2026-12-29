@@ -172,7 +172,7 @@ import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
 import { createGroundSurface } from './game/groundSurface';
 import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
 import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
-import { INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
+import { CHECKPOINT_KEY, INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
 import { animationSystem } from './ecs/systems/animation';
 import { renderSyncSystem } from './ecs/systems/renderSync';
 import { createThirdPersonCamera, type CameraFocus } from './camera/thirdPersonCamera';
@@ -1226,7 +1226,6 @@ async function boot(): Promise<void> {
   // --- Checkpoints: where 「回到上一個紀錄點」 (pause menu) puts you back if you get stuck ---------
   // Taken when a story step begins and after every door / stair / elevator teleport, once you are
   // standing (not seated, riding or knocked down). Kept in this browser.
-  const CHECKPOINT_KEY = 'yfm.checkpoint.v1';
   type Checkpoint = { x: number; y: number; z: number; facing: number };
   const loadCheckpoint = (): Checkpoint | null => {
     try {
@@ -1615,11 +1614,14 @@ async function boot(): Promise<void> {
     actions.showArea(area.title, area.subtitle);
   };
 
-  /** Waits for the floor under a saved spot (an upper storey streams in); null if it never comes. */
-  const awaitFloor = async (x: number, y: number, z: number): Promise<number | null> => {
+  /**
+   * Waits for the floor under a saved spot (an upper storey streams in); null if it never comes.
+   * `open`: under the sky, where after a moment the ground further down does too (saved in a jump).
+   */
+  const awaitFloor = async (x: number, y: number, z: number, open: boolean): Promise<number | null> => {
     const ray = new RAPIER.Ray({ x, y: y + 1, z }, { x: 0, y: -1, z: 0 });
-    for (const deadline = performance.now() + FLOOR_WAIT_MS; performance.now() < deadline;) {
-      const hit = physics.castRay(ray, 2.5, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid]);
+    for (const start = performance.now(), deadline = start + FLOOR_WAIT_MS; performance.now() < deadline;) {
+      const hit = physics.castRay(ray, open && performance.now() - start > 2500 ? 40 : 2.5, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid]);
       if (hit) return y + 1 - hit.timeOfImpact;
       await new Promise((r) => window.setTimeout(r, 100));
     }
@@ -1629,35 +1631,58 @@ async function boot(): Promise<void> {
   /** A door opened or closed with E: its prompt already names what E does next. */
   const doorSound = (door: { prompt: string }): void => audio.foley?.door('swing', door.prompt.includes('關門'));
 
+  /** Counts moves that wait for the world to load: one that has been overtaken (you quit, another account's game began) is dropped. */
+  let moveId = 0;
+  /** Off the chair, bed or bike and out of any game, wherever that was: before the player is put somewhere else for good. */
+  const letGo = (): void => {
+    moveId++;
+    if (streamAt) { streamAt = null; actions.setFading(false); }
+    seat = null;
+    lyingDrop = 0;
+    knock = null;
+    boarding = null;
+    bikes.dismount();
+    playground?.cancel();
+    sports.cancel();
+    window.clearTimeout(checkpointTimer);
+  };
+
   const handleCommand = (cmd: GameCommand): void => {
     switch (cmd.type) {
       case 'loadSave': {
         introPending = true;
         actions.setNav(null);
         navLine.set(null);
+        letGo();
+        story.resume();
         const save = loadProgress();
         if (!save) return;
         actions.restoreProgress(save);
         bikes.resetFormula();
         clockSeconds = save.gameMinutes - START_MINUTES;
-        bikes.dismount();
-        playground?.cancel();
-        sports.cancel();
         streamAt = save;
         actions.setFading(true);
-        void env.loadAround(save.x, save.z).then(() => awaitFloor(save.x, Math.max(save.y, save.y < -0.5 ? -Infinity : moundAt(save.x, save.z)), save.z)).then((floor) => {
+        const id = moveId;
+        void env.loadAround(save.x, save.z).then(() => awaitFloor(save.x, Math.max(save.y, save.y < -0.5 ? -Infinity : moundAt(save.x, save.z)), save.z, save.y > -0.5 && !insideBuilding(save.x, save.z))).then((floor) => {
+          if (id !== moveId) return;
           // An indoor spot saved under an older interior layout may now be inside a wall: use the respawn point.
           const stale = save.layout !== INTERIOR_LAYOUT && insideBuilding(save.x, save.z);
           const shut = constructionAreas.some((a) => inRing(save.x, save.z, a));
-          const p = floor === null || stale || shut ? spawnPoint() : { x: save.x, y: floor, z: save.z, facing: save.facing };
+          // It cannot be stood on: the open ground nearest to it, not all the way back to the dorm room (whose rooms lie underground).
+          const near = (): { x: number; y: number; z: number; facing: number } => {
+            if (save.y < -0.5) return spawnPoint();
+            const t = safeTeleportTarget(campus, save.x, save.z, constructionAreas);
+            return { x: t.x, y: groundHeightAt(t.x, t.z), z: t.z, facing: save.facing };
+          };
+          const p = floor === null || stale || shut ? near() : { x: save.x, y: floor, z: save.z, facing: save.facing };
           teleport(p.x, p.y, p.z, p.facing);
           renderSyncSystem(world, 1);
           rig.snap(readFocus(), p.facing + Math.PI);
           streamAt = null;
           actions.setFading(false);
-          if (shut) actions.toast('存檔的地點正在施工，已回到重生點（金錢與物品保留）');
-          else if (floor === null) actions.toast('存檔位置載入失敗，已回到重生點');
-          else if (stale) actions.toast('室內格局已更新，已回到重生點（金錢與物品保留）');
+          if (shut) actions.toast('存檔的地點正在施工，已移到旁邊（金錢與物品保留）');
+          else if (floor === null) actions.toast('存檔位置載入失敗，已移到附近');
+          else if (stale) actions.toast('室內格局已更新，已移到附近（金錢與物品保留）');
         });
         return;
       }
@@ -1688,10 +1713,8 @@ async function boot(): Promise<void> {
         actions.setNav(null);
         navLine.set(null);
         clockSeconds = 0;
-        bikes.dismount();
+        letGo();
         bikes.resetFormula();
-        playground?.cancel();
-        sports.cancel();
         teleport(spawn.x, spawn.y, spawn.z, spawn.facing);
         renderSyncSystem(world, 1);
         rig.snap(readFocus(), spawn.facing + Math.PI);
@@ -1716,9 +1739,7 @@ async function boot(): Promise<void> {
       case 'toStart':
       case 'respawn': {
         if (cmd.type === 'toStart') afterEffects.clear();
-        bikes.dismount();
-        playground?.cancel();
-        sports.cancel();
+        letGo();
         const p = cmd.type === 'toStart' ? spawn : spawnPoint();
         teleport(p.x, p.y, p.z, p.facing);
         renderSyncSystem(world, 1);
@@ -1762,7 +1783,9 @@ async function boot(): Promise<void> {
         sports.cancel();
         actions.setFading(true);
         streamAt = { x: target.x, y: 0, z: target.z };
+        const id = ++moveId;
         void Promise.all([env.loadAround(target.x, target.z), new Promise((r) => window.setTimeout(r, 300))]).then(() => {
+          if (id !== moveId) return;
           physics.step(); // register the destination's colliders before the ground ray
           teleport(target.x, groundHeightAt(target.x, target.z), target.z);
           renderSyncSystem(world, 1);
@@ -2196,14 +2219,15 @@ async function boot(): Promise<void> {
   const saveNow = (): void => {
     const st = gameStore.getState();
     if (streamAt || st.fading || st.tester.fly || st.tester.noclip || Transform.y[eid]! < -40) return;
+    // Seated or in bed: beside it, where you would get up.
+    const at = seat ? { x: seat.standX, y: seat.standY, z: seat.standZ } : { x: Transform.x[eid]!, y: Transform.y[eid]!, z: Transform.z[eid]! };
+    if (![at.x, at.y, at.z, Transform.rotY[eid]!].every(Number.isFinite)) return; // would make the save unreadable
     saveProgress({
       coins: st.coins,
       gameMinutes: st.gameMinutes,
       inventory: st.inventory,
       hotbarIndex: st.hotbarIndex,
-      x: Transform.x[eid]!,
-      y: Transform.y[eid]!,
-      z: Transform.z[eid]!,
+      ...at,
       facing: Transform.rotY[eid]!,
       layout: INTERIOR_LAYOUT,
     });
@@ -2215,8 +2239,19 @@ async function boot(): Promise<void> {
   const onVisibility = (): void => {
     if (document.visibilityState === 'hidden') saveIfPlaying();
   };
-  window.addEventListener('pagehide', saveIfPlaying);
-  document.addEventListener('visibilitychange', onVisibility);
+  // Capturing: before the cloud save's own listeners, which upload what has been stored by then.
+  window.addEventListener('pagehide', saveIfPlaying, true);
+  document.addEventListener('visibilitychange', onVisibility, true);
+  // Another window or app in front: saved as well.
+  window.addEventListener('blur', saveIfPlaying);
+  /** Closing or reloading the tab during a game: saved, and the browser asks first (its own words, a page cannot choose them). */
+  const onBeforeUnload = (e: BeforeUnloadEvent): void => {
+    if (gameStore.getState().phase === 'menu' || gameStore.getState().phase === 'loading') return;
+    saveIfPlaying();
+    e.preventDefault();
+    e.returnValue = '進度可能會消失'; // older browsers want a value
+  };
+  window.addEventListener('beforeunload', onBeforeUnload);
 
   const unsubscribe = gameStore.subscribe((st, prev) => {
     if (prev.phase === 'playing' && st.phase !== 'playing') saveNow(); // before quitting moves the player
@@ -2657,7 +2692,7 @@ async function boot(): Promise<void> {
       storyFrame.minutes = ui.gameMinutes;
       storyFrame.riding = riding;
       storyFrame.sprinting = focus.sprinting;
-      storyFrame.playing = playing && ui.modal !== 'story';
+      storyFrame.playing = playing && !streamAt && ui.modal !== 'story'; // (not from where you wait for a save to load)
       storyFrame.viewYaw = rig.yaw;
       storyFrame.seatedIn = seat && seat.s.kind === 'chair' ? seat.s.building : null;
       storyFrame.seatedRoom = seat && seat.s.kind === 'chair' ? seat.s.room : null;
@@ -2857,8 +2892,10 @@ async function boot(): Promise<void> {
   import.meta.hot?.dispose(() => {
     renderer.setAnimationLoop(null);
     window.removeEventListener('resize', onResize);
-    window.removeEventListener('pagehide', saveIfPlaying);
-    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', saveIfPlaying, true);
+    document.removeEventListener('visibilitychange', onVisibility, true);
+    window.removeEventListener('blur', saveIfPlaying);
+    window.removeEventListener('beforeunload', onBeforeUnload);
     canvas.removeEventListener('click', onCanvasClick);
     unbindTouchActions();
     canvas.removeEventListener('mousedown', onCanvasDown);
