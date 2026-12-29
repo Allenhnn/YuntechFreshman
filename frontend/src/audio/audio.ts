@@ -43,7 +43,7 @@ export interface AudioBus {
   /** The jump scare's stab. */
   /** `who` sings a short tune; the returned function stops it. */
   sing(who: string): () => void;
-  /** Ten seconds of groaning in pain; the returned function stops it. */
+  /** Five seconds of groaning in pain; the returned function stops it. */
   groan(): () => void;
   scare(): void;
   /** 打哈欠. */

@@ -5,9 +5,9 @@ import type { ToonPalette } from '../render/toon';
 
 /**
  * What an item does to you after using it (使用者 2026-12-29). 大便: the view swims for ten seconds, and brown crumbs stay
- * round your mouth for two minutes. 保險套: ten seconds of groaning (audio/groan.ts). Counted in played time: a pause holds them.
+ * round your mouth for two minutes. 保險套: five seconds of groaning (audio/groan.ts). Counted in played time: a pause holds them.
  */
-const DIZZY = 10, CRUMBS = 120, GROAN = 10;
+const DIZZY = 10, CRUMBS = 120, GROAN = 5;
 /** Crumbs on the face, in the skull's (x, y), with their radius: mostly at the corners of the smile. */
 const SPECKS: readonly (readonly [number, number, number])[] = [
   [0.052, -0.098, 0.014], [0.07, -0.112, 0.009], [0.06, -0.128, 0.011], [0.082, -0.09, 0.006], [0.038, -0.142, 0.009],

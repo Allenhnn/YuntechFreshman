@@ -1,10 +1,10 @@
 import { createThroat, glottis } from './throat';
 
 /**
- * 用完保險套之後的十秒哀嚎（使用者 2026-12-29：痛苦呻吟聲）: comic groans of pain, 「哎唷！……嗚嗚……嘶……啊！」, in the player's voice.
+ * 用完保險套之後的五秒哀嚎（使用者 2026-12-29：痛苦呻吟聲）: comic groans of pain, 「哎唷！……嗚嗚……嘶……啊！」, in the player's voice.
  * Falling, shaky and hoarse, with air sucked in through the teeth between them.
  */
-const RATE = 24000, SECS = 10;
+const RATE = 24000, SECS = 5;
 const A = [840, 1280, 2800, 3600, 4600], I = [320, 2300, 3000, 3700, 4700], O = [500, 880, 2600, 3400, 4500], U = [370, 820, 2450, 3300, 4400], M = [280, 1100, 2300, 3200, 4300];
 
 /** One cry: starts at `at` s, pitch (Hz) and vowels moved through evenly, how loud, how hoarse and how shaky. `hiss`: only breath, through the teeth. */
@@ -12,15 +12,10 @@ interface Cry { at: number; dur: number; hz: readonly number[]; v: readonly (rea
 const CRIES: readonly Cry[] = [
   { at: 0.1, dur: 0.32, hz: [360, 470, 420], v: [A, I], loud: 1, rough: 0.3, shake: 0 }, // 哎—
   { at: 0.42, dur: 0.85, hz: [430, 380, 240], v: [I, O, O], loud: 1, rough: 0.35, shake: 0.03 }, // 唷！
-  { at: 1.5, dur: 0.55, hz: [0], v: [I], loud: 0.5, rough: 0, shake: 0, hiss: true }, // 嘶——
-  { at: 2.2, dur: 1.35, hz: [270, 300, 250, 200], v: [U, O, U], loud: 0.75, rough: 0.35, shake: 0.06 }, // 嗚……
-  { at: 3.8, dur: 0.34, hz: [380, 520, 400], v: [A, A], loud: 1, rough: 0.5, shake: 0 }, // 啊！
-  { at: 4.3, dur: 0.95, hz: [230, 215, 180], v: [M, M], loud: 0.75, rough: 0.6, shake: 0.03 }, // 嗯……
-  { at: 5.4, dur: 0.5, hz: [0], v: [I], loud: 0.5, rough: 0, shake: 0, hiss: true },
-  { at: 6.0, dur: 0.3, hz: [340, 440, 400], v: [A, I], loud: 0.95, rough: 0.35, shake: 0 },
-  { at: 6.3, dur: 0.38, hz: [400, 330], v: [I, O], loud: 0.95, rough: 0.35, shake: 0 },
-  { at: 6.72, dur: 0.8, hz: [390, 340, 225], v: [O, O, U], loud: 0.9, rough: 0.45, shake: 0.05 }, // 哎唷喂……
-  { at: 7.8, dur: 1.9, hz: [255, 275, 235, 205, 170], v: [U, O, U, M], loud: 0.65, rough: 0.35, shake: 0.08 }, // 嗚嗚嗚……
+  { at: 1.35, dur: 0.45, hz: [0], v: [I], loud: 0.5, rough: 0, shake: 0, hiss: true }, // 嘶——
+  { at: 1.9, dur: 1.05, hz: [270, 300, 250, 200], v: [U, O, U], loud: 0.75, rough: 0.35, shake: 0.06 }, // 嗚……
+  { at: 3.05, dur: 0.32, hz: [380, 520, 400], v: [A, A], loud: 1, rough: 0.5, shake: 0 }, // 啊！
+  { at: 3.45, dur: 1.45, hz: [300, 275, 235, 205, 170], v: [O, U, O, U, M], loud: 0.75, rough: 0.4, shake: 0.08 }, // 喔嗚嗚……
 ];
 
 /** The value `u` (0–1) of the way along a list of points. */
@@ -60,7 +55,7 @@ export function renderGroans(): Float32Array<ArrayBuffer> {
   return out;
 }
 
-/** Ten seconds of it; the returned function stops it. */
+/** Five seconds of it; the returned function stops it. */
 export function playGroans(ctx: AudioContext, out: AudioNode): () => void {
   const data = renderGroans(), buf = ctx.createBuffer(1, data.length, RATE);
   buf.copyToChannel(data, 0);
