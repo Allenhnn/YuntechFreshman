@@ -4,7 +4,7 @@ import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, ROOMMATE, type VnLine } from '../story/storyData';
+import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, FRIEND, ROOMMATE, ROOMMATE2, type VnLine } from '../story/storyData';
 import { HEAD_ACCESSORY, OUTFIT_ITEMS, OUTFIT_PARTS, wornOn } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
@@ -394,10 +394,18 @@ export function StoryModal(): ReactNode {
 const LOCK_MS = 2400;
 
 /** Faces for the messages on the phone (the roommate's as in the 3D world: storyRuntime LOOKS). */
-const SENDERS: Record<string, { look: MixerPerson['look']; long?: boolean }> = {
+const SENDERS: Record<string, Pick<MixerPerson, 'look' | 'long' | 'glasses' | 'cap'>> = {
   [ROOMMATE]: { look: { shirt: 0x2c6fd6, pants: 0x34495e, hair: 0x1c1a19 } },
+  [ROOMMATE2]: { look: { shirt: 0xf08a24, pants: 0x34495e, hair: 0x4a3426 } },
+  [FRIEND]: { look: { shirt: 0x26a69a, pants: 0x34495e, hair: 0x2b211b }, long: true },
   媽媽: { look: { shirt: 0xe58a9b, pants: 0x34495e, hair: 0x4a3426 }, long: true },
 };
+
+/** Someone's face in a round frame: messages and the chat app. */
+export function Face({ who, mood = 'meh' }: { who: string; mood?: 'happy' | 'meh' | 'awkward' }): ReactNode {
+  const p = SENDERS[who] ?? MIXER.find((m) => m.name === who);
+  return <i className="vn-face">{p ? <Portrait look={p.look} long={p.long} glasses={p.glasses} cap={p.cap} mood={mood} /> : <Icon name="message" size={22} />}</i>;
+}
 
 /**
  * Messages that have just come in, on a phone in the middle (使用者 2026-12-29: 手機聊天室、沒有手，鎖定畫面跳出通知):
@@ -407,8 +415,8 @@ const SENDERS: Record<string, { look: MixerPerson['look']; long?: boolean }> = {
 function MessagePhone({ lines, clock, locked, more }: { lines: readonly VnLine[]; clock: string; locked: boolean; more: boolean }): ReactNode {
   const day = useStory((s) => s.progress.day);
   const phone = useRef<HTMLDivElement>(null);
-  const who = lines[0]!.who, from = SENDERS[who];
-  const face = <i className="vn-face">{from ? <Portrait look={from.look} long={from.long} mood="awkward" /> : <Icon name="message" size={22} />}</i>;
+  const who = lines[0]!.who;
+  const face = <Face who={who} mood="awkward" />;
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     phone.current?.animate([{ rotate: '0deg' }, { rotate: '-1.6deg' }, { rotate: '1.6deg' }, { rotate: '0deg' }], { duration: 110, iterations: 6, delay: 250 });

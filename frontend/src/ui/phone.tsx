@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions, useGame } from '../state/store';
 import { storyActions, useStory } from '../state/story';
 import { storyEvents } from '../story/storyRuntime';
-import { FRIEND, ROOMMATE, ROOMMATE2 } from '../story/storyData';
-import { CONTACTS, FRIEND_AVATAR } from '../story/chatData';
+import { CONTACTS } from '../story/chatData';
 import { deletePhoto, listPhotos, type Photo } from '../state/album';
 import { AchievementList } from './achievements';
 import { useApi } from './api';
 import { TapHint, TOUCH, useTutTask } from './touch';
 import { useEscape } from './escape';
 import { SettingsPanel } from './menus';
+import { Face } from './story';
 import { Icon, Rich } from './icons';
 
 interface AppSpec {
@@ -83,10 +83,11 @@ function Album(): ReactNode {
   );
 }
 
-export const AVATAR: Record<string, string> = { [ROOMMATE]: '🧑🏻', [ROOMMATE2]: '👦🏻', [FRIEND]: '👩🏻', ...FRIEND_AVATAR };
-
-/** 聊天室: threads, then one thread with bubbles and the quick replies the story offers. */
-function Chat(): ReactNode {
+/**
+ * 聊天室: threads, then one thread with bubbles and the quick replies the story offers. The whole screen, in the
+ * look of the opening messages (使用者 2026-12-29; story.tsx MessagePhone).
+ */
+function Chat({ clock, onBack, backHint }: { clock: string; onBack: () => void; backHint?: ReactNode }): ReactNode {
   const api = useApi();
   const phone = useStory((s) => s.phone);
   const friends = useStory((s) => s.progress.flags.friends) ?? [];
@@ -103,34 +104,40 @@ function Chat(): ReactNode {
     const replies = story.length ? story : storyEvents.chatTopics(open);
     const typing = storyEvents.chatTyping(open);
     return (
-      <div className="chat-thread">
-        <div className="chat-head"><button className="btn small" onClick={() => { api.click(); setOpen(null); }}>‹</button><b><Rich t={AVATAR[open] ?? '🙂'} /> {open}</b></div>
-        <div className="chat-msgs">
-          {!msgs.length && <div className="desc">還沒有訊息</div>}
-          {msgs.map((m, i) => <div key={i} className={`bubble${m.me ? ' me' : ''}`}><Rich t={m.text} /></div>)}
-          {typing && <div className="bubble typing">輸入中…</div>}
+      <div className="vn-chat chat-app" key={open}>
+        <header>
+          <button className="chat-back" aria-label="返回聊天列表" onClick={() => { api.click(); setOpen(null); }}>‹</button>
+          <Face who={open} mood="happy" /><b>{open}</b>
+        </header>
+        <div className="vn-msgs">
+          <small>{msgs.length ? `今天 ${clock}` : '還沒有訊息'}</small>
+          {msgs.map((m, i) => <p key={i} className={m.me ? 'me' : ''}><Rich t={m.text} /></p>)}
+          {typing && <p className="typing" role="status" aria-label="輸入中"><s /><s /><s /></p>}
           <div ref={end} />
         </div>
         <div className="chat-replies">
-          {replies.length ? replies.map((r) => <button key={r.id} className="btn small" onClick={() => { api.click(); storyEvents.chat(open, r.id); }}><Rich t={r.text} /></button>)
-            : <span className="desc">{typing ? '等對方回覆…' : '（沒有可以聊的話題）'}</span>}
+          {replies.length ? replies.map((r) => <button key={r.id} onClick={() => { api.click(); storyEvents.chat(open, r.id); }}><Rich t={r.text} /></button>)
+            : <span>{typing ? '等對方回覆…' : '沒有可以聊的話題'}</span>}
         </div>
       </div>
     );
   }
   return (
-    <div className="chat-list">
-      {names.map((n) => {
-        const msgs = phone.threads[n] ?? [];
-        const lastMsg = msgs[msgs.length - 1];
-        return (
-          <button key={n} className="chat-row" onClick={() => { api.click(); setOpen(n); }}>
-            <i><Rich t={AVATAR[n] ?? '🙂'} /></i>
-            <span><b>{n}</b><small><Rich t={lastMsg ? lastMsg.text : '（沒有訊息）'} /></small></span>
-            {(phone.unread[n] ?? 0) > 0 && <em>{phone.unread[n]}</em>}
-          </button>
-        );
-      })}
+    <div className="vn-chat chat-app">
+      <header><button className="chat-back" aria-label="返回手機桌面" onClick={onBack}>‹{backHint}</button><b>聊天室</b></header>
+      <div className="chat-list">
+        {names.map((n) => {
+          const msgs = phone.threads[n] ?? [];
+          const lastMsg = msgs[msgs.length - 1];
+          return (
+            <button key={n} className="chat-row" onClick={() => { api.click(); setOpen(n); }}>
+              <Face who={n} mood="happy" />
+              <span><b>{n}</b><small><Rich t={lastMsg ? lastMsg.text : '沒有訊息'} /></small></span>
+              {(phone.unread[n] ?? 0) > 0 && <em>{phone.unread[n]}</em>}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -231,7 +238,7 @@ export function PhoneDrawer(): ReactNode {
   return (
     <>
     <div className="phone-focus" aria-hidden="true" />
-    <div className="phone" role="dialog" aria-label="手機">
+    <div className={`phone${page === 'chat' ? ' chatting' : ''}`} role="dialog" aria-label="手機">
       <div className="screen-inner">
         <div className="notch" />
         <div className="statusbar">
@@ -248,13 +255,15 @@ export function PhoneDrawer(): ReactNode {
               </button>
             ))}
           </div>
+        ) : page === 'chat' ? (
+          <Chat clock={`${hh}:${mm}`} onBack={() => setPage('home')} backHint={toBag && <TapHint text="先返回" side="bottom" />} />
         ) : (
           <div className="page">
             <div className="modal-head">
-              <h2 style={{ fontSize: 17 }}>{page === 'album' ? '相簿' : page === 'chat' ? '聊天室' : page === 'rollcall' ? '點名系統' : page === 'ach' ? '成就' : '設定'}</h2>
+              <h2 style={{ fontSize: 17 }}>{page === 'album' ? '相簿' : page === 'rollcall' ? '點名系統' : page === 'ach' ? '成就' : '設定'}</h2>
               <button className="btn small" onClick={() => setPage('home')}>返回{toBag && <TapHint text="先返回" side="left" />}</button>
             </div>
-            {page === 'album' ? <Album /> : page === 'chat' ? <Chat /> : page === 'rollcall' ? <Rollcall /> : page === 'ach' ? <AchievementList /> : <SettingsPanel />}
+            {page === 'album' ? <Album /> : page === 'rollcall' ? <Rollcall /> : page === 'ach' ? <AchievementList /> : <SettingsPanel />}
           </div>
         )}
         <div style={{ flex: page === 'home' ? 1 : 0 }} />
