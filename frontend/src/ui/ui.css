@@ -1182,12 +1182,21 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 /* ---------- Success effect (ui/fx.ts) ---------- */
 .fx-layer { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
 .fx-burst { position: absolute; inset: 0; }
-.fx-flash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, color-mix(in srgb, var(--fx) 55%, transparent) 100%); animation: fx-flash 0.6s ease-out forwards; }
-.fx-burst.big .fx-flash { animation-duration: 0.9s; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--fx) 18%, transparent) 20%, color-mix(in srgb, var(--fx) 65%, transparent) 100%); }
-.fx-word { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); font-size: 54px; font-weight: 900; letter-spacing: 2px; white-space: nowrap; color: var(--fx); -webkit-text-stroke: 3px #2a1d18; paint-order: stroke fill; text-shadow: 0 5px 0 #2a1d18, 0 0 24px color-mix(in srgb, var(--fx) 80%, #fff), 0 8px 18px rgba(0, 0, 0, 0.45); animation: fx-pop 1s cubic-bezier(.2, 1.6, .4, 1) forwards; }
-.fx-burst.big .fx-word { font-size: 84px; animation-duration: 1.4s; }
-.fx-burst i { position: absolute; left: 50%; top: 40%; width: 10px; height: 14px; border-radius: 2px; opacity: 0; animation: fx-confetti 0.95s ease-out forwards; }
-.fx-burst.big i { width: 12px; height: 18px; animation-duration: 1.35s; }
+.fx-flash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, color-mix(in srgb, var(--fx) 28%, transparent) 100%); animation: fx-flash 0.6s ease-out forwards; }
+.fx-burst.big .fx-flash { animation-duration: 0.9s; background: radial-gradient(ellipse at center, transparent 45%, color-mix(in srgb, var(--fx) 42%, transparent) 100%); }
+.fx-word { position: absolute; z-index: 1; left: 50%; top: 34%; max-width: 92%; padding: 12px 34px 14px; box-sizing: border-box; border-radius: 24px; background: var(--cream); box-shadow: 0 0 0 4px var(--fx), var(--shadow); color: var(--ink); font-size: 34px; line-height: 1.25; white-space: nowrap; transform: translate(-50%, -50%); animation: fx-pop 1s ease-out forwards; }
+.fx-burst.big .fx-word { padding: 16px 46px 18px; border-radius: 30px; box-shadow: 0 0 0 5px var(--fx), var(--shadow); font-size: 48px; animation-duration: 1.4s; }
+/* 雲寶寶's three leaves, sprouting from the card. */
+.fx-leaves { position: absolute; z-index: -1; left: 50%; bottom: calc(100% - 2px); }
+.fx-leaves b { position: absolute; left: -7px; bottom: 0; width: 14px; height: 34px; border-radius: 50%; background: #3273d9; transform-origin: 50% 100%; animation: fx-leaf 0.45s 0.12s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.fx-leaves b:first-child { background: #3fa35a; rotate: -42deg; }
+.fx-leaves b:last-child { background: #ffb732; rotate: 42deg; }
+.fx-burst.big .fx-leaves b { left: -9px; width: 18px; height: 44px; }
+.fx-burst i { position: absolute; left: 50%; top: 34%; width: 9px; height: 18px; border-radius: 50%; opacity: 0; animation: fx-confetti 0.95s ease-out forwards; }
+.fx-burst.big i { width: 12px; height: 24px; animation-duration: 1.35s; }
+@keyframes fx-leaf { from { transform: scaleY(0); } }
+html.touch .fx-word { font-size: 26px; padding: 9px 24px 11px; }
+html.touch .fx-burst.big .fx-word { font-size: 34px; padding: 12px 32px 14px; }
 @keyframes fx-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fx-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); } 35% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; transform: translate(-50%, -62%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -75%) scale(0.95); } }
 @keyframes fx-confetti { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(0); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 120px)) rotate(var(--rot)); } }
@@ -1195,7 +1204,7 @@ body.fx-shake { animation: fx-shake 0.36s ease; }
 body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 @keyframes fx-shake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
 @keyframes fx-shake-big { 0%, 100% { transform: translate(0, 0) rotate(0); } 15% { transform: translate(-12px, 6px) rotate(-0.6deg); } 30% { transform: translate(10px, -8px) rotate(0.5deg); } 45% { transform: translate(-8px, 5px) rotate(-0.4deg); } 60% { transform: translate(6px, -4px) rotate(0.3deg); } 80% { transform: translate(-3px, 2px); } }
-@media (prefers-reduced-motion: reduce) { body.fx-shake, body.fx-shake-big { animation: none; } .fx-burst i { display: none; } }
+@media (prefers-reduced-motion: reduce) { body.fx-shake, body.fx-shake-big { animation: none; } .fx-burst i { display: none; } .fx-leaves b { animation: none; } }
 
 /* ---------- 社團博覽會 booth games ---------- */
 

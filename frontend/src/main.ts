@@ -113,7 +113,7 @@ import { createGrassParking, grassParkingClearings } from './campus/grassParking
 import { createDormCJunction, dormCJunctionClearings, dormCJunctionGround } from './campus/dormCJunction';
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
-import { PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
+import { PONDS, WATER_Y, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMaOffice } from './buildings/maOffice';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
@@ -204,7 +204,7 @@ function onlyTraced(t: TracedIndex, ids: readonly string[]): TracedIndex {
 const CAFETERIA_TABLE = { x: 161.39, z: 222.56 }; // 學生餐廳 hall, plan (53.3, 76.1)
 const PROMO_STAND = { x: -34.8, z: -63.1 }; // on the brick corner in front of the 人文與科學學院 stone (使用者截圖圈的位置)
 /** 聯誼: the covered plaza under the 36 週年校慶 banner between 學生活動中心 and 雲泰表演廳 (activityAtrium.ts). */
-const MIXER_PLAZA = { x: 108.9, z: 158.4 };
+const MIXER_PLAZA = { x: 108.9, y: 1.125, z: 158.4 }; // y: the plaza's floor, over the B1 hall
 /** 路跑道具: speed up or slow down (storyRuntime.raceItem). */
 const RACE_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['energyDrink', 'energyGel', 'bananaPeel', 'mysteryDrink', 'heavyShoes']);
 const FOOD: ReadonlySet<ItemId> = new Set<ItemId>(['catFood', 'brunchSet', 'latte', 'waffle', 'friedRice', 'friedNoodles', 'dumplings', 'wontonSoup', 'sideDish', 'bread', 'bento', 'buffet', 'beefNoodles', 'plainNoodles', 'bubbleTea', 'soyMilk', 'onigiri', 'teaEgg', 'sportsDrink', 'cupNoodles', 'mineralWater', 'greenTea', 'cannedCoffee']);
@@ -899,7 +899,6 @@ async function boot(): Promise<void> {
       if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z, y: 3.6 }; }
       if (name === '資管系辦' && ma) { const [x, z] = ma.planToWorld(23.75, 22.5); return { x, z, y: 3.6 }; } // the end of the counter
       if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(26, 49); return { x, z }; }
-      if (name === '熱舞社' && mb) { const [x, z] = mb.planToWorld(44.6, 50.15); return { x, z }; }
       if (name === '學餐餐桌') return { ...CAFETERIA_TABLE };
       if (name === '街宣') return { ...PROMO_STAND };
       if (name === '聯誼廣場') return { ...MIXER_PLAZA };
@@ -1409,15 +1408,25 @@ async function boot(): Promise<void> {
     return true;
   };
 
-  /** Standing height at (x, z): the first floor below 2.5 m (library 1F / B1 slab or the ground). */
-  const groundHeightAt = (x: number, z: number): number => {
-    const raised = moundAt(x, z), top = raised + 2.5;
+  /** Height of what a ray from just over the ground hits, or null: nothing there (its chunk is still loading). */
+  const groundHit = (x: number, z: number): number | null => {
+    const top = moundAt(x, z) + 2.5;
     const ray = new RAPIER.Ray({ x, y: top, z }, { x: 0, y: -1, z: 0 });
     const hit = physics.castRay(ray, 20, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid], undefined,
       (c) => c.handle !== env.groundCollider.handle || !(library.isOverBasement(x, z) || activity?.isOverBasement(x, z) || !!court?.contains(x, z) || dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!pondAt(x, z)));
-    const y = hit ? top - hit.timeOfImpact : 0;
+    return hit ? top - hit.timeOfImpact : null;
+  };
+  /** Standing height at (x, z): the first floor below 2.5 m (library 1F / B1 slab or the ground). */
+  const groundHeightAt = (x: number, z: number): number => {
+    const raised = moundAt(x, z), y = groundHit(x, z) ?? 0;
     return raised > 0 ? Math.max(y, raised) : y; // a ray exactly on the grid of the raised ground's heightfield slips through
   };
+
+  /** Water and the banks sloping into it (too steep to ride back up); a deck or bridge over it is dry. Where vehicles stop
+   *  (使用者 2026-12-29：不可以進水／湖). */
+  const wetAt = (x: number, z: number): boolean => !!pondAt(x, z) && (groundHit(x, z) ?? -Infinity) < WATER_Y + 0.2;
+  /** From the rider to the front (or, backing up, the rear) wheels. */
+  const wetReach = (kind: string | null, back: boolean): number => (kind === 'formula' ? (back ? 1.1 : 2) : kind === 'scooter' ? 0.9 : 0.7);
 
   // --- Area banner: which named place the player is in (building + storey, sports ground, gate).
   const areaBuildings = campus.buildings
@@ -2121,10 +2130,19 @@ async function boot(): Promise<void> {
     return best;
   };
 
-  /** What E works on: at lunch time not 學生餐廳's counters, where you queue first (the story's prompt). */
+  /** How far (x, z) is, counted up to three times as far when it is behind the view: what you look at comes first. */
+  const pointing = (x: number, z: number): number => {
+    const dx = x - Transform.x[eid]!, dz = z - Transform.z[eid]!, l = Math.hypot(dx, dz);
+    return l < 0.01 ? 0 : l * (2 + (dx * Math.sin(rig.yaw) + dz * Math.cos(rig.yaw)) / l);
+  };
+  /** What E works on. Someone to talk to beats a door that is further off or less in view (使用者 2026-12-29：對話、開門搶按鍵).
+   * At lunch time not 學生餐廳's counters, where you queue first (the story's prompt). */
   const nearestTarget = (): Interactable | null => {
     const t = nearestInteractable();
-    return t && story.mustQueue && t.id.includes(':stall:') ? null : t;
+    if (!t || (story.mustQueue && t.id.includes(':stall:'))) return null;
+    if (sports.active || bikes.ridden >= 0) return t;
+    const who = story.talkSpot(storyFrame);
+    return who && pointing(who.x, who.z) <= pointing(t.x, t.z) ? null : t;
   };
 
   // --- Store → engine bindings (settings, input gating) --------------------------------------
@@ -2415,6 +2433,8 @@ async function boot(): Promise<void> {
       moveMods.reverse = riding;
       moveMods.body = riding ? bikes.bodyOf(bikes.ridden, backHeld()) : null;
       moveMods.blocked = riding ? insideBuilding : null;
+      moveMods.wet = riding ? wetAt : null;
+      moveMods.wetReach = riding ? wetReach(bikes.riddenKind, backHeld()) : 0;
       controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
       // Backing up on the wheel: the view goes round with the vehicle, so W then drives off the way it now points.
       if (moveMods.reverse && backHeld()) rig.turn(Transform.rotY[eid]! - Transform.prevRotY[eid]!);

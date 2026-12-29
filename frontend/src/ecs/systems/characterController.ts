@@ -38,6 +38,9 @@ export interface MoveModifiers {
   body?: VehicleBody | null;
   /** Footprints the bike may not enter (door gaps would otherwise let it indoors). */
   blocked?: ((x: number, z: number) => boolean) | null;
+  /** Water a vehicle stops at: tested this far ahead of the rider, the way it rolls. */
+  wet?: ((x: number, z: number) => boolean) | null;
+  wetReach?: number;
   /** Space is taken by a mini-game: no jumping. */
   noJump?: boolean;
   /** Walks this way by itself (world x / z, length 0…1) instead of following the keys: standing in a queue. */
@@ -303,6 +306,21 @@ export function createCharacterControllerSystem(physics: RAPIER.World, input: In
             next.x = cur.x;
             next.z = cur.z;
             Transform.rotY[eid] = Transform.prevRotY[eid]!;
+            vx = 0;
+            vz = 0;
+          }
+        }
+        // 車輛不能進水 (使用者 2026-12-29): it stops at the edge, and turns or backs away from there.
+        // (Last: being pushed out of a steep bank counts as a move too.)
+        if (mods.wet && !mods.noclip) {
+          const mx = next.x - cur.x, mz = next.z - cur.z, m = Math.hypot(mx, mz), reach = mods.wetReach ?? 0;
+          const into = (ax: number, az: number): boolean => {
+            const l = Math.hypot(ax, az);
+            return l > 1e-5 && (mods.wet!(cur.x + ax, cur.z + az) || mods.wet!(cur.x + ax + (ax / l) * reach, cur.z + az + (az / l) * reach));
+          };
+          if (m > 1e-5 && into(mx, mz) && !mods.wet(cur.x, cur.z)) {
+            next.x = cur.x;
+            next.z = cur.z;
             vx = 0;
             vz = 0;
           }

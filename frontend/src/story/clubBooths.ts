@@ -44,7 +44,7 @@ export const FAIR_CENTRE = toWorld(14, 13);
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
-export function createClubBooths(scene: Scene, tracker: ResourceTracker, physics: RAPIER.World): { root: Group; dispose(): void } {
+export function createClubBooths(scene: Scene, tracker: ResourceTracker, physics: RAPIER.World): { root: Group; setOpen(open: boolean): void; dispose(): void } {
   const root = new Group();
   root.name = 'club-booths';
   const mat = (color: number, rough = 0.7): MeshStandardMaterial => tracker.material(new MeshStandardMaterial({ color, roughness: rough }));
@@ -135,7 +135,13 @@ export function createClubBooths(scene: Scene, tracker: ResourceTracker, physics
   });
   scene.add(root);
   for (const g of root.children) mergeStatic(g, tracker, { within: 70 }); // each on its own: a click finds its booth by its group. In the B1 hall
-  return { root, dispose: () => { scene.remove(root); for (const c of colliders) physics.removeCollider(c, false); } };
+  let shown = true;
+  const setOpen = (open: boolean): void => {
+    if (open === shown) return;
+    shown = root.visible = open;
+    for (const c of colliders) c.setEnabled(open);
+  };
+  return { root, setOpen, dispose: () => { scene.remove(root); for (const c of colliders) physics.removeCollider(c, false); } };
 }
 
 /** The booth an object belongs to (a raycast hit), or null. */

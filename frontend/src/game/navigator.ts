@@ -182,6 +182,20 @@ export function createNavigator(d: Deps): Navigator {
     upkeep = (function* () { yield* takeGround(g); if (stale) yield* settle(g); })();
     yield* go();
   };
+  /** Over a basement room or hall that has a ceiling (not an open court or atrium). */
+  const underRoof = (b: HandBuiltBuilding, x: number, z: number): boolean => {
+    const [px, py] = b.worldToPlan(x, z);
+    let roof = false;
+    for (const l of b.navLevels) {
+      if (l.base > -1 || l.base < -6) continue;
+      for (const s of b.source.floors[l.id]?.spaces ?? []) {
+        if (!s.rects.some(([x0, y0, x1, y1]) => px >= x0 && px <= x1 && py >= y0 && py <= y1)) continue;
+        if (s.noCeiling) return false;
+        roof = true;
+      }
+    }
+    return roof;
+  };
   let laying: Steps<void> | null = null;
   /** One bit more of the campus grid; true when it is done. */
   const outdoorStep = (): boolean => {
@@ -216,7 +230,11 @@ export function createNavigator(d: Deps): Navigator {
       const top = d.water(g.x(i), g.z(i));
       if (!Number.isNaN(top)) g.water.set(i, top);
     });
-    for (const b of d.planned) if (b.basementBox) yield* within(b.basementBox, (i) => { if (b.isOverBasement(g.x(i), g.z(i))) g.y[i] = NaN; });
+    for (const b of d.planned) if (b.basementBox) yield* within(b.basementBox, (i) => {
+      if (!b.isOverBasement(g.x(i), g.z(i))) return;
+      g.y[i] = NaN;
+      if (underRoof(b, g.x(i), g.z(i))) g.roofed.add(i);
+    });
     const solids = fresh();
     yield;
     // Steps and walls of the planned buildings too: the physics world only has them while you are near.
