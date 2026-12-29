@@ -195,7 +195,8 @@ export function PhoneDrawer(): ReactNode {
   const page = useGame((s) => s.phonePage);
   const unread = useStory((s) => Object.values(s.phone.unread).reduce((a, b) => a + b, 0));
   useEscape(() => { if (page === 'home') return false; actions.setPhonePage('home'); return true; }); // Esc: app → home
-  const task = useTutTask(), toBag = task === 'bag';
+  const toBag = useTutTask() === 'bag';
+  const teaching = useStory((s) => !!s.live.tutorial); // 新手教學: its card is hidden here, so the ✕ says how to put the phone away
   const rcOpen = useStory((s) => !!s.phone.rollcall);
   const sport = useGame((s) => !!s.sport);
   const setPage = (p: typeof page): void => {
@@ -263,7 +264,7 @@ export function PhoneDrawer(): ReactNode {
     </div>
     <button className="phone-x interactive" aria-label="關閉手機" onClick={() => { api.click(); api.closeModal(); }}>
       <Icon name="close" size={28} />
-      {task === 'close' && <TapHint text="點這裡關閉" side="left" />}
+      {teaching && !toBag && <TapHint text={TOUCH ? '點這裡關閉' : '按 P、Esc 或點這裡關閉'} side="left" />}
     </button>
     </>
   );

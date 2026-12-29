@@ -365,11 +365,10 @@ kbd {
 @media (prefers-reduced-motion: reduce) { .dizzy.on { animation: none; backdrop-filter: blur(2px); } }
 
 /* ---------- Phone ---------- */
-/* 開手機（使用者 2026-12-29 示意圖）: the phone in the middle, held by your hand; everything but the phone, its ✕, the tutorial and toasts blurs behind it. */
+/* 開手機（使用者 2026-12-29 示意圖）: the phone in the middle, held by your hand; everything but the phone, its ✕ and toasts blurs behind it. */
 .phone-focus { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: rgba(16, 48, 30, 0.28); backdrop-filter: blur(6px); animation: fade-in 0.2s ease; }
 .phone, .phone-x { z-index: 2; }
-#ui-root:has(.phone) :is(.tutorial, .notices.under) { z-index: 2; }
-#ui-root:has(.phone) .tutorial { left: 20px; bottom: auto; top: 50%; translate: 0 -50%; box-sizing: border-box; min-width: 0; width: min(400px, calc(50% - 175px)); } /* beside the phone */
+#ui-root:has(.phone) .notices.under { z-index: 2; }
 .phone-x { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 24px); width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; animation: fade-in 0.2s ease; }
 .phone-x:hover { background: #fff; }
 .phone-x > svg { width: 28px; height: 28px; }
@@ -1382,7 +1381,6 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .ui-portrait.touch .coins { top: 242px; right: 14px; }
 .ui-portrait.touch .title-tag { top: 242px; right: 160px; }
 .ui-portrait.touch .tutorial { bottom: calc(50% + 64px); /* over the phone button, which it points to */ min-width: 0; width: calc(100% - 140px); }
-.ui-portrait.touch #ui-root:has(.phone) .tutorial { left: 20px; top: 20px; translate: none; width: calc(100% - 130px); } /* over the phone, beside its ✕ */
 .ui-portrait.touch .hotbar { bottom: calc(226px + var(--tb-lift)); }
 .ui-portrait.touch .hotbar-name { bottom: calc(306px + var(--tb-lift)); }
 .ui-portrait.touch .interact-prompt { bottom: calc(326px + var(--tb-lift)); }
