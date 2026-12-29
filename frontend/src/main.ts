@@ -646,7 +646,7 @@ async function boot(): Promise<void> {
     const ux = dx / len, uz = dz / len, inx = -uz, inz = ux; // rings are CCW: (−dz, dx) points into the building
     doorSpecs.push({
       x: r[e.edge * 2]! + ux * e.along - inx * -SHELL_WALL / 2, z: r[e.edge * 2 + 1]! + uz * e.along - inz * -SHELL_WALL / 2,
-      ux, uz, width: DOOR_WIDTH, height: DOOR_HEIGHT - 0.05, ...(moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) ? { baseY: moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) } : {}),
+      ux, uz, width: DOOR_WIDTH, height: DOOR_HEIGHT - 0.05, ...(listed?.[0]?.shut ? { shut: true } : {}), ...(moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) ? { baseY: moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) } : {}),
     });
   }
   // 管理一館 1F／2F 迴廊雙開門（mgmtFeatures.ts 的門框，plan x 72、y 11.36–13.64）：門扇是對開門（鉸鏈在兩側），靠近才拉開、關著擋人。
@@ -745,7 +745,7 @@ async function boot(): Promise<void> {
   const navObstacles = [
     ...campus.buildings.map((b) => {
       const photoEdges = new Set((facades?.photos[String(b.id)]?.edges ?? []).map((e) => e.edge));
-      const e = b.sealed ? null : traced?.entrances[String(b.id)]?.[0] ?? (hasInterior(b) ? buildingEntrance(b, campus.roads, photoEdges) : null);
+      const e = b.sealed ? null : traced?.entrances[String(b.id)]?.find((d) => !d.shut) ?? (hasInterior(b) ? buildingEntrance(b, campus.roads, photoEdges) : null);
       let door: { x: number; z: number } | null = null;
       if (e) {
         const r = b.outer, n = r.length / 2, j = (e.edge + 1) % n;

@@ -223,6 +223,6 @@ export interface BuildingSource {
 /** public/data/buildings/traced.json: plan-traced interiors and where their shells get door gaps. */
 export interface TracedIndex {
   buildings: { id: string; name: string; osmIds: number[]; file: string }[];
-  /** OSM building id → entrances (outer-ring edge, metres along it) taken from the plans' exits. */
-  entrances: Record<string, { edge: number; along: number }[]>;
+  /** OSM building id → entrances (outer-ring edge, metres along it) taken from the plans' exits. `shut`: looks like a door, never opens. */
+  entrances: Record<string, { edge: number; along: number; shut?: boolean }[]>;
 }
