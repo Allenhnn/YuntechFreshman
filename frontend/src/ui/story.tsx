@@ -390,38 +390,59 @@ export function StoryModal(): ReactNode {
   );
 }
 
-/** Faces for the messages on the lock screen (the roommate's as in the 3D world: storyRuntime LOOKS). */
+/** How long a message stays on the lock screen before the chat opens. */
+const LOCK_MS = 2400;
+
+/** Faces for the messages on the phone (the roommate's as in the 3D world: storyRuntime LOOKS). */
 const SENDERS: Record<string, { look: MixerPerson['look']; long?: boolean }> = {
   [ROOMMATE]: { look: { shirt: 0x2c6fd6, pants: 0x34495e, hair: 0x1c1a19 } },
   媽媽: { look: { shirt: 0xe58a9b, pants: 0x34495e, hair: 0x4a3426 }, long: true },
 };
 
 /**
- * Messages that have just come in, on the phone's lock screen (使用者 2026-12-29 選 B 鎖定畫面通知): a big clock and a
- * card for each, buzzing as it lands.
+ * Messages that have just come in, on a phone in the middle (使用者 2026-12-29: 手機聊天室、沒有手，鎖定畫面跳出通知):
+ * the first drops onto the lock screen as a notification, then the phone opens the chat, where the rest pop in.
+ * The phone shakes with each. `more`: another one is on its way.
  */
-function LockScreen({ lines, clock }: { lines: readonly VnLine[]; clock: string }): ReactNode {
+function MessagePhone({ lines, clock, locked, more }: { lines: readonly VnLine[]; clock: string; locked: boolean; more: boolean }): ReactNode {
   const day = useStory((s) => s.progress.day);
+  const phone = useRef<HTMLDivElement>(null);
+  const who = lines[0]!.who, from = SENDERS[who];
+  const face = <i className="vn-face">{from ? <Portrait look={from.look} long={from.long} mood="awkward" /> : <Icon name="message" size={22} />}</i>;
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    phone.current?.animate([{ rotate: '0deg' }, { rotate: '-1.6deg' }, { rotate: '1.6deg' }, { rotate: '0deg' }], { duration: 110, iterations: 6, delay: 250 });
+  }, [lines.length]);
   return (
-    <div className="vn-lock">
-      <small>第一週　星期{'一二三四五六日'[(day - 1) % 7]}</small>
-      <time>{clock}</time>
-      {lines.map((l, k) => {
-        const from = SENDERS[l.who];
-        return (
-          <div className="vn-note" key={k}>
-            <i>{from ? <Portrait look={from.look} long={from.long} mood="awkward" /> : <Icon name="message" size={30} />}</i>
-            <p><b>{l.who}</b><em>現在</em><span><Rich t={touchText(l.text)} /></span></p>
+    <div className={`phone vn-phone${locked ? ' locked' : ''}`} ref={phone}>
+      <div className="screen-inner">
+        <div className="notch" />
+        <div className="statusbar"><span>{clock}</span><span><Icon name="signal" /> <Icon name="battery" /></span></div>
+        {locked ? (
+          <div className="vn-lock">
+            <small>第一週　星期{'一二三四五六日'[(day - 1) % 7]}</small>
+            <time>{clock}</time>
+            <div className="vn-note">{face}<p><b>{who}</b><em>現在</em><span><Rich t={touchText(lines[0]!.text)} /></span></p></div>
           </div>
-        );
-      })}
+        ) : (
+          <div className="vn-chat">
+            <header>{face}<b>{who}</b></header>
+            <div className="vn-msgs">
+              <small>今天 {clock}</small>
+              {lines.map((l, k) => <p key={k}><Rich t={touchText(l.text)} /></p>)}
+              {more && <p className="typing" key={`t${lines.length}`} aria-hidden="true"><s /><s /><s /></p>}
+            </div>
+            <footer aria-hidden="true">輸入訊息…</footer>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 /**
  * Visual-novel scene: the game dimmed behind, a name plate and a text box at the bottom with the
- * line typing itself out; messages show on the phone's lock screen instead. Click, Space or Enter: finish the
+ * line typing itself out; messages show on a phone instead. Click, Space or Enter: finish the
  * line, then the next one. 略過 jumps to the end.
  */
 function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode {
@@ -429,9 +450,16 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
   const line = { ...lines[i]!, text: touchText(lines[i]!.text) };
-  const full = !!line.phone || shown >= line.text.length; // a message is there at once
   let from = i; // the first of the messages in a row up to this one
   while (line.phone && lines[from - 1]?.phone) from--;
+  const run = line.phone ? from : -1;
+  const [opened, setOpened] = useState(-1); // the run whose chat is open: the lock screen comes first
+  const full = line.phone ? opened === run : shown >= line.text.length;
+  useEffect(() => {
+    if (run < 0) return;
+    const t = window.setTimeout(() => setOpened(run), LOCK_MS);
+    return () => window.clearTimeout(t);
+  }, [run]);
   const minutes = useGame((s) => s.gameMinutes) % 1440;
   const now = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`;
   useEffect(() => {
@@ -443,7 +471,7 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
   useEffect(() => { if (line.phone) api.buzz(); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = (): void => storyEvents.finishScene({ kind: 'vn', id });
   const next = (): void => {
-    if (!full) { setShown(line.text.length); api.hush(); return; }
+    if (!full) { if (line.phone) setOpened(run); else { setShown(line.text.length); api.hush(); } return; }
     api.click();
     if (i + 1 < lines.length) setI(i + 1);
     else finish();
@@ -466,7 +494,7 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
       {line.buzz && !line.phone && <div className="vn-buzz" key={`b${i}`}><Icon name="phone" size={54} /><span>嗡——</span></div>}
       {line.phone ? (
         <>
-          <LockScreen key={from} lines={lines.slice(from, i + 1)} clock={line.clock ?? now} />
+          <MessagePhone key={from} lines={lines.slice(from, i + 1)} clock={line.clock ?? now} locked={!full} more={!!lines[i + 1]?.phone} />
           <div className="vn-hint lock">{TOUCH ? '點一下繼續 ▼' : '點擊或按 Space 繼續 ▼'}</div>
         </>
       ) : (

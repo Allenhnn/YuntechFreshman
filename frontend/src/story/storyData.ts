@@ -154,9 +154,9 @@ export const PROFESSOR = '郭姝妤';
 export interface VnLine {
   who: string;
   text: string;
-  /** A message that just came in: a notification on the phone's lock screen; messages in a row stack up. */
+  /** A message that just came in, on a phone: its lock screen, then the chat; messages in a row stay together. */
   phone?: boolean;
-  /** What the lock screen's clock says, when the story gives the time (else the game's). */
+  /** What the phone's clock says, when the story gives the time (else the game's). */
   clock?: string;
   /** The screen shakes (a shock). */
   shake?: boolean;
