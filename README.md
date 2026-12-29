@@ -2,7 +2,7 @@
 
 以**國立雲林科技大學**校園為場景的 3D 網頁冒險遊戲。用瀏覽器開啟就能玩，不必下載，支援電腦、手機與平板。
 
-**開始玩：** [http](https://www.yunfreshman.online/)
+**開始玩：** [https://www.yunfreshman.online/](https://www.yunfreshman.online/)
 
 **目錄：** [系統介紹](#系統介紹)｜[使用技術](#使用技術)｜[玩法](#玩法)
 
