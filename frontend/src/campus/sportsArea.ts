@@ -531,6 +531,7 @@ export function createSportsArea(
     scene.add(mesh);
     meshes.push(mesh);
   }
+  parts.clear(); // `dispose` would keep all the pieces in memory
 
   return {
     dispose(): void {

@@ -303,6 +303,7 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
     if (m === glass) mesh.renderOrder = 1;
     g.add(mesh);
   }
+  boxes.clear();
 
   return {
     dispose() {

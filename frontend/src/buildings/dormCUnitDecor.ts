@@ -808,6 +808,7 @@ export function createDormCUnitDecor(scene: Scene, physics: RAPIER.World, tracke
     mesh.receiveShadow = m !== view && m !== light;
     root.add(mesh);
   }
+  parts.clear(); // `dispose` would keep all the pieces in memory
   mergeStatic(root, tracker, { within: 60 }); // closed rooms
   return {
     dispose() {
