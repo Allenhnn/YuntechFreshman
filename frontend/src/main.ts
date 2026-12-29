@@ -67,7 +67,6 @@ import { ANIM_NAMES, AnimState, CharacterMotor, Transform, Velocity } from './ec
 import { bodies, colliders, objects } from './ecs/registry';
 import { CAPSULE_CENTER_OFFSET, createCharacterControllerSystem, type MoveModifiers } from './ecs/systems/characterController';
 import { SCOOTER_SPEED_FACTOR, createBikeSystem } from './bikes/bikeSystem';
-import { R3_SEAT_H } from './bikes/yamahaR3';
 import { createTraffic } from './ambient/traffic';
 import { WIND_SEATS, createStoryRuntime, storyEvents, type StoryFrame } from './story/storyRuntime';
 import { clubCover } from './ui/club/cover';
@@ -2610,14 +2609,6 @@ async function boot(): Promise<void> {
           ridePose.bob = .11 + .32 * (FORMULA_SCALE - 1);
           ridePose.legL = ridePose.legR = -1.37;
           ridePose.lean = .06;
-        }
-        if (bikes.riddenKind === 'scooter') { // the R3: a lower saddle, bars low and far forward, feet back on the pegs
-          ridePose.bob = R3_SEAT_H - 0.38;
-          ridePose.lean = 0.54;
-          ridePose.headTilt = -0.45;
-          ridePose.legL = ridePose.legR = -0.75;
-          ridePose.armLX = ridePose.armRX = -1.75;
-          ridePose.armSpread = 0.2;
         }
         if (seated < 1) for (const key of POSE_KEYS) ridePose[key] = mix(standingPose[key], ridePose[key], seated);
         applyPose(joints, ridePose);

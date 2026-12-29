@@ -168,7 +168,9 @@ export function StayAwake(): ReactNode {
         c.style.translate = `0 ${calm ? 0 : Math.sin(now * 1.6 + i * 2) * 12}px`;
       });
       key.classList.toggle('on', tapped >= 0 && now - tapped < 0.07);
-      key.classList.toggle('hint', !waiting && !over && now - tapped > 0.35);
+      key.classList.toggle('hint', now - tapped > 0.35);
+      key.classList.toggle('off', waiting || !!over);
+      key.classList.toggle('dim', dreaming > 0); // the clouds are what to poke now
 
       const view = awakeView;
       view.nod = calm ? 0 : view.nod + (nod - view.nod) * Math.min(1, dt * (hit ? 24 : 8));
@@ -296,7 +298,15 @@ export function StayAwake(): ReactNode {
           <Icon name="door" />{leaving && <span>溜出教室？</span>}
         </button>
       )}
-      <div className="aw-key">{TOUCH ? '連點' : 'Space'}</div>
+      {/* 使用者 2026-12-30：手指點畫面中間. The fingertip is at the middle of the screen. */}
+      <div className="aw-key off" aria-hidden="true">
+        <i /><i />
+        <svg viewBox="0 0 100 130" fill="#fffdf6" stroke="#2b2320" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M31 72V15a11 11 0 0 1 22 0V50a10 10 0 0 1 19 3a9.5 9.5 0 0 1 17 5a8 8 0 0 1 7 8V88c0 24-14 37-36 37c-17 0-26-7-34-20L6 80c-6-10 6-18 14-10z" />
+          <path d="M53 50V66M72 54V68M89 60V70" fill="none" />
+        </svg>
+        {!TOUCH && <kbd>Space</kbd>}
+      </div>
     </div>
   );
 }

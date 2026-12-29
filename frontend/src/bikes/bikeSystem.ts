@@ -1,5 +1,4 @@
 import { createFormulaCar, FORMULA_SCALE, FORMULA_SEAT_OFFSET } from './formulaCar';
-import { createYamahaR3, R3_REACH, R3_SEAT_OFFSET, R3_TAIL, R3_WHEEL_R } from './yamahaR3';
 import {
   Mesh,
   Group,
@@ -93,10 +92,11 @@ const AXLE_Z = 0.46;
 const CRANK = new Vector3(0, 0.24, -0.02);
 /** The saddle sits behind the bike's centre: shift the bike so it is under the rider's hips. */
 const RIDER_OFFSET = 0.22;
-const SCOOTER_RIDER_OFFSET = R3_SEAT_OFFSET;
+const SCOOTER_RIDER_OFFSET = 0.3;
+const SCOOTER_WHEEL_R = 0.21;
 /** Measured from the rider, off the geometry below: wheel ends and handlebar tips. */
 const BIKE_BODY: VehicleBody = { front: RIDER_OFFSET + AXLE_Z + WHEEL_R, rear: AXLE_Z + WHEEL_R - RIDER_OFFSET, bar: RIDER_OFFSET + 0.32, barHalf: 0.25 };
-const SCOOTER_BODY: VehicleBody = { front: SCOOTER_RIDER_OFFSET + R3_REACH.front, rear: R3_REACH.rear - SCOOTER_RIDER_OFFSET, bar: SCOOTER_RIDER_OFFSET + R3_REACH.bar, barHalf: R3_REACH.barHalf };
+const SCOOTER_BODY: VehicleBody = { front: SCOOTER_RIDER_OFFSET + 0.83, rear: 0.71 - SCOOTER_RIDER_OFFSET, bar: SCOOTER_RIDER_OFFSET + 0.48, barHalf: 0.32 };
 const FORMULA_TAIL: VehicleBody = { front: 0, rear: 1.21 * FORMULA_SCALE - FORMULA_SEAT_OFFSET, bar: 0, barHalf: 0 };
 const FRAME_COLORS = [0x1f8f4a, 0x2c6fd6, 0xf2c230, 0xd8553a].map((c) => new Color(c));
 
@@ -206,18 +206,28 @@ export function createBikeSystem(scene: Scene, tracker: ResourceTracker, loose: 
   }
   let nextSpare = 0;
 
-  // --- Motorbikes and the racing car: one group each (few), moved with the rider like the bikes ---
+  // --- Scooters (使用者 2026-12-30：改回原本的樣子) and the racing car: one group each (few), moved with the rider like the bikes ---
+  const scooterBody = tracker.material(new MeshStandardMaterial({ color: 0xd8553a, roughness: 0.35, metalness: 0.25 }));
+  const chrome = tracker.material(new MeshStandardMaterial({ color: 0xcfd6db, roughness: 0.2, metalness: 0.8 }));
+  const lamp = tracker.material(new MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c8, emissiveIntensity: 0.6 }));
+  const scooterGeo = tracker.geometry(merge([
+    box(0.32, 0.12, 0.95, 0, 0.3, 0.02), box(0.4, 0.36, 0.62, 0, 0.52, -0.36), box(0.36, 0.34, 0.16, 0, 0.62, 0.44),
+    box(0.3, 0.42, 0.1, 0, 0.88, 0.5), box(0.24, 0.1, 0.42, 0, 0.27, 0.62),
+  ]));
+  const seatGeo = tracker.geometry(box(0.32, 0.1, 0.6, 0, 0.75, -0.34));
+  const barGeo = tracker.geometry(merge([tube([0, 0.72, 0.5], [0, 1.02, 0.46], 0.02), tube([-0.32, 1.02, 0.46], [0.32, 1.02, 0.46], 0.016), tube([-0.24, 1.02, 0.46], [-0.3, 1.18, 0.44], 0.008), tube([0.24, 1.02, 0.46], [0.3, 1.18, 0.44], 0.008), box(0.08, 0.05, 0.02, -0.3, 1.2, 0.44), box(0.08, 0.05, 0.02, 0.3, 1.2, 0.44)]));
+  const lampGeo = tracker.geometry(box(0.16, 0.1, 0.04, 0, 0.98, 0.56));
+  const sWheelGeo = tracker.geometry(new CylinderGeometry(SCOOTER_WHEEL_R, SCOOTER_WHEEL_R, 0.11, 14).rotateZ(Math.PI / 2));
   interface PoweredVehicle { kind: LooseVehicle["kind"]; x: number; y: number; z: number; yaw: number; wheel: number; group: Group; wheels: (Mesh | Group)[]; brake: MeshStandardMaterial; back: MeshStandardMaterial }
   const tailRedGeo = tracker.geometry(merge([box(0.09, 0.07, 0.03, -0.13, 0, 0), box(0.09, 0.07, 0.03, 0.13, 0, 0)]));
   const tailWhiteGeo = tracker.geometry(box(0.13, 0.07, 0.03, 0, 0, 0));
   /** Two red lamps with a white one between them, on the back of a scooter or car. */
-  const tail = (group: Group, y: number, z: number, size = 1): { brake: MeshStandardMaterial; back: MeshStandardMaterial } => {
+  const tail = (group: Group, y: number, z: number): { brake: MeshStandardMaterial; back: MeshStandardMaterial } => {
     const brake = tracker.material(new MeshStandardMaterial({ color: 0x8c1a16, emissive: 0xff2a1c, emissiveIntensity: 0, roughness: 0.4 }));
     const back = tracker.material(new MeshStandardMaterial({ color: 0xc9cdd0, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.4 }));
     for (const [geo, mat] of [[tailRedGeo, brake], [tailWhiteGeo, back]] as const) {
       const lampMesh = keepSeparate(new Mesh(geo, mat));
       lampMesh.position.set(0, y, z);
-      lampMesh.scale.set(size, size, 1);
       group.add(lampMesh);
     }
     return { brake, back };
@@ -228,9 +238,16 @@ export function createBikeSystem(scene: Scene, tracker: ResourceTracker, loose: 
       scene.add(car.group);
       return { ...v, y: v.y ?? 0, wheel: 0, ...car, ...tail(car.group, 0.66, -1.17) };
     }
-    const bike = createYamahaR3(tracker);
-    scene.add(bike.group);
-    return { ...v, y: v.y ?? 0, wheel: 0, ...bike, ...tail(bike.group, R3_TAIL.y, R3_TAIL.z, 0.42) };
+    const group = new Group();
+    const body = new Mesh(scooterGeo, scooterBody);
+    const seat = new Mesh(seatGeo, dark);
+    const bar = new Mesh(barGeo, chrome);
+    const light = new Mesh(lampGeo, lamp);
+    const ws = [0.55, -0.5].map((z) => { const w = new Mesh(sWheelGeo, dark); w.position.set(0, SCOOTER_WHEEL_R, z); return w; });
+    group.add(body, seat, bar, light, ...ws);
+    group.traverse((o) => { o.castShadow = true; });
+    scene.add(group);
+    return { ...v, y: v.y ?? 0, wheel: 0, group, wheels: ws, ...tail(group, 0.6, -0.68) };
   });
   const placeVehicle = (s: PoweredVehicle): void => {
     s.group.position.set(s.x, s.y, s.z);
@@ -365,7 +382,7 @@ export function createBikeSystem(scene: Scene, tracker: ResourceTracker, loose: 
         s.y = y;
         s.z = z + Math.cos(yaw) * offset;
         s.yaw = yaw;
-        s.wheel = (s.wheel + (speed / (s.kind === 'formula' ? .3 * FORMULA_SCALE : R3_WHEEL_R)) * dt) % (Math.PI * 2);
+        s.wheel = (s.wheel + (speed / (s.kind === 'formula' ? .3 * FORMULA_SCALE : SCOOTER_WHEEL_R)) * dt) % (Math.PI * 2);
         pedal = 0; // feet on the deck
         placeVehicle(s);
         return;
