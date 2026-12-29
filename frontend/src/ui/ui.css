@@ -372,7 +372,8 @@ kbd {
 .phone-x { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 24px); width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; animation: fade-in 0.2s ease; }
 .phone-x:hover { background: #fff; }
 .phone-x > svg { width: 28px; height: 28px; }
-.phone-hand { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25)); }
+/* As large as the whole arm (its viewBox in the phone's 292 × 600), not the phone with the arm running out of it: Safari cut it off at the edge. */
+.phone-hand { position: absolute; left: calc(100% * 220 / 292); top: calc(100% * 360 / 600); width: calc(100% * 1120 / 292); max-width: none; aspect-ratio: 1120 / 1250; pointer-events: none; }
 .phone .ql-ach { grid-template-columns: 1fr 1fr; }
 .phone .ach-title { padding: 10px 12px; }
 .phone .ach { opacity: 0.9; }
@@ -1407,7 +1408,7 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .touch .phone { height: min(640px, calc(100 * var(--vh) - 40px)); }
 .touch .vn-phone { height: min(640px, calc(100 * var(--vh) - 88px)); } /* the opening's messages: well clear of the edges (使用者 2026-12-29：手機爆版) */
 .touch .phone .apps { gap: 8px; padding-top: 10px; } /* four rows of apps, */
-.touch .phone-hand { top: 9.5%; } /* and the hand below them */
+.touch .phone-hand { top: calc(100% * 360 / 600 + 9.5%); } /* and the hand below them */
 .touch .phone-btn kbd, .touch .minimap-wrap kbd, .touch .hotbar .slot .num, .touch .interact-prompt kbd + kbd { display: none; }
 .touch .tutorial { bottom: 300px; }
 .touch .interact-prompt { bottom: 120px; }

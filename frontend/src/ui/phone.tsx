@@ -182,10 +182,12 @@ function Rollcall(): ReactNode {
 function PhoneHand(): ReactNode {
   const arm = 'M 1240 1600 C 1000 1270 640 790 458 612 C 410 565 372 532 328 504 C 314 513 300 513 284 506 C 256 494 238 472 238 446 C 239 418 252 388 278 380 C 300 374 330 374 346 382 C 364 392 363 414 355 432 C 349 446 345 456 343 466 C 420 490 490 555 545 618 C 760 870 1120 1330 1330 1600 Z';
   return (
-    <svg className="phone-hand" viewBox="0 0 292 600" aria-hidden="true">
+    <svg className="phone-hand" viewBox="220 360 1120 1250" preserveAspectRatio="xMinYMin meet" aria-hidden="true">
       <defs>
         <clipPath id="phone-hand-clip"><path d={arm} /></clipPath>
       </defs>
+      {/* its shadow, drawn: Safari cuts whatever a CSS filter is on (使用者 2026-12-30：手會不見) */}
+      {[4, 8].map((y) => <path key={y} d={arm} transform={`translate(0 ${y})`} fill="#000" stroke="#000" strokeWidth={y} opacity="0.1" />)}
       <path d={arm} fill="#fbfaf6" />
       {/* the cel-shaded underside of the mitt and the arm */}
       <g clipPath="url(#phone-hand-clip)" fill="none" stroke="#dcdad3" strokeLinecap="round">
