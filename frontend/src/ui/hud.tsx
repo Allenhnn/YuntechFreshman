@@ -195,7 +195,6 @@ export function Hud(): ReactNode {
       <Hotbar />
       <button className={`phone-btn interactive${modal === 'phone' ? ' open' : ''}`} aria-label="手機" onClick={() => api.toggleModal('phone')}>
         {TOUCH ? <Icon name="phone" size={30} /> : <MiniPhone />}
-        {modal === 'phone' && task === 'close' && <TapHint text="關閉" side="top" />}
         {modal === 'none' && (task === 'phone' || task === 'bag') && <TapHint text={task === 'phone' ? '點開手機' : '背包在手機裡'} side="left" />}
       </button>
       {TOUCH ? <TouchMenu strong={strong} /> : (
