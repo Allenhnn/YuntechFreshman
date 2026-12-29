@@ -200,6 +200,8 @@ export interface StoryRuntime {
   /** 強者: knocks over the story character in reach in front of (x, y, z), facing (dx, dz); its name, or null. */
   punch(x: number, y: number, z: number, dx: number, dz: number, reach: number): string | null;
   restart(): void;
+  /** A save is being loaded: forget what was going on on screen (perhaps another account's), the step starts from the saved progress. */
+  resume(): void;
   // Admin (管理員模式).
   jump(day: number, step: number): void;
   completeStep(): void;
@@ -324,7 +326,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (p.step === 1 && gameStore.getState().gameMinutes % 1440 < 8 * 60 + 30) unlock('earlyBird');
     const day = DAYS[p.day - 1]!;
     const last = p.step + 1 >= day.steps.length;
-    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined, lunchQueue: undefined, windDone: undefined, fairStay: undefined } }));
+    storyActions.update((q) => ({ ...q, day: last ? q.day + 1 : q.day, step: last ? 0 : q.step + 1, flags: { ...q.flags, late: undefined, classLeft: undefined, tut: undefined, lunchQueue: undefined, windDone: undefined, fairStay: undefined } }));
     if (st().scene?.kind !== 'night') d.sound('coin'); // the night has its own sounds, and says which day it is
     if (!quiet && on()) {
       const next = last ? undefined : day.steps[p.step + 1];
@@ -1447,11 +1449,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         return;
       case 'vn':
         if (r.id === 'wakeVn' && step?.cond.t === 'getUp') { d.standUp(); advance(true); }
-        if (r.id === 'tutorialDoneVn' && step?.cond.t === 'tutorial') {
-          // You are already outside the front door: how to ride a bike (the clock waits).
-          window.setTimeout(() => open({ kind: 'vn', id: 'bikeVn', lines: BIKE_VN }), 500);
-        }
-        if (r.id === 'bikeVn' && step?.cond.t === 'tutorial') advance(true);
         if (r.id === 'lunchMoneyVn') {
           actions.addCoins(LUNCH_ALLOWANCE);
           toast(`💰 收到生活費 NT$ ${LUNCH_ALLOWANCE}`);
@@ -1919,11 +1916,16 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (step?.cond.t === 'class' && !st().scene) {
       if (cls.phase === 'idle') {
         // Loaded a save made after the time ran out: still late.
-        cls = { phase: prog().flags.late ? 'late' : 'timed', t: CLASS_LIMIT, limit: CLASS_LIMIT };
-        if (cls.phase === 'timed') toast(`老師在點名了！${CLASS_LIMIT / 60} 分鐘內到 ${step.room ?? step.place} 坐下`);
+        cls = { phase: prog().flags.late ? 'late' : 'timed', t: prog().flags.classLeft ?? CLASS_LIMIT, limit: CLASS_LIMIT };
+        if (cls.phase === 'timed') toast(`老師在點名了！${cls.t < CLASS_LIMIT ? `剩 ${Math.floor(cls.t / 60)} 分 ${Math.floor(cls.t % 60)} 秒，快` : `${CLASS_LIMIT / 60} 分鐘內`}到 ${step.room ?? step.place} 坐下`);
       } else if (cls.phase === 'timed' || cls.phase === 'late') {
         const late = cls.phase === 'late';
-        if (!late) cls.t -= dt;
+        if (!late) {
+          cls.t -= dt;
+          // Saved as it runs: leaving and coming back does not wind the clock back up.
+          const left = Math.max(5, Math.ceil(cls.t / 5) * 5);
+          if (left < CLASS_LIMIT && left !== prog().flags.classLeft) setFlags({ classLeft: left });
+        }
         if (!floorHint && step.room && inPlace(f, step.place) && f.y < 2) {
           floorHint = true;
           toast(`📍 上課教室是 ${step.room}，在 2 樓！搭電梯或走樓梯上 2F`);
@@ -1959,7 +1961,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         d.goOutsideDorm(() => { tutMoving = false; });
       } else {
         if (!tut) {
-          tut = { i: 0, x: f.x, z: f.z, walked: 0, ran: 0, jumps: f.jumps, hold: 0 };
+          tut = { i: Math.min(prog().flags.tut ?? 0, TUTORIAL.length - 1), x: f.x, z: f.z, walked: 0, ran: 0, jumps: f.jumps, hold: 0 };
           toast('📍 先在宿舍門口完成新手教學');
         }
         // Not back in through the lobby door either.
@@ -1970,7 +1972,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         tutWarned -= dt;
       }
     }
-    if (step?.cond.t === 'tutorial' && tut && tut.i >= 0 && !tutMoving) {
+    if (step?.cond.t === 'tutorial' && tut && !tutMoving) {
       tut.walked += Math.min(1, Math.hypot(f.x - tut.x, f.z - tut.z)); // distance walked, any direction
       tut.x = f.x; tut.z = f.z;
       if (tut.hold > 0) {
@@ -1979,11 +1981,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           tut.i++;
           tut.jumps = f.jumps; // a jump made earlier does not count for the jump step
           if (tut.i >= TUTORIAL.length) {
-            storyActions.setLive({ tutorial: null });
+            // The step is over (and saved) before the scene: leaving during it does not bring the tutorial back.
             toast('🎉 新手教學完成！');
-            tut.i = -1; // finished: the visual novel ends the step
-            open({ kind: 'vn', id: 'tutorialDoneVn', lines: TUTORIAL_DONE_VN });
-          } else storyActions.setLive({ tutorial: { i: tut.i, done: false } });
+            advance(true);
+            open({ kind: 'vn', id: 'tutorialDoneVn', lines: [...TUTORIAL_DONE_VN, ...BIKE_VN] }); // the clock waits
+          } else {
+            setFlags({ tut: tut.i });
+            storyActions.setLive({ tutorial: { i: tut.i, done: false } });
+          }
         }
       } else {
         const kind = TUTORIAL[tut.i]?.id;
@@ -2361,6 +2366,13 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       const t = run && step.cond.t === 'run' ? run.points[run.next] : stepTarget(step);
       if (t) d.navigate(t.x, t.z, navName(step), false, !!run && step.cond.t === 'run', (t as { y?: number }).y);
     },
+    resume() {
+      storyActions.openScene(null);
+      autoNavFor = null;
+      serving = false;
+      resetTransient();
+      if (cardAt) { d.scene.remove(cardMesh); cardAt = null; }
+    },
     restart() {
       storyActions.reset();
       storyActions.resetPhone();
@@ -2372,7 +2384,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     jump(day, step) {
       autoNavFor = null;
       serving = false;
-      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined, lunchQueue: undefined, windDone: undefined, fairStay: undefined, mixerAff: undefined } }));
+      storyActions.update((p) => ({ ...p, day, step, flags: { ...p.flags, late: undefined, classLeft: undefined, tut: undefined, lunchQueue: undefined, windDone: undefined, fairStay: undefined, mixerAff: undefined } }));
       storyActions.openScene(null);
       begin();
     },
