@@ -151,4 +151,4 @@ npm run preview      # 預覽正式建置
 
 ## 團隊
 
-[Allenhnn](https://github.com/Allenhnn)、[Dhung-2006](https://github.com/Dhung-2006)、[rickyhung1227](https://github.com/rickyhung1227)
+[Allenhnn](https://github.com/Allenhnn)、[Dhung-2006](https://github.com/Dhung-2006)、[rickyhung1227](https://github.com/rickyhung1227)、[HenryXiang-1112](https://github.com/HenryXiang-1112)
