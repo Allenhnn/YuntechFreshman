@@ -218,7 +218,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
           <button className="btn" onClick={() => open('controls')}>操作介紹</button>
           <button className="btn" onClick={() => open('report')}>問題回報</button>
           <button className="btn" onClick={() => open('settings')}>設定</button>
-          <button className="btn" onClick={api.quitToMenu}>回主選單</button>
+          <button className="btn" onClick={api.quitToMenu}>儲存並回主選單</button>
         </div>
         <p className="hint">{hint}</p>
       </div>
