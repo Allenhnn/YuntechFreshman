@@ -365,17 +365,22 @@ kbd {
 @media (prefers-reduced-motion: reduce) { .dizzy.on { animation: none; backdrop-filter: blur(2px); } }
 
 /* ---------- Phone ---------- */
-/* 開手機時背景模糊（使用者 2026-12-29）: everything but the phone, its button, the tutorial, toasts and a running countdown steps back. */
+/* 開手機（使用者 2026-12-29 示意圖）: the phone in the middle, held by your hand; everything but the phone, its ✕, the tutorial and toasts blurs behind it. */
 .phone-focus { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: rgba(16, 48, 30, 0.28); backdrop-filter: blur(6px); animation: fade-in 0.2s ease; }
-.phone, .phone-btn.open { z-index: 2; }
-#ui-root:has(.phone) :is(.tutorial, .top-cd, .notices.under) { z-index: 2; }
+.phone, .phone-x { z-index: 2; }
+#ui-root:has(.phone) :is(.tutorial, .notices.under) { z-index: 2; }
+#ui-root:has(.phone) .tutorial { left: 20px; bottom: auto; top: 50%; translate: 0 -50%; box-sizing: border-box; min-width: 0; width: min(400px, calc(50% - 175px)); } /* beside the phone */
+.phone-x { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 24px); width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; animation: fade-in 0.2s ease; }
+.phone-x:hover { background: #fff; }
+.phone-x > svg { width: 28px; height: 28px; }
+.phone-hand { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25)); }
 .phone .ql-ach { grid-template-columns: 1fr 1fr; }
 .phone .ach-title { padding: 10px 12px; }
 .phone .ach { opacity: 0.9; }
 .phone .ach span { font-size: 12px; line-height: 1.4; }
 .phone {
   /* Titanium frame, black bezel, dynamic island, side buttons (after the reference iPhone mock-up). */
-  position: absolute; right: 24px; bottom: 90px; height: min(600px, calc(calc(100 * var(--vh)) - 110px)); aspect-ratio: 292 / 600; min-width: 0; /* or a long one-line message widens it */ padding: 4px;
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; /* not transform: slide-up animates that */ height: min(680px, calc(calc(100 * var(--vh)) - 110px)); aspect-ratio: 292 / 600; min-width: 0; /* or a long one-line message widens it */ padding: 4px;
   border-radius: 52px; pointer-events: auto;
   background: linear-gradient(140deg, #ebe0cf 0%, #c6b59b 28%, #e2d5c2 52%, #ab9a80 78%, #d6c8b2 100%);
   box-shadow: 0 0 0 1px #8d7e69, inset 0 0 0 1px rgba(255, 255, 255, 0.55), var(--shadow);
@@ -1361,7 +1366,9 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .touch-menu button:active { transform: scale(0.94); }
 .touch .phone-btn { border-radius: 50%; background: rgba(18, 32, 26, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75); --ph: calc(70px * var(--tb-k)); width: var(--ph); height: var(--ph); right: calc(env(safe-area-inset-right, 0px) + 14px); top: min(50%, calc(100% - 36px - 197px * var(--tb-k) - var(--tb-g))); bottom: auto; margin-top: calc(var(--ph) / -2); } /* the middle of the right edge (使用者 2026-12-22), or just over the other buttons when they are large */
 .touch .phone-btn > svg { width: 43%; height: 43%; }
-.touch .phone { right: calc(env(safe-area-inset-right, 0px) + 30px + 70px * var(--tb-k)); bottom: max(20px, calc(50 * var(--vh) - 320px)); height: min(640px, calc(100 * var(--vh) - 40px)); } /* beside the button, which closes it */
+.touch .phone { height: min(640px, calc(100 * var(--vh) - 40px)); }
+.touch .phone .apps { gap: 8px; padding-top: 10px; } /* four rows of apps, */
+.touch .phone-hand { top: 9.5%; } /* and the hand below them */
 .touch .phone-btn kbd, .touch .minimap-wrap kbd, .touch .hotbar .slot .num, .touch .interact-prompt kbd + kbd { display: none; }
 .touch .tutorial { bottom: 300px; }
 .touch .interact-prompt { bottom: 120px; }
@@ -1375,6 +1382,7 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .ui-portrait.touch .coins { top: 242px; right: 14px; }
 .ui-portrait.touch .title-tag { top: 242px; right: 160px; }
 .ui-portrait.touch .tutorial { bottom: calc(50% + 64px); /* over the phone button, which it points to */ min-width: 0; width: calc(100% - 140px); }
+.ui-portrait.touch #ui-root:has(.phone) .tutorial { left: 20px; top: 20px; translate: none; width: calc(100% - 130px); } /* over the phone, beside its ✕ */
 .ui-portrait.touch .hotbar { bottom: calc(226px + var(--tb-lift)); }
 .ui-portrait.touch .hotbar-name { bottom: calc(306px + var(--tb-lift)); }
 .ui-portrait.touch .interact-prompt { bottom: calc(326px + var(--tb-lift)); }

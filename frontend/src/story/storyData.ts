@@ -129,7 +129,7 @@ export const TUTORIAL: readonly { id: 'walk' | 'run' | 'jump' | 'phone' | 'close
   { id: 'run', key: ['W', 'Shift'], text: '往前走時按住 Shift，就會跑起來', touchKey: ['搖桿'], touchText: '左下的搖桿拖遠一點，超過外面的虛線圈，就會跑起來' }, // 使用者 2026-12-22
   { id: 'jump', key: ['Space'], text: '按空白鍵跳一下', touchKey: ['⤴'], touchText: '按右下方的「⤴跳」跳一下' },
   { id: 'phone', key: ['P'], text: '按 P 打開手機，看看室友傳了什麼', touchKey: ['📱'], touchText: '點畫面右邊的「📱手機」，看看室友傳了什麼' },
-  { id: 'close', key: ['P', 'Esc'], text: '看完了，按 P 或 Esc 把手機關起來', touchKey: ['📱'], touchText: '看完了，再點一次「📱手機」把它關起來' }, // 使用者 2026-12-29
+  { id: 'close', key: ['P', 'Esc'], text: '看完了，按 P、Esc 或右上角的 ✕ 把手機關起來', touchKey: ['✕'], touchText: '看完了，點右上角的 ✕ 把手機關起來' }, // 使用者 2026-12-29
   { id: 'bag', key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼', touchKey: ['📱', '背包'], touchText: '打開「📱手機」，點「背包」看看帶了什麼' },
 ];
 
