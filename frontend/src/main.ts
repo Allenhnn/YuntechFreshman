@@ -51,6 +51,9 @@ import {
 import { createInteriorManager } from './interiors/interiorManager';
 import { frameWork } from './core/frameWork';
 import { hideTooSmall } from './core/staticMerge';
+import { compileAhead } from './core/compileAhead';
+import { skipStillMatrices } from './core/stillMatrices';
+import { setOccluders, type OccluderGroup } from './core/occlusion';
 import { leaveOutUnseen, LIGHT_VIEW, VIEW } from './core/phoneView';
 import { createTextureBudget } from './core/textureBudget';
 import { viewHeight, viewWidth, watchView } from './core/viewSize';
@@ -290,12 +293,14 @@ async function boot(): Promise<void> {
   const removeHotkeys = installHotkeys(api, lock, fullscreen);
 
   const view = watchView(canvas);
+  skipStillMatrices();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale);
   renderer.setSize(viewWidth(), viewHeight(), false);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking makes the game wait for each new shader
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
 
@@ -424,6 +429,7 @@ async function boot(): Promise<void> {
     for (const b of campus.buildings) if (b.name && src.osmReplaces.includes(b.name)) b.replacedBy = src.id;
   }
   // Facade styles / photo atlases are optional: without them every building uses the default style.
+  void fetch(`${import.meta.env.BASE_URL}data/occluders.json`).then((r) => (r.ok ? (r.json() as Promise<OccluderGroup[]>) : [])).then(setOccluders).catch(() => undefined); // without them more is drawn, that is all
   const facades = await fetch(FACADES_URL)
     .then((r) => (r.ok ? (r.json() as Promise<FacadeData>) : undefined))
     .catch(() => undefined);
@@ -2326,7 +2332,11 @@ async function boot(): Promise<void> {
         model: model.source,
         world: env,
         textureBudget,
+        campus,
+        bakeOccluders: async (only?: string) => (await import('./tools/bakeOccluders')).bakeOccluders(renderer, scene, campus, teleport, only),
         scene,
+        renderer,
+        camera,
         library,
         interiors,
         playground,
@@ -2427,6 +2437,9 @@ async function boot(): Promise<void> {
   /** The same in the menu for the campus navigation grid. */
   const NAV_PREPARE_MS = 5;
   let navReady = false;
+  /** Shaders got ready behind the menu; what is left when you start is done as it comes into view. */
+  const shaders = compileAhead(renderer, scene, camera);
+  let shadersReady = false;
   let last = performance.now();
   let time = 0;
   let frame = 0;
@@ -2448,6 +2461,7 @@ async function boot(): Promise<void> {
     const ui = gameStore.getState();
     const playing = ui.phase === 'playing';
     if (!navReady && !playing) navReady = navigator.prepare(NAV_PREPARE_MS); // not on the first route
+    else if (!shadersReady && !playing) shadersReady = shaders.next().done === true;
 
     input.consumeMouse(mouse);
     if (playing) {
@@ -2871,8 +2885,10 @@ async function boot(): Promise<void> {
     afterEffects.update(dt, playing);
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);
-    leaveOutUnseen(scene, camera);
-    if (!clubCover.on) renderer.render(scene, camera); // a club game's stage covers all of it
+    leaveOutUnseen(scene, camera, ui.settings.shadows !== 'off');
+    // Behind the blurred phone or the pause menu a phone draws every third frame: nobody sees the difference.
+    const covered = LIGHT_VIEW && (ui.modal === 'phone' || ui.phase === 'paused') && frame % 3 !== 0;
+    if (!clubCover.on && !covered) renderer.render(scene, camera); // a club game's stage covers all of it
     canvasSaver?.tick(performance.now());
     textureBudget?.tick(performance.now());
 

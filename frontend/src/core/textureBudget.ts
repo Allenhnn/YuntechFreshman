@@ -1,4 +1,5 @@
-import { Frustum, Matrix4, Mesh, Sprite, Texture, type Camera, type Material, type Object3D, type WebGLRenderer } from 'three';
+import { Frustum, Matrix4, Mesh, Sprite, Vector3, type Texture, type Camera, type Material, type Object3D, type WebGLRenderer } from 'three';
+import { texturesOf } from './materialTextures';
 import { canPaintAgain } from './paintedTexture';
 
 /**
@@ -10,7 +11,9 @@ const BUDGET = 140e6;
 /** Never let go of anything seen this recently (ms): you may only have turned round. */
 const REST_MS = 8000;
 /** Objects looked at per frame. */
-const NODES = 400;
+const NODES = 160;
+/** Painted textures this close (m) are kept and painted ahead whichever way you look, so that turning round does not stop the game. */
+const NEAR = 45;
 
 export interface TextureBudget {
   /** Call every frame, after drawing. */
@@ -25,6 +28,14 @@ export function createTextureBudget(renderer: WebGLRenderer, scene: Object3D, ca
   let stack: { o: Object3D; shown: boolean }[] = [];
   let found = new Set<Texture>();
   let bytes = 0;
+  /** Close by but not on the GPU yet: one is painted per frame. */
+  const ahead = new Set<Texture>();
+  const at = new Vector3();
+  const near = (o: Mesh | Sprite): boolean => {
+    if (o instanceof Sprite) return false;
+    const s = o.geometry.boundingSphere; // three.js makes it for the first frame; none yet = not drawn yet
+    return !!s && at.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - s.radius * o.matrixWorld.getMaxScaleOnAxis() < NEAR;
+  };
 
   const onGpu = (t: Texture): boolean => (renderer.properties.get(t) as { __webglInit?: boolean }).__webglInit === true;
   const sizeOf = (t: Texture): number => {
@@ -55,20 +66,28 @@ export function createTextureBudget(renderer: WebGLRenderer, scene: Object3D, ca
         stack = [{ o: scene, shown: true }];
         found = new Set();
       }
+      for (const t of ahead) {
+        ahead.delete(t);
+        if (onGpu(t)) continue;
+        renderer.initTexture(t);
+        break;
+      }
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (let i = 0; i < NODES && stack.length; i++) {
         const { o, shown } = stack.pop()!;
         const here = shown && o.visible;
         for (const child of o.children) stack.push({ o: child, shown: here });
         if (!(o instanceof Mesh || o instanceof Sprite)) continue;
-        let inView: boolean | null = null;
+        let inView: boolean | null = null, close: boolean | null = null;
         const mats = o.material as Material | Material[];
         for (const mat of Array.isArray(mats) ? mats : [mats]) {
-          for (const v of Object.values(mat)) {
-            if (!(v instanceof Texture) || !canPaintAgain(v)) continue;
+          for (const v of texturesOf(mat, now)) {
+            if (!canPaintAgain(v)) continue;
             found.add(v);
             inView ??= here && o.layers.test(camera.layers) && (!o.frustumCulled || (o instanceof Sprite ? frustum.intersectsSprite(o) : frustum.intersectsObject(o)));
-            if (inView || !seenAt.has(v)) seenAt.set(v, now);
+            close ??= here && near(o);
+            if (inView || close || !seenAt.has(v)) seenAt.set(v, now);
+            if (close && !onGpu(v)) ahead.add(v);
           }
         }
       }
