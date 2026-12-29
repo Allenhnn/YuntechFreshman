@@ -25,6 +25,8 @@ export interface ThirdPersonCamera {
   readonly pitch: number;
   /** First person: the camera sits at the eyes and looks along yaw / pitch (ball games). */
   readonly firstPerson: boolean;
+  /** Faster (0…1) or slower (0…−1) than usual: the view opens up or draws in. */
+  rush: number;
   setFirstPerson(on: boolean): void;
   rotate(dxPixels: number, dyPixels: number): void;
   /** Swings the view round by this much (rad): it goes with a vehicle that turns while backing up. */
@@ -52,6 +54,7 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
   let dip = 0;
   let lastLandingSeq = 0;
   let fp = false;
+  let rush = 0;
   const pivot = new Vector3();
   const probe = new RAPIER.Ball(CAMERA.probeRadius);
   /** Lying in a loft bed there is only ~0.65 m between mattress and ceiling slab: a smaller probe (still past the
@@ -93,6 +96,8 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
   };
 
   return {
+    get rush() { return rush; },
+    set rush(v) { rush = v; },
     get yaw() {
       return yaw;
     },
@@ -171,7 +176,7 @@ export function createThirdPersonCamera(camera: PerspectiveCamera, physics: RAPI
 
       // An upright phone or tablet sees a narrow strip: a wider angle gives back some of the sides.
       const upright = camera.aspect < 1 ? (1 - camera.aspect) * 36 : 0;
-      const targetFov = (focus.sprinting ? CAMERA.sprintFov : CAMERA.baseFov) + upright;
+      const targetFov = (focus.sprinting ? CAMERA.sprintFov : CAMERA.baseFov) + upright + (rush > 0 ? rush * 16 : rush * 9);
       fov = damp(fov, targetFov, CAMERA.fovSharpness, dt);
       if (Math.abs(camera.fov - fov) > 0.01) {
         camera.fov = fov;
