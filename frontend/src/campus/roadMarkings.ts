@@ -173,7 +173,7 @@ export class RoadMarker {
           if (zebras.every((z) => Math.abs(z - s) > 9)) zebras.push(s);
         }
       }
-      if (bare.length) {
+      if (bare.length || r.noZebra) {
         const pos = (t: number): [number, number] => {
           let i = 0;
           while (i < n - 2 && cum[i + 1]! < t) i++;
@@ -182,7 +182,11 @@ export class RoadMarker {
         };
         for (let k = zebras.length - 1; k >= 0; k--) {
           const [zx, zz] = pos(zebras[k]!);
-          if (bare.some(([x, z]) => Math.hypot(zx - x, zz - z) < 25)) zebras.splice(k, 1);
+          const lifted = r.noZebra?.some((x, i, a) => i % 2 === 0 && Math.hypot(zx - x, zz - a[i + 1]!) < 6);
+          if (!lifted && !bare.some(([x, z]) => Math.hypot(zx - x, zz - z) < 25)) continue;
+          // At the road's very end the 斑馬線 lay on the road it meets: the kerb lines stop short of that road too.
+          if (lifted && (zebras[k]! < 1 || zebras[k]! > cum[n - 1]! - 1)) skips.push([zebras[k]! - 4, zebras[k]! + 4]);
+          zebras.splice(k, 1);
         }
       }
       for (const z of zebras) skips.push([z - ZEBRA_LEN / 2 - 0.6, z + ZEBRA_LEN / 2 + 0.6]);

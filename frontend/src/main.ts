@@ -65,6 +65,7 @@ import { ANIM_NAMES, AnimState, CharacterMotor, Transform, Velocity } from './ec
 import { bodies, colliders, objects } from './ecs/registry';
 import { CAPSULE_CENTER_OFFSET, createCharacterControllerSystem, type MoveModifiers } from './ecs/systems/characterController';
 import { SCOOTER_SPEED_FACTOR, createBikeSystem } from './bikes/bikeSystem';
+import { R3_SEAT_H } from './bikes/yamahaR3';
 import { createTraffic } from './ambient/traffic';
 import { WIND_SEATS, createStoryRuntime, storyEvents, type StoryFrame } from './story/storyRuntime';
 import { clubCover } from './ui/club/cover';
@@ -119,7 +120,7 @@ import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
 import { createSportsArea, fieldEventSites, markSportsArea, sportsAreaClearings } from './campus/sportsArea';
 import { createDormG, dormGPit, dormGTreeFree, reshapeDormG } from './campus/dormG';
-import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone } from './campus/mainGate';
+import { MAIN_GATE_GUARDHOUSE, createMainGate, gateTreeExclusions, inGateZone, relayGateRoads } from './campus/mainGate';
 import { addBoundaryZone } from './campus/boundaryZone';
 import { createBlockWallZone, createBlockWalls } from './campus/blockWall';
 import { MB_SHED_DEPTH, MB_SHED_FRAME, MB_SHED_SITES, MA_NORTH_SHIFT, addMgmtKerbWalk, createMgmtRaisedWalks, createMgmtShedTrees, mgmtFrontageTreeFree, shiftMgmt1North, trimMgmt3South, turnMgmtCollege } from './buildings/mgmtSite';
@@ -147,6 +148,8 @@ import { createHumanitiesCorner, humanitiesCornerClearings, humanitiesCornerGrou
 import { createLongtanJunction, longtanJunctionClearings, longtanJunctionGround, relayLongtanJunction } from './campus/longtanJunction';
 import { createLongtanSidewalks } from './campus/longtanRoad';
 import { createStaffGates, insideStaff, staffDetour } from './campus/staffGates';
+import { createStaffGuard } from './campus/staffGuard';
+import { tidyCrossings } from './campus/crossingTidy';
 import { createMgmtCorner, mgmtCornerGround, relayMgmtCorner } from './campus/mgmtCorner';
 import { createStreetscape, staffGateZone } from './campus/streetscape';
 import { SCOOTER_LOTS, createScooterLots } from './campus/scooterLots';
@@ -231,6 +234,7 @@ const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
   healthForm: '📋 新生健康資料表：記得交到健康中心',
   raceBib: '🎽 雲科路跑 參賽號碼布',
   lostCard: '🪪 別人的學生證，送到行政大樓或警衛室',
+  teacherCard: '🪪 雲教授的教師執照：拿給學人宿舍柵欄機旁的警衛看',
   broom: '',
   mop: '',
   usbDrive: '🔌 阿凱的隨身碟：拿到校門口噴泉給他',
@@ -352,6 +356,8 @@ async function boot(): Promise<void> {
   addMgmtKerbWalk(campus); // 北環路北路緣旁新人行道（使用者 2026-12-10）
   relayLongtanJunction(campus); // 技職大樓旁的龍潭路口（使用者 2026-12-22）
   relayMgmtCorner(campus); // 管院西南角彎道修順、拿掉兩段短路（使用者 2026-12-27）
+  tidyCrossings(campus); // 車道上的磁磚、重疊的斑馬線拿掉（使用者 2026-12-28）
+  relayGateRoads(campus); // 大門依街景重做：前庭底下的車道、步道改接（使用者 2026-12-28）
   campus.parking = [...SCOOTER_LOTS.map((l) => ({ name: l.name, ring: l.ring })), { name: DORM_G_LOT, ring: dormGLotRing() }, { name: RINK_LOT, ring: rinkLotRing() }];
   campus.water = PONDS.map((p) => ({ name: p.name, ring: p.ring })); // before the map is drawn: it is drawn once
   actions.setMapData(campus);
@@ -722,6 +728,13 @@ async function boot(): Promise<void> {
   const longtanSidewalks = createLongtanSidewalks(scene, physics, campus, sceneResources, [...humanitiesCornerGround(), ...longtanJunctionGround()]);
   const streetscape = createStreetscape(scene, physics, campus, sceneResources, keepClear);
   const staffGates = createStaffGates(scene, physics, sceneResources); // 學人宿舍兩個出口：只出不進（使用者 2026-12-27）
+  const staffGuard = createStaffGuard(scene, sceneResources, ma); // 藍色椅子上的教師執照、柵欄機旁的警衛（使用者 2026-12-29）
+  let shownLicense = false, turnedAway = false;
+  const talkToGuard = (): void => {
+    shownLicense = actions.hasItem('teacherCard');
+    storyEvents.staffGuard(staffGuard.lines(shownLicense));
+  };
+  storyEvents.staffGuardDone = () => { if (shownLicense) staffGates.admit(); shownLicense = false; };
   const sensorGates = createSensorGates(scene, physics, sceneResources);
   mound.lift();
   // Navigation obstacles: every building (entered through its door) and the ponds.
@@ -1014,6 +1027,8 @@ async function boot(): Promise<void> {
     const live = gameStore.getState().phase === 'playing', speed = Math.hypot(Velocity.x[eid]!, Velocity.z[eid]!);
     const cycling = live && riding && bikes.riddenKind === 'bike' && CharacterMotor.grounded[eid] === 1;
     foley.bike(cycling ? speed : 0, (input.held() & MOVE_BITS) !== 0);
+    // 機車引擎聲（使用者 2026-12-28）: idling where it stands, revving with W held; silent, but still running, while the game is paused.
+    foley.engine(riding && bikes.riddenKind === 'scooter', live ? 1 : 0, speed, (input.held() & Action.Forward) !== 0);
     foley.reversing(live && riding && bikes.riddenKind !== 'bike' && rollSpeed() < -0.2);
     const fall = Math.floor((crouching ? crouchGait : AnimState.phase[eid]!) / Math.PI + 0.5) % 2; // which leg is in front (the phase wraps at a full turn)
     if (fall === lastFall) return;
@@ -1816,6 +1831,14 @@ async function boot(): Promise<void> {
           storyEvents.lakeSenior();
           return;
         }
+        const guarded = staffGuard.near(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!);
+        if (guarded === 'card') {
+          const got = actions.giveItem('teacherCard');
+          actions.toast(got ? '🪪 撿到一張教師執照！不知道是哪位教授忘在這裡的……' : '背包滿了');
+          audio.play(got ? 'coin' : 'close');
+          return;
+        }
+        if (guarded === 'guard') { talkToGuard(); return; }
         if (nearFormulaKey()) {
           actions.toast(actions.giveItem('formulaKey') ? '怎麼有車鑰匙？' : '背包滿了');
           return;
@@ -2460,8 +2483,17 @@ async function boot(): Promise<void> {
     if (playing && !ui.fading && !story.confined && inLobbyCurtain(Transform.x[eid]!, Transform.y[eid]!, Transform.z[eid]!)) dormUnitTravel(true);
     const gateEvent = sensorGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, ui.inventory.some((s) => s?.id === 'studentCard'));
     const staffEvent = staffGates.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, traffic.leaving);
+    const hasLicense = ui.inventory.some((s) => s?.id === 'teacherCard');
+    staffGuard.update(dt, time, Transform.x[eid]!, Transform.z[eid]!, hasLicense);
     if (playing && staffEvent === 'opened') audio.foley?.door('gate', true, 0.9);
     else if (playing && staffEvent === 'blocked') actions.toast('🚫 學人宿舍出口，只出不進');
+    else if (playing && staffEvent === 'entered') storyEvents.professor();
+    else if (playing && staffEvent === 'turnedAway') {
+      if (hasLicense) actions.toast(bikes.ridden >= 0 ? '🪪 先下車，把教師執照拿給警衛看' : '🪪 把教師執照拿給警衛看，他就會開門');
+      else if (!turnedAway && ui.modal === 'none' && !ui.fading && !sports.active && !story.racing && !storyStore.getState().scene) { turnedAway = true; talkToGuard(); }
+      else actions.toast('🚫 警衛：滾出去！');
+    }
+    turnedAway &&= Math.hypot(Transform.x[eid]! - staffGuard.x, Transform.z[eid]! - staffGuard.z) < 14; // said once each time you come
     if (playing && gateEvent === 'opened') { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
     else if (playing && gateEvent === 'noCard') actions.toast('🚫 需要學生證感應才能通過');
     if (!playing) lastSave = time;
@@ -2509,6 +2541,14 @@ async function boot(): Promise<void> {
           ridePose.bob = .11 + .32 * (FORMULA_SCALE - 1);
           ridePose.legL = ridePose.legR = -1.37;
           ridePose.lean = .06;
+        }
+        if (bikes.riddenKind === 'scooter') { // the R3: a lower saddle, bars low and far forward, feet back on the pegs
+          ridePose.bob = R3_SEAT_H - 0.38;
+          ridePose.lean = 0.54;
+          ridePose.headTilt = -0.45;
+          ridePose.legL = ridePose.legR = -0.75;
+          ridePose.armLX = ridePose.armRX = -1.75;
+          ridePose.armSpread = 0.2;
         }
         if (seated < 1) for (const key of POSE_KEYS) ridePose[key] = mix(standingPose[key], ridePose[key], seated);
         applyPose(joints, ridePose);
@@ -2717,7 +2757,7 @@ async function boot(): Promise<void> {
       const kind = bikes.kindOf(i);
       return kind === 'formula' ? '按 E 啟動方程式賽車' : kind === 'scooter' ? '按 E 騎機車' : '按 E 騎腳踏車';
     };
-    const secret = nearbySecret();
+    const secret = nearbySecret(), guarded = staffGuard.near(f.x, f.y, f.z);
     actions.setInteractPrompt(
       !playing || playground?.racing ? null
         : knock ? null
@@ -2725,6 +2765,8 @@ async function boot(): Promise<void> {
           : seat ? story.seatLock() !== null ? null : (seat.s.kind === 'bed' ? '按 E 或移動鍵下床' : '按 E 或移動鍵起身')
           : secret === 'cube' ? '按 E 拿取咖啡色方塊'
           : secret === 'hand' ? '按 E 與學長對話'
+          : guarded === 'card' ? '按 E 撿起教師執照'
+          : guarded === 'guard' ? (hasLicense ? '按 E 出示教師執照' : '按 E 和警衛說話')
           : nearFormulaKey() ? '按 E 拿取車鑰匙'
           : nearestTarget()?.prompt
             ?? (sports.active ? null : story.prompt(storyFrame))
@@ -2738,7 +2780,6 @@ async function boot(): Promise<void> {
     telemetry.z = f.z;
     telemetry.facing = Transform.rotY[eid]!;
     telemetry.cameraYaw = rig.yaw;
-    telemetry.vehicles = bikes.parkedPowered();
     camera.getWorldDirection(svDir);
     updateStreetView(f.x, f.z, (Math.atan2(svDir.x, -svDir.z) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, svDir.y))) * 180) / Math.PI);
     if (CharacterMotor.jumpSeq[eid] !== lastJumpSeq) {
@@ -2879,6 +2920,7 @@ async function boot(): Promise<void> {
     streetscape.dispose();
     blockWalls.dispose();
     staffGates.dispose();
+    staffGuard.dispose();
     sensorGates.dispose();
     env.dispose();
     player.despawn();

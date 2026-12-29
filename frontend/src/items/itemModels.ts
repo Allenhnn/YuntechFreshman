@@ -32,7 +32,7 @@ export interface ItemModel {
 type Shape = 'cube' | 'broom' | 'mop' | 'card' | 'sheet' | 'book' | 'bottle' | 'can' | 'cup' | 'carton' | 'bowl' | 'bun' | 'box' | 'rice' | 'egg' | 'usb' | 'keyring' | 'packet';
 
 const SHAPE: Record<ItemId, Shape> = {
-  studentCard: 'card', lostCard: 'card',
+  studentCard: 'card', lostCard: 'card', teacherCard: 'card',
   healthForm: 'sheet', coopProof: 'sheet', formulaKey: 'keyring',
   diploma: 'sheet', raceBib: 'sheet', campusMap: 'sheet',
   notebook: 'book',
@@ -53,7 +53,7 @@ const SHAPE: Record<ItemId, Shape> = {
 };
 
 const COLOR: Partial<Record<ItemId, string>> = {
-  studentCard: '#2c6fd6', lostCard: '#8a5bd6', healthForm: '#ffffff', coopProof: '#fffdf2', formulaKey: '#252931', raceBib: '#ffffff', campusMap: '#e9f3e1', notebook: '#d8553a',
+  studentCard: '#2c6fd6', lostCard: '#8a5bd6', teacherCard: '#7a1f2b', healthForm: '#ffffff', coopProof: '#fffdf2', formulaKey: '#252931', raceBib: '#ffffff', campusMap: '#e9f3e1', notebook: '#d8553a',
   waterBottle: '#4fc3f7', mineralWater: '#b3e5fc', sportsDrink: '#29b6f6', greenTea: '#7cb342', cannedCoffee: '#5d4037',
   bubbleTea: '#d7b899', soyMilk: '#fff8e1', beefNoodles: '#f5f5f0', plainNoodles: '#f5f5f0', cupNoodles: '#e53935',
   usbDrive: '#1f6fb5', catFood: '#ff8f00', keychain: '#1f8f4a',
@@ -200,6 +200,38 @@ function paintCardFront(g: CanvasRenderingContext2D, W: number, H: number, who: 
   g.fillRect(0, H - 62, 250, 62);
   g.fillStyle = '#1f7a6a';
   g.fillRect(250, H - 62, W - 250, 62);
+}
+
+/** 教師執照 (使用者 2026-12-29): a maroon band, gold lines, 雲寶寶 in a professor's glasses and tie. */
+function paintTeacherCard(g: CanvasRenderingContext2D, W: number, H: number): void {
+  g.fillStyle = '#fbf6e9'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#7a1f2b'; g.fillRect(0, 0, W, 170);
+  g.fillStyle = '#d8b25a'; g.fillRect(0, 170, W, 12);
+  drawYunTechMark(g, 100, 86, 54, '#f3dfa6');
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = '#fff8e4'; g.textAlign = 'left';
+  g.font = `bold 92px ${KAI}`; g.fillText('教 師 執 照', 190, 118);
+  g.font = "26px Georgia, 'Times New Roman', serif"; g.fillText('Teacher License', 196, 154);
+  // The photo.
+  g.fillStyle = '#dbe6ee'; g.fillRect(700, 226, 250, 310);
+  g.save(); g.beginPath(); g.rect(700, 226, 250, 310); g.clip();
+  g.fillStyle = '#2d3442'; g.beginPath(); g.ellipse(825, 552, 118, 92, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(790, 466); g.lineTo(860, 466); g.lineTo(825, 530); g.fill();
+  g.fillStyle = '#b3202c'; g.beginPath(); g.moveTo(816, 474); g.lineTo(834, 474); g.lineTo(840, 536); g.lineTo(810, 536); g.fill();
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#2a2a2a'; g.lineWidth = 5;
+  g.beginPath(); g.arc(825, 382, 88, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#2a2a2a';
+  for (const dx of [-32, 32]) { g.beginPath(); g.arc(825 + dx, 380, 11, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(825 + dx, 380, 27, 0, Math.PI * 2); g.stroke(); }
+  g.beginPath(); g.moveTo(820, 380); g.lineTo(830, 380); g.stroke();
+  g.beginPath(); g.arc(825, 412, 14, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  for (const [c, a] of [['#2e9e3e', -0.45], ['#2c6fd6', 0], ['#f2c230', 0.45]] as const) {
+    g.save(); g.translate(825, 298); g.rotate(a); g.fillStyle = c; g.beginPath(); g.ellipse(0, -26, 10, 30, 0, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  g.restore();
+  g.strokeStyle = '#d8b25a'; g.lineWidth = 5; g.strokeRect(700, 226, 250, 310);
+  g.fillStyle = '#2a2a2a';
+  ([['職稱', '教授'], ['姓名', '雲教授'], ['服務單位', '雲林科技大學'], ['效期', '永久有效']] as const).forEach(([k, v], i) => { g.font = `bold 44px ${KAI}`; g.fillText(`${k}：${v}`, 80, 272 + i * 76, 590); });
+  g.fillStyle = '#7a1f2b'; g.fillRect(0, H - 46, W, 46);
 }
 
 function paintCardBack(g: CanvasRenderingContext2D, W: number, H: number): void {
@@ -357,7 +389,7 @@ export function createItemModel(id: ItemId, who?: CardInfo): ItemModel {
     case 'card': {
       const W = 1, H = 0.63, T = 0.02;
       const holder = id === 'lostCard' ? { name: '王小明', id: 'B11307418' } : who ?? { name: '新鮮人', id: 'B11412000' };
-      const front = cardTexture((g, w, h) => paintCardFront(g, w, h, holder, id === 'lostCard' ? '企業管理系' : '資訊管理系'));
+      const front = cardTexture((g, w, h) => id === 'teacherCard' ? paintTeacherCard(g, w, h) : paintCardFront(g, w, h, holder, id === 'lostCard' ? '企業管理系' : '資訊管理系'));
       const back = cardTexture(paintCardBack);
       owned.push(front, back);
       const body = new ExtrudeGeometry(roundedCard(W, H, 0.045), { depth: T, bevelEnabled: false, curveSegments: 6 });

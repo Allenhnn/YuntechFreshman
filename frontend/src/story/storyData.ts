@@ -359,6 +359,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'appeal', title: '上訴成功', icon: '⚖️', desc: '猜拳輸了上訴，結果翻盤' },
   { id: 'drummer', title: '鼓手', icon: '🥁', desc: '熱音社打鼓挑戰過 5 關' },
   { id: 'dancer', title: '舞王', icon: '🕺', desc: '熱舞社的方向鍵舞拿到全部 Perfect 的一輪 ×5' },
+  { id: 'professor', title: '教授 您好！', icon: '🫡', desc: '想辦法溜進去學人宿舍' },
   { id: 'catFood', title: '吃貓飼料', icon: '🐟', desc: '把神秘人物給的貓飼料吃掉', secret: true },
 ];
 

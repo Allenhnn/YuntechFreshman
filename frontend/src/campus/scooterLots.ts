@@ -31,6 +31,8 @@ export interface ScooterLot {
   name: string;
   /** Corners in order: p0 → p1 is the long side the rows run along, p0 → p3 the depth. */
   ring: Ring;
+  /** No back fence where a path comes through: spot on the lot's edge [x, z] and half the opening's width. */
+  backGap?: readonly [number, number, number];
   /** Default scooter. */
   centralAisle?: boolean;
   kind?: 'scooter' | 'car';
@@ -46,7 +48,7 @@ export const SCOOTER_LOTS: readonly ScooterLot[] = [
   { name: '機車停車場（大門東側）', ring: [64, -391, 178.5, -412, 185.5, -373.5, 71, -350] },
   // 使用者 2026-12-04：管院外面那座汽車停車場（原本環 −243,−90／−76,−124／−70,−94／−238,−62）整座拿掉，只留石頭步道。
   // Along the north side of 龍潭路 (behind its sidewalk), and beside the service road west of 警衛室 / 技職大樓.
-  { name: '機車停車格（龍潭路）', ring: [-151.69, -55.99, -281.69, -23.59, -283.14, -29.41, -153.14, -61.81] },
+  { name: '機車停車格（龍潭路）', ring: [-151.69, -55.99, -281.69, -23.59, -283.14, -29.41, -153.14, -61.81], backGap: [-178.4, -55.6, 4] },
   { name: '機車停車格（警衛室旁）', ring: [-113.3, -46, -111.67, 20, -105.47, 19.85, -107.1, -46.15] },
   // 使用者 2026-12-14：原本司令台北邊那座（266,−133／346,−148／351,−119／271,−103）拿掉，改成龍潭路旁服務道路南側一長條。
   // 使用者 2026-12-14：體育場這兩座不要棚子。
@@ -240,8 +242,14 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
         )));
       }
       // Back: dark railing fence.
+      const gap = lot.backGap, gapA = gap ? (gap[0] - ox) * ux + (gap[1] - oz) * uz : 0;
+      const pieces: [number, number][] = [];
       for (let a0 = 0.5; a0 < L - 0.5; a0 += 6) {
         const a1 = Math.min(L - 0.5, a0 + 6);
+        if (!gap || a1 <= gapA - gap[2] || a0 >= gapA + gap[2]) pieces.push([a0, a1]);
+        else pieces.push(...([[a0, gapA - gap[2]], [gapA + gap[2], a1]] as [number, number][]).filter(([p, q]) => q - p > 0.3));
+      }
+      for (const [a0, a1] of pieces) {
         const [mx, mz] = at((a0 + a1) / 2, D - 0.2);
         if (blocked(mx, mz)) continue;
         for (const y of [0.15, 1.55]) fenceGeos.push(lotBox(at, yaw, a0, a1, D - 0.23, D - 0.17, y, y + 0.05));

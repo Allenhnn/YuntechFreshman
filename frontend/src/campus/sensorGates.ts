@@ -34,12 +34,14 @@ interface GateSpot {
   width: number;
   /** Which way along (dx, dz) 龍潭路 lies: the crossing is painted on that side. */
   toward: 1 | -1;
+  /** No teal-and-white crossing outside the booms. */
+  noCrossing?: boolean;
   /** Only the booms: the ground here is painted by longtanJunction.ts. */
   bare?: boolean;
 }
 
 const SPOTS: readonly GateSpot[] = [
-  { x: 168.6, z: -141.5, dx: 0.14, dz: 1, width: 8, toward: 1 }, // 龍潭路 × the road north past 雲泰表演廳
+  { x: 168.6, z: -141.5, dx: 0.14, dz: 1, width: 8, toward: 1, noCrossing: true }, // 龍潭路 × the road north past 雲泰表演廳（綠白斑馬線拿掉，使用者 2026-12-29）
   { x: 174.1, z: -112.1, dx: 0.18, dz: 0.98, width: 8, toward: -1 }, // 龍潭路 × the same road heading south, 4.5 m past the zebra at (173.3, −116.5)
   // 技職大樓旁的龍潭路口（使用者 2026-12-22 提案圖）：柵欄貼著龍潭路邊，斑馬線在柵欄後面靠校園側。
   { ...JUNCTION_BOOMS.south, width: 9.2, toward: -1, bare: true },
@@ -184,11 +186,13 @@ export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: 
     if (!s.bare) {
     for (const z of [-BOX_D / 2, BOX_D / 2]) flat(s.width, 0.18, 0, z, yellowLine);
     for (const x of [-half + 0.09, half - 0.09]) flat(0.18, BOX_D, x, 0, yellowLine);
-    const crossing = new Mesh(tracker.geometry(new PlaneGeometry(s.width, 3).rotateX(-Math.PI / 2)), crossMat);
-    crossTex.repeat.set(s.width / 2, 1);
-    crossing.position.set(0, 0.045, side2 * 4.5); // over the white zebra the road markings paint there
-    crossing.receiveShadow = true;
-    root.add(crossing);
+    if (!s.noCrossing) {
+      const crossing = new Mesh(tracker.geometry(new PlaneGeometry(s.width, 3).rotateX(-Math.PI / 2)), crossMat);
+      crossTex.repeat.set(s.width / 2, 1);
+      crossing.position.set(0, 0.045, side2 * 4.5); // over the white zebra the road markings paint there
+      crossing.receiveShadow = true;
+      root.add(crossing);
+    }
     }
     for (const l of leds) keepSeparate(l);
     scene.add(root);
