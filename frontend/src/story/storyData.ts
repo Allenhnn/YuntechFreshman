@@ -154,8 +154,10 @@ export const PROFESSOR = '郭姝妤';
 export interface VnLine {
   who: string;
   text: string;
-  /** Shown as a chat bubble on a phone (a message that just came in). */
+  /** A message that just came in: a notification on the phone's lock screen; messages in a row stack up. */
   phone?: boolean;
+  /** What the lock screen's clock says, when the story gives the time (else the game's). */
+  clock?: string;
   /** The screen shakes (a shock). */
   shake?: boolean;
   /** The phone buzzes as the line appears. */
@@ -181,8 +183,8 @@ export const WAKE_VN: VnLine[] = [
   { who: '你', text: '（手機怎麼一直震……好吵喔……）', buzz: true },
   { who: '', text: '迷迷糊糊地摸到手機，螢幕上是室友傳來的訊息——' },
   // 使用者 2026-12-29: says who you are and what you are late for (asked again when 郭教授 doubts it is you).
-  { who: ROOMMATE, text: '你人咧？？郭教授的物件導向在點名了！', phone: true },
-  { who: ROOMMATE, text: '我們資訊管理系就剩你還沒到，快來管一 MA214！', phone: true },
+  { who: ROOMMATE, text: '你人咧？？郭教授的物件導向在點名了！', phone: true, clock: '07:52' },
+  { who: ROOMMATE, text: '我們資訊管理系就剩你還沒到，快來管一 MA214！', phone: true, clock: '07:52' },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
 ];

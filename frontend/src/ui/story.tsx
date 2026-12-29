@@ -4,7 +4,7 @@ import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
+import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, ROOMMATE, type VnLine } from '../story/storyData';
 import { HEAD_ACCESSORY, OUTFIT_ITEMS, OUTFIT_PARTS, wornOn } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
@@ -390,9 +390,38 @@ export function StoryModal(): ReactNode {
   );
 }
 
+/** Faces for the messages on the lock screen (the roommate's as in the 3D world: storyRuntime LOOKS). */
+const SENDERS: Record<string, { look: MixerPerson['look']; long?: boolean }> = {
+  [ROOMMATE]: { look: { shirt: 0x2c6fd6, pants: 0x34495e, hair: 0x1c1a19 } },
+  媽媽: { look: { shirt: 0xe58a9b, pants: 0x34495e, hair: 0x4a3426 }, long: true },
+};
+
+/**
+ * Messages that have just come in, on the phone's lock screen (使用者 2026-12-29 選 B 鎖定畫面通知): a big clock and a
+ * card for each, buzzing as it lands.
+ */
+function LockScreen({ lines, clock }: { lines: readonly VnLine[]; clock: string }): ReactNode {
+  const day = useStory((s) => s.progress.day);
+  return (
+    <div className="vn-lock">
+      <small>第一週　星期{'一二三四五六日'[(day - 1) % 7]}</small>
+      <time>{clock}</time>
+      {lines.map((l, k) => {
+        const from = SENDERS[l.who];
+        return (
+          <div className="vn-note" key={k}>
+            <i>{from ? <Portrait look={from.look} long={from.long} mood="awkward" /> : <Icon name="message" size={30} />}</i>
+            <p><b>{l.who}</b><em>現在</em><span><Rich t={touchText(l.text)} /></span></p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Visual-novel scene: the game dimmed behind, a name plate and a text box at the bottom with the
- * line typing itself out; a message line shows on a phone. Click, Space or Enter: finish the
+ * line typing itself out; messages show on the phone's lock screen instead. Click, Space or Enter: finish the
  * line, then the next one. 略過 jumps to the end.
  */
 function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode {
@@ -400,13 +429,18 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
   const line = { ...lines[i]!, text: touchText(lines[i]!.text) };
-  const full = shown >= line.text.length;
+  const full = !!line.phone || shown >= line.text.length; // a message is there at once
+  let from = i; // the first of the messages in a row up to this one
+  while (line.phone && lines[from - 1]?.phone) from--;
+  const minutes = useGame((s) => s.gameMinutes) % 1440;
+  const now = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`;
   useEffect(() => {
     setShown(0);
     const t = window.setInterval(() => setShown((n) => (n >= line.text.length ? n : n + 1)), TYPE_MS);
     return () => window.clearInterval(t);
   }, [i, line.text.length]);
   useVoice(line.phone ? null : line.who, line.text); // a message on the phone is read, not heard
+  useEffect(() => { if (line.phone) api.buzz(); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = (): void => storyEvents.finishScene({ kind: 'vn', id });
   const next = (): void => {
     if (!full) { setShown(line.text.length); api.hush(); return; }
@@ -429,18 +463,19 @@ function VisualNovel({ id, lines }: { id: string; lines: VnLine[] }): ReactNode 
   return (
     <div className={`vn${line.shake ? ' shake' : ''}`} onClick={next}>
       <div className="vn-shade" />
-      {line.buzz && <div className="vn-buzz" key={`b${i}`}><Icon name="phone" size={54} /><span>嗡——</span></div>}
-      {line.phone && (
-        <div className="vn-phone">
-          <div className="vn-phone-bar"><b>{line.who}</b><small>剛剛</small></div>
-          <div className="vn-bubble"><Rich t={text} /></div>
+      {line.buzz && !line.phone && <div className="vn-buzz" key={`b${i}`}><Icon name="phone" size={54} /><span>嗡——</span></div>}
+      {line.phone ? (
+        <>
+          <LockScreen key={from} lines={lines.slice(from, i + 1)} clock={line.clock ?? now} />
+          <div className="vn-hint lock">{TOUCH ? '點一下繼續 ▼' : '點擊或按 Space 繼續 ▼'}</div>
+        </>
+      ) : (
+        <div className="vn-box">
+          {line.who && <div className={`vn-name${line.who === '你' ? ' me' : ''}`}>{line.who}</div>}
+          <p className={`vn-text${line.who ? '' : ' narration'}`}><Rich t={text} /><span className={`vn-caret${full ? ' done' : ''}`} /></p>
+          <div className="vn-hint">{full ? (i + 1 < lines.length ? (TOUCH ? '點一下繼續 ▼' : '點擊或按 Space 繼續 ▼') : (TOUCH ? '點一下開始' : '點擊或按 Space 開始')) : ''}</div>
         </div>
       )}
-      <div className="vn-box">
-        {(line.phone ? '手機' : line.who) && <div className={`vn-name${line.who === '你' ? ' me' : ''}`}>{line.phone ? '手機' : line.who}</div>}
-        <p className={`vn-text${line.who ? '' : ' narration'}`}>{line.phone ? `「${line.who}」傳來一則訊息。` : <Rich t={text} />}<span className={`vn-caret${full ? ' done' : ''}`} /></p>
-        <div className="vn-hint">{full ? (i + 1 < lines.length ? (TOUCH ? '點一下繼續 ▼' : '點擊或按 Space 繼續 ▼') : (TOUCH ? '點一下開始' : '點擊或按 Space 開始')) : ''}</div>
-      </div>
       <button className="vn-skip" onClick={(e) => { e.stopPropagation(); api.click(); finish(); }}>略過 ≫</button>
     </div>
   );

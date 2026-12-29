@@ -72,6 +72,8 @@ export interface GameApi {
   yawn(): void;
   /** 換天轉場的鬧鐘. */
   alarm(): void;
+  /** The phone vibrates. */
+  buzz(): void;
   /** 上課撐住別睡：a dream cloud popping, the bell. */
   awake(what: 'pop' | 'bell'): void;
   /** Stops whoever is speaking. */
@@ -377,6 +379,7 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
     scare() { audio.scare(); },
     yawn() { audio.yawn(); },
     alarm() { audio.play('alarm'); },
+    buzz() { audio.play('buzz'); },
     awake(what) {
       if (what === 'bell') audio.play('bell');
       else audio.play('click', 0.7);
