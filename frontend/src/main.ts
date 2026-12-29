@@ -159,6 +159,7 @@ import { UNLABELLED_NAMES } from './campus/placeNames';
 import { createBuildingTest } from './bikes/buildingTest';
 import { findMascotJoints } from './character/mascot';
 import { createOutfitter } from './character/outfit';
+import { createAfterEffects } from './game/afterEffects';
 import { createItemModel, type ItemModel } from './items/itemModels';
 import { inspectView } from './items/inspectView';
 import { RACE_ROUTE, tutorialOver } from './story/storyData';
@@ -209,8 +210,11 @@ const MIXER_PLAZA = { x: 108.9, y: 1.125, z: 158.4 }; // y: the plaza's floor, o
 const RACE_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['energyDrink', 'energyGel', 'bananaPeel', 'mysteryDrink', 'heavyShoes']);
 const FOOD: ReadonlySet<ItemId> = new Set<ItemId>(['catFood', 'brunchSet', 'latte', 'waffle', 'friedRice', 'friedNoodles', 'dumplings', 'wontonSoup', 'sideDish', 'bread', 'bento', 'buffet', 'beefNoodles', 'plainNoodles', 'bubbleTea', 'soyMilk', 'onigiri', 'teaEgg', 'sportsDrink', 'cupNoodles', 'mineralWater', 'greenTea', 'cannedCoffee']);
 
+/** Used up like food, but no meal: the story's 「吃點東西」 steps do not count them (使用者 2026-12-29). */
+const USED_UP: ReadonlySet<ItemId> = new Set<ItemId>(['poop', 'condom']);
+
 const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
-  poop: '大便', iceCube:'🧊 製冰機的冰塊', tissuePack:'隨身衛生紙', condom:'獨立包裝保險套',
+  poop: '嗯...意外的好吃', iceCube:'🧊 製冰機的冰塊', tissuePack:'隨身衛生紙', condom: '尺寸有點不合適......',
   bento: '排骨便當好吃！',
   buffet: '三菜一肉，吃飽了！',
   beefNoodles: '呼嚕呼嚕… 湯頭真濃！',
@@ -266,7 +270,7 @@ function useItem(slot: number, api: GameApi): void {
     if (storyEvents.raceItem(stack.id)) actions.consumeItem(slot);
     return;
   }
-  if (FOOD.has(stack.id)) actions.consumeItem(slot);
+  if (FOOD.has(stack.id) || USED_UP.has(stack.id)) actions.consumeItem(slot);
   actions.toast(ITEM_MESSAGES[stack.id]);
 }
 
@@ -1067,6 +1071,7 @@ async function boot(): Promise<void> {
   // wardrobe) and swings the camera in front of you; the view is shifted so you stand on the left of
   // the screen, beside the panel on the right (使用者 2026-12-09，參考 Watch Dogs 2 的衣櫃).
   const outfitter = createOutfitter(model.root);
+  const afterEffects = createAfterEffects(model.root, camera, palette, playerResources, () => audio.groan());
   outfitter.apply(storyStore.getState().progress.outfit ?? {});
   const wardrobeRay = new Raycaster();
   /** Camera pitch while the wardrobe is open: nearly level, looking at you. */
@@ -1710,6 +1715,7 @@ async function boot(): Promise<void> {
       }
       case 'toStart':
       case 'respawn': {
+        if (cmd.type === 'toStart') afterEffects.clear();
         bikes.dismount();
         playground?.cancel();
         sports.cancel();
@@ -1781,6 +1787,8 @@ async function boot(): Promise<void> {
         }
         useItem(cmd.slot, api);
         if (item && FOOD.has(item)) storyEvents.eat(item);
+        if (item === 'poop') afterEffects.poop();
+        if (item === 'condom') afterEffects.condom();
         if (item === 'studentCard') actions.toast(`🪪 國立雲林科技大學・${playerName()}　學號 ${studentId(storyStore.getState().progress.studentNo)}`);
         return;
       }
@@ -2288,6 +2296,7 @@ async function boot(): Promise<void> {
         story,
         navigator,
         bikes,
+        afterEffects,
         /** Point the camera along a world yaw (dev inspection). */
         look(yaw: number) {
           rig.snap(readFocus(), yaw);
@@ -2828,6 +2837,7 @@ async function boot(): Promise<void> {
       const cx = ((topX + feet.x) / 4 + 0.5) * w, cy = (0.5 - (topY + feet.y) / 4) * h;
       camera.setViewOffset(w, h, cx - (midX * w) / zoom, cy - (midY * h) / zoom, w / zoom, h / zoom);
     } else if (camera.view?.enabled) camera.clearViewOffset();
+    afterEffects.update(dt, playing);
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);
     leaveOutUnseen(scene, camera);
@@ -2918,6 +2928,7 @@ async function boot(): Promise<void> {
     interiors.dispose();
     frameWork.finish();
     bikes.dispose();
+    afterEffects.dispose();
     traffic.dispose();
     story.dispose();
     unsubOutfit();

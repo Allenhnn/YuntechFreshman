@@ -358,7 +358,21 @@ kbd {
 .fade { position: fixed; inset: 0; background: #0d1a13; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
 .fade.on { opacity: 1; }
 
+/* 吃完大便的暈眩（使用者 2026-12-29）: over the 3D view, under the HUD (game/afterEffects.ts, which also rolls the camera). */
+.dizzy { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 1.2s, visibility 0s 1.2s; background: radial-gradient(ellipse at center, transparent 35%, rgba(96, 104, 30, 0.45) 105%); }
+.dizzy.on { opacity: 1; visibility: visible; transition: opacity 0.5s; animation: dizzy 2.6s ease-in-out infinite; }
+@keyframes dizzy { 0%, 100% { backdrop-filter: blur(1px) hue-rotate(0deg); } 50% { backdrop-filter: blur(5px) hue-rotate(18deg); } }
+@media (prefers-reduced-motion: reduce) { .dizzy.on { animation: none; backdrop-filter: blur(2px); } }
+
 /* ---------- Phone ---------- */
+/* 開手機時背景模糊（使用者 2026-12-29）: everything but the phone, its button, the tutorial, toasts and a running countdown steps back. */
+.phone-focus { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: rgba(16, 48, 30, 0.28); backdrop-filter: blur(6px); animation: fade-in 0.2s ease; }
+.phone, .phone-btn.open { z-index: 2; }
+#ui-root:has(.phone) :is(.tutorial, .top-cd, .notices.under) { z-index: 2; }
+.phone .ql-ach { grid-template-columns: 1fr 1fr; }
+.phone .ach-title { padding: 10px 12px; }
+.phone .ach { opacity: 0.9; }
+.phone .ach span { font-size: 12px; line-height: 1.4; }
 .phone {
   /* Titanium frame, black bezel, dynamic island, side buttons (after the reference iPhone mock-up). */
   position: absolute; right: 24px; bottom: 90px; height: min(600px, calc(calc(100 * var(--vh)) - 110px)); aspect-ratio: 292 / 600; min-width: 0; /* or a long one-line message widens it */ padding: 4px;
@@ -652,6 +666,7 @@ kbd {
 .ach i { font-style: normal; font-size: 26px; }
 .ach b { font-weight: 400; font-size: 14px; }
 .ach span { font-size: 11px; color: var(--ink-soft); }
+.ach em { display: block; font-style: normal; color: #9a7410; }
 
 /* ---------- Story: scenes ---------- */
 .story-screen { align-items: flex-end; padding-bottom: 90px; background: linear-gradient(0deg, rgba(16, 48, 30, 0.55), rgba(16, 48, 30, 0.1) 60%); backdrop-filter: none; }

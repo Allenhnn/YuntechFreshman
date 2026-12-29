@@ -1,4 +1,5 @@
 import { createBabble, type Babble } from './babble';
+import { playGroans } from './groan';
 import { singSong } from './singing';
 import { createFoley, type Foley } from './foley';
 import { playYawn } from './yawn';
@@ -42,6 +43,8 @@ export interface AudioBus {
   /** The jump scare's stab. */
   /** `who` sings a short tune; the returned function stops it. */
   sing(who: string): () => void;
+  /** Ten seconds of groaning in pain; the returned function stops it. */
+  groan(): () => void;
   scare(): void;
   /** 打哈欠. */
   yawn(): void;
@@ -219,6 +222,7 @@ export function createAudioBus(): AudioBus {
     heart(tension) { heart?.set(tension); },
     yawn() { if (ctx?.state === 'running' && sfxBus) playYawn(ctx, sfxBus); },
     sing(who) { return ctx?.state === 'running' && sfxBus ? singSong(ctx, sfxBus, who) : () => undefined; },
+    groan() { return ctx?.state === 'running' && sfxBus ? playGroans(ctx, sfxBus) : () => undefined; },
     scare() { if (ctx?.state === 'running' && sfxBus) playScare(ctx, sfxBus); },
     play(sfx, intensity = 1) {
       if (!ctx || !sfxBus || ctx.state !== 'running') return;

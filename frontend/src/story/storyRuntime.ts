@@ -1949,7 +1949,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         }
       }
     }
-    // 新手教學: walk, jump, phone, bag — each checked off as you do it.
+    // 新手教學: walk, run, jump, phone (open, close), bag — each checked off as you do it.
     if (step?.cond.t === 'tutorial') {
       // It happens in the courtyard outside the dorm's front door: taken there from anywhere else (the
       // room upstairs, a save, the map), and the gates and the front door stay shut until it is done.
@@ -1993,6 +1993,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           : kind === 'run' ? tut.ran > 1.5
           : kind === 'jump' ? f.jumps > tut.jumps
           : kind === 'phone' ? f.modal === 'phone'
+          : kind === 'close' ? f.modal !== 'phone'
           : f.modal === 'inventory';
         if (done) { tut.hold = 0.9; d.sound('coin'); }
         storyActions.setLive({ tutorial: { i: tut.i, done } });

@@ -4,11 +4,12 @@ import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { STRONG_TITLE, COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
+import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, type VnLine } from '../story/storyData';
 import { HEAD_ACCESSORY, OUTFIT_ITEMS, OUTFIT_PARTS, wornOn } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
 import { TYPE_MS } from '../audio/babble';
+import { AchievementList } from './achievements';
 import { useApi } from './api';
 import { useEscape } from './escape';
 import { examRoom } from '../game/examRoom';
@@ -304,27 +305,7 @@ export function QuestLog(): ReactNode {
               </div>
             );
           })}
-          {tab === 'ach' && (
-            <div className="ql-ach">
-              <div className={`ach-title${p.flags.strong ? ' got' : ''}`}>
-                <i><Icon name="fist" /></i>
-                <div>
-                  <b>稱號「{STRONG_TITLE}」</b>
-                  <span>{p.flags.strong ? touchText('達成所有成就！按 F 出拳打人（快捷欄選空格時，左鍵也可以）') : `達成所有成就就能獲得，還可以出拳打人（${got}/${ACHIEVEMENTS.length}）`}</span>
-                </div>
-              </div>
-              {ACHIEVEMENTS.map((a) => {
-                const at = p.achievements[a.id];
-                return (
-                  <div key={a.id} className={`ach${at ? ' got' : ''}`}>
-                    <i><Rich t={at || !a.secret ? a.icon : '❔'} /></i>
-                    <b>{at || !a.secret ? a.title : '？？？'}</b>
-                    <span>{a.unavailable ? `（${a.unavailable}）` : at || !a.secret ? a.desc : '隱藏成就'}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {tab === 'ach' && <AchievementList />}
         </div>
         {/* Navigation starts by itself at each step; this takes it up again after going somewhere else. */}
         {TOUCH && tab === 'main' && p.day <= DAYS.length && <button className="btn primary" onClick={() => { api.closeModal(); dispatch({ type: 'storyGuide' }); }}><Icon name="compass" /> 導航到任務地點</button>}
