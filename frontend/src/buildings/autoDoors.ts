@@ -41,7 +41,7 @@ export interface DoorSpec {
    * pocket: only what still shows of the leaf is drawn. 管理一館 樓梯 B 前的電動門 (使用者 2026-12-22：會向右開啟).
    */
   slide?: 1 | -1;
-  /** Never opens: only looks like a door. 學生餐廳 北側的門 (使用者 2026-12-29). */
+  /** Never opens: only looks like a door. 學生餐廳 南側、正門西邊的門 (使用者 2026-12-29). */
   shut?: boolean;
 }
 
