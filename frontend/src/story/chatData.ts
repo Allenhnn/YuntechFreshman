@@ -34,8 +34,6 @@ const sideDone = (c: ChatCtx, id: string): boolean => c.p.side[id]?.state === 'd
 
 /** Contacts in the chat app, in list order (people from the 聯誼 join after them: StoryProgress.flags.friends). */
 export const CONTACTS = [ROOMMATE, ROOMMATE2, FRIEND] as const;
-/** Avatars of the 聯誼 contacts. */
-export const FRIEND_AVATAR: Record<string, string> = { 小美: '🎨', 阿哲: '💻', 小安: '💃', 小芸: '📚', 阿翔: '🎸', 小雅: '🗺️', 大熊: '🍌', 阿杰: '✨', 小晴: '🎪', 阿宏: '🏃' };
 
 /** Things you can bring up any time, per contact (the story's own messages come first). */
 export const TOPICS: Record<string, ChatOption[]> = {

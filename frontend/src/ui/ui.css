@@ -835,19 +835,27 @@ kbd {
 /* ---------- Phone: chat, roll call app, notification ---------- */
 .app .ico { position: relative; }
 .app .ico .badge { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #e53935; color: #fff; font-size: 12px; font-style: normal; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
-.chat-list { display: flex; flex-direction: column; gap: 6px; }
-.chat-row { display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-.chat-row i { font-size: 28px; font-style: normal; }
-.chat-row span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.chat-row small { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 聊天室 on the P phone: the opening message phone's chat (.vn-chat, below) with a list, your own bubbles and replies. */
+.phone.chatting .notch, .phone.chatting .statusbar { z-index: 1; }
+.phone.chatting .statusbar { color: #fff; }
+.phone.chatting .home-bar { position: absolute; left: 50%; bottom: 0; translate: -50% 0; z-index: 1; }
+.chat-app { animation: none; }
+#ui-root .chat-back { position: relative; flex: none; width: 36px; height: 40px; margin: 0 -4px 0 -10px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
+#ui-root .chat-back:hover { background: rgba(255, 255, 255, 0.18); }
+.chat-app header { min-height: 40px; }
+.chat-app .vn-msgs { overflow-y: auto; }
+.chat-app .vn-msgs p { flex: none; font-size: 15px; animation-delay: 0s; }
+.chat-app .vn-msgs p.me { align-self: flex-end; border-radius: 18px 4px 18px 18px; background: var(--green); color: #fff; }
+.chat-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 26px; }
+.chat-row { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 18px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; }
+.chat-row:hover { background: var(--cream); }
+.chat-row span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.chat-row b { font-size: 15px; }
+.chat-row small { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-row em { background: #e53935; color: #fff; border-radius: 10px; padding: 1px 7px; font-style: normal; font-size: 12px; }
-.chat-thread { display: flex; flex-direction: column; gap: 8px; height: 100%; }
-.chat-head { display: flex; align-items: center; gap: 8px; }
-.chat-msgs { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; padding: 6px 2px; }
-.bubble { align-self: flex-start; max-width: 80%; padding: 8px 11px; border-radius: 14px 14px 14px 4px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.1); font-size: 14px; line-height: 1.45; animation: pop-in 0.25s ease; }
-.bubble.me { align-self: flex-end; background: #95ec69; border-radius: 14px 14px 4px 14px; }
-.chat-replies { display: flex; flex-wrap: wrap; gap: 6px; max-height: 118px; overflow-y: auto; }
-.bubble.typing { opacity: 0.6; font-style: italic; }
+.chat-replies { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-height: 40%; overflow-y: auto; padding: 10px 40px 26px 12px; border-top: 2px solid #cfe6d6; font-size: 13px; color: var(--ink-soft); }
+#ui-root .chat-replies button { flex: none; max-width: 100%; padding: 8px 14px; border: 2px solid var(--green); border-radius: 18px; background: #fff; color: var(--green-dark); font-size: 14px; line-height: 1.35; text-align: left; cursor: pointer; }
+#ui-root .chat-replies button:hover { background: var(--green-soft); }
 .rc { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .rc-course { font-size: 14px; color: var(--ink-soft); }
 .rc-code { display: flex; gap: 8px; }
@@ -862,7 +870,6 @@ kbd {
 .rc-ok { font-size: 24px; color: var(--green); padding: 30px 0; animation: pop-in 0.3s ease; }
 .rc-none { text-align: center; padding: 40px 0; }
 .phone-notice { display: flex; box-sizing: border-box; align-items: center; gap: 10px; min-width: 320px; max-width: min(480px, 100%); padding: 10px 14px; border: 0; border-radius: 18px; background: rgba(255,255,255,0.96); box-shadow: var(--shadow); text-align: left; cursor: pointer; animation: notice-in 0.4s cubic-bezier(.2,1.4,.4,1); pointer-events: auto; }
-.phone-notice i { font-size: 30px; font-style: normal; }
 .phone-notice span { flex: 1; display: flex; flex-direction: column; }
 .phone-notice small { font-size: 14px; color: var(--ink); line-height: 1.4; }
 .phone-notice em { font-size: 11px; font-style: normal; color: var(--ink-soft); }
@@ -920,7 +927,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .qt-icon svg, .qt-side-icon svg { width: 26px; height: 26px; }
 .app .ico svg { width: 30px; height: 30px; }
 .slot svg { width: 28px; height: 28px; }
-.chat-row i svg, .phone-notice i svg { width: 28px; height: 28px; }
+
 .menu-item i svg { width: 26px; height: 26px; }
 .toast svg { margin: 0 2px; }
 
