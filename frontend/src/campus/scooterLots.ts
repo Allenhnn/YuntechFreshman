@@ -310,6 +310,7 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
       if (reach < Infinity) hideBeyond(mesh, reach);
     }
     for (const l of list) l.dispose();
+    list.length = 0; // `dispose` below would keep all these pieces in memory
   };
   furnish(roofGeos, new MeshStandardMaterial({ color: 0xc9ccce, roughness: 0.5, metalness: 0.5, side: DoubleSide }));
   furnish(steelGeos, new MeshStandardMaterial({ color: 0xb7bbbf, roughness: 0.35, metalness: 0.7 }), true, THIN_REACH);
@@ -322,6 +323,7 @@ export function createScooterLots(scene: Scene, physics: RAPIER.World, campus: C
     scene.add(lines);
     meshes.push(lines);
     for (const l of lineGeos) l.dispose();
+    lineGeos.length = 0;
   }
 
   const box = part, scooter = scooterGeometry();

@@ -473,6 +473,7 @@ export function createDormG(scene: Scene, physics: RAPIER.World, campus: CampusD
     m.castShadow = m.receiveShadow = true;
     root.add(m);
   }
+  parts.clear(); // `dispose` would keep all the pieces in memory
   return {
     dispose() {
       for (const c of colliders) physics.removeCollider(c, false);
