@@ -153,6 +153,8 @@ export interface StoryRuntime {
   update(dt: number, f: StoryFrame): void;
   /** The E prompt the story offers here, or null. */
   prompt(f: StoryFrame): string | null;
+  /** Where the person, animal or booth behind that prompt is; null when it is about the whole place. */
+  talkSpot(f: StoryFrame): { x: number; z: number } | null;
   /** Handles E: 'done' when the story used it, 'hilife' to open the 萊爾富 shop, null when not. */
   interact(f: StoryFrame): 'done' | 'hilife' | null;
   /** Your room's wardrobe (E at it): the story's outfit scene, or just changing clothes. */
@@ -260,7 +262,8 @@ export const storyEvents = {
 export const WIND_SEATS = '大風吹';
 const dayStart = (day: number, minuteOfDay: number): number => (day - 1) * 1440 + minuteOfDay;
 /** Seconds of lecture before the stay-awake game starts. */
-const LECTURE_INTRO = 14;
+const LECTURE_INTRO = 6; // 使用者 2026-12-29：老師講話時間短一點
+const LECTURE_LINE = 3;
 
 export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const st = () => storyStore.getState();
@@ -887,12 +890,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   // --- Beacons and characters -----------------------------------------------------------------
   const beacons = createBeacons(d.scene, d.tracker);
   const booths = createClubBooths(d.scene, d.tracker, d.physics);
+  /** The fair is set up on Day 4 and stays (使用者 2026-12-29：Day4 之前先不要有社團博覽會). */
+  const fairOpen = (): boolean => !on() || prog().day >= 4;
   const npcs = createNpcs(d.scene, d.tracker);
   const cafeteria = createCafeteria(d.scene, d.tracker);
   // --- 聯誼: 大風吹, then the one-on-one chats in the same circle of chairs ---------------------
   let windLoserMe = false;
-  const PLAZA = d.placeOf('聯誼廣場') ?? { x: 0, z: 0 };
-  let plazaY = 0;
+  const PLAZA = d.placeOf('聯誼廣場') ?? { x: 0, y: 0, z: 0 };
+  let plazaY = PLAZA.y ?? 0;
   const plazaFloor = (): number => plazaY;
   const wind = createWindGame(d.scene, d.tracker, PLAZA, plazaFloor, {
     sit: (i, seat) => d.sitWind(i, seat, plazaFloor()),
@@ -1017,8 +1022,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       add('band', '🥁 熱音社', near(c, 0, 3), { shirt: 0x1f1f24, pants: 0x1f1f24, hair: 0x8a2be2 }, true);
       add('band2', '🎸 熱音社', near(c, 1.6, 3.4), { shirt: 0xd8353a, pants: 0x1f1f24, hair: 0x151515 });
     }
-    add('dance', '💃 熱舞社', d.placeOf('熱舞社'), { shirt: 0xff4fa3, pants: 0x1f1f24, hair: 0x151515 }, side('dance')?.state !== 'done');
-    add('dance2', '🕺 熱舞社', near(d.placeOf('熱舞社'), 0.4, 1.4), { shirt: 0x00b8d4, pants: 0x34495e, hair: 0x2b211b });
     add('promo', '📣 街宣學長', d.placeOf('街宣'), { shirt: 0xf2c230, pants: 0x2d3a5c, hair: 0x1c1a19, hat: 0xd8353a }, side('promo')?.state !== 'done');
     if (scene === 'assembly') add('principal', '校長', insidePoint('國際會議廳'), LOOKS.principal, true);
     if (scene === 'mixer') {
@@ -1033,9 +1036,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         out.push({ key, name: m ? m.who : windName(i), x: v.x, z: v.z, y: plazaFloor(), look: LOOKS.roommate, talk, follow: () => wind.view(i) });
       });
     }
-    // 社團博覽會 (活動中心 B1): each club's host behind its table, all week.
+    // 社團博覽會 (活動中心 B1): each club's host behind its table, from Day 4.
     const clubsDone = prog().flags.clubs ?? [];
-    CLUB_BOOTHS.forEach((b, i) => {
+    if (fairOpen()) CLUB_BOOTHS.forEach((b, i) => {
       const sp = BOOTH_SPOTS[i]!;
       out.push({ key: `club:${b.id}`, name: `${b.icon} ${b.name}`, x: sp.host.x, z: sp.host.z, y: sp.y, look: b.look, talk: !clubsDone.includes(b.id) && step?.cond.t === 'clubs' });
     });
@@ -1083,24 +1086,24 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     return out;
   };
   let lastCritters: CritterSpec[] = [];
-  /** Who you can talk to here outside the main story: the animals, 熱舞社, 街宣. */
-  const freeSpot = (f: StoryFrame): { id: string; prompt: string } | null => {
+  /** Who you can talk to here outside the main story: the animals, the booths, 街宣. */
+  const freeSpot = (f: StoryFrame): { id: string; prompt: string; x: number; z: number } | null => {
     for (const c of lastCritters) {
       if (c.kind === 'drumkit' || Math.hypot(c.x - f.x, c.z - f.z) > 3 || Math.abs(c.y - f.y) > 1.5) continue;
-      return { id: `mystery:${c.key}`, prompt: `按 E 和${c.name}說話` };
+      return { id: `mystery:${c.key}`, prompt: `按 E 和${c.name}說話`, x: c.x, z: c.z };
     }
     const booth = boothNear(f);
-    if (booth) { const b = CLUB_BOOTHS.find((c) => c.id === booth)!; return { id: `club:${booth}`, prompt: `按 E 挑戰${b.name}：${b.hint}` }; }
+    if (booth) { const b = CLUB_BOOTHS.find((c) => c.id === booth)!, at = BOOTH_SPOTS.find((s) => s.id === booth)!.centre; return { x: at.x, z: at.z, id: `club:${booth}`, prompt: `按 E 挑戰${b.name}：${b.hint}` }; }
     for (const n of lastNpcs) {
       if (Math.hypot(n.x - f.x, n.z - f.z) > TALK_R || Math.abs((n.y ?? 0) - f.y) > 1.5) continue;
-      if (n.key === 'dance') return { id: 'dance', prompt: '按 E 跟熱舞社一起跳舞（方向鍵）' };
-      if (n.key === 'leave') return { id: 'leave', prompt: '按 E 找系辦助理辦理休學' };
-      if (n.key === 'promo') return { id: 'promo', prompt: '按 E 和街宣學長聊聊' };
+      if (n.key === 'leave') return { id: 'leave', prompt: '按 E 找系辦助理辦理休學', x: n.x, z: n.z };
+      if (n.key === 'promo') return { id: 'promo', prompt: '按 E 和街宣學長聊聊', x: n.x, z: n.z };
     }
     return null;
   };
   /** The booth you stand at (in front of its table, on the B1 floor), or null. */
   const boothNear = (f: StoryFrame, r = 2.4): ClubId | null => {
+    if (!fairOpen()) return null;
     let best: ClubId | null = null, bd = r;
     for (const sp of BOOTH_SPOTS) {
       if (Math.abs(sp.y - f.y) > 1.5) continue;
@@ -1137,7 +1140,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
   const playFree = (id: string): void => {
     if (id.startsWith('club:')) { playBooth(id.slice(5) as ClubId); return; }
-    if (id === 'dance') { pendingScene = 'dance' as SceneId; open({ kind: 'dance' }); return; }
     if (id === 'leave') { pendingScene = null; open({ kind: 'leave' }); return; }
     if (id === 'promo') { pendingScene = 'promo' as SceneId; open({ kind: 'dialog', id: 'promo', lines: PROMO_LINES }); return; }
     const m = MYSTERY.find((x) => `mystery:${x.id}` === id);
@@ -1205,7 +1207,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (promo?.state === 'active') add('promo', d.placeOf('街宣'), '📣', 0xf2c230);
     const myst = side('mystery');
     if (myst?.state === 'active') for (const m of MYSTERY) if (!myst.done.includes(m.id)) add(`myst:${m.id}`, d.placeOf(m.place), '❓', 0x8a5bd6);
-    if (side('dance')?.state === 'active') add('dance', d.placeOf('熱舞社'), '💃', 0xff4fa3);
     const ath = side('athlete');
     if (ath?.state === 'active') {
       if (!ath.done.includes('volleyball')) add('ath:v', d.placeOf('排球場'), '🏐', 0x8a5bd6);
@@ -1427,8 +1428,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         const coins = Math.floor(r.score / 100);
         if (coins) actions.addCoins(coins);
         if (r.perfect >= 5) unlock('dancer');
-        startSide('dance');
-        if (r.score >= 2000) sideProgress('dance', 'cleared');
         if (boothPlaying === 'dance') { boothPlaying = null; boothDone('dance', r.score >= 2000, 0); }
         else toast(`🕺 熱舞社：${r.score} 分${coins ? `　+NT$ ${coins}` : ''}`);
         return;
@@ -1824,6 +1823,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         toast(`👊 你是${STRONG_TITLE}！按 F 出拳（快捷欄選空格時，左鍵也可以）`);
         d.sound('coin');
       }
+      booths.setOpen(fairOpen());
       syncLunch();
       syncWind();
       lastNpcs = npcSpecs();
@@ -1944,12 +1944,11 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           // Too late (使用者 2026-12-23): the class is not lost, the roll call is made up once you sit in it.
           cls.phase = 'late';
           setFlags({ late: true });
-          d.sound('buzz');
           open({ kind: 'vn', id: 'lateVn', lines: LATE_VN });
         }
       }
     }
-    // 新手教學: walk, jump, phone, bag — each checked off as you do it.
+    // 新手教學: walk, run, jump, phone (open, close), bag — each checked off as you do it.
     if (step?.cond.t === 'tutorial') {
       // It happens in the courtyard outside the dorm's front door: taken there from anywhere else (the
       // room upstairs, a save, the map), and the gates and the front door stay shut until it is done.
@@ -1993,6 +1992,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           : kind === 'run' ? tut.ran > 1.5
           : kind === 'jump' ? f.jumps > tut.jumps
           : kind === 'phone' ? f.modal === 'phone'
+          : kind === 'close' ? f.modal !== 'phone'
           : f.modal === 'inventory';
         if (done) { tut.hold = 0.9; d.sound('coin'); }
         storyActions.setLive({ tutorial: { i: tut.i, done } });
@@ -2044,7 +2044,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (inClass && step?.cond.t === 'scene') {
       if (!bellRung) { bellRung = true; d.sound('bell'); }
       lectureT += dt;
-      storyActions.setLive({ lecture: { line: Math.floor(lectureT / 4.5) % LECTURE.length, t: Math.floor(lectureT), total: LECTURE_INTRO } });
+      storyActions.setLive({ lecture: { line: Math.floor(lectureT / LECTURE_LINE) % LECTURE.length, t: Math.floor(lectureT), total: LECTURE_INTRO } });
     } else if (st().live.lecture && !st().scene) storyActions.setLive({ lecture: null });
     // A scene that starts by itself: the stay-awake game once the lecture has been going a while.
     if (step?.cond.t === 'scene' && !st().scene && inClass && lectureT >= LECTURE_INTRO) playScene(step.cond.scene);
@@ -2249,6 +2249,22 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     return null;
   };
 
+  const nearestOf = (list: readonly NpcSpec[], f: StoryFrame): NpcSpec | null => {
+    let best: NpcSpec | null = null, bd = Infinity;
+    for (const n of list) { const q = Math.hypot(n.x - f.x, n.z - f.z); if (q < bd) { bd = q; best = n; } }
+    return best;
+  };
+  const talkSpot = (f: StoryFrame): { x: number; z: number } | null => {
+    if (wind.playing || cafeteria.mine || (Math.abs(f.y) < 1 && cafeteria.lineNear(f.x, f.z))) return null;
+    const step = on() ? currentStep() : null;
+    if (step?.cond.t === 'talk' && SCENE_NPCS[step.cond.scene] && inPlace(f, step.place) && !prog().flags.lunchQueue && closeTo(step.cond.scene, f)) {
+      const n = nearestOf(npcsFor(step.cond.scene), f);
+      if (n) return Math.abs((n.y ?? 0) - f.y) < 1.5 ? n : null;
+    }
+    if (lostFoundReady(f)) return nearestOf(npcsFor('lostFound'), f);
+    return freeSpot(f) ?? (atCounter(f) ? d.hilife!.counter : null);
+  };
+
   const interact = (f: StoryFrame): 'done' | 'hilife' | null => {
     if (wind.playing) return 'done';
     const step = on() ? currentStep() : null;
@@ -2281,6 +2297,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   return {
     update,
     prompt,
+    talkSpot,
     interact,
     get speedFactor() { return speedFactor; },
     /**
@@ -2332,7 +2349,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     booths: booths.root,
     clickBooth(id) {
       const f = lastFrame;
-      if (!f || st().scene || gameStore.getState().modal !== 'none') return;
+      if (!fairOpen() || !f || st().scene || gameStore.getState().modal !== 'none') return;
       const sp = BOOTH_SPOTS.find((b) => b.id === id)!;
       if (Math.hypot(sp.centre.x - f.x, sp.centre.z - f.z) > 5 || Math.abs(sp.y - f.y) > 1.5) { toast('走近一點再點攤位'); return; }
       playBooth(id);

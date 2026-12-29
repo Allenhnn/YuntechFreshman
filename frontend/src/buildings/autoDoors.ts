@@ -41,6 +41,8 @@ export interface DoorSpec {
    * pocket: only what still shows of the leaf is drawn. 管理一館 樓梯 B 前的電動門 (使用者 2026-12-22：會向右開啟).
    */
   slide?: 1 | -1;
+  /** Never opens: only looks like a door. 學生餐廳 南側、正門西邊的門 (使用者 2026-12-29). */
+  shut?: boolean;
 }
 
 /** A door that has just started to open or close (for its sound). */
@@ -107,10 +109,11 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
   }
   const doors = specs.map((d, i) => {
     const yaw = Math.atan2(-d.uz, d.ux); // local +x along the wall
-    const collider = markNavPassable(tracker.collider(physics.createCollider(
+    const solid = tracker.collider(physics.createCollider(
       RAPIER.ColliderDesc.cuboid(d.width / 2, d.height / 2, 0.08).setTranslation(d.x, (d.baseY ?? 0) + d.height / 2, d.z)
         .setRotation((() => { const r = new Quaternion().setFromAxisAngle(up, yaw); return { x: r.x, y: r.y, z: r.z, w: r.w }; })()),
-    )));
+    ));
+    const collider = d.shut ? solid : markNavPassable(solid);
     const prints=d.lettering?[printedLeaf(d.width/2,d.height,0,d.lettering),printedLeaf(d.width/2,d.height,1,d.lettering)]:[];
     return { d, i, yaw, prints, open: 0, wantOpen: false, collider };
   });
@@ -165,6 +168,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
     update(dt, px, py, pz) {
       let event: DoorEvent | null = null, dirty = false;
       for (const door of doors) {
+        if (door.d.shut) continue;
         const dist = Math.hypot(px - door.d.x, pz - door.d.z);
         const near = door.d.baseY === undefined ? py < MAX_FLOOR_Y : Math.abs(py - door.d.baseY) < MAX_FLOOR_Y;
         if (!door.wantOpen && near && dist < OPEN_R) {

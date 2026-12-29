@@ -64,12 +64,16 @@ export interface GameApi {
   click(): void;
   /** A character speaks this line aloud (nonsense syllables in their voice); cuts off the line before. */
   say(who: string, text: string, volume?: number): void;
+  /** 大風吹's punishment: `who` sings; the returned function stops them. */
+  sing(who: string): () => void;
   /** 考試第三次被抓：the jump scare's sound. */
   scare(): void;
   /** 打哈欠的聲音. */
   yawn(): void;
   /** 換天轉場的鬧鐘. */
   alarm(): void;
+  /** The phone vibrates. */
+  buzz(): void;
   /** 上課撐住別睡：a dream cloud popping, the bell. */
   awake(what: 'pop' | 'bell'): void;
   /** Stops whoever is speaking. */
@@ -371,9 +375,11 @@ export function createSession(lock: PointerLock, audio: AudioBus, fullscreen: Fu
       audio.play('click');
     },
     say(who, text, volume) { audio.babble?.say(who, text, volume); },
+    sing(who) { return audio.sing(who); },
     scare() { audio.scare(); },
     yawn() { audio.yawn(); },
     alarm() { audio.play('alarm'); },
+    buzz() { audio.play('buzz'); },
     awake(what) {
       if (what === 'bell') audio.play('bell');
       else audio.play('click', 0.7);

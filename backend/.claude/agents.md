@@ -191,6 +191,11 @@ docker compose down             # 停止（加 -v 會連資料一起刪除）
 | `.env.example` 沒被 commit | 根目錄 `.gitignore` 有 `.env*`；需要時用 `git add -f backend/.env.example` |
 
 ## 變更紀錄
+### 2026-12-29（前端：宿舍只有 C 區的門可以進入）— 分支 `dorm-area`
+- 需求：檢查全部宿舍區的鐵門，只有 C 區的門可以進入。
+- 檢查結果：D 三道、A／B 的 B 門本來就打不開；A、B 的 A 門與 C 門、E.F 前門與後門走近會自動開。
+- `dormYard.ts`：上述 6 道門加 `shut: true`（A 由 B 鏡射，一起生效），永遠關著、導航也不再穿過。C 前門、後門照舊刷學生證，C1–C2 側門照舊打不開。
+
 ### 2026-12-24（玩家總覽：已註冊玩家名單）
 - 新增 `GET /admin/players/list` 和 `frontend/src/admin/playerList.tsx`；只讀現有的 users、oauth_accounts、game_saves，沒有新資料表
 

@@ -124,11 +124,12 @@ export const RACE_ROUTE: readonly { x: number; z: number; name: string }[] = [
 ];
 
 /** 新手教學 tasks, in order. */
-export const TUTORIAL: readonly { id: 'walk' | 'run' | 'jump' | 'phone' | 'bag'; key: string[]; text: string; touchKey: string[]; touchText: string }[] = [
+export const TUTORIAL: readonly { id: 'walk' | 'run' | 'jump' | 'phone' | 'close' | 'bag'; key: string[]; text: string; touchKey: string[]; touchText: string }[] = [
   { id: 'walk', key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動', touchKey: ['搖桿'], touchText: '左下方拖曳搖桿走動，其他地方滑動轉視角' },
   { id: 'run', key: ['W', 'Shift'], text: '往前走時按住 Shift，就會跑起來', touchKey: ['搖桿'], touchText: '左下的搖桿拖遠一點，超過外面的虛線圈，就會跑起來' }, // 使用者 2026-12-22
   { id: 'jump', key: ['Space'], text: '按空白鍵跳一下', touchKey: ['⤴'], touchText: '按右下方的「⤴跳」跳一下' },
   { id: 'phone', key: ['P'], text: '按 P 打開手機，看看室友傳了什麼', touchKey: ['📱'], touchText: '點畫面右邊的「📱手機」，看看室友傳了什麼' },
+  { id: 'close', key: ['P', 'Esc'], text: '看完了，按 P、Esc 或右上角的 ✕ 把手機關起來', touchKey: ['✕'], touchText: '看完了，點右上角的 ✕ 把手機關起來' }, // 使用者 2026-12-29
   { id: 'bag', key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼', touchKey: ['📱', '背包'], touchText: '打開「📱手機」，點「背包」看看帶了什麼' },
 ];
 
@@ -153,8 +154,10 @@ export const PROFESSOR = '郭姝妤';
 export interface VnLine {
   who: string;
   text: string;
-  /** Shown as a chat bubble on a phone (a message that just came in). */
+  /** A message that just came in, on a phone: its lock screen, then the chat; messages in a row stay together. */
   phone?: boolean;
+  /** What the phone's clock says, when the story gives the time (else the game's). */
+  clock?: string;
   /** The screen shakes (a shock). */
   shake?: boolean;
   /** The phone buzzes as the line appears. */
@@ -179,7 +182,9 @@ export const WAKE_VN: VnLine[] = [
   { who: '', text: '嗡——嗡——嗡——', buzz: true },
   { who: '你', text: '（手機怎麼一直震……好吵喔……）', buzz: true },
   { who: '', text: '迷迷糊糊地摸到手機，螢幕上是室友傳來的訊息——' },
-  { who: ROOMMATE, text: '老師在點名了！你人咧？？', phone: true },
+  // 使用者 2026-12-29: says who you are and what you are late for (asked again when 郭教授 doubts it is you).
+  { who: ROOMMATE, text: '你人咧？？郭教授的物件導向在點名了！', phone: true, clock: '07:52' },
+  { who: ROOMMATE, text: '我們資訊管理系就剩你還沒到，快來管一 MA214！', phone: true, clock: '07:52' },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
 ];
@@ -242,7 +247,7 @@ export const DAYS: Day[] = [
   {
     title: '遲到危機與學餐猜拳',
     steps: [
-      { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '老師正準備點名！你人咧？？快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
+      { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '你人咧？？郭教授的物件導向正準備點名！我們資訊管理系就剩你還沒到，快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
       { id: '1-T', text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
       { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' }, lateText: '點名已經結束了…快到管理一館 2F 的 MA214 找空位坐下，跟教授補點名' },
       { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'scene', scene: 'stayAwake' } },
@@ -320,7 +325,6 @@ export const SIDE_QUESTS: SideQuest[] = [
   { id: 'foodie', title: '學餐美食家', text: '在學生餐廳的猩猩複合式餐飲、猴子食堂各買一次（{n}/{total}）', total: STALL_IDS.length, reward: { coins: 30 } },
   { id: 'promo', title: '街宣打卡', text: '在人科一館和龍潭路轉角的街宣攤位前，用手機拍照打卡', total: 1, reward: {} },
   { id: 'mystery', title: '三位神秘人物', text: '找到管院貓咪、操場黑狗、宿舍大笨鳥，和牠們說話（{n}/{total}）', total: 3, reward: {} },
-  { id: 'dance', title: '熱舞社', text: '在管理二館的鏡子前跟熱舞社跳一首，拿到 2000 分', total: 1, reward: { coins: 50 } },
 ];
 
 // ---------- Achievements ----------
@@ -331,21 +335,23 @@ export interface Achievement {
   /** Shown when unlocked; also the hint while locked unless `secret`. */
   desc: string;
   secret?: boolean;
+  /** A nudge shown while a secret one is locked (使用者 2026-12-29：一點點提示)：never says outright what to do. */
+  hint?: string;
   /** Not reachable yet (e.g. a place the map does not have). */
   unavailable?: string;
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'responsibleAdult', title: '負責任的大人', icon: '🛡️', desc: '購買保險套', secret: true },
-  { id: 'toiletTreasure', title: '發現大秘寶', icon: '💩', desc: '在活動中心的馬桶上撿到大便', secret: true },
-  { id: 'lakeSenior', title: '學長?', icon: '🖐️', desc: '和雲夢湖裡的學長對話', secret: true },
+  { id: 'responsibleAdult', title: '負責任的大人', icon: '🛡️', desc: '購買保險套', secret: true, hint: '活動中心的販賣機，賣的不只有衛生紙' },
+  { id: 'toiletTreasure', title: '發現大秘寶', icon: '💩', desc: '在活動中心的馬桶上撿到大便', secret: true, hint: '寶藏不一定在寶箱裡，活動中心的廁所去過了嗎？' },
+  { id: 'lakeSenior', title: '學長?', icon: '🖐️', desc: '和雲夢湖裡的學長對話', secret: true, hint: '雲夢湖的湖面上，好像有什麼在招手…' },
   { id: 'lake', title: '跳雲夢湖', icon: '🌊', desc: '跳進學生活動中心前的雲夢湖' },
   { id: 'run2020', title: '2020跑完', icon: '🏃', desc: '跑完雲科路跑全程' },
-  { id: 'skip', title: '翹課', icon: '🚪', desc: '上課途中溜出教室', secret: true },
-  { id: 'cheat', title: '作弊', icon: '👀', desc: '小考時偷看隔壁', secret: true },
-  { id: 'bikeHit', title: '騎腳踏車撞別人', icon: '🚲', desc: '騎腳踏車撞到路人', secret: true },
-  { id: 'robBike', title: '搶腳踏車', icon: '🦹', desc: '把路人騎的腳踏車搶來騎', secret: true },
-  { id: 'steal', title: '偷竊', icon: '🫣', desc: '在萊爾富沒付錢就拿走商品', secret: true },
+  { id: 'skip', title: '翹課', icon: '🚪', desc: '上課途中溜出教室', secret: true, hint: '老師講課好無聊，門又沒有鎖…' },
+  { id: 'cheat', title: '作弊', icon: '👀', desc: '小考時偷看隔壁', secret: true, hint: '考試時，眼睛不一定只看自己的考卷' },
+  { id: 'bikeHit', title: '騎腳踏車撞別人', icon: '🚲', desc: '騎腳踏車撞到路人', secret: true, hint: '騎車不看路，會發生什麼事？' },
+  { id: 'robBike', title: '搶腳踏車', icon: '🦹', desc: '把路人騎的腳踏車搶來騎', secret: true, hint: '找不到車？路上不是很多人在騎嗎' },
+  { id: 'steal', title: '偷竊', icon: '🫣', desc: '在萊爾富沒付錢就拿走商品', secret: true, hint: '不是每個人都會走到萊爾富的櫃台' },
   { id: 'perfectAttendance', title: '全勤寶寶', icon: '📅', desc: '一週所有點名都成功' },
   { id: 'earlyBird', title: '早起的鳥兒', icon: '🐦', desc: '08:30 前完成當天第二個目標' },
   { id: 'runGod', title: '路跑之神', icon: '⚡', desc: '路跑在目標時間內完賽' },
@@ -360,7 +366,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'drummer', title: '鼓手', icon: '🥁', desc: '熱音社打鼓挑戰過 5 關' },
   { id: 'dancer', title: '舞王', icon: '🕺', desc: '熱舞社的方向鍵舞拿到全部 Perfect 的一輪 ×5' },
   { id: 'professor', title: '教授 您好！', icon: '🫡', desc: '想辦法溜進去學人宿舍' },
-  { id: 'catFood', title: '吃貓飼料', icon: '🐟', desc: '把神秘人物給的貓飼料吃掉', secret: true },
+  { id: 'catFood', title: '吃貓飼料', icon: '🐟', desc: '把神秘人物給的貓飼料吃掉', secret: true, hint: '神秘人物送的東西，看起來好像可以吃？' },
 ];
 
 /** 稱號 for every achievement (使用者 2026-12-21)：強者可以出拳打人 (F, or left click with an empty hotbar slot). */

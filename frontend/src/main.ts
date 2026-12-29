@@ -95,7 +95,7 @@ import { FORMULA_SCALE, FORMULA_SEAT_OFFSET } from './bikes/formulaCar';
 import { addFormulaWorkshop } from './buildings/formulaWorkshop';
 import { addHealingGarden } from './buildings/healingGarden';
 import { addActivityAtrium } from './buildings/activityAtrium';
-import { addActivityEntrance } from './buildings/activityEntrance';
+import { activityBikes, addActivityEntrance } from './buildings/activityEntrance';
 import { createYuntayExterior, yuntayTreeFree } from './buildings/yuntayExterior';
 import { createMdExterior, mdTreeFree, reshapeMgmt3 } from './buildings/mdExterior';
 import { createDormFeatures, dormTreeFree } from './buildings/dormFeatures';
@@ -113,7 +113,7 @@ import { createGrassParking, grassParkingClearings } from './campus/grassParking
 import { createDormCJunction, dormCJunctionClearings, dormCJunctionGround } from './campus/dormCJunction';
 import { constructionSites, constructionTreeFree, createConstructionFence } from './campus/constructionFence';
 import { createHilifeStore } from './buildings/hilifeStore';
-import { PONDS, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
+import { PONDS, WATER_Y, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMaOffice } from './buildings/maOffice';
 import { createMbLobby } from './buildings/mbLobby';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
@@ -159,6 +159,7 @@ import { UNLABELLED_NAMES } from './campus/placeNames';
 import { createBuildingTest } from './bikes/buildingTest';
 import { findMascotJoints } from './character/mascot';
 import { createOutfitter } from './character/outfit';
+import { createAfterEffects } from './game/afterEffects';
 import { createItemModel, type ItemModel } from './items/itemModels';
 import { inspectView } from './items/inspectView';
 import { RACE_ROUTE, tutorialOver } from './story/storyData';
@@ -204,13 +205,16 @@ function onlyTraced(t: TracedIndex, ids: readonly string[]): TracedIndex {
 const CAFETERIA_TABLE = { x: 161.39, z: 222.56 }; // 學生餐廳 hall, plan (53.3, 76.1)
 const PROMO_STAND = { x: -34.8, z: -63.1 }; // on the brick corner in front of the 人文與科學學院 stone (使用者截圖圈的位置)
 /** 聯誼: the covered plaza under the 36 週年校慶 banner between 學生活動中心 and 雲泰表演廳 (activityAtrium.ts). */
-const MIXER_PLAZA = { x: 108.9, z: 158.4 };
+const MIXER_PLAZA = { x: 108.9, y: 1.125, z: 158.4 }; // y: the plaza's floor, over the B1 hall
 /** 路跑道具: speed up or slow down (storyRuntime.raceItem). */
 const RACE_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['energyDrink', 'energyGel', 'bananaPeel', 'mysteryDrink', 'heavyShoes']);
 const FOOD: ReadonlySet<ItemId> = new Set<ItemId>(['catFood', 'brunchSet', 'latte', 'waffle', 'friedRice', 'friedNoodles', 'dumplings', 'wontonSoup', 'sideDish', 'bread', 'bento', 'buffet', 'beefNoodles', 'plainNoodles', 'bubbleTea', 'soyMilk', 'onigiri', 'teaEgg', 'sportsDrink', 'cupNoodles', 'mineralWater', 'greenTea', 'cannedCoffee']);
 
+/** Used up like food, but no meal: the story's 「吃點東西」 steps do not count them (使用者 2026-12-29). */
+const USED_UP: ReadonlySet<ItemId> = new Set<ItemId>(['poop', 'condom']);
+
 const ITEM_MESSAGES: Readonly<Record<ItemId, string>> = {
-  poop: '大便', iceCube:'🧊 製冰機的冰塊', tissuePack:'隨身衛生紙', condom:'獨立包裝保險套',
+  poop: '嗯...意外的好吃', iceCube:'🧊 製冰機的冰塊', tissuePack:'隨身衛生紙', condom: '尺寸有點不合適......',
   bento: '排骨便當好吃！',
   buffet: '三菜一肉，吃飽了！',
   beefNoodles: '呼嚕呼嚕… 湯頭真濃！',
@@ -266,7 +270,7 @@ function useItem(slot: number, api: GameApi): void {
     if (storyEvents.raceItem(stack.id)) actions.consumeItem(slot);
     return;
   }
-  if (FOOD.has(stack.id)) actions.consumeItem(slot);
+  if (FOOD.has(stack.id) || USED_UP.has(stack.id)) actions.consumeItem(slot);
   actions.toast(ITEM_MESSAGES[stack.id]);
 }
 
@@ -642,7 +646,7 @@ async function boot(): Promise<void> {
     const ux = dx / len, uz = dz / len, inx = -uz, inz = ux; // rings are CCW: (−dz, dx) points into the building
     doorSpecs.push({
       x: r[e.edge * 2]! + ux * e.along - inx * -SHELL_WALL / 2, z: r[e.edge * 2 + 1]! + uz * e.along - inz * -SHELL_WALL / 2,
-      ux, uz, width: DOOR_WIDTH, height: DOOR_HEIGHT - 0.05, ...(moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) ? { baseY: moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) } : {}),
+      ux, uz, width: DOOR_WIDTH, height: DOOR_HEIGHT - 0.05, ...(listed?.[0]?.shut ? { shut: true } : {}), ...(moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) ? { baseY: moundAt(r[e.edge * 2]!, r[e.edge * 2 + 1]!) } : {}),
     });
   }
   // 管理一館 1F／2F 迴廊雙開門（mgmtFeatures.ts 的門框，plan x 72、y 11.36–13.64）：門扇是對開門（鉸鏈在兩側），靠近才拉開、關著擋人。
@@ -741,7 +745,7 @@ async function boot(): Promise<void> {
   const navObstacles = [
     ...campus.buildings.map((b) => {
       const photoEdges = new Set((facades?.photos[String(b.id)]?.edges ?? []).map((e) => e.edge));
-      const e = b.sealed ? null : traced?.entrances[String(b.id)]?.[0] ?? (hasInterior(b) ? buildingEntrance(b, campus.roads, photoEdges) : null);
+      const e = b.sealed ? null : traced?.entrances[String(b.id)]?.find((d) => !d.shut) ?? (hasInterior(b) ? buildingEntrance(b, campus.roads, photoEdges) : null);
       let door: { x: number; z: number } | null = null;
       if (e) {
         const r = b.outer, n = r.length / 2, j = (e.edge + 1) % n;
@@ -857,7 +861,7 @@ async function boot(): Promise<void> {
   const carYaw = activity!.planFacing([0,1]);
   const bikes = createBikeSystem(scene, sceneResources, [
     {kind:'formula', x:carX, z:carZ, y:B1_FLOOR, yaw:carYaw},
-    ...dormRideables(), ...adminQuadBikes(), ...humanitiesBikes(), ...designBikes(), ...futureBikes(), ...engineeringBikes(), ...yunxuBikes(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000)], maBikes.slots);
+    ...dormRideables(), ...adminQuadBikes(), ...humanitiesBikes(), ...designBikes(), ...futureBikes(), ...engineeringBikes(), ...yunxuBikes(), ...maBikes.parked, ...(ma ? shedBikes(ma, MA_SHED_SITES, MA_SHED_DEPTH) : []), ...shedBikes(MB_SHED_FRAME, MB_SHED_SITES, MB_SHED_DEPTH, 5000), ...activityBikes()], maBikes.slots);
   const inPit = (x: number, z: number): boolean => dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!court?.contains(x, z) || !!pondAt(x, z);
   const traffic = createTraffic(scene, campus, sceneResources, inPit, constructionAreas, insideStaff);
   /** 路跑 day: the campus walkers and every vehicle are taken off (the runners own the course). */
@@ -899,7 +903,6 @@ async function boot(): Promise<void> {
       if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z, y: 3.6 }; }
       if (name === '資管系辦' && ma) { const [x, z] = ma.planToWorld(23.75, 22.5); return { x, z, y: 3.6 }; } // the end of the counter
       if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(26, 49); return { x, z }; }
-      if (name === '熱舞社' && mb) { const [x, z] = mb.planToWorld(44.6, 50.15); return { x, z }; }
       if (name === '學餐餐桌') return { ...CAFETERIA_TABLE };
       if (name === '街宣') return { ...PROMO_STAND };
       if (name === '聯誼廣場') return { ...MIXER_PLAZA };
@@ -1068,6 +1071,7 @@ async function boot(): Promise<void> {
   // wardrobe) and swings the camera in front of you; the view is shifted so you stand on the left of
   // the screen, beside the panel on the right (使用者 2026-12-09，參考 Watch Dogs 2 的衣櫃).
   const outfitter = createOutfitter(model.root);
+  const afterEffects = createAfterEffects(model.root, camera, palette, playerResources, () => audio.groan());
   outfitter.apply(storyStore.getState().progress.outfit ?? {});
   const wardrobeRay = new Raycaster();
   /** Camera pitch while the wardrobe is open: nearly level, looking at you. */
@@ -1409,15 +1413,25 @@ async function boot(): Promise<void> {
     return true;
   };
 
-  /** Standing height at (x, z): the first floor below 2.5 m (library 1F / B1 slab or the ground). */
-  const groundHeightAt = (x: number, z: number): number => {
-    const raised = moundAt(x, z), top = raised + 2.5;
+  /** Height of what a ray from just over the ground hits, or null: nothing there (its chunk is still loading). */
+  const groundHit = (x: number, z: number): number | null => {
+    const top = moundAt(x, z) + 2.5;
     const ray = new RAPIER.Ray({ x, y: top, z }, { x: 0, y: -1, z: 0 });
     const hit = physics.castRay(ray, 20, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, colliders[eid], undefined,
       (c) => c.handle !== env.groundCollider.handle || !(library.isOverBasement(x, z) || activity?.isOverBasement(x, z) || !!court?.contains(x, z) || dormPit.contains(x, z) || gPit.contains(x, z) || lowGround.contains(x, z) || lakeBank.contains(x, z) || !!pondAt(x, z)));
-    const y = hit ? top - hit.timeOfImpact : 0;
+    return hit ? top - hit.timeOfImpact : null;
+  };
+  /** Standing height at (x, z): the first floor below 2.5 m (library 1F / B1 slab or the ground). */
+  const groundHeightAt = (x: number, z: number): number => {
+    const raised = moundAt(x, z), y = groundHit(x, z) ?? 0;
     return raised > 0 ? Math.max(y, raised) : y; // a ray exactly on the grid of the raised ground's heightfield slips through
   };
+
+  /** Water and the banks sloping into it (too steep to ride back up); a deck or bridge over it is dry. Where vehicles stop
+   *  (使用者 2026-12-29：不可以進水／湖). */
+  const wetAt = (x: number, z: number): boolean => !!pondAt(x, z) && (groundHit(x, z) ?? -Infinity) < WATER_Y + 0.2;
+  /** From the rider to the front (or, backing up, the rear) wheels. */
+  const wetReach = (kind: string | null, back: boolean): number => (kind === 'formula' ? (back ? 1.1 : 2) : kind === 'scooter' ? 0.9 : 0.7);
 
   // --- Area banner: which named place the player is in (building + storey, sports ground, gate).
   const areaBuildings = campus.buildings
@@ -1701,6 +1715,7 @@ async function boot(): Promise<void> {
       }
       case 'toStart':
       case 'respawn': {
+        if (cmd.type === 'toStart') afterEffects.clear();
         bikes.dismount();
         playground?.cancel();
         sports.cancel();
@@ -1772,6 +1787,8 @@ async function boot(): Promise<void> {
         }
         useItem(cmd.slot, api);
         if (item && FOOD.has(item)) storyEvents.eat(item);
+        if (item === 'poop') afterEffects.poop();
+        if (item === 'condom') afterEffects.condom();
         if (item === 'studentCard') actions.toast(`🪪 國立雲林科技大學・${playerName()}　學號 ${studentId(storyStore.getState().progress.studentNo)}`);
         return;
       }
@@ -2121,10 +2138,19 @@ async function boot(): Promise<void> {
     return best;
   };
 
-  /** What E works on: at lunch time not 學生餐廳's counters, where you queue first (the story's prompt). */
+  /** How far (x, z) is, counted up to three times as far when it is behind the view: what you look at comes first. */
+  const pointing = (x: number, z: number): number => {
+    const dx = x - Transform.x[eid]!, dz = z - Transform.z[eid]!, l = Math.hypot(dx, dz);
+    return l < 0.01 ? 0 : l * (2 + (dx * Math.sin(rig.yaw) + dz * Math.cos(rig.yaw)) / l);
+  };
+  /** What E works on. Someone to talk to beats a door that is further off or less in view (使用者 2026-12-29：對話、開門搶按鍵).
+   * At lunch time not 學生餐廳's counters, where you queue first (the story's prompt). */
   const nearestTarget = (): Interactable | null => {
     const t = nearestInteractable();
-    return t && story.mustQueue && t.id.includes(':stall:') ? null : t;
+    if (!t || (story.mustQueue && t.id.includes(':stall:'))) return null;
+    if (sports.active || bikes.ridden >= 0) return t;
+    const who = story.talkSpot(storyFrame);
+    return who && pointing(who.x, who.z) <= pointing(t.x, t.z) ? null : t;
   };
 
   // --- Store → engine bindings (settings, input gating) --------------------------------------
@@ -2270,6 +2296,7 @@ async function boot(): Promise<void> {
         story,
         navigator,
         bikes,
+        afterEffects,
         /** Point the camera along a world yaw (dev inspection). */
         look(yaw: number) {
           rig.snap(readFocus(), yaw);
@@ -2415,6 +2442,8 @@ async function boot(): Promise<void> {
       moveMods.reverse = riding;
       moveMods.body = riding ? bikes.bodyOf(bikes.ridden, backHeld()) : null;
       moveMods.blocked = riding ? insideBuilding : null;
+      moveMods.wet = riding ? wetAt : null;
+      moveMods.wetReach = riding ? wetReach(bikes.riddenKind, backHeld()) : 0;
       controller.update(world, FIXED_DT, input.consumePressed(), inCameraMode ? phoneCam.facing + Math.PI : rig.yaw, groundFilter, moveMods);
       // Backing up on the wheel: the view goes round with the vehicle, so W then drives off the way it now points.
       if (moveMods.reverse && backHeld()) rig.turn(Transform.rotY[eid]! - Transform.prevRotY[eid]!);
@@ -2808,6 +2837,7 @@ async function boot(): Promise<void> {
       const cx = ((topX + feet.x) / 4 + 0.5) * w, cy = (0.5 - (topY + feet.y) / 4) * h;
       camera.setViewOffset(w, h, cx - (midX * w) / zoom, cy - (midY * h) / zoom, w / zoom, h / zoom);
     } else if (camera.view?.enabled) camera.clearViewOffset();
+    afterEffects.update(dt, playing);
     if (frame++ % 6 === 0) { hideTooSmall(camera); hideFarInstances(camera); }
     bikes.showNear(camera.position.x, camera.position.z);
     leaveOutUnseen(scene, camera);
@@ -2898,6 +2928,7 @@ async function boot(): Promise<void> {
     interiors.dispose();
     frameWork.finish();
     bikes.dispose();
+    afterEffects.dispose();
     traffic.dispose();
     story.dispose();
     unsubOutfit();

@@ -5,6 +5,7 @@ import { storyEvents } from '../story/storyRuntime';
 import { FRIEND, ROOMMATE, ROOMMATE2 } from '../story/storyData';
 import { CONTACTS, FRIEND_AVATAR } from '../story/chatData';
 import { deletePhoto, listPhotos, type Photo } from '../state/album';
+import { AchievementList } from './achievements';
 import { useApi } from './api';
 import { TapHint, TOUCH, useTutTask } from './touch';
 import { useEscape } from './escape';
@@ -170,6 +171,24 @@ function Rollcall(): ReactNode {
   );
 }
 
+/** Your own arm holding the phone from the lower right (使用者 2026-12-29 示意圖), in the phone's 292 × 600 units; it runs on past the screen's edge. */
+function PhoneHand(): ReactNode {
+  const arm = 'M 1240 1600 C 1000 1270 640 790 458 612 C 410 565 372 532 328 504 C 314 513 300 513 284 506 C 256 494 238 472 238 446 C 239 418 252 388 278 380 C 300 374 330 374 346 382 C 364 392 363 414 355 432 C 349 446 345 456 343 466 C 420 490 490 555 545 618 C 760 870 1120 1330 1330 1600 Z';
+  return (
+    <svg className="phone-hand" viewBox="0 0 292 600" aria-hidden="true">
+      <defs>
+        <clipPath id="phone-hand-clip"><path d={arm} /></clipPath>
+      </defs>
+      <path d={arm} fill="#fbfaf6" />
+      {/* the cel-shaded underside of the mitt and the arm */}
+      <g clipPath="url(#phone-hand-clip)" fill="none" stroke="#dcdad3" strokeLinecap="round">
+        <path d="M 236 458 C 250 500 290 520 326 500 C 372 528 410 561 458 608 C 640 786 1000 1266 1240 1596" strokeWidth="34" />
+      </g>
+      <path d={arm} fill="none" stroke="#17130f" strokeWidth="5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function PhoneDrawer(): ReactNode {
   const api = useApi();
   const minutes = useGame((s) => s.gameMinutes);
@@ -177,6 +196,7 @@ export function PhoneDrawer(): ReactNode {
   const unread = useStory((s) => Object.values(s.phone.unread).reduce((a, b) => a + b, 0));
   useEscape(() => { if (page === 'home') return false; actions.setPhonePage('home'); return true; }); // Esc: app → home
   const toBag = useTutTask() === 'bag';
+  const teaching = useStory((s) => !!s.live.tutorial); // 新手教學: its card is hidden here, so the ✕ says how to put the phone away
   const rcOpen = useStory((s) => !!s.phone.rollcall);
   const sport = useGame((s) => !!s.sport);
   const setPage = (p: typeof page): void => {
@@ -205,9 +225,12 @@ export function PhoneDrawer(): ReactNode {
     { id: 'home', label: '回出生點', icon: '🏠', color: '#d7f5dd', run: api.respawn },
     { id: 'msg', label: '聊天室', icon: '💬', color: '#e8e0ff', run: () => setPage('chat') },
     { id: 'rollcall', label: '點名系統', icon: '✅', color: '#d6f0ff', run: () => setPage('rollcall') },
+    { id: 'ach', label: '成就', icon: '🏆', color: '#ffe08a', run: () => setPage('ach') }, // 使用者 2026-12-29
   ];
 
   return (
+    <>
+    <div className="phone-focus" aria-hidden="true" />
     <div className="phone" role="dialog" aria-label="手機">
       <div className="screen-inner">
         <div className="notch" />
@@ -228,15 +251,21 @@ export function PhoneDrawer(): ReactNode {
         ) : (
           <div className="page">
             <div className="modal-head">
-              <h2 style={{ fontSize: 17 }}>{page === 'album' ? '相簿' : page === 'chat' ? '聊天室' : page === 'rollcall' ? '點名系統' : '設定'}</h2>
+              <h2 style={{ fontSize: 17 }}>{page === 'album' ? '相簿' : page === 'chat' ? '聊天室' : page === 'rollcall' ? '點名系統' : page === 'ach' ? '成就' : '設定'}</h2>
               <button className="btn small" onClick={() => setPage('home')}>返回{toBag && <TapHint text="先返回" side="left" />}</button>
             </div>
-            {page === 'album' ? <Album /> : page === 'chat' ? <Chat /> : page === 'rollcall' ? <Rollcall /> : <SettingsPanel />}
+            {page === 'album' ? <Album /> : page === 'chat' ? <Chat /> : page === 'rollcall' ? <Rollcall /> : page === 'ach' ? <AchievementList /> : <SettingsPanel />}
           </div>
         )}
         <div style={{ flex: page === 'home' ? 1 : 0 }} />
         <div className="home-bar" />
       </div>
+      <PhoneHand />
     </div>
+    <button className="phone-x interactive" aria-label="關閉手機" onClick={() => { api.click(); api.closeModal(); }}>
+      <Icon name="close" size={28} />
+      {teaching && !toBag && <TapHint text={TOUCH ? '點這裡關閉' : '按 P、Esc 或點這裡關閉'} side="left" />}
+    </button>
+    </>
   );
 }

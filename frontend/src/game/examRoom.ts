@@ -1,5 +1,4 @@
 import { isTouchDevice } from '../input/touchBridge';
-import { drawIcon } from '../ui/icons';
 import {
   BackSide,
   BoxGeometry,
@@ -703,6 +702,19 @@ function poseTeacher(r: Room, dt: number): void {
 
 // ---------------------------------------------------------------- drawing
 
+/** 雲寶寶's face, the chat's avatar: `r` is the badge's radius. */
+function cloudFace(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = '#7fcf9a';
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff';
+  g.beginPath(); g.ellipse(x, y + r * 0.1, r * 0.74, r * 0.66, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1d2b3a';
+  for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * r * 0.28, y, r * 0.11, 0, Math.PI * 2); g.fill(); }
+  g.strokeStyle = '#1d2b3a';
+  g.lineWidth = Math.max(1.5, r * 0.1);
+  g.beginPath(); g.arc(x, y + r * 0.12, r * 0.2, 0.2, Math.PI - 0.2); g.stroke();
+}
+
 function drawPhone(r: Room): void {
   if (phone < 0.01) return;
   const q = questions[qi];
@@ -716,55 +728,63 @@ function drawPhone(r: Room): void {
   const g = canvas.getContext('2d');
   if (!g) return;
   const W = canvas.width, H = canvas.height;
-  g.fillStyle = '#eef3f8';
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#2f6fd6';
-  g.fillRect(0, 0, W, 54);
-  g.fillStyle = '#fff';
-  g.font = 'bold 28px "Cubic 11", system-ui, sans-serif';
+  // 雲寶GPT (使用者 2026-12-29：雲搜改成雲寶GPT): the question sent as your message, its answer in a bubble.
+  const FONT = 'system-ui, "PingFang TC", sans-serif';
   g.textBaseline = 'middle';
-  g.fillText('雲搜', 18, 28);
-  drawIcon(g, 'search', 98, 27, 26, '#fff', 2.6);
-  // Search box with the question typed in.
-  g.fillStyle = '#fff';
-  g.strokeStyle = '#2f6fd6';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.roundRect(14, 74, W - 28, 96, 12);
-  g.fill();
-  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#f2f8f3';
+  g.fillRect(0, 0, W, 54);
+  g.fillStyle = '#d5e5d9';
+  g.fillRect(0, 53, W, 2);
+  cloudFace(g, 30, 27, 17);
   g.fillStyle = '#1d2b3a';
-  g.font = '21px system-ui, "PingFang TC", sans-serif';
-  wrapText(g, q.q, 26, 100, W - 52, 26, 3);
+  g.font = 'bold 25px "Cubic 11", system-ui, sans-serif';
+  g.fillText('雲寶GPT', 56, 28);
+  // Your message.
+  g.fillStyle = '#2f8f55';
+  g.beginPath(); g.roundRect(34, 68, W - 44, 100, [16, 16, 4, 16]); g.fill();
+  g.fillStyle = '#fff';
+  g.font = `19px ${FONT}`;
+  wrapText(g, q.q, 46, 90, W - 68, 27, 3);
+  // Its answer.
+  cloudFace(g, 24, 202, 14);
+  g.fillStyle = '#eef1f4';
+  g.beginPath(); g.roundRect(44, 184, W - 54, done ? 158 : 82, [4, 16, 16, 16]); g.fill();
   if (!done) {
     g.fillStyle = '#56657a';
-    g.font = '22px system-ui, "PingFang TC", sans-serif';
-    g.fillText('搜尋中' + '.'.repeat(1 + (Math.floor(prog * 20) % 3)), 22, 212);
+    g.font = `21px ${FONT}`;
+    g.fillText('思考中' + '.'.repeat(1 + (Math.floor(prog * 20) % 3)), 58, 210);
     g.fillStyle = '#d5dde8';
-    g.beginPath(); g.roundRect(22, 236, W - 44, 18, 9); g.fill();
+    g.beginPath(); g.roundRect(58, 236, W - 82, 14, 7); g.fill();
     g.fillStyle = '#3cb36a';
-    g.beginPath(); g.roundRect(22, 236, Math.max(18, (W - 44) * prog), 18, 9); g.fill();
-    for (let k = 0; k < 4; k++) {
-      g.fillStyle = '#dfe6ef';
-      g.beginPath(); g.roundRect(22, 284 + k * 52, W - 44 - (k % 2) * 40, 34, 8); g.fill();
-    }
+    g.beginPath(); g.roundRect(58, 236, Math.max(14, (W - 82) * prog), 14, 7); g.fill();
   } else {
-    g.fillStyle = '#1f8f4a';
-    g.font = 'bold 24px system-ui, "PingFang TC", sans-serif';
-    g.fillText('最佳解答', 50, 212);
-    drawIcon(g, 'check', 34, 211, 24, '#1f8f4a', 3);
-    g.fillStyle = '#fff';
-    g.strokeStyle = '#3cb36a';
-    g.beginPath(); g.roundRect(18, 236, W - 36, 150, 12); g.fill(); g.stroke();
     g.fillStyle = '#1d2b3a';
-    g.font = 'bold 54px system-ui, sans-serif';
-    g.fillText(`答案 ${'ABCD'[q.answer]}`, 34, 282);
-    g.font = '22px system-ui, "PingFang TC", sans-serif';
-    wrapText(g, q.options[q.answer] ?? '', 34, 336, W - 68, 26, 2);
+    g.font = `19px ${FONT}`;
+    g.fillText('這題的答案是', 58, 208);
+    g.fillStyle = '#1f8f4a';
+    g.font = `bold 50px ${FONT}`;
+    g.fillText('ABCD'[q.answer]!, 58, 251);
+    g.fillStyle = '#1d2b3a';
+    g.font = `19px ${FONT}`;
+    wrapText(g, q.options[q.answer] ?? '', 58, 294, W - 82, 25, 2);
     g.fillStyle = '#7a8799';
-    g.font = '19px system-ui, "PingFang TC", sans-serif';
-    g.fillText(isTouchDevice() ? '放開「查手機」，點選項作答' : '放開空白鍵，按對應數字作答', 22, 418);
+    g.font = `16px ${FONT}`;
+    wrapText(g, isTouchDevice() ? '放開「查手機」，點選項作答' : '放開空白鍵，按對應數字作答', 16, 362, W - 32, 22, 2);
   }
+  // The message box.
+  g.strokeStyle = '#c9d3df';
+  g.lineWidth = 2;
+  g.beginPath(); g.roundRect(12, H - 92, W - 24, 38, 19); g.stroke();
+  g.fillStyle = '#9aa7b6';
+  g.font = `16px ${FONT}`;
+  g.fillText('問問雲寶GPT', 28, H - 72);
+  g.fillStyle = '#2f8f55';
+  g.beginPath(); g.arc(W - 32, H - 73, 14, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#fff';
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(W - 32, H - 66); g.lineTo(W - 32, H - 80); g.moveTo(W - 38, H - 74); g.lineTo(W - 32, H - 80); g.lineTo(W - 26, H - 74); g.stroke();
   // Nav bar.
   g.fillStyle = '#c9d3df';
   g.fillRect(0, H - 46, W, 46);

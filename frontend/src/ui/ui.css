@@ -358,10 +358,28 @@ kbd {
 .fade { position: fixed; inset: 0; background: #0d1a13; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
 .fade.on { opacity: 1; }
 
+/* 吃完大便的暈眩（使用者 2026-12-29）: over the 3D view, under the HUD (game/afterEffects.ts, which also rolls the camera). */
+.dizzy { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 1.2s, visibility 0s 1.2s; background: radial-gradient(ellipse at center, transparent 35%, rgba(96, 104, 30, 0.45) 105%); }
+.dizzy.on { opacity: 1; visibility: visible; transition: opacity 0.5s; animation: dizzy 2.6s ease-in-out infinite; }
+@keyframes dizzy { 0%, 100% { backdrop-filter: blur(1px) hue-rotate(0deg); } 50% { backdrop-filter: blur(5px) hue-rotate(18deg); } }
+@media (prefers-reduced-motion: reduce) { .dizzy.on { animation: none; backdrop-filter: blur(2px); } }
+
 /* ---------- Phone ---------- */
+/* 開手機（使用者 2026-12-29 示意圖）: the phone in the middle, held by your hand; everything but the phone, its ✕ and toasts blurs behind it. */
+.phone-focus { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: rgba(16, 48, 30, 0.28); backdrop-filter: blur(6px); animation: fade-in 0.2s ease; }
+.phone, .phone-x { z-index: 2; }
+#ui-root:has(.phone) .notices.under { z-index: 2; }
+.phone-x { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 24px); width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; animation: fade-in 0.2s ease; }
+.phone-x:hover { background: #fff; }
+.phone-x > svg { width: 28px; height: 28px; }
+.phone-hand { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25)); }
+.phone .ql-ach { grid-template-columns: 1fr 1fr; }
+.phone .ach-title { padding: 10px 12px; }
+.phone .ach { opacity: 0.9; }
+.phone .ach span { font-size: 12px; line-height: 1.4; }
 .phone {
   /* Titanium frame, black bezel, dynamic island, side buttons (after the reference iPhone mock-up). */
-  position: absolute; right: 24px; bottom: 90px; height: min(600px, calc(calc(100 * var(--vh)) - 110px)); aspect-ratio: 292 / 600; min-width: 0; /* or a long one-line message widens it */ padding: 4px;
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; /* not transform: slide-up animates that */ height: min(680px, calc(calc(100 * var(--vh)) - 110px)); aspect-ratio: 292 / 600; min-width: 0; /* or a long one-line message widens it */ padding: 4px;
   border-radius: 52px; pointer-events: auto;
   background: linear-gradient(140deg, #ebe0cf 0%, #c6b59b 28%, #e2d5c2 52%, #ab9a80 78%, #d6c8b2 100%);
   box-shadow: 0 0 0 1px #8d7e69, inset 0 0 0 1px rgba(255, 255, 255, 0.55), var(--shadow);
@@ -652,6 +670,7 @@ kbd {
 .ach i { font-style: normal; font-size: 26px; }
 .ach b { font-weight: 400; font-size: 14px; }
 .ach span { font-size: 11px; color: var(--ink-soft); }
+.ach em { display: block; font-style: normal; color: #9a7410; }
 
 /* ---------- Story: scenes ---------- */
 .story-screen { align-items: flex-end; padding-bottom: 90px; background: linear-gradient(0deg, rgba(16, 48, 30, 0.55), rgba(16, 48, 30, 0.1) 60%); backdrop-filter: none; }
@@ -1016,21 +1035,46 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .vn-hint { position: absolute; right: 26px; bottom: 12px; font-size: 13px; color: #6d8a78; animation: bob 1.2s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(3px); } }
 .vn-skip { position: absolute; top: 18px; right: 18px; padding: 8px 16px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.18); color: #fff; font: inherit; font-size: 14px; cursor: pointer; backdrop-filter: blur(4px); }
+#ui-root .vn-skip { color: #fff; } /* over the inherited ink of buttons */
 .vn-skip:hover { background: rgba(255, 255, 255, 0.32); }
 .vn-buzz { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; color: #fff; font-size: 30px; font-weight: 900; letter-spacing: 4px; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); animation: vn-buzz 0.12s linear infinite; }
 @keyframes vn-buzz { 0% { transform: translate(-50%, -50%) rotate(-6deg); } 50% { transform: translate(-50%, -50%) rotate(6deg); } 100% { transform: translate(-50%, -50%) rotate(-6deg); } }
-.vn-phone { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(320px, calc(calc(100 * var(--vw)) - 48px)); padding: 16px 14px 22px; border-radius: 34px; background: #2e9e3e; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), inset 0 0 0 3px #2e9e3e; animation: vn-pop 0.35s cubic-bezier(.2, 1.4, .4, 1); }
-@keyframes vn-pop { from { transform: translate(-50%, -40%) scale(0.85); opacity: 0; } }
-.vn-phone-bar { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 10px 12px; color: #fff; border-bottom: 1px solid #dcebe4; margin-bottom: 14px; }
-.vn-phone-bar small { color: #ffffff; }
-.vn-bubble { margin: 0 10px; padding: 12px 16px; border-radius: 4px 18px 18px 18px; background: #f2f5f3; color: #1d3326; font-size: 18px; line-height: 1.55; min-height: 1.55em; }
+/* Messages on a phone (story.tsx MessagePhone): `.phone` with its lock screen, then the chat. */
+.vn-phone { z-index: auto; }
+.vn-phone .screen-inner { background: #e4f2e8; }
+.vn-phone .notch { z-index: 1; }
+.vn-phone .statusbar { z-index: 1; color: #fff; }
+.vn-lock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 74px 12px 0; box-sizing: border-box; color: #fff; background: linear-gradient(170deg, #2f8f5b, #14513a 60%, #0d3327); }
+.vn-lock small { font-size: 14px; color: #d6f0de; }
+.vn-lock time { font-size: 72px; line-height: 1.15; margin-bottom: 26px; }
+.vn-face { flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #cfe6d6; color: var(--green-dark); }
+.vn-face .pt-svg { width: 40px; height: 64px; align-self: start; margin-top: -3px; }
+.vn-note { display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 20px; background: var(--cream); color: var(--ink); box-shadow: var(--shadow); animation: vn-note-in 0.45s 0.25s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+@keyframes vn-note-in { from { opacity: 0; transform: translateY(-120px) scale(0.85); } }
+.vn-note p { flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; row-gap: 4px; }
+.vn-note b { font-size: 13px; color: var(--green-dark); }
+.vn-note em { font-style: normal; font-size: 12px; color: var(--ink-soft); }
+.vn-note span { width: 100%; font-size: 16px; line-height: 1.45; }
+.vn-chat { position: absolute; inset: 0; display: flex; flex-direction: column; background: #e4f2e8; animation: vn-chat-in 0.35s cubic-bezier(.2, .9, .3, 1); }
+@keyframes vn-chat-in { from { transform: translateY(100%); } }
+.vn-chat header { display: flex; align-items: center; gap: 10px; padding: 48px 18px 10px; background: var(--green); color: #fff; font-size: 17px; }
+.vn-msgs { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; }
+.vn-msgs small { align-self: center; font-size: 12px; color: var(--ink-soft); }
+.vn-msgs p { margin: 0; max-width: 88%; box-sizing: border-box; padding: 10px 14px; border-radius: 4px 18px 18px 18px; background: #fff; color: var(--ink); font-size: 17px; line-height: 1.5; animation: vn-bubble-in 0.4s 0.2s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+@keyframes vn-bubble-in { from { opacity: 0; transform: translateY(24px) scale(0.7); } }
+.vn-msgs .typing { display: flex; gap: 5px; padding: 13px 16px; animation-delay: 0.7s; }
+.vn-msgs .typing s { width: 7px; height: 7px; border-radius: 50%; background: #7d9385; animation: vn-typing 0.9s ease-in-out infinite; }
+.vn-msgs .typing s:nth-child(2) { animation-delay: 0.15s; }
+.vn-msgs .typing s:nth-child(3) { animation-delay: 0.3s; }
+@keyframes vn-typing { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-5px); } }
+.vn-chat footer { margin: 0 14px 22px; padding: 9px 16px; border-radius: 999px; background: #fff; color: var(--ink-soft); font-size: 13px; }
+.vn-hint.lock { right: auto; left: calc(50% + 200px); bottom: 48px; font-size: 15px; color: #fff; }
+@media (max-width: 700px) and (orientation: portrait) { .vn-hint.lock { left: 50%; bottom: 20px; translate: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .vn-note, .vn-chat, .vn-msgs p, .vn-msgs .typing s { animation: none; } }
 @media (max-width: 600px) { .vn-text { font-size: 18px; } .vn-box { padding: 30px 20px 26px; } }
 .quiz-options .btn.right { background: #2e9e3e; color: #fff !important; }
 .quiz-options .btn.wrong { background: #c62828; color: #fff !important; }
 @media (max-height: 560px) {
-  .vn-phone { top: 6%; transform: translateX(-50%); padding: 10px 10px 14px; border-radius: 22px; }
-  .vn-phone-bar { padding: 2px 8px 8px; margin-bottom: 8px; }
-  .vn-bubble { font-size: 15px; padding: 8px 12px; }
   .vn-box { min-height: 0; bottom: 12px; padding: 26px 22px 30px; }
   .vn-buzz { top: 22%; }
 }
@@ -1182,12 +1226,21 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 /* ---------- Success effect (ui/fx.ts) ---------- */
 .fx-layer { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
 .fx-burst { position: absolute; inset: 0; }
-.fx-flash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, color-mix(in srgb, var(--fx) 55%, transparent) 100%); animation: fx-flash 0.6s ease-out forwards; }
-.fx-burst.big .fx-flash { animation-duration: 0.9s; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--fx) 18%, transparent) 20%, color-mix(in srgb, var(--fx) 65%, transparent) 100%); }
-.fx-word { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); font-size: 54px; font-weight: 900; letter-spacing: 2px; white-space: nowrap; color: var(--fx); -webkit-text-stroke: 3px #2a1d18; paint-order: stroke fill; text-shadow: 0 5px 0 #2a1d18, 0 0 24px color-mix(in srgb, var(--fx) 80%, #fff), 0 8px 18px rgba(0, 0, 0, 0.45); animation: fx-pop 1s cubic-bezier(.2, 1.6, .4, 1) forwards; }
-.fx-burst.big .fx-word { font-size: 84px; animation-duration: 1.4s; }
-.fx-burst i { position: absolute; left: 50%; top: 40%; width: 10px; height: 14px; border-radius: 2px; opacity: 0; animation: fx-confetti 0.95s ease-out forwards; }
-.fx-burst.big i { width: 12px; height: 18px; animation-duration: 1.35s; }
+.fx-flash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, color-mix(in srgb, var(--fx) 28%, transparent) 100%); animation: fx-flash 0.6s ease-out forwards; }
+.fx-burst.big .fx-flash { animation-duration: 0.9s; background: radial-gradient(ellipse at center, transparent 45%, color-mix(in srgb, var(--fx) 42%, transparent) 100%); }
+.fx-word { position: absolute; z-index: 1; left: 50%; top: 34%; max-width: 92%; padding: 12px 34px 14px; box-sizing: border-box; border-radius: 24px; background: var(--cream); box-shadow: 0 0 0 4px var(--fx), var(--shadow); color: var(--ink); font-size: 34px; line-height: 1.25; white-space: nowrap; transform: translate(-50%, -50%); animation: fx-pop 1s ease-out forwards; }
+.fx-burst.big .fx-word { padding: 16px 46px 18px; border-radius: 30px; box-shadow: 0 0 0 5px var(--fx), var(--shadow); font-size: 48px; animation-duration: 1.4s; }
+/* 雲寶寶's three leaves, sprouting from the card. */
+.fx-leaves { position: absolute; z-index: -1; left: 50%; bottom: calc(100% - 2px); }
+.fx-leaves b { position: absolute; left: -7px; bottom: 0; width: 14px; height: 34px; border-radius: 50%; background: #3273d9; transform-origin: 50% 100%; animation: fx-leaf 0.45s 0.12s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.fx-leaves b:first-child { background: #3fa35a; rotate: -42deg; }
+.fx-leaves b:last-child { background: #ffb732; rotate: 42deg; }
+.fx-burst.big .fx-leaves b { left: -9px; width: 18px; height: 44px; }
+.fx-burst i { position: absolute; left: 50%; top: 34%; width: 9px; height: 18px; border-radius: 50%; opacity: 0; animation: fx-confetti 0.95s ease-out forwards; }
+.fx-burst.big i { width: 12px; height: 24px; animation-duration: 1.35s; }
+@keyframes fx-leaf { from { transform: scaleY(0); } }
+html.touch .fx-word { font-size: 26px; padding: 9px 24px 11px; }
+html.touch .fx-burst.big .fx-word { font-size: 34px; padding: 12px 32px 14px; }
 @keyframes fx-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fx-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); } 35% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; transform: translate(-50%, -62%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -75%) scale(0.95); } }
 @keyframes fx-confetti { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(0); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 120px)) rotate(var(--rot)); } }
@@ -1195,7 +1248,7 @@ body.fx-shake { animation: fx-shake 0.36s ease; }
 body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
 @keyframes fx-shake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
 @keyframes fx-shake-big { 0%, 100% { transform: translate(0, 0) rotate(0); } 15% { transform: translate(-12px, 6px) rotate(-0.6deg); } 30% { transform: translate(10px, -8px) rotate(0.5deg); } 45% { transform: translate(-8px, 5px) rotate(-0.4deg); } 60% { transform: translate(6px, -4px) rotate(0.3deg); } 80% { transform: translate(-3px, 2px); } }
-@media (prefers-reduced-motion: reduce) { body.fx-shake, body.fx-shake-big { animation: none; } .fx-burst i { display: none; } }
+@media (prefers-reduced-motion: reduce) { body.fx-shake, body.fx-shake-big { animation: none; } .fx-burst i { display: none; } .fx-leaves b { animation: none; } }
 
 /* ---------- 社團博覽會 booth games ---------- */
 
@@ -1337,7 +1390,9 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .touch-menu button:active { transform: scale(0.94); }
 .touch .phone-btn { border-radius: 50%; background: rgba(18, 32, 26, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75); --ph: calc(70px * var(--tb-k)); width: var(--ph); height: var(--ph); right: calc(env(safe-area-inset-right, 0px) + 14px); top: min(50%, calc(100% - 36px - 197px * var(--tb-k) - var(--tb-g))); bottom: auto; margin-top: calc(var(--ph) / -2); } /* the middle of the right edge (使用者 2026-12-22), or just over the other buttons when they are large */
 .touch .phone-btn > svg { width: 43%; height: 43%; }
-.touch .phone { right: calc(env(safe-area-inset-right, 0px) + 30px + 70px * var(--tb-k)); bottom: max(20px, calc(50 * var(--vh) - 320px)); height: min(640px, calc(100 * var(--vh) - 40px)); } /* beside the button, which closes it */
+.touch .phone { height: min(640px, calc(100 * var(--vh) - 40px)); }
+.touch .phone .apps { gap: 8px; padding-top: 10px; } /* four rows of apps, */
+.touch .phone-hand { top: 9.5%; } /* and the hand below them */
 .touch .phone-btn kbd, .touch .minimap-wrap kbd, .touch .hotbar .slot .num, .touch .interact-prompt kbd + kbd { display: none; }
 .touch .tutorial { bottom: 300px; }
 .touch .interact-prompt { bottom: 120px; }

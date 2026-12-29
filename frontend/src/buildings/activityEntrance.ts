@@ -1,6 +1,7 @@
 import { mergeStatic } from '../core/staticMerge';
-import { type BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type Scene } from 'three';
+import { type BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, type Scene } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { LooseVehicle } from '../bikes/bikeSystem';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
 
@@ -18,12 +19,24 @@ function pavingSheet(rects: readonly (readonly [number, number, number, number])
   }))!;
 }
 
+/** Where the entrance's own frame lies in the world. */
+const AT = { x: 128.18, z: 168.83, yaw: Math.atan2(-6.28, -35.17) };
+
+/** The five bikes left in front of the entrance (使用者 2026-12-29：變成可以騎的): x, z and turn in the entrance's frame. */
+export function activityBikes(): LooseVehicle[] {
+  const c = Math.cos(AT.yaw), s = Math.sin(AT.yaw);
+  return ([[2.42, 26.45, 0.75], [7, 30.5, 0.22], [9.3, 30.1, -0.15], [27, 30, 0.32], [33.58, 26.45, Math.PI - 0.75]] as const).map(([x, z, turn]) => {
+    const fx = Math.cos(turn), fz = -Math.sin(turn); // which way the handlebars point
+    return { x: AT.x + x * c + z * s, z: AT.z - x * s + z * c, y: 0.085, yaw: Math.atan2(fx * c + fz * s, -fx * s + fz * c), kind: 'bike' };
+  });
+}
+
 /** Sign, brickwork and planting on the north approach. Local +Z faces the plaza. */
 export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   const root = new Group();
   root.name = 'Student Activity Center north entrance';
-  root.position.set(128.18, 0, 168.83);
-  root.rotation.y = Math.atan2(-6.28, -35.17);
+  root.position.set(AT.x, 0, AT.z);
+  root.rotation.y = AT.yaw;
   const random = mulberry32(296668597);
   const banner = new TextureLoader().load(new URL('./activity-entrance-sign.webp', import.meta.url).href);
   banner.colorSpace = SRGBColorSpace;
@@ -119,25 +132,6 @@ export function addActivityEntrance(scene: Scene, tracker: ResourceTracker) {
   }
   root.add(plants);
 
-  const tyre = new MeshStandardMaterial({color:0x292724}), tube = new CylinderGeometry(.024,.024,1,6);
-  const rim = new TorusGeometry(.34,.035,6,24), axis = new Vector3(0,1,0);
-  for (const [x,z,yaw,paint] of [[2.42,26.45,.75,0xc4c4b9],[7,30.5,.22,0x517974],[9.3,30.1,-.15,0x84564c],[27,30,.32,0x65706a]] as const) {
-    const bike=new Group(), enamel=new MeshStandardMaterial({color:paint});
-    bike.position.set(x,.09,z); bike.rotation.y=yaw;
-    for(const wx of [-.56,.56]) {
-      const wheel=new Mesh(rim,tyre); wheel.position.set(wx,.35,0); bike.add(wheel);
-    }
-    const bar=(ax:number,ay:number,bx:number,by:number,material=enamel)=>{
-      const d=new Vector3(bx-ax,by-ay,0), mesh=new Mesh(tube,material);
-      mesh.position.set((ax+bx)/2,(ay+by)/2,0); mesh.scale.y=d.length();
-      mesh.quaternion.setFromUnitVectors(axis,d.normalize()); bike.add(mesh);
-    };
-    bar(-.56,.35,-.18,.84); bar(-.56,.35,0,.4); bar(0,.4,-.18,.84);
-    bar(-.18,.84,.37,.82); bar(0,.4,.37,.82); bar(.56,.35,.33,1.02);
-    bar(-.31,.88,-.07,.88,tyre); bar(.24,1.03,.45,1.03,tyre);
-    root.add(bike);
-    if(x===2.42) rightProps.add(bike.clone());
-  }
   scene.add(tracker.object(root));
   mergeStatic(root, tracker);
 }

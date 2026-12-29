@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry, TorusGeometry,
-  type BufferGeometry, type Scene,
+  BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry,
+  type BufferGeometry, type Material, type Scene,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStore } from 'zustand/vanilla';
@@ -88,12 +88,14 @@ export interface WindHud {
   /** The condition, once called. */
   trait: TraitId | null;
   oni: string;
+  /** What you have to do while chairs change (使用者 2026-12-29：直觀一點): run for a chair, stay put, or you have one. */
+  task: 'grab' | 'stay' | 'safe' | null;
   /** You: what you match, how often you were caught, whether you are the 鬼. */
   traits: TraitId[];
   tally: { name: string; n: number; me: boolean }[];
   meOni: boolean;
 }
-const HUD0: WindHud = { on: false, phase: 'ready', round: 1, small: false, say: null, trait: null, oni: '', traits: [], tally: [], meOni: false };
+const HUD0: WindHud = { on: false, phase: 'ready', round: 1, small: false, say: null, trait: null, task: null, oni: '', traits: [], tally: [], meOni: false };
 export const windHud = createStore<WindHud>()(() => ({ ...HUD0 }));
 export const useWind = <T,>(sel: (s: WindHud) => T): T => useStore(windHud, sel);
 
@@ -105,7 +107,7 @@ export interface WindDeps {
   stand(): void;
   sound(name: 'coin' | 'open' | 'click' | 'buzz' | 'thud' | 'bell'): void;
   /** You are the 鬼: pick what to call (answered with `call`). */
-  choose(options: { id: TraitId; big: number; small: number }[]): void;
+  choose(options: TraitId[]): void;
   caught(name: string, why: WindWhy): void;
   safe(): void;
   /** All rounds played. `loser` was the 鬼 most often. */
@@ -159,8 +161,8 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
   // --- Meshes ---------------------------------------------------------------------------------
   const plain = tracker.material(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }));
   const meshes: InstancedMesh[] = [];
-  const inst = (geo: BufferGeometry, n: number, shadow = false): InstancedMesh => {
-    const m = new InstancedMesh(tracker.geometry(geo), plain, n);
+  const inst = (geo: BufferGeometry, n: number, shadow = false, mat: Material = plain): InstancedMesh => {
+    const m = new InstancedMesh(tracker.geometry(geo), mat, n);
     m.frustumCulled = false;
     m.castShadow = shadow;
     meshes.push(m);
@@ -194,6 +196,10 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
   ]), CHAIRS, true);
   // The 鬼's two little horns, over whoever it is (yours too).
   const hornM = inst(merged([-0.07, 0.07].map((x) => new ConeGeometry(0.035, 0.12, 8).rotateZ(-x * 4).translate(x, 0, 0))), 1);
+
+  // A bobbing arrow over every chair you may take, and a ring round it.
+  const freeM = inst(new ConeGeometry(0.17, 0.32, 4).rotateX(Math.PI).translate(0, 1.45, 0), CHAIRS, false, tracker.material(new MeshBasicMaterial({ color: 0xffd23f })));
+  const ringM = inst(new TorusGeometry(0.5, 0.045, 6, 28).rotateX(Math.PI / 2).translate(0, 0.05, 0), CHAIRS, false, tracker.material(new MeshBasicMaterial({ color: 0xffd23f })));
 
   const tint = new Color();
   const paint = (m: InstancedMesh, k: number, c: number): void => { m.setColorAt(k, tint.setHex(c)); };
@@ -239,7 +245,8 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
   const tally = (): { name: string; n: number; me: boolean }[] =>
     [...count].map(([w, n]) => ({ name: nameOf(w), n, me: w === 'me' })).sort((a, b) => b.n - a.n || Number(b.me) - Number(a.me));
   const say = (who: string, text: string): { who: string; text: string; n: number } => ({ who, text, n: ++sayN });
-  const hud = (patch: Partial<WindHud>): void => windHud.setState({ on: true, phase, round, small, trait, oni: nameOf(oni), meOni: oni === 'me', traits: mine, tally: tally(), ...patch });
+  const task = (): WindHud['task'] => (mode !== 'play' || phase !== 'go' || me.out ? null : me.sat ? 'safe' : me.must ? 'grab' : 'stay');
+  const hud = (patch: Partial<WindHud>): void => windHud.setState({ on: true, task: task(), phase, round, small, trait, oni: nameOf(oni), meOni: oni === 'me', traits: mine, tally: tally(), ...patch });
 
   const place = (p: Person, chair: number): void => {
     const s = seats[chair]!;
@@ -279,7 +286,7 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
       to('call');
       hud({ say: null });
       const pool = TRAITS.map((x) => ({ id: x.id as TraitId, big: movers(x.id, false).length, small: movers(x.id, true).length })).filter((o) => o.big > 1 && o.small > 1);
-      d.choose(pool.sort(() => Math.random() - 0.5).slice(0, 4));
+      d.choose(pool.sort(() => Math.random() - 0.5).slice(0, 4).map((o) => o.id));
       return;
     }
     // The first call is one that fits you, so you learn to change chairs; 小風吹 comes in later.
@@ -355,7 +362,7 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
     if (!me.up && on < 0) {
       me.up = true;
       if (me.from >= 0) occ[me.from] = null;
-      if (!me.must) { me.out = 'moved'; d.sound('buzz'); }
+      if (!me.must) { me.out = 'moved'; d.sound('buzz'); hud({}); }
     }
     if (me.up && !me.sat && !me.out && on < 0) {
       for (let c = 0; c < CHAIRS; c++) {
@@ -364,6 +371,7 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
         if (c === me.from) { if (t - noOwn > 2 || noOwn > t) { noOwn = t; hud({ say: say('大家', '不能坐回自己原本的位子！') }); } continue; }
         occ[c] = 'me';
         me.sat = true;
+        hud({});
         d.sit(c, s);
         d.sound('coin');
         break;
@@ -449,6 +457,14 @@ export function createWindGame(scene: Scene, tracker: ResourceTracker, centre: {
       base.setPosition(p ? p.x : px, 0, p ? p.z : pz);
       at(hornM, 0, 0, p ? (p.chair >= 0 ? 0.5 : 0.82) + (has(oni, 'hat') ? 0.96 : 0.93) : 2.05 + Math.sin(time * 4) * 0.04, 0);
     } else hornM.setMatrixAt(0, NONE);
+    const grab = task() === 'grab';
+    seats.forEach((s, i) => {
+      if (!grab || occ[i] !== null || i === me.from) { freeM.setMatrixAt(i, NONE); ringM.setMatrixAt(i, NONE); return; }
+      base.makeRotationY(time * 2);
+      base.setPosition(s.x, 0, s.z);
+      at(freeM, i, 0, Math.abs(Math.sin(time * 5)) * 0.16, 0);
+      at(ringM, i, 0, 0, 0);
+    });
     for (const m of meshes) if (m !== chairM) m.instanceMatrix.needsUpdate = true;
   };
 
