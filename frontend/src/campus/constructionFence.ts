@@ -17,6 +17,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData, Ring } from './campusTypes';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 施工中的棟：學生宿舍E.F（使用者 2026-11-26：把 E、F 棟外圍圍起來、寫施工中）。
@@ -95,12 +96,7 @@ export function constructionTreeFree(campus: CampusData): Ring[] {
 }
 
 function canvas(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
   return t;

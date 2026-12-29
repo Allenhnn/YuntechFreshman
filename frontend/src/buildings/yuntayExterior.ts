@@ -25,6 +25,7 @@ import type { ResourceTracker } from '../core/resources';
 import type { BuildingSource } from './buildingTypes';
 import { createPlanTransform } from './planTransform';
 import frame from './yuntayFrame.json';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 雲泰表演廳 outside（使用者 2026-12-26：照 Google 街景與俯視圖重做；the campus extrusion only gives a 7.2 m box）:
@@ -109,12 +110,7 @@ const arcPts = (t0: number, t1: number, d: number, n: number): Pt[] =>
   Array.from({ length: n + 1 }, (_, i) => onArc(t0 + ((t1 - t0) * i) / n, d));
 
 function canvasTexture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, tracker: ResourceTracker): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
   return t;

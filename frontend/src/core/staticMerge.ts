@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Camera, type Material, type Object3D, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Camera, type Material, type Object3D, type Texture } from 'three';
 import { LIGHT_VIEW } from './phoneView';
 import type { ResourceTracker } from './resources';
 
@@ -41,14 +41,16 @@ function isFoldable(m: Material, g: BufferGeometry): m is MeshStandardMaterial {
     && TEXTURES.every((k) => k === 'map' || !(s as unknown as Record<string, Texture | null>)[k]);
 }
 
-/** A standard material that takes its colour, roughness and metalness from the vertices (`sheen`: x, y). */
+/** A standard material that takes its colour, roughness and metalness from the vertices, as `pack` writes them. */
 function foldedMaterial(like: MeshStandardMaterial): MeshStandardMaterial {
   const m = like.clone();
   m.color.set(0xffffff);
   m.vertexColors = true;
   m.flatShading = false; // flat pieces bring flat normals
   m.onBeforeCompile = (shader) => {
-    shader.vertexShader = `attribute vec2 sheen;\nvarying vec2 vSheen;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSheen = sheen;');
+    shader.vertexShader = `attribute float rough;\nattribute float metal;\nvarying vec2 vSheen;\n${shader.vertexShader}`
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSheen = vec2(rough, metal);');
     shader.fragmentShader = `varying vec2 vSheen;\n${shader.fragmentShader}`
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSheen.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSheen.y;');
@@ -142,7 +144,7 @@ function mergeable(o: Mesh, g: BufferGeometry, material: Material | Material[]):
     && !Object.hasOwn(o, 'onBeforeRender') && !o.customDepthMaterial && !Object.keys(g.morphAttributes).length
     && g.drawRange.start === 0 && g.drawRange.count === Infinity
     && !!g.getAttribute('position') && !!g.getAttribute('normal')
-    && Object.values(g.attributes).every((a) => a instanceof BufferAttribute && !a.normalized && a.array instanceof Float32Array);
+    && Object.values(g.attributes).every((a) => (a instanceof BufferAttribute ? !a.normalized && a.array instanceof Float32Array : !!g.getAttribute('rough')));
 }
 
 /** The same shape with a normal per triangle, as flat shading draws it. */
@@ -164,7 +166,7 @@ function join(b: Bucket, toRoot: Matrix4, tint: boolean): { geometry: BufferGeom
   const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
   const arrays = new Map(b.attributes.map((k) => [k, new Float32Array(vertices * b.meshes[0]!.geometry.getAttribute(k).itemSize)]));
   const colour = tint ? new Float32Array(vertices * 3) : null;
-  const gloss = b.fold ? new Float32Array(vertices * 2) : null;
+  const rough = b.fold ? new Float32Array(vertices) : null, metal = b.fold ? new Float32Array(vertices) : null;
   const matrix = new Matrix4(), v = new Vector3();
   let v0 = 0, i0 = 0;
   for (const { m, g } of pieces) {
@@ -175,10 +177,16 @@ function join(b: Bucket, toRoot: Matrix4, tint: boolean): { geometry: BufferGeom
       const from = g.getAttribute(k) as BufferAttribute;
       if (k === 'position') for (let i = 0; i < n; i++) v.fromBufferAttribute(from, i).applyMatrix4(matrix).toArray(to, (v0 + i) * 3);
       else if (k === 'normal') for (let i = 0; i < n; i++) v.fromBufferAttribute(from, i).transformDirection(normals).toArray(to, (v0 + i) * 3);
-      else to.set((from.array as Float32Array).subarray(0, n * from.itemSize), v0 * from.itemSize);
+      else if (from instanceof BufferAttribute) to.set((from.array as Float32Array).subarray(0, n * from.itemSize), v0 * from.itemSize);
+      else for (let i = 0, s = (from as BufferAttribute).itemSize; i < n * s; i++) to[v0 * s + i] = (from as BufferAttribute).getComponent(Math.floor(i / s), i % s); // packed by an earlier merge
     }
     if (colour) { const c = (m.material as MeshStandardMaterial).color; for (let i = 0; i < n; i++) c.toArray(colour, (v0 + i) * 3); }
-    if (gloss) { const s = m.material as MeshStandardMaterial; for (let i = v0; i < v0 + n; i++) { gloss[i * 2] = s.roughness; gloss[i * 2 + 1] = s.metalness; } }
+    if (rough && metal) {
+      const s = m.material as MeshStandardMaterial;
+      rough.fill(s.roughness, v0, v0 + n);
+      metal.fill(s.metalness, v0, v0 + n);
+      for (let i = v0 * 3; i < (v0 + n) * 3; i++) colour![i] = Math.sqrt(colour![i]!); // see `pack`
+    }
     // A mirrored piece has its triangles the other way round.
     const flip = matrix.determinant() < 0, count = g.index?.count ?? n;
     for (let i = 0; i < count; i++) {
@@ -191,13 +199,38 @@ function join(b: Bucket, toRoot: Matrix4, tint: boolean): { geometry: BufferGeom
   const geometry = new BufferGeometry();
   for (const [k, a] of arrays) geometry.setAttribute(k, new BufferAttribute(a, a.length / vertices));
   if (colour) geometry.setAttribute('color', new BufferAttribute(colour, 3));
-  if (gloss) geometry.setAttribute('sheen', new BufferAttribute(gloss, 2));
+  if (rough && metal) {
+    geometry.setAttribute('rough', new BufferAttribute(rough, 1));
+    geometry.setAttribute('metal', new BufferAttribute(metal, 1));
+  }
   geometry.setIndex(new BufferAttribute(index, 1));
   geometry.computeBoundingBox();
   const centre = geometry.boundingBox!.getCenter(new Vector3());
   geometry.translate(-centre.x, -centre.y, -centre.z);
   geometry.computeBoundingSphere();
+  if (geometry.getAttribute('rough')) pack(geometry);
   return { geometry, centre };
+}
+
+/**
+ * Folded pieces carry most of the campus's vertices, and are kept twice (for the GPU, and here). A byte a number is
+ * enough for all but the place: normal and metalness go into four, colour and roughness into four, not 36. The colour
+ * is stored as its square root, or the dark ones would lose their shades; the shader squares it (`foldedMaterial`).
+ */
+function pack(g: BufferGeometry): void {
+  const four = (into: Int8Array | Uint8Array, three: string, one: string): void => {
+    const top = into instanceof Int8Array ? 127 : 255, a = g.getAttribute(three), b = g.getAttribute(one);
+    for (let i = 0; i < a.count; i++) {
+      for (let k = 0; k < 3; k++) into[i * 4 + k] = Math.round(Math.min(1, a.getComponent(i, k)) * top);
+      into[i * 4 + 3] = Math.round(Math.min(1, b.getX(i)) * top);
+    }
+    const data = new InterleavedBuffer(into, 4);
+    g.setAttribute(three, new InterleavedBufferAttribute(data, 3, 0, true));
+    g.setAttribute(one, new InterleavedBufferAttribute(data, 1, 3, true));
+  };
+  const n = g.getAttribute('position').count;
+  four(new Int8Array(n * 4), 'normal', 'metal');
+  four(new Uint8Array(n * 4), 'color', 'rough');
 }
 
 // --- Leaving out what is too small to see ---------------------------------------------------------

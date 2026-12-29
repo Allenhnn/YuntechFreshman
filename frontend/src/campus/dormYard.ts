@@ -27,6 +27,7 @@ import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
 import type { CampusData, Ring } from './campusTypes';
 import { dormBToA, dormCToD } from './customFacades';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * Dorm area layout from the user's marked map (2026-11-20) and Street View:
@@ -317,12 +318,7 @@ function merged(parts: BufferGeometry[]): BufferGeometry {
 }
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0): BufferGeometry => new BoxGeometry(w, h, d).translate(x, y, z);
 function canvas(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
   return t;

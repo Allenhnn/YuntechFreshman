@@ -23,6 +23,7 @@ import type { ResourceTracker } from '../core/resources';
 import type { CampusData } from '../campus/campusTypes';
 import { MD_STRIPS } from '../campus/customFacades';
 import { speckle } from './mgmtCourtyard';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 管理三館（MD）外觀：雲端「MD周圍」截圖（使用者 2026-12-21），用 Google 街景與衛星俯視圖定出每張照片的位置與方位
@@ -282,12 +283,7 @@ function createContext(scene: Scene, physics: RAPIER.World, tracker: ResourceTra
     },
     solid,
     texture(w, h, paint) {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const g = c.getContext('2d');
-      if (g) paint(g);
-      const t = tracker.texture(new CanvasTexture(c));
+      const t = tracker.texture(paintedTexture(w, h, paint));
       t.colorSpace = SRGBColorSpace;
       t.wrapS = t.wrapT = RepeatWrapping;
       return t;

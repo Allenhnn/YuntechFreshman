@@ -36,6 +36,7 @@ import type { BuildingSource } from './buildingTypes';
 import type { HandBuiltBuilding, Seat } from './buildingWorld';
 import type { DoorSpec } from './autoDoors';
 import { createPlanTransform } from './planTransform';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 管理學院中庭: the courtyard between 管理一館, 二館 and 三館, laid out in 管理二館's plan frame
@@ -327,12 +328,7 @@ export class Soup {
 }
 
 export function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
   t.anisotropy = 4;

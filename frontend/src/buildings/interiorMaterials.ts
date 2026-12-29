@@ -1,7 +1,8 @@
 import { paintBasementFloor, paintBasementWall, floorPeriod } from './basementFinishes';
-import { CanvasTexture, ClampToEdgeWrapping, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, type WebGLRenderer } from 'three';
+import { ClampToEdgeWrapping, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, type WebGLRenderer } from 'three';
 import type { ResourceTracker } from '../core/resources';
 import { mulberry32 } from '../core/math';
+import { paintedTexture } from '../core/paintedTexture';
 
 export interface InteriorMaterials {
   floor: MeshStandardMaterial;
@@ -17,11 +18,7 @@ export interface InteriorMaterials {
 type Painter = (g: CanvasRenderingContext2D, s: number, rand: () => number) => void;
 
 function canvasTexture(size: number, seed: number, painter: Painter, renderer: WebGLRenderer, tracker: ResourceTracker): Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d');
-  if (g) painter(g, size, mulberry32(seed));
-  const t = new CanvasTexture(c);
+  const t = paintedTexture(size, size, (g) => painter(g, size, mulberry32(seed)));
   t.wrapS = t.wrapT = RepeatWrapping;
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());

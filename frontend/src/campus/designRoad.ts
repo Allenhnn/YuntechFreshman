@@ -6,6 +6,7 @@ import { brickTexture } from './dormPaving';
 import { band, grain, poly, rnd, slabPaint } from './groundMesh';
 import { GUTTER_W, drainMaterials } from './roadDrains';
 import { BAY, BAYS, BENDS, DRIVE, EAST, END, JUNCTION, LANE_0, LANE_1, LANE_W, MOUTH, SLOW, START, WALK_E, WALK_W, WEST, ZEBRAS, at, cornerKerb, dirAt, side, stops, type P } from './designRoadPlan';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 設計學院前南北路的路面（使用者 2026-12-22 提案圖）：柏油 6 m、西側整排水泥停車格（只畫格線、不放車）、西側灰色大方磚人行道、
@@ -27,11 +28,7 @@ export function createDesignRoad(
   const std = (color: number, roughness: number, layer = 0, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial =>
     tracker.material(new MeshStandardMaterial({ color, roughness, ...(layer ? forward(layer) : {}), ...extra }));
   const canvas = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, wrap = false): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    if (g) paint(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(w, h, paint));
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 8;
     if (wrap) t.wrapS = t.wrapT = RepeatWrapping;

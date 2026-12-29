@@ -16,6 +16,7 @@ import {
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import { JUNCTION_BOOMS } from './longtanJunction';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * Card-sensor boom barriers where campus roads meet 龍潭路, after the site photo: a yellow
@@ -64,12 +65,7 @@ export interface SensorGates {
 
 export function createSensorGates(scene: Scene, physics: RAPIER.World, tracker: ResourceTracker): SensorGates {
   const tex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, repeat = false): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const g = c.getContext('2d');
-    if (g) paint(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(w, h, paint));
     t.colorSpace = SRGBColorSpace;
     if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
     return t;

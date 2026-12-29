@@ -22,6 +22,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/math';
 import type { ResourceTracker } from '../core/resources';
 import type { FurnitureItem, FurnitureKind } from './furniture';
+import { paintedTexture } from '../core/paintedTexture';
 
 /** Shared unit geometries (bottom at y = 0) and materials for instanced library furniture. */
 export interface FurnitureKit {
@@ -35,13 +36,9 @@ export interface FurnitureKit {
 
 function bookSpines(): CanvasTexture {
   const W = 512, H = 512;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d');
-  const rand = mulberry32(42);
   const colors = ['#8c2f2f', '#2f4f8c', '#2f6b45', '#b3863a', '#5a3d6e', '#c9c1ad', '#3d3d3d', '#a6533a', '#2d6f7a', '#d6cfbd'];
-  if (g) {
+  const t = paintedTexture(W, H, (g) => {
+    const rand = mulberry32(42);
     g.fillStyle = '#6b4d33';
     g.fillRect(0, 0, W, H);
     const shelves = 5;
@@ -62,8 +59,7 @@ function bookSpines(): CanvasTexture {
         if (rand() < 0.04) x += 10; // a gap here and there
       }
     }
-  }
-  const t = new CanvasTexture(c);
+  });
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
   return t;
@@ -217,12 +213,7 @@ export function createFurnitureKit(tracker: ResourceTracker): FurnitureKit {
 
   // Fire-hose cabinet: 0.75 × 1.6 × 0.25 m, front (−Z) with the label; BoxGeometry face order +x −x +y −y +z −z.
   const label = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const g = c.getContext('2d');
-    if (g) paint(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(w, h, paint));
     t.colorSpace = SRGBColorSpace;
     return t;
   };
