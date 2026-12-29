@@ -14,7 +14,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
  */
 export interface AssetLoader {
   loadGLTF(url: string, onProgress?: (fraction: number) => void): Promise<GLTF>;
-  /** Terminates decoder workers. Call on full teardown only. */
+  /** Terminates decoder workers: nothing can be loaded afterwards. */
   dispose(): void;
 }
 

@@ -1,5 +1,4 @@
 import {
-  CanvasTexture,
   DoubleSide,
   Color,
   MeshStandardMaterial,
@@ -13,6 +12,7 @@ import { mulberry32 } from '../core/math';
 import facadeParsVert from '../shaders/facade/facade_pars.vert.glsl';
 import facadeParsFrag from '../shaders/facade/facade_pars.frag.glsl';
 import facadeColorFrag from '../shaders/facade/facade_color.frag.glsl';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * Realistic (A1) campus materials. Textures are painted procedurally on canvases at startup:
@@ -38,11 +38,7 @@ export interface CampusMaterials {
 type Painter = (g: CanvasRenderingContext2D, size: number, rand: () => number) => void;
 
 function paint(size: number, seed: number, painter: Painter, renderer: WebGLRenderer, tracker: ResourceTracker): Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d');
-  if (g) painter(g, size, mulberry32(seed));
-  const tex = new CanvasTexture(canvas);
+  const tex = paintedTexture(size, size, (g) => painter(g, size, mulberry32(seed)));
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());

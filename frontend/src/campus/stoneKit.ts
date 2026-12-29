@@ -7,6 +7,7 @@ import type { ResourceTracker } from '../core/resources';
 import { RAPIER } from '../physics/physics';
 import type { Ring } from './campusTypes';
 import { grain, rnd, slabPaint, type P } from './groundMesh';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 灰色斬石子牆那一帶共用的積木（行政大樓、資訊中心、國際會議廳、圖書館、雲泰表演廳）：深凹窗的石材外皮、側棟、方柱迴廊、門樓、
@@ -44,11 +45,7 @@ export function createStoneKit(scene: Scene, physics: RAPIER.World, tracker: Res
 
   const std = (color: number, o: MeshStandardMaterialParameters = {}): MeshStandardMaterial => tracker.material(new MeshStandardMaterial({ color, roughness: 0.88, ...o }));
   const canvas = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, repeat?: P): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    if (g) paint(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(w, h, paint));
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 8;
     t.wrapS = t.wrapT = RepeatWrapping;

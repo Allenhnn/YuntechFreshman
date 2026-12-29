@@ -17,6 +17,7 @@ import { mergeStatic } from '../core/staticMerge';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { HandBuiltBuilding } from './buildingWorld';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 管理一館 2F 資訊管理系系辦公室（使用者 2026-12-21：三扇門合併成一大間、前後門，照片）: the wall toward the 交誼區. MA212 and
@@ -124,12 +125,7 @@ export function createMaOffice(scene: Scene, physics: RAPIER.World, tracker: Res
 
   const mat = (color: number, roughness: number, metalness = 0): MeshStandardMaterial => tracker.material(new MeshStandardMaterial({ color, roughness, metalness }));
   const painted = (w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): CanvasTexture => {
-    const el = document.createElement('canvas');
-    el.width = w;
-    el.height = h;
-    const c = el.getContext('2d');
-    if (c) paint(c);
-    const t = tracker.texture(new CanvasTexture(el));
+    const t = tracker.texture(paintedTexture(w, h, paint));
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 8;
     return t;

@@ -10,6 +10,7 @@ import {
 import type { ResourceTracker } from '../core/resources';
 import type { BuildingSource } from './buildingTypes';
 import type { PlateSpot } from './buildingMesh';
+import { paintedTexture } from '../core/paintedTexture';
 
 const FONT = "'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif";
 const PLATE_W = 0.62, PLATE_H = 0.16;
@@ -22,12 +23,7 @@ const CELL_W = 512, CELL_H = 128, COLS = 4;
 export function buildPlates(spots: readonly PlateSpot[], tracker: ResourceTracker): Mesh | null {
   if (!spots.length) return null;
   const rows = Math.ceil(spots.length / COLS);
-  const canvas = document.createElement('canvas');
-  canvas.width = CELL_W * COLS;
-  canvas.height = CELL_H * rows;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-  spots.forEach((s, i) => {
+  const tex = tracker.texture(paintedTexture(CELL_W * COLS, CELL_H * rows, (g) => spots.forEach((s, i) => {
     const x = (i % COLS) * CELL_W, y = Math.floor(i / COLS) * CELL_H;
     g.fillStyle = '#20332b';
     g.fillRect(x, y, CELL_W, CELL_H);
@@ -46,8 +42,7 @@ export function buildPlates(spots: readonly PlateSpot[], tracker: ResourceTracke
       g.font = `700 52px ${FONT}`;
       fitText(g, s.text, x + 24, y + CELL_H / 2, CELL_W - 48);
     }
-  });
-  const tex = tracker.texture(new CanvasTexture(canvas));
+  })));
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
 

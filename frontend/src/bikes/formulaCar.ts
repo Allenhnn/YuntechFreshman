@@ -1,6 +1,7 @@
-import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Float32BufferAttribute, SRGBColorSpace, TorusGeometry, Vector3, BufferGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Float32BufferAttribute, SRGBColorSpace, TorusGeometry, Vector3, BufferGeometry } from 'three';
 import type { ResourceTracker } from '../core/resources';
 import { keepSeparate, mergeStatic } from '../core/staticMerge';
+import { paintedTexture } from '../core/paintedTexture';
 // Six open chevrons around the university's six diamond-shaped petals.
 // White ink contrasts with the black nose, as on the team car.
 function paintCrest(c: CanvasRenderingContext2D) {
@@ -144,9 +145,7 @@ function nosePanel() {
   geo.setAttribute('uv',new Float32BufferAttribute(uv,2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const canvas=document.createElement('canvas');
-  canvas.width=1536; canvas.height=1024;
-  const c=canvas.getContext('2d')!;
+  const map=paintedTexture(1536,1024,c=>{
   c.fillStyle='#151a22'; c.fillRect(0,0,1536,1024);
   for(const s of [-1,1]){
     c.save(); c.translate(768,0); c.scale(s,1);
@@ -170,6 +169,7 @@ function nosePanel() {
   c.restore();
   c.fillStyle='#e5e7eb';c.font='italic bold 48px sans-serif';c.textAlign='center';
   c.fillText('YunTech Racing',768,755,340);
-  const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;map.anisotropy=4;
+  });
+  map.colorSpace=SRGBColorSpace;map.anisotropy=4;
   return new Mesh(geo,new MeshStandardMaterial({map,roughness:.38,metalness:.24}));
 }

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleS
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData, CampusRoad, Ring } from './campusTypes';
 import { isLongtanMain } from './longtanConst';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 校園馬路的排水（使用者 2026-12-16：整個校園的馬路都照橋邊那段街景）：柏油兩側一條水泥側溝（每 2 m 一道接縫），溝上隔一段一塊鑄鐵格柵、
@@ -12,11 +13,7 @@ export const GUTTER_W = 0.5;
 /** Flat materials for the drainage, pulled forward of the asphalt (`lift`: how far; the covers one step more). */
 export function drainMaterials(tracker: ResourceTracker, lift: number): Record<'gutter' | 'iron' | 'galvanised' | 'cover' | 'kerb' | 'yellow' | 'hole', MeshStandardMaterial> {
   const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    if (g) draw(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(w, h, draw));
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 8;
     return t;

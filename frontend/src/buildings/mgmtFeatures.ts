@@ -24,6 +24,7 @@ import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { HandBuiltBuilding } from './buildingWorld';
 import { MA_NORTH_SHIFT } from './mgmtSite';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 管理學院 features from the photos that the floor-plan pipeline can't express:
@@ -45,12 +46,7 @@ function planGroup(scene: Scene, b: HandBuiltBuilding, name: string): Group {
 }
 
 function canvas(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, tracker: ResourceTracker): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
   return t;

@@ -4,6 +4,7 @@ import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import { brickTexture } from './dormPaving';
 import { GUTTER_W, drainMaterials } from './roadDrains';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 人科一館西北轉角（龍潭路 × 往技職大樓的南北路；使用者 2026-12-21 圈的位置＋街景）：
@@ -72,11 +73,7 @@ export function createHumanitiesCorner(
   const colliders: RAPIER.Collider[] = [];
   const std = (color: number, roughness = 0.85, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial => tracker.material(new MeshStandardMaterial({ color, roughness, ...extra }));
   const canvas = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    if (g) paint(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(w, h, paint));
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 8;
     return t;

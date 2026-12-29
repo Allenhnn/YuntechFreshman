@@ -21,6 +21,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData } from './campusTypes';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * The no-go zone around campus: grey ground outside the boundary, a red-and-white hatched band
@@ -33,12 +34,7 @@ const SIGN_STEP = 40;
 const BAND_W = 3;
 
 function texture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, tracker: ResourceTracker): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
   return t;

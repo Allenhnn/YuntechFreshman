@@ -53,11 +53,7 @@ function buildStorefront(st: Stall, brand: RestaurantId, tracker: ResourceTracke
   const w = st.width;
   const out = new Group();
   const tex = (cw: number, ch: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = cw; c.height = ch;
-    const g = c.getContext('2d');
-    if (g) paint(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(cw, ch, paint));
     t.colorSpace = SRGBColorSpace;
     return t;
   };
@@ -247,6 +243,7 @@ export async function loadBuildingSource(url: string): Promise<BuildingSource> {
 
 export { createPlanTransform } from './planTransform';
 import { createPlanTransform } from './planTransform';
+import { paintedTexture } from '../core/paintedTexture';
 
 /** World rings of the plan rects where the campus ground plane is cut open. */
 export function buildingGroundHoles(src: BuildingSource): Ring[] {

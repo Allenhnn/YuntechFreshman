@@ -2,6 +2,7 @@ import { drawRich } from '../ui/icons';
 import { addHealthLiftFront } from './healthLiftFront';
 import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, type CanvasTexture } from 'three';
 import { healthCenter as h } from './healthCenterLayout';
+import { repaint } from '../core/paintedTexture';
 
 export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void,
   texture:(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>CanvasTexture){
@@ -50,15 +51,15 @@ export function addHealthCenter(root:Group,block:(x:number,y:number,z:number,w:n
   for(const z of [h.scaleZ-.09,h.scaleZ+.09]) box(h.scaleX,.117,z,.24,.008,.075,0xe7bd54);
   box(64.76,.10,h.scaleZ,.06,1.82,.052,0xb4b8b3);box(64.65,1.84,h.scaleZ,.25,.035,.13,0x8e9591);
   box(64.73,.39,h.scaleZ,.13,.22,.31,0xd5d4c9);
+  let weighed=false;
   const display=texture(320,96,c=>{
-    c.fillStyle='#263333';c.fillRect(0,0,320,96);c.fillStyle='#bfe7aa';c.font='bold 54px sans-serif';
-    c.textAlign='center';c.fillText('請站上秤台',160,66);
+    c.fillStyle='#263333';c.fillRect(0,0,320,96);c.fillStyle='#bfe7aa';c.textAlign='center';
+    c.font=weighed?'bold 40px monospace':'bold 54px sans-serif';
+    c.fillText(weighed?'140cm  70kg':'請站上秤台',160,weighed?63:66);
   });
   panel(64.655,.51,h.scaleZ,.25,.09,west,new MeshStandardMaterial({map:display}));
   const measure=()=>{
-    const c=(display.image as HTMLCanvasElement).getContext('2d')!;
-    c.fillStyle='#263333';c.fillRect(0,0,320,96);c.fillStyle='#bfe7aa';c.font='bold 40px monospace';
-    c.textAlign='center';c.fillText('140cm  70kg',160,63);display.needsUpdate=true;
+    weighed=true;repaint(display);
     return h.reading;
   };
   const mascotMap=texture(420,560,c=>{

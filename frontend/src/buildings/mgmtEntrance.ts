@@ -37,6 +37,7 @@ import { createPlanTransform } from './planTransform';
 import { darkTileCanvas } from './interiorMaterials';
 import { MA_NORTH_SHIFT } from './mgmtSite';
 import type { LooseVehicle, ParkingSlot } from '../bikes/bikeSystem';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 管理學院 entrance (site photo, 管理學院1館): the east court of 管理一館's H, open to the road on the
@@ -79,12 +80,7 @@ export function entranceTreeFree(src: Pick<BuildingSource, 'transform'>): Ring {
 }
 
 function canvasTex(tracker: ResourceTracker, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   return t;
 }

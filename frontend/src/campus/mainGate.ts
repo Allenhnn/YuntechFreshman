@@ -31,6 +31,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
 import type { CampusData, CampusRoad } from './campusTypes';
+import { paintedTexture } from '../core/paintedTexture';
 
 /** OSM 警衛室 at the main gate on 大學路三段; the hand-built gate replaces its extrusion. */
 export const MAIN_GATE_GUARDHOUSE = 167826283;
@@ -103,12 +104,7 @@ export function inGateArea(x: number, z: number): boolean {
 }
 
 function canvasTexture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, tracker: ResourceTracker): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
   return t;
