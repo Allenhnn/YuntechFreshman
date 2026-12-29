@@ -1944,7 +1944,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           // Too late (使用者 2026-12-23): the class is not lost, the roll call is made up once you sit in it.
           cls.phase = 'late';
           setFlags({ late: true });
-          d.sound('buzz');
           open({ kind: 'vn', id: 'lateVn', lines: LATE_VN });
         }
       }
