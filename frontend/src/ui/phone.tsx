@@ -107,7 +107,7 @@ function Chat({ clock, onBack, backHint }: { clock: string; onBack: () => void; 
       <div className="vn-chat chat-app" key={open}>
         <header>
           <button className="chat-back" aria-label="返回聊天列表" onClick={() => { api.click(); setOpen(null); }}>‹</button>
-          <Face who={open} mood="happy" /><b>{open}</b>
+          <Face who={open} mood="happy" /><span className="chat-who"><b>{open}</b><small>{typing ? '輸入中…' : '在線上'}</small></span>
         </header>
         <div className="vn-msgs">
           <small>{msgs.length ? `今天 ${clock}` : '還沒有訊息'}</small>

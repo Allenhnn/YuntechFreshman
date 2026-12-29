@@ -843,9 +843,16 @@ kbd {
 #ui-root .chat-back { position: relative; flex: none; width: 36px; height: 40px; margin: 0 -4px 0 -10px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
 #ui-root .chat-back:hover { background: rgba(255, 255, 255, 0.18); }
 .chat-app header { min-height: 40px; }
-.chat-app .vn-msgs { overflow-y: auto; }
-.chat-app .vn-msgs p { flex: none; font-size: 15px; animation-delay: 0s; }
-.chat-app .vn-msgs p.me { align-self: flex-end; border-radius: 18px 4px 18px 18px; background: var(--green); color: #fff; }
+.chat-who { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; line-height: 1.25; }
+.chat-who b { font-size: 18px; }
+.chat-who small { font-size: 14px; color: #d6f0de; }
+.chat-app header .vn-face { width: 44px; height: 44px; }
+.chat-app header .vn-face .pt-svg { width: 44px; height: 70px; }
+.chat-app .vn-msgs { overflow-y: auto; gap: 14px; padding: 12px 16px; }
+.chat-app .vn-msgs small { font-size: 14px; }
+.chat-app .vn-msgs p { flex: none; max-width: 94%; padding: 11px 15px; border-radius: 0 18px 18px 18px; font-size: 17px; animation-delay: 0s; }
+.chat-app .vn-msgs .typing { padding: 14px 16px; border-radius: 18px; }
+.chat-app .vn-msgs p.me { align-self: flex-end; border-radius: 18px 0 18px 18px; background: var(--green); color: #fff; }
 .chat-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 26px; }
 .chat-row { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 18px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; }
 .chat-row:hover { background: var(--cream); }
