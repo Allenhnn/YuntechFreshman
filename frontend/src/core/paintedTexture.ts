@@ -12,6 +12,11 @@ import { LIGHT_VIEW } from './phoneView';
  */
 type Paint = (g: CanvasRenderingContext2D) => void;
 const paints = new WeakMap<Texture, Paint>();
+/** Pictures that paint themselves again; by source, which a texture's clones share. */
+const again = new WeakSet<Texture['source']>();
+
+/** Whether the GPU's copy can be let go of (`dispose`): it comes back by itself when it is drawn. */
+export const canPaintAgain = (t: Texture): boolean => again.has(t.source);
 
 export function paintedTexture(w: number, h: number, paint: Paint): CanvasTexture {
   const t = LIGHT_VIEW ? late(w, h, paint) : new CanvasTexture(canvasOf(w, h, paint));
@@ -55,5 +60,6 @@ function late(w: number, h: number, paint: Paint): CanvasTexture {
   };
   const t = new CanvasTexture(standIn as unknown as HTMLCanvasElement);
   t.onUpdate = giveBack;
+  again.add(t.source);
   return t;
 }

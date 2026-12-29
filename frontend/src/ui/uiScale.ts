@@ -62,8 +62,15 @@ export function installUiScale(root: HTMLElement): void {
   // Safari does not always honour touch-action: no zooming by a double tap or a pinch (使用者 2026-12-22).
   for (const zoom of ['dblclick', 'gesturestart']) document.addEventListener(zoom, (e) => e.preventDefault(), { passive: false });
   apply();
-  window.addEventListener('resize', apply);
-  window.addEventListener('orientationchange', apply);
+  // Just turned, iPhones may still tell the old size, with no word when it is right: looked at again a little later.
+  let later: number[] = [];
+  const turned = (): void => {
+    apply();
+    later.forEach((t) => window.clearTimeout(t));
+    later = [250, 900].map((ms) => window.setTimeout(apply, ms));
+  };
+  window.addEventListener('resize', turned);
+  window.addEventListener('orientationchange', turned);
   window.visualViewport?.addEventListener('resize', apply);
   window.visualViewport?.addEventListener('scroll', apply);
   // The keyboard goes a moment after the field is left (and focus may only move to the next field).

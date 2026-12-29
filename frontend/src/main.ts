@@ -52,6 +52,8 @@ import { createInteriorManager } from './interiors/interiorManager';
 import { frameWork } from './core/frameWork';
 import { hideTooSmall } from './core/staticMerge';
 import { leaveOutUnseen, LIGHT_VIEW, VIEW } from './core/phoneView';
+import { createTextureBudget } from './core/textureBudget';
+import { viewHeight, viewWidth, watchView } from './core/viewSize';
 import { createCanvasSaver } from './core/canvasSaver';
 import { hideFarInstances } from './core/instanceCulling';
 import { createAutoResolution } from './core/autoResolution';
@@ -288,9 +290,10 @@ async function boot(): Promise<void> {
   const uiRoot = mountUI(uiEl, api);
   const removeHotkeys = installHotkeys(api, lock, fullscreen);
 
+  const view = watchView(canvas);
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale);
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.setSize(viewWidth(), viewHeight(), false);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -301,7 +304,8 @@ async function boot(): Promise<void> {
   // Phones and tablets have little memory: painted textures give their canvas back, and none is larger than a phone shows.
   if (LIGHT_VIEW) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 2048);
   const canvasSaver = LIGHT_VIEW ? createCanvasSaver(renderer, scene) : null;
-  const camera = new PerspectiveCamera(CAMERA.baseFov, window.innerWidth / window.innerHeight, CAMERA.near, VIEW.far);
+  const camera = new PerspectiveCamera(CAMERA.baseFov, viewWidth() / viewHeight(), CAMERA.near, VIEW.far);
+  const textureBudget = LIGHT_VIEW ? createTextureBudget(renderer, scene, camera) : null;
 
   const physics = await initPhysics();
   actions.setLoadProgress(0.25);
@@ -2179,7 +2183,7 @@ async function boot(): Promise<void> {
   // --- Store → engine bindings (settings, input gating) --------------------------------------
   const applyResolution = (): void => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale * (autoResolution?.factor ?? 1));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setSize(viewWidth(), viewHeight(), false);
   };
   /** Phones and tablets only: fewer pixels while frames stay slow. */
   const autoResolution = isTouchDevice() ? createAutoResolution(() => applyResolution()) : null;
@@ -2322,6 +2326,7 @@ async function boot(): Promise<void> {
         store: gameStore,
         model: model.source,
         world: env,
+        textureBudget,
         scene,
         library,
         interiors,
@@ -2353,13 +2358,12 @@ async function boot(): Promise<void> {
   let lastLandingSeq = 0;
 
   const onResize = (): void => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = viewWidth() / viewHeight();
     camera.updateProjectionMatrix();
     applySettings(gameStore.getState().settings); // DPR may change when moving between monitors
   };
-  window.addEventListener('resize', onResize);
-  camera.aspect = window.innerWidth / window.innerHeight; // the window may have changed size while the campus loaded
-  camera.updateProjectionMatrix();
+  view.changed();
+  onResize(); // the window may have changed size while the campus loaded
 
   const mouse = { dx: 0, dy: 0 };
   let accumulator = 0;
@@ -2429,6 +2433,7 @@ async function boot(): Promise<void> {
   let frame = 0;
 
   renderer.setAnimationLoop((now: number) => {
+    if (view.changed()) onResize();
     // Never negative: a frame's timestamp can be older than `last` (slow first frame), and damping backwards blows up.
     const dt = Math.min(Math.max(0, now - last) / 1000, 0.1);
     if (gameStore.getState().phase === 'playing') autoResolution?.frame(now - last);
@@ -2859,7 +2864,7 @@ async function boot(): Promise<void> {
     // stand on the left (`setViewOffset`), and put back when the wardrobe closes.
     if (wardrobeFront !== null) {
       rig.aim(wardrobeFront);
-      const w = window.innerWidth, h = window.innerHeight;
+      const w = viewWidth(), h = viewHeight();
       // Zoomed by cropping (below 1 = wider, when a wall pushes the camera up to you), so you fill the same part of the screen however close the walls keep the camera.
       // An upright phone or tablet has the clothes along the bottom: you stand above them instead.
       const upright = LIGHT_VIEW && h > w;
@@ -2878,6 +2883,7 @@ async function boot(): Promise<void> {
     leaveOutUnseen(scene, camera);
     if (!clubCover.on) renderer.render(scene, camera); // a club game's stage covers all of it
     canvasSaver?.tick(performance.now());
+    textureBudget?.tick(performance.now());
 
     if (ui.settings.showDebug) updateDebug(dt, {
       x: f.x, y: f.y, z: f.z,
@@ -2891,7 +2897,7 @@ async function boot(): Promise<void> {
   // Full teardown path, exercised by Vite HMR so leaks show up during development.
   import.meta.hot?.dispose(() => {
     renderer.setAnimationLoop(null);
-    window.removeEventListener('resize', onResize);
+    view.dispose();
     window.removeEventListener('pagehide', saveIfPlaying, true);
     document.removeEventListener('visibilitychange', onVisibility, true);
     window.removeEventListener('blur', saveIfPlaying);

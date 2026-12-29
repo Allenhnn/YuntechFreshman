@@ -1,3 +1,4 @@
+import { LIGHT_VIEW } from '../core/phoneView';
 import { createBabble, type Babble } from './babble';
 import { playGroans } from './groan';
 import { singSong } from './singing';
@@ -15,6 +16,11 @@ const SAMPLES: Partial<Record<Sfx, readonly string[]>> = {
 
 /** `gain` evens out how loud the files are mastered and keeps them under footsteps and voices; `from`/`to`: the part that loops. */
 interface Track { file: string; gain: number; fade: number; from?: number; to?: number; /** Goes on from where it was paused, after a breath. */ resumes?: boolean }
+/** Phones: decoded at this rate (Hz), music takes half the memory (路跑's two minutes: 46 MB otherwise). */
+const PHONE_RATE = 24000;
+const musicDecoder = (c: AudioContext): BaseAudioContext => {
+  try { return LIGHT_VIEW ? new OfflineAudioContext(2, 1, PHONE_RATE) : c; } catch { return c; } // older iPhones refuse the rate
+};
 /** Seconds before a paused track comes back: scenes often follow each other at once. */
 const RESUME_AFTER = 0.7;
 const TRACKS = {
@@ -155,7 +161,7 @@ export function createAudioBus(): AudioBus {
       const c = ctx;
       void fetch(`${import.meta.env.BASE_URL}sounds/${d.track.file}`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-        .then((b) => c.decodeAudioData(b))
+        .then((b) => musicDecoder(c).decodeAudioData(b))
         .then((buf) => { d.buffer = buf; d.loading = false; syncDeck(d); })
         .catch((err: unknown) => { d.loading = false; console.warn(`[audio] ${d.track.file}`, err); });
       return;

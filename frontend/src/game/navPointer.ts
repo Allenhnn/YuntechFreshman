@@ -1,3 +1,4 @@
+import { viewHeight, viewWidth } from '../core/viewSize';
 import { Vector3, type Camera } from 'three';
 import { isTouchDevice } from '../input/touchBridge';
 import { iconHtml } from '../ui/icons';
@@ -37,7 +38,7 @@ export function createNavPointer(): NavPointer {
       if (target.color !== lastColor) { el.style.setProperty('--np', target.color); lastColor = target.color; }
       const d = target.dist ?? Math.hypot(target.x - px, target.z - pz);
       dist.textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
-      const W = window.innerWidth, H = window.innerHeight;
+      const W = viewWidth(), H = viewHeight();
       const size = touch ? ` scale(${uiScale()})` : ''; // sized like the rest of the UI (this lives outside #ui-root)
       // Touch: the lower part of the screen belongs to the stick, the buttons and (upright) the hotbar.
       const floor = touch ? H - (H > W ? 400 : 310) * uiScale() : H;

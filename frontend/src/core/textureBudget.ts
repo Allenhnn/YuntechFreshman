@@ -1,0 +1,77 @@
+import { Frustum, Matrix4, Mesh, Sprite, Texture, type Camera, type Material, type Object3D, type WebGLRenderer } from 'three';
+import { canPaintAgain } from './paintedTexture';
+
+/**
+ * Phones and tablets: every painted texture you had walked past stayed on the GPU (180 MB at the start, over 500 MB
+ * after a tour of the campus), until the phone closed the page and loaded it again (使用者 2026-12-29：頻繁重載). Above
+ * BUDGET, those that have been out of view the longest are let go; `paintedTexture` paints them again when needed.
+ */
+const BUDGET = 140e6;
+/** Never let go of anything seen this recently (ms): you may only have turned round. */
+const REST_MS = 8000;
+/** Objects looked at per frame. */
+const NODES = 400;
+
+export interface TextureBudget {
+  /** Call every frame, after drawing. */
+  tick(now: number): void;
+  /** Bytes of painted textures on the GPU, as of the last round (dev checks). */
+  readonly bytes: number;
+}
+
+export function createTextureBudget(renderer: WebGLRenderer, scene: Object3D, camera: Camera): TextureBudget {
+  const seenAt = new Map<Texture, number>();
+  const frustum = new Frustum(), m = new Matrix4();
+  let stack: { o: Object3D; shown: boolean }[] = [];
+  let found = new Set<Texture>();
+  let bytes = 0;
+
+  const onGpu = (t: Texture): boolean => (renderer.properties.get(t) as { __webglInit?: boolean }).__webglInit === true;
+  const sizeOf = (t: Texture): number => {
+    const { width = 0, height = 0 } = (t.image ?? {}) as { width?: number; height?: number };
+    return width * height * 4 * (t.generateMipmaps ? 4 / 3 : 1);
+  };
+
+  /** The scene has been gone through: over the budget, the longest unseen go. */
+  const settle = (now: number): void => {
+    bytes = 0;
+    const on: Texture[] = [];
+    for (const t of seenAt.keys()) if (!found.has(t)) seenAt.delete(t); // taken down
+    for (const t of found) if (onGpu(t)) { on.push(t); bytes += sizeOf(t); }
+    if (bytes <= BUDGET) return;
+    on.sort((a, b) => seenAt.get(a)! - seenAt.get(b)!);
+    for (const t of on) {
+      if (bytes <= BUDGET || now - seenAt.get(t)! < REST_MS) return;
+      t.dispose();
+      bytes -= sizeOf(t);
+    }
+  };
+
+  return {
+    get bytes() { return bytes; },
+    tick(now) {
+      if (!stack.length) {
+        settle(now);
+        stack = [{ o: scene, shown: true }];
+        found = new Set();
+      }
+      frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (let i = 0; i < NODES && stack.length; i++) {
+        const { o, shown } = stack.pop()!;
+        const here = shown && o.visible;
+        for (const child of o.children) stack.push({ o: child, shown: here });
+        if (!(o instanceof Mesh || o instanceof Sprite)) continue;
+        let inView: boolean | null = null;
+        const mats = o.material as Material | Material[];
+        for (const mat of Array.isArray(mats) ? mats : [mats]) {
+          for (const v of Object.values(mat)) {
+            if (!(v instanceof Texture) || !canPaintAgain(v)) continue;
+            found.add(v);
+            inView ??= here && o.layers.test(camera.layers) && (!o.frustumCulled || (o instanceof Sprite ? frustum.intersectsSprite(o) : frustum.intersectsObject(o)));
+            if (inView || !seenAt.has(v)) seenAt.set(v, now);
+          }
+        }
+      }
+    },
+  };
+}
