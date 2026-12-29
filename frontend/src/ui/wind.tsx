@@ -3,7 +3,7 @@ import { wornOn } from '../character/outfit';
 import { storyActions, storyStore, useStory } from '../state/story';
 import { useGame } from '../state/store';
 import { storyEvents } from '../story/storyRuntime';
-import { ROUNDS, TRAITS, useWind, windText, type TraitId } from '../story/windGame';
+import { ROUNDS, TRAITS, useWind, type TraitId } from '../story/windGame';
 import { useApi } from './api';
 import { FX, successFx } from './fx';
 import { Icon, type IconName } from './icons';
@@ -49,9 +49,9 @@ export function WindIntro(): ReactNode {
           <div>
             <h3>怎麼玩</h3>
             <ul>
-              <li><span className="ex-key">大風吹</span>符合的人換椅子</li>
-              <li><span className="ex-key">小風吹</span>「不」符合的人換椅子</li>
-              <li><span className="ex-key">{TOUCH ? '搖桿' : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></>}</span>起身，走到空椅就會坐下</li>
+              <li><span className="ex-key">大風吹</span>說到你，就換椅子</li>
+              <li><span className="ex-key">小風吹</span>沒說到你，才要換</li>
+              <li><span className="ex-key">{TOUCH ? '搖桿' : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></>}</span><span>走到有<b className="wind-mark">黃色箭頭</b>的椅子就會坐下</span></li>
               <li><span className="ex-key">{TOUCH ? '搖桿拖遠' : <kbd>Shift</kbd>}</span>用跑的去搶</li>
             </ul>
           </div>
@@ -59,7 +59,7 @@ export function WindIntro(): ReactNode {
             <h3>這樣會當鬼</h3>
             <ul>
               <li><Icon name="faceShock" />沒搶到椅子</li>
-              <li><Icon name="faceSad" />該動沒動、不該動卻動了</li>
+              <li><Icon name="faceSad" />該換沒換，或不該換卻起身</li>
               <li><Icon name="ban" />坐回原本的位子不算</li>
             </ul>
             <p>當鬼最多次的人要接受小懲罰</p>
@@ -104,6 +104,14 @@ function sing(): () => void {
   return () => { out.gain.value = 0; window.setTimeout(() => out.disconnect(), 50); };
 }
 
+/** Who has to change chairs, in words. */
+const whoOf = (id: TraitId, small: boolean): string => `${small ? '不是' : ''}「${shortOf(id)}」的人`;
+const TASK: Record<'grab' | 'stay' | 'safe', { icon: IconName; text: string }> = {
+  grab: { icon: 'run', text: '你要換！快坐有箭頭的椅子' },
+  stay: { icon: 'ban', text: '你不用動，坐好' },
+  safe: { icon: 'check', text: '坐到了，安全！' },
+};
+
 /** While it is played: the shout, the condition, your name card and the count of 鬼 turns. */
 export function WindHud(): ReactNode {
   const h = useWind((s) => s);
@@ -125,7 +133,7 @@ export function WindHud(): ReactNode {
     <div className="wind-hud">
       <div className="wind-card">
         <b>你的名牌</b>
-        {h.traits.map((t) => <span key={t}>{shortOf(t)}</span>)}
+        {h.traits.map((t) => <span key={t} className={h.trait === t ? 'hit' : ''}>{shortOf(t)}</span>)}
       </div>
       <div className="wind-tally">
         <b>第 {h.round} / {ROUNDS} 輪</b>
@@ -137,7 +145,8 @@ export function WindHud(): ReactNode {
         <div className={`wind-say${h.small ? ' small' : ''}${h.phase === 'go' ? ' go' : ''}`} key={h.say.n} role="status">
           <em>{h.say.who}</em>
           <strong>{h.say.text}</strong>
-          {h.phase === 'go' && <span>{h.small ? '「不」符合的人換椅子' : '符合的人換椅子'}</span>}
+          {h.phase === 'go' && h.trait && <span>要換椅子的：{whoOf(h.trait, h.small)}</span>}
+          {h.task && <b className={`wind-task ${h.task}`}><Icon name={TASK[h.task].icon} />{h.task === 'grab' && h.meOni ? '你是鬼！快搶有箭頭的椅子' : TASK[h.task].text}</b>}
         </div>
       )}
       {singing && <div className="wind-notes" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ left: `${10 + i * 10}%`, animationDelay: `${(i * 0.37) % 1.8}s` }}>♪</i>)}</div>}
@@ -146,10 +155,10 @@ export function WindHud(): ReactNode {
 }
 
 /** You are the 鬼: 大 or 小風吹, and what to call. */
-export function WindCall({ options }: { options: { id: TraitId; big: number; small: number }[] }): ReactNode {
+export function WindCall({ options }: { options: TraitId[] }): ReactNode {
   const api = useApi();
   const [small, setSmall] = useState(false);
-  const pick = (i: number): void => { const o = options[i]; if (o) { api.click(); storyEvents.finishScene({ kind: 'windCall', id: o.id, small }); } };
+  const pick = (i: number): void => { const id = options[i]; if (id) { api.click(); storyEvents.finishScene({ kind: 'windCall', id, small }); } };
   useKeys((e) => {
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (i >= 0) pick(i);
@@ -158,13 +167,13 @@ export function WindCall({ options }: { options: { id: TraitId; big: number; sma
     <div className="wind-call">
       <div className="speaker">你是鬼！要吹什麼？</div>
       <div className="wind-kind" role="group" aria-label="大風吹或小風吹">
-        <button aria-pressed={!small} onClick={() => { api.click(); setSmall(false); }}>大風吹<small>符合的人要動</small></button>
-        <button aria-pressed={small} onClick={() => { api.click(); setSmall(true); }}>小風吹<small>不符合的人要動</small></button>
+        <button aria-pressed={!small} onClick={() => { api.click(); setSmall(false); }}>大風吹<small>說到的人換椅子</small></button>
+        <button aria-pressed={small} onClick={() => { api.click(); setSmall(true); }}>小風吹<small>沒說到的人換椅子</small></button>
       </div>
       <div className="wind-opts">
-        {options.map((o, i) => <button key={o.id} className="btn" onClick={() => pick(i)}><kbd>{i + 1}</kbd><b>{windText(o.id, false)}</b><small>{small ? o.small : o.big} 人要換位子</small></button>)}
+        {options.map((id, i) => <button key={id} className="btn" onClick={() => pick(i)}><kbd>{i + 1}</kbd><b>{whoOf(id, small)}</b></button>)}
       </div>
-      <p className="rps-note">喊完就去搶一張空椅子！越多人起身，空椅越多</p>
+      <p className="rps-note">選好後，快去搶有黃色箭頭的椅子！</p>
     </div>
   );
 }

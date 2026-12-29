@@ -92,7 +92,7 @@ export type StoryScene =
   | { kind: 'mixer'; who: number }
   /** 聯誼大風吹 (story/windGame.ts): the rules, your turn to call, and who was caught most. */
   | { kind: 'windIntro' }
-  | { kind: 'windCall'; options: { id: TraitId; big: number; small: number }[] }
+  | { kind: 'windCall'; options: TraitId[] }
   | { kind: 'windEnd'; tally: { name: string; n: number; me: boolean }[]; loser: { name: string; me: boolean } }
   | { kind: 'wake' }
   | { kind: 'clubFair' }

@@ -415,7 +415,7 @@ export function Exam(): ReactNode {
         </section>
       )}
       {live && phone >= 0.3 && (
-        <div className="ex-pill ex-searching">{search >= 1 ? <>找到答案了！放開 {TOUCH ? '「查手機」' : <kbd>空白鍵</kbd>} 去作答</> : <>查詢中… {Math.round(search * 100)}%<span><i style={{ width: `${search * 100}%` }} /></span></>}</div>
+        <div className="ex-pill ex-searching">{search >= 1 ? <>雲寶GPT 回答了！放開 {TOUCH ? '「查手機」' : <kbd>空白鍵</kbd>} 去作答</> : <>雲寶GPT 思考中… {Math.round(search * 100)}%<span><i style={{ width: `${search * 100}%` }} /></span></>}</div>
       )}
       {live && <TouchKey code="Space" className="ex-phone-key">查手機</TouchKey>}
       {live && phone < 0.3 && (

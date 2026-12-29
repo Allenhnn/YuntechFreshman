@@ -1,7 +1,7 @@
 import { setRichText } from './icons';
 /**
- * Success effect for every mini-game (使用者：得分、進球、達成目的都要有成功特效): a colour flash from
- * the edges, a big word that pops, confetti bursting from the centre, a short screen shake and a
+ * Success effect for every mini-game (使用者：得分、進球、達成目的都要有成功特效): a soft colour at
+ * the edges, the word on a cream card under 雲寶寶's three leaves (使用者 2026-12-29：符合系統風格), leaves bursting from behind it, a short screen shake and a
  * buzz on phones. Plain DOM in a fixed layer above everything, so the 3D games and the React games
  * call the same function.
  */
@@ -15,13 +15,13 @@ export interface FxOptions {
 }
 
 export const FX = {
-  score: '#2ecc71',
-  goal: '#ffc21a',
-  perfect: '#ff4fa3',
-  boost: '#29b6f6',
+  score: '#1f8f4a',
+  goal: '#f08a24',
+  perfect: '#e0559a',
+  boost: '#2c6fd6',
 } as const;
 
-const CONFETTI = ['#ff4fa3', '#ffc21a', '#2ecc71', '#29b6f6', '#ff7a1a', '#b388ff', '#ffffff'];
+const CONFETTI = ['#3fa35a', '#3273d9', '#ffb732', '#f08a24', '#fffdf6'] /* 雲寶寶's leaves */;
 let layer: HTMLDivElement | null = null;
 let shakeTimer = 0;
 let lastAt = 0;
@@ -49,9 +49,12 @@ export function successFx(text = '', opts: FxOptions = {}): void {
   burst.appendChild(flash);
   // The word.
   if (text) {
-    const word = document.createElement('div');
+    const word = document.createElement('div'), label = document.createElement('span'), leaves = document.createElement('div');
     word.className = 'fx-word';
-    setRichText(word, text);
+    leaves.className = 'fx-leaves';
+    for (let i = 0; i < 3; i++) leaves.appendChild(document.createElement('b'));
+    setRichText(label, text);
+    word.append(leaves, label);
     burst.appendChild(word);
   }
   // Confetti (fewer when effects come thick and fast).

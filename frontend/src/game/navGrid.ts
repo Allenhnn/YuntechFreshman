@@ -156,6 +156,9 @@ export const GROUND_COST = [1, 1.35, 2.2] as const;
 /** Clear height needed above the floor. */
 const HEADROOM = 1.25;
 
+/** Anything whose top is under this is down in the basement. */
+const BELOW = -0.5;
+
 export class NavGrid {
   readonly w: number;
   readonly h: number;
@@ -176,6 +179,11 @@ export class NavGrid {
    * led through a pond, and a bridge is not taken for a ceiling over the bed (使用者 2026-12-24).
    */
   readonly water = new Map<number, number>();
+  /**
+   * Cells over a basement hall with a ceiling: what lies down there is no floor of this grid (basements have grids of their
+   * own), the slab on top is (使用者 2026-12-29：聯誼的廣場導到地下室去).
+   */
+  readonly roofed = new Set<number>();
   /** Columns and rows changed by `stack` since `finish`: [c0, r0, c1, r1]. */
   private touched: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
 
@@ -255,6 +263,7 @@ export class NavGrid {
         }
         const i = r * w + c, cur = y[i]!;
         if (hi < 0 && hi < (this.water.get(i) ?? -Infinity)) continue;
+        if (hi < BELOW && this.roofed.has(i)) continue;
         if (!Number.isNaN(cur) && !(lo <= cur + HEADROOM && hi > cur)) continue;
         y[i] = hi;
         if (c < t[0]) t[0] = c;

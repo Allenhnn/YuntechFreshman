@@ -320,7 +320,6 @@ export const SIDE_QUESTS: SideQuest[] = [
   { id: 'foodie', title: '學餐美食家', text: '在學生餐廳的猩猩複合式餐飲、猴子食堂各買一次（{n}/{total}）', total: STALL_IDS.length, reward: { coins: 30 } },
   { id: 'promo', title: '街宣打卡', text: '在人科一館和龍潭路轉角的街宣攤位前，用手機拍照打卡', total: 1, reward: {} },
   { id: 'mystery', title: '三位神秘人物', text: '找到管院貓咪、操場黑狗、宿舍大笨鳥，和牠們說話（{n}/{total}）', total: 3, reward: {} },
-  { id: 'dance', title: '熱舞社', text: '在管理二館的鏡子前跟熱舞社跳一首，拿到 2000 分', total: 1, reward: { coins: 50 } },
 ];
 
 // ---------- Achievements ----------

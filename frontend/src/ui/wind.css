@@ -24,6 +24,11 @@ html:not(.touch) body.wind-mode .interact-prompt { bottom: 178px; } /* clear of 
 .wind-tally { right: 16px; min-width: 130px; }
 .wind-card b, .wind-tally b { font-size: 15px; font-weight: 400; color: #3f8f55; }
 .wind-card span { padding: 3px 11px; border-radius: 999px; background: #d9eee0; }
+.wind-card span.hit { background: #ffd23f; box-shadow: 0 0 0 3px #d8432f; }
+.wind-mark { font-weight: 400; color: #ffe08a; }
+.wind-task { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 7px 18px; border-radius: 999px; background: #3f8f55; color: #fff; font-size: 21px; font-weight: 400; }
+.wind-task.grab { background: #d8432f; animation: wind-task 0.6s ease-in-out infinite alternate; }
+@keyframes wind-task { to { transform: scale(1.05); } }
 .wind-tally p { margin: 0; }
 .wind-tally small { margin-top: 3px; color: var(--ink-soft); }
 .wind-tally div { display: flex; justify-content: space-between; gap: 14px; }
@@ -48,7 +53,6 @@ html:not(.touch) body.wind-mode .interact-prompt { bottom: 178px; } /* clear of 
 .wind-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .wind-opts button { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; text-align: left; }
 .wind-opts b { font-weight: 400; }
-.wind-opts small { grid-column: 2; font-size: 13px; color: var(--ink-soft); }
 .wind-call .rps-note { margin: 0; }
 .wind-rank { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .wind-rank div { display: flex; flex-direction: column; align-items: center; min-width: 88px; padding: 9px 10px; border-radius: 14px; background: var(--green-soft); }
@@ -65,6 +69,8 @@ html:not(.touch) body.wind-mode .interact-prompt { bottom: 178px; } /* clear of 
 }
 html.touch .wind-say { bottom: 8px; max-width: 420px; }
 html.touch.ui-portrait .wind-say { top: 150px; bottom: auto; }
-@media (prefers-reduced-motion: reduce) { .wind-say, .wind-notes i { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wind-say, .wind-task.grab, .wind-notes i { animation: none; opacity: 1; } }
 html.touch:not(.ui-portrait) body.wind-mode .interact-prompt { bottom: 134px; }
 html.touch .wind-say.go strong { font-size: 19px; }
+html.touch .wind-say.go > span { font-size: 13px; }
+html.touch .wind-task { margin-top: 0; padding: 4px 14px; font-size: 16px; }

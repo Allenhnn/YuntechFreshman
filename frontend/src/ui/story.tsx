@@ -40,7 +40,6 @@ const SIDE_HINTS: Record<string, string> = {
   foodie: '到學生餐廳的攤位買點東西',
   promo: '人科一館和龍潭路的轉角好像有人在發東西',
   mystery: '聽說校園裡住著三位神秘人物……',
-  dance: '管理二館一樓的大鏡子前常有人在練舞',
 };
 
 /** `who` says `text` aloud when it comes up, and falls silent when it changes or closes. Null: nobody speaks. */
