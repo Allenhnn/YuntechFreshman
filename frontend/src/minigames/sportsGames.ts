@@ -20,6 +20,7 @@ import { actions, gameStore, type SportHud } from '../state/store';
 import { RIM_H, RIM_R, TN, type Courts, type Hoop, type TennisCourt, type VolleyCourt } from './sportsCourts';
 import { FX, successFx } from '../ui/fx';
 import { topTimer } from '../ui/topTimer';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * Ball games, all third person:
@@ -96,12 +97,7 @@ export function createSportsGames(scene: Scene, tracker: ResourceTracker, courts
   const best = loadBest();
   // --- Balls ----------------------------------------------------------------------------------
   const ballTex = (paint: (g: CanvasRenderingContext2D) => void): CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
-    const g = c.getContext('2d');
-    if (g) paint(g);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(256, 128, paint));
     t.colorSpace = SRGBColorSpace;
     return t;
   };

@@ -314,7 +314,7 @@ async function boot(): Promise<void> {
   const modelLoad = loadCharacterModel(assets, PLAYER_MODEL_URL, palette, outline, playerResources).catch((err: unknown) => {
     console.warn(`[assets] ${PLAYER_MODEL_URL} failed to load, using the procedural mascot`, err);
     return null;
-  });
+  }).finally(() => assets.dispose()); // the only model there is: its decoders' workers can go
   const campusRes = await fetch(CAMPUS_DATA_URL);
   if (!campusRes.ok) throw new Error(`${CAMPUS_DATA_URL}: HTTP ${campusRes.status} (run npm run campus:fetch)`);
   const campus = (await campusRes.json()) as CampusData;
@@ -2992,7 +2992,6 @@ async function boot(): Promise<void> {
     sensorGates.dispose();
     env.dispose();
     player.despawn();
-    assets.dispose();
     controller.dispose();
     sceneResources.dispose();
     physics.free();

@@ -33,6 +33,7 @@ import type { CampusData } from '../campus/campusTypes';
 import type { CampusMaterials } from '../campus/campusMaterials';
 import { campusTreeGeometry } from '../campus/campusWorld';
 import { drawIcon } from '../ui/icons';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * 宿舍區 C / D 棟外的設施（使用者實拍，2026-11-19；南北向宿舍路與 B2 / E 之間那條路的路口西側）：
@@ -169,12 +170,7 @@ const LEAF = 0x3f7a35;
 
 // ---------------------------------------------------------------- textures
 function canvasTexture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, tracker: ResourceTracker): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (g) paint(g);
-  const t = tracker.texture(new CanvasTexture(c));
+  const t = tracker.texture(paintedTexture(w, h, paint));
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
   return t;

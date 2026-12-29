@@ -1,6 +1,6 @@
 import { mergeStatic } from '../core/staticMerge';
 import {
-  BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+  BoxGeometry, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
   RepeatWrapping, SRGBColorSpace, TorusGeometry, Vector3, ExtrudeGeometry, Shape, Vector2, type BufferGeometry, type Material, type Scene,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -9,6 +9,7 @@ import type { ResourceTracker } from '../core/resources';
 import { createPlanTransform } from './planTransform';
 import { DORM_C_BATH, DORM_C_BATH_CURTAIN, DORM_C_LIVING_WINDOW, DORM_C_WORK_WINDOW, DORM_C_ROOM_DOOR, DORM_C_ROOMS, DORM_C_ROOMS_FLOOR, DORM_C_UNIT_FLOOR, DORM_C_UNIT_PLAN as R, type DormCUnit } from './dormCUnit';
 import { DORM_C_BALCONY } from '../campus/customFacades';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * Everything inside the 學生宿舍C flat (dormCUnit.ts gives only walls, doors, floor and ceiling), modelled from the user's
@@ -81,12 +82,7 @@ export function createDormCUnitDecor(scene: Scene, physics: RAPIER.World, tracke
 
   // --- Materials ----------------------------------------------------------------------------------
   const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const g = c.getContext('2d');
-    if (g) draw(g, w, h);
-    const t = tracker.texture(new CanvasTexture(c));
+    const t = tracker.texture(paintedTexture(w, h, (g) => draw(g, w, h)));
     t.colorSpace = SRGBColorSpace;
     t.wrapS = t.wrapT = RepeatWrapping;
     t.anisotropy = 4;

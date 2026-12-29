@@ -23,6 +23,7 @@ import { stairClosures } from './stairClosures';
 import { bookshopFlight, oppositeX, rear, turn, nose, axisZ, radius, stairLevels } from './bookshopStair';
 import { CylinderGeometry, ExtrudeGeometry, DoubleSide, BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, RepeatWrapping, SRGBColorSpace, Vector3, type Scene } from 'three';
 import type { ResourceTracker } from '../core/resources';
+import { paintedTexture } from '../core/paintedTexture';
 
 /** The interior references use plan-right towards room 107 (local +X)
  * and plan-up away from the north stair (local -Z). */
@@ -31,9 +32,7 @@ export function addActivityAtrium(scene: Scene, tracker: ResourceTracker, paving
   root.position.set(128.18,0,168.83);
   root.rotation.y = Math.atan2(-6.28,-35.17);
   const texture = (w:number,h:number,paint:(ctx:CanvasRenderingContext2D)=>void) => {
-    const c=document.createElement('canvas'); c.width=w; c.height=h;
-    paint(c.getContext('2d')!);
-    const map=new CanvasTexture(c); map.colorSpace=SRGBColorSpace;
+    const map=paintedTexture(w, h, paint); map.colorSpace=SRGBColorSpace;
     return map;
   };
   const tile=texture(256,256,c=>{

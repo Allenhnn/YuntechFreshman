@@ -1,12 +1,12 @@
-import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from 'three';
+import { paintedTexture } from '../core/paintedTexture';
 
 /** Fittings along the outer wall of the A12 gallery, in activity-centre plan coordinates. */
 export function addA12Gallery(root:Group, block:(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>void){
   const floor=1.125,wall=19;
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>block(x,floor+y,z,w,h,d,color);
   const face=(w:number,h:number,x:number,y:number,z:number,draw:(c:CanvasRenderingContext2D)=>void,angle=Math.PI)=>{
-    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;draw(canvas.getContext('2d')!);
-    const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;
+    const map=paintedTexture(768, 256, draw);map.colorSpace=SRGBColorSpace;
     const m=new Mesh(new PlaneGeometry(w,h),new MeshStandardMaterial({map}));
     m.rotation.y=angle;m.position.set(x,floor+y,z);root.add(m);
   };

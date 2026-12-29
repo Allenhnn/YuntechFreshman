@@ -1,6 +1,6 @@
 import { markNavPassable } from '../game/navGrid';
 import {
-  BoxGeometry, CanvasTexture, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace,
+  BoxGeometry, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace,
   Color,
   InstancedMesh,
   Matrix4,
@@ -12,6 +12,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAPIER } from '../physics/physics';
 import type { ResourceTracker } from '../core/resources';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * Sensor-operated sliding glass doors at building entrances: two aluminium-framed glass leaves in
@@ -84,8 +85,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
 
   const m4 = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), up = new Vector3(0, 1, 0);
   function printedLeaf(width:number,height:number,half:number,lettering:NonNullable<DoorSpec['lettering']>) {
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;
-    const ctx=canvas.getContext('2d')!;
+    const map=paintedTexture(512,640,ctx=>{
     ctx.translate(-half*512,0);
     if(lettering==='lakeside'){
       ctx.fillStyle='rgba(225,235,224,.84)';ctx.fillRect(0,324,1024,316);
@@ -102,7 +102,8 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
       ctx.textAlign='center';ctx.fillStyle='#327d77';ctx.font='bold 57px sans-serif';ctx.fillText('學生活動中心',512,251);
       ctx.font='22px sans-serif';ctx.fillText('Student Activity Center',512,276);
     }
-    const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;
+    });
+    map.colorSpace=SRGBColorSpace;
     const mesh=tracker.object(new Mesh(new PlaneGeometry(width*.90,height*.90),
       new MeshStandardMaterial({map,transparent:true,depthWrite:false,side:DoubleSide})));
     mesh.renderOrder=2;scene.add(mesh);return mesh;

@@ -17,6 +17,7 @@ import {
   type Material,
 } from 'three';
 import { ITEMS, type ItemId } from '../state/items';
+import { paintedTexture } from '../core/paintedTexture';
 
 /**
  * Small 3D models of the inventory items for the inspect view (held up in front of the camera and
@@ -293,12 +294,7 @@ function paintPacket(g: CanvasRenderingContext2D): void {
 }
 
 function cardTexture(paint: (g: CanvasRenderingContext2D, W: number, H: number) => void): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 646;
-  const g = c.getContext('2d')!;
-  paint(g, c.width, c.height);
-  const t = new CanvasTexture(c);
+  const t = paintedTexture(1024, 646, (g) => paint(g, 1024, 646));
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
   return t;
