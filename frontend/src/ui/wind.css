@@ -19,6 +19,18 @@ html:not(.touch) body.wind-mode .interact-prompt { bottom: 178px; } /* clear of 
 .wind-later { min-height: 48px; padding: 0 18px; border: 0; background: none; color: #c5d8cc !important; font: inherit; font-size: 16px; cursor: pointer; }
 
 .wind-hud { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
+/* 要換椅子時的紅色暈邊（使用者 2026-12-29：加強緊迫）: beats like a heart, closes in as the 9 s run out (GO_TIME), and
+   beats faster for the last three. Only opacity and scale move, so it costs the GPU nothing. */
+.wind-rush { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 0.35s; }
+.wind-rush.on { opacity: 1; transition-duration: 0.12s; }
+.wind-rush i, .wind-rush::after { position: absolute; inset: 0; background: radial-gradient(ellipse 72% 72% at 50% 50%, transparent 48%, rgba(220, 24, 24, 0.34) 74%, rgba(190, 0, 8, 0.78) 100%, rgba(150, 0, 8, 0.95) 130%); }
+.wind-rush.on i { animation: wind-close 9s linear both; }
+.wind-rush i::before { content: ''; position: absolute; inset: 0; background: inherit; }
+.wind-rush.on i::before { animation: wind-beat 0.85s ease-out infinite; }
+.wind-rush::after { content: ''; opacity: 0; }
+.wind-rush.on::after { animation: wind-beat 0.45s ease-out 6s infinite; }
+@keyframes wind-close { from { transform: scale(1.15); opacity: 0.8; } to { transform: scale(1); opacity: 1; } }
+@keyframes wind-beat { 0% { opacity: 0.1; } 18% { opacity: 0.85; } 100% { opacity: 0.1; } }
 .wind-card, .wind-tally { position: absolute; top: 16px; display: flex; flex-direction: column; gap: 5px; padding: 12px 16px; border-radius: 18px; background: rgba(255, 253, 246, 0.95); box-shadow: var(--shadow); font-size: 14px; }
 .wind-card { left: 16px; }
 .wind-tally { right: 16px; min-width: 130px; }
@@ -69,7 +81,7 @@ html:not(.touch) body.wind-mode .interact-prompt { bottom: 178px; } /* clear of 
 }
 html.touch .wind-say { bottom: 8px; max-width: 420px; }
 html.touch.ui-portrait .wind-say { top: 150px; bottom: auto; }
-@media (prefers-reduced-motion: reduce) { .wind-say, .wind-task.grab, .wind-notes i { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wind-say, .wind-task.grab, .wind-notes i { animation: none; opacity: 1; } .wind-rush i, .wind-rush i::before, .wind-rush.on::after { animation: none !important; } }
 html.touch:not(.ui-portrait) body.wind-mode .interact-prompt { bottom: 134px; }
 html.touch .wind-say.go strong { font-size: 19px; }
 html.touch .wind-say.go > span { font-size: 13px; }

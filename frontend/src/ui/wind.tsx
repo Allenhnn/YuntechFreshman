@@ -110,6 +110,7 @@ export function WindHud(): ReactNode {
   if (!show || modal !== 'none') return null;
   return (
     <div className="wind-hud">
+      <div className={`wind-rush${h.phase === 'go' && h.task === 'grab' ? ' on' : ''}`} aria-hidden="true"><i /></div>
       <div className="wind-card">
         <b>你的名牌</b>
         {h.traits.map((t) => <span key={t} className={h.trait === t ? 'hit' : ''}>{shortOf(t)}</span>)}
