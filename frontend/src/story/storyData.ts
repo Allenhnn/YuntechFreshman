@@ -124,11 +124,12 @@ export const RACE_ROUTE: readonly { x: number; z: number; name: string }[] = [
 ];
 
 /** 新手教學 tasks, in order. */
-export const TUTORIAL: readonly { id: 'walk' | 'run' | 'jump' | 'phone' | 'bag'; key: string[]; text: string; touchKey: string[]; touchText: string }[] = [
+export const TUTORIAL: readonly { id: 'walk' | 'run' | 'jump' | 'phone' | 'close' | 'bag'; key: string[]; text: string; touchKey: string[]; touchText: string }[] = [
   { id: 'walk', key: ['W', 'A', 'S', 'D'], text: '用 W A S D 前後左右走動', touchKey: ['搖桿'], touchText: '左下方拖曳搖桿走動，其他地方滑動轉視角' },
   { id: 'run', key: ['W', 'Shift'], text: '往前走時按住 Shift，就會跑起來', touchKey: ['搖桿'], touchText: '左下的搖桿拖遠一點，超過外面的虛線圈，就會跑起來' }, // 使用者 2026-12-22
   { id: 'jump', key: ['Space'], text: '按空白鍵跳一下', touchKey: ['⤴'], touchText: '按右下方的「⤴跳」跳一下' },
   { id: 'phone', key: ['P'], text: '按 P 打開手機，看看室友傳了什麼', touchKey: ['📱'], touchText: '點畫面右邊的「📱手機」，看看室友傳了什麼' },
+  { id: 'close', key: ['P', 'Esc'], text: '看完了，按 P 或 Esc 把手機關起來', touchKey: ['📱'], touchText: '看完了，再點一次「📱手機」把它關起來' }, // 使用者 2026-12-29
   { id: 'bag', key: ['Tab'], text: '按 Tab 打開背包看看帶了什麼', touchKey: ['📱', '背包'], touchText: '打開「📱手機」，點「背包」看看帶了什麼' },
 ];
 
@@ -330,21 +331,23 @@ export interface Achievement {
   /** Shown when unlocked; also the hint while locked unless `secret`. */
   desc: string;
   secret?: boolean;
+  /** A nudge shown while a secret one is locked (使用者 2026-12-29：一點點提示)：never says outright what to do. */
+  hint?: string;
   /** Not reachable yet (e.g. a place the map does not have). */
   unavailable?: string;
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'responsibleAdult', title: '負責任的大人', icon: '🛡️', desc: '購買保險套', secret: true },
-  { id: 'toiletTreasure', title: '發現大秘寶', icon: '💩', desc: '在活動中心的馬桶上撿到大便', secret: true },
-  { id: 'lakeSenior', title: '學長?', icon: '🖐️', desc: '和雲夢湖裡的學長對話', secret: true },
+  { id: 'responsibleAdult', title: '負責任的大人', icon: '🛡️', desc: '購買保險套', secret: true, hint: '活動中心的販賣機，賣的不只有衛生紙' },
+  { id: 'toiletTreasure', title: '發現大秘寶', icon: '💩', desc: '在活動中心的馬桶上撿到大便', secret: true, hint: '寶藏不一定在寶箱裡，活動中心的廁所去過了嗎？' },
+  { id: 'lakeSenior', title: '學長?', icon: '🖐️', desc: '和雲夢湖裡的學長對話', secret: true, hint: '雲夢湖的湖面上，好像有什麼在招手…' },
   { id: 'lake', title: '跳雲夢湖', icon: '🌊', desc: '跳進學生活動中心前的雲夢湖' },
   { id: 'run2020', title: '2020跑完', icon: '🏃', desc: '跑完雲科路跑全程' },
-  { id: 'skip', title: '翹課', icon: '🚪', desc: '上課途中溜出教室', secret: true },
-  { id: 'cheat', title: '作弊', icon: '👀', desc: '小考時偷看隔壁', secret: true },
-  { id: 'bikeHit', title: '騎腳踏車撞別人', icon: '🚲', desc: '騎腳踏車撞到路人', secret: true },
-  { id: 'robBike', title: '搶腳踏車', icon: '🦹', desc: '把路人騎的腳踏車搶來騎', secret: true },
-  { id: 'steal', title: '偷竊', icon: '🫣', desc: '在萊爾富沒付錢就拿走商品', secret: true },
+  { id: 'skip', title: '翹課', icon: '🚪', desc: '上課途中溜出教室', secret: true, hint: '老師講課好無聊，門又沒有鎖…' },
+  { id: 'cheat', title: '作弊', icon: '👀', desc: '小考時偷看隔壁', secret: true, hint: '考試時，眼睛不一定只看自己的考卷' },
+  { id: 'bikeHit', title: '騎腳踏車撞別人', icon: '🚲', desc: '騎腳踏車撞到路人', secret: true, hint: '騎車不看路，會發生什麼事？' },
+  { id: 'robBike', title: '搶腳踏車', icon: '🦹', desc: '把路人騎的腳踏車搶來騎', secret: true, hint: '找不到車？路上不是很多人在騎嗎' },
+  { id: 'steal', title: '偷竊', icon: '🫣', desc: '在萊爾富沒付錢就拿走商品', secret: true, hint: '不是每個人都會走到萊爾富的櫃台' },
   { id: 'perfectAttendance', title: '全勤寶寶', icon: '📅', desc: '一週所有點名都成功' },
   { id: 'earlyBird', title: '早起的鳥兒', icon: '🐦', desc: '08:30 前完成當天第二個目標' },
   { id: 'runGod', title: '路跑之神', icon: '⚡', desc: '路跑在目標時間內完賽' },
@@ -359,7 +362,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'drummer', title: '鼓手', icon: '🥁', desc: '熱音社打鼓挑戰過 5 關' },
   { id: 'dancer', title: '舞王', icon: '🕺', desc: '熱舞社的方向鍵舞拿到全部 Perfect 的一輪 ×5' },
   { id: 'professor', title: '教授 您好！', icon: '🫡', desc: '想辦法溜進去學人宿舍' },
-  { id: 'catFood', title: '吃貓飼料', icon: '🐟', desc: '把神秘人物給的貓飼料吃掉', secret: true },
+  { id: 'catFood', title: '吃貓飼料', icon: '🐟', desc: '把神秘人物給的貓飼料吃掉', secret: true, hint: '神秘人物送的東西，看起來好像可以吃？' },
 ];
 
 /** 稱號 for every achievement (使用者 2026-12-21)：強者可以出拳打人 (F, or left click with an empty hotbar slot). */

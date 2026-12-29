@@ -18,7 +18,7 @@ export type MenuPanel = 'root' | 'controls' | 'settings' | 'report';
 /** Magnifications of the phone camera. */
 export const CAMERA_ZOOMS = [0.5, 1, 2] as const;
 export type Modal = 'none' | 'inventory' | 'phone' | 'elevator' | 'shop' | 'chat' | 'camera' | 'story' | 'quests' | 'inspect';
-export type PhonePage = 'home' | 'settings' | 'album' | 'chat' | 'rollcall';
+export type PhonePage = 'home' | 'settings' | 'album' | 'chat' | 'rollcall' | 'ach';
 export type MapMode = 'mini' | 'full';
 export type LookMode = 'pointerLock' | 'drag';
 

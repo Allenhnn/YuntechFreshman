@@ -1,4 +1,5 @@
 import { voiceOf, type Voice } from './babble';
+import { createThroat, glottis } from './throat';
 
 /**
  * 聯誼大風吹的懲罰唱歌（使用者 2026-12-29：改成人聲）: a short 「啦～啦啦～」 sung by the one who was the 鬼 most often.
@@ -16,7 +17,6 @@ type Vowel = 'a' | 'o' | 'u';
 const VOWELS: Record<Vowel | 'l', readonly number[]> = {
   a: [840, 1280, 2800, 3600, 4600], o: [520, 920, 2650, 3400, 4500], u: [380, 860, 2500, 3300, 4400], l: [360, 1250, 2700, 3400, 4500],
 };
-const WIDTHS = [150, 130, 130, 180, 260];
 
 /** Semitones above the singer's own note, beats, vowel; `rest` beats of breath after it. */
 const TUNE: readonly { n: number; beats: number; v: Vowel; rest?: number }[] = [
@@ -29,7 +29,7 @@ export function renderSong(voice: Voice): Float32Array<ArrayBuffer> {
   const total = TUNE.reduce((s, t) => s + t.beats + (t.rest ?? 0), 0) * BEAT + LEAD + 0.5;
   const out = new Float32Array(Math.ceil(total * RATE));
   const base = Math.min(400, Math.max(165, voice.f0 * 1.12)), tract = 1 + (voice.tract - 1) * 0.6;
-  const F = VOWELS.l.map((f) => f * tract), a = F.map(() => 0), b = F.map(() => 0), g = F.map(() => 0), y1 = F.map(() => 0), y2 = F.map(() => 0);
+  const throat = createThroat(RATE, VOWELS.l, tract);
   let phase = 0, prev = 0, pitch = base, wander = 0, wanderTo = 0, loud = 0, tilt = 0, start = LEAD;
   TUNE.forEach((note, k) => {
     const dur = note.beats * BEAT, rest = (note.rest ?? 0) * BEAT, last = k === TUNE.length - 1, ends = last || rest > 0;
@@ -39,12 +39,7 @@ export function renderSong(voice: Voice): Float32Array<ArrayBuffer> {
     for (let i = 0; i < len && from + i < out.length; i++) {
       const t = i / RATE;
       if (i % 24 === 0) {
-        const to = t < 0.045 ? VOWELS.l : VOWELS[note.v], slide = t < 0.045 ? 0.12 : 0.045;
-        for (let j = 0; j < F.length; j++) {
-          F[j]! += (to[j]! * tract - F[j]!) * slide;
-          const r = Math.exp((-Math.PI * WIDTHS[j]!) / RATE);
-          a[j] = 2 * r * Math.cos((2 * Math.PI * Math.min(F[j]!, RATE * 0.46)) / RATE); b[j] = -r * r; g[j] = 1 - a[j]! - b[j]!;
-        }
+        throat.shape(t < 0.045 ? VOWELS.l : VOWELS[note.v], t < 0.045 ? 0.12 : 0.045);
         if (i % 960 === 0) wanderTo = (Math.random() - 0.5) * 0.014;
         wander += (wanderTo - wander) * 0.03;
       }
@@ -52,8 +47,7 @@ export function renderSong(voice: Voice): Float32Array<ArrayBuffer> {
       const sway = Math.min(1, Math.max(0, (t - 0.22) / 0.25)) * 0.021 * Math.sin(2 * Math.PI * 5.4 * t);
       phase += (pitch * (1 + sway + wander)) / RATE;
       if (phase >= 1) phase -= 1;
-      // Glottal flow: opens slowly, shuts fast; what the throat hears is its slope.
-      const flow = phase < 0.44 ? 0.5 * (1 - Math.cos((Math.PI * phase) / 0.44)) : phase < 0.62 ? Math.cos((Math.PI * (phase - 0.44)) / 0.36) : 0;
+      const flow = glottis(phase);
       const slope = (flow - prev) * (RATE / (2 * Math.PI * pitch)); prev = flow;
       const noise = Math.random() * 2 - 1;
       const sung = t < dur, want = !sung ? 0 : t < 0.045 ? 0.4 : ends && t > dur - 0.12 ? Math.max(0, (dur - t) / 0.12) : 1;
@@ -61,7 +55,7 @@ export function renderSong(voice: Voice): Float32Array<ArrayBuffer> {
       let x = (slope + noise * (0.05 + voice.breath * 0.35) * flow) * loud;
       // A quick breath in before the next phrase.
       if (!sung && !last && rest > 0) x += noise * 0.05 * Math.sin(Math.PI * Math.min(1, (t - dur) / rest));
-      for (let j = 0; j < F.length; j++) { const z = x * g[j]! + a[j]! * y1[j]! + b[j]! * y2[j]!; y2[j] = y1[j]!; y1[j] = z; x = z; }
+      x = throat.step(x);
       const crisp = x - 0.3 * tilt; tilt = x;
       out[from + i]! += crisp;
     }

@@ -5,6 +5,7 @@ import { storyEvents } from '../story/storyRuntime';
 import { FRIEND, ROOMMATE, ROOMMATE2 } from '../story/storyData';
 import { CONTACTS, FRIEND_AVATAR } from '../story/chatData';
 import { deletePhoto, listPhotos, type Photo } from '../state/album';
+import { AchievementList } from './achievements';
 import { useApi } from './api';
 import { TapHint, TOUCH, useTutTask } from './touch';
 import { useEscape } from './escape';
@@ -205,9 +206,12 @@ export function PhoneDrawer(): ReactNode {
     { id: 'home', label: '回出生點', icon: '🏠', color: '#d7f5dd', run: api.respawn },
     { id: 'msg', label: '聊天室', icon: '💬', color: '#e8e0ff', run: () => setPage('chat') },
     { id: 'rollcall', label: '點名系統', icon: '✅', color: '#d6f0ff', run: () => setPage('rollcall') },
+    { id: 'ach', label: '成就', icon: '🏆', color: '#ffe08a', run: () => setPage('ach') }, // 使用者 2026-12-29
   ];
 
   return (
+    <>
+    <div className="phone-focus" aria-hidden="true" />
     <div className="phone" role="dialog" aria-label="手機">
       <div className="screen-inner">
         <div className="notch" />
@@ -228,15 +232,16 @@ export function PhoneDrawer(): ReactNode {
         ) : (
           <div className="page">
             <div className="modal-head">
-              <h2 style={{ fontSize: 17 }}>{page === 'album' ? '相簿' : page === 'chat' ? '聊天室' : page === 'rollcall' ? '點名系統' : '設定'}</h2>
+              <h2 style={{ fontSize: 17 }}>{page === 'album' ? '相簿' : page === 'chat' ? '聊天室' : page === 'rollcall' ? '點名系統' : page === 'ach' ? '成就' : '設定'}</h2>
               <button className="btn small" onClick={() => setPage('home')}>返回{toBag && <TapHint text="先返回" side="left" />}</button>
             </div>
-            {page === 'album' ? <Album /> : page === 'chat' ? <Chat /> : page === 'rollcall' ? <Rollcall /> : <SettingsPanel />}
+            {page === 'album' ? <Album /> : page === 'chat' ? <Chat /> : page === 'rollcall' ? <Rollcall /> : page === 'ach' ? <AchievementList /> : <SettingsPanel />}
           </div>
         )}
         <div style={{ flex: page === 'home' ? 1 : 0 }} />
         <div className="home-bar" />
       </div>
     </div>
+    </>
   );
 }
