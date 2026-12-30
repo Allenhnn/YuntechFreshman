@@ -182,6 +182,8 @@ export interface StoryRuntime {
   seatTaken(x: number, z: number): boolean;
   /** Movement speed multiplier (race stamina). */
   readonly speedFactor: number;
+  /** How much faster (0…1) or slower (0…−1) than usual you run: speed pads and drinks (ui/speedFx.ts). */
+  readonly rush: number;
   /** The roads [x, z, …] a route to this goal keeps to (the current step's, when it is the step's place), or null. */
   courseTo(x: number, z: number): readonly number[] | null;
   /** 路跑: the stretch of the course [x, z, …] from the last checkpoint to this one, or null when it is not the next one. */
@@ -475,7 +477,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   };
   const placeNow = (r: NonNullable<typeof run>): number => 1 + r.runners.filter((o) => o.s > r.ps).length;
   /** A speed item's effect (×f for t more seconds), on top of the race pace. */
-  let effect = { t: 0, f: 1, label: '' };
+  let effect = { t: 0, f: 1 };
   let pendingScene: SceneId | null = null;
   /** The item to pick up (step `pickup`): where it lies. */
   let pickupAt: { x: number; y: number; z: number } | null = null;
@@ -505,7 +507,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     storyActions.setRollcall(null);
     clearRun();
     speedFactor = 1;
-    effect = { t: 0, f: 1, label: '' };
+    effect = { t: 0, f: 1 };
     pickupAt = null;
     pickupMesh.removeFromParent();
   };
@@ -1708,19 +1710,16 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }, Math.min(2400, 800 + text.length * 30));
   };
   storyEvents.raceItem = (item) => {
-    const boost = (f: number, t: number, label: string, msg: string): boolean => {
-      effect = { t, f, label };
+    const boost = (f: number, t: number): boolean => {
+      effect = { t, f };
       d.sound(f >= 1 ? 'coin' : 'close');
-      toast(msg);
       return true;
     };
-    if (item === 'energyDrink') return boost(2.0, 5, '⚡ 能量飲料', '⚡ 咕嚕咕嚕！能量飲料讓你衝刺 5 秒！');
-    if (item === 'energyGel') return boost(1.45, 9, '🟢 能量果膠', '🟢 能量果膠吸收中，9 秒小幅加速');
-    if (item === 'heavyShoes') return boost(0.6, 6, '🥾 鐵鞋', '🥾 穿上鐵鞋……好重，6 秒跑不快');
+    if (item === 'energyDrink') return boost(2.0, 5);
+    if (item === 'energyGel') return boost(1.45, 9);
+    if (item === 'heavyShoes') return boost(0.6, 6);
     if (item === 'mysteryDrink') {
-      return Math.random() < 0.55
-        ? boost(2.4, 4, '❓ 神秘飲料', '❓ 神秘飲料……竟然是超級能量！爆衝 4 秒！')
-        : boost(0.55, 5, '❓ 神秘飲料', '❓ 神秘飲料……肚子痛！跑不動 5 秒 😣');
+      return Math.random() < 0.55 ? boost(2.4, 4) : boost(0.55, 5);
     }
     if (item === 'bananaPeel') {
       if (!run || !run.started) { toast('🍌 香蕉皮要在路跑時丟才有用'); return false; }
@@ -2106,9 +2105,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           if (p.cool <= 0 && Math.hypot(p.x - f.x, p.z - f.z) < 1.8) {
             p.cool = 6;
             run.boost = 3.5;
-            d.sound('coin');
-            successFx('加速！', { color: FX.boost, calm: true });
-            toast('⚡ 加速帶！衝啊！');
+            d.sound('coin'); // the rest is on the picture: `rush`
           }
         }
         // ? boxes: a random 路跑道具 into your bag.
@@ -2221,7 +2218,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         timer,
         countdown: classTimer ? cdOf(Math.max(0, Math.ceil(cls.t)), cls.limit, `${step!.place} ${step!.room ?? ''}`.trim()) : null,
         stamina: null,
-        note: effect.t > 0 ? `${effect.label} ${Math.ceil(effect.t)}s` : run && run.boost > 0 ? '⚡ 加速中！' : null,
+        note: null,
         place: run && step!.cond.t === 'run' ? `檢查點 ${run.next + 1}/${run.points.length}`
           : step!.cond.t === 'talk' && !choosing(step!) && npcsFor(step!.cond.scene)[0] ? npcsFor(step!.cond.scene)[0]!.name : prog().flags.fairStay ? navName(step!) : step!.place,
       });
@@ -2305,6 +2302,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     talkSpot,
     interact,
     get speedFactor() { return speedFactor; },
+    get rush() {
+      const f = speedFactor / (run?.started ? 1.3 : 1);
+      return f > 1.05 ? Math.min(1, (f - 1) / 0.6) : f < 0.95 ? -1 : 0;
+    },
     /**
      * Day 1 遲到危機: only the class's own room may be entered (its doors open); any other classroom
      * door in the 管理學院 stays shut with a reminder. Returns the refusal, or null when allowed.
