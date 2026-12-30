@@ -5,6 +5,7 @@ import { singSong } from './singing';
 import { createFoley, type Foley } from './foley';
 import { playYawn } from './yawn';
 import { createHeart, playScare, type Heart } from './heart';
+import { keepSound } from './keepSound';
 
 export type Sfx = 'click' | 'open' | 'close' | 'coin' | 'jump' | 'land' | 'robbed' | 'hit' | 'thud' | 'bell' | 'buzz' | 'alarm';
 
@@ -23,6 +24,8 @@ const musicDecoder = (c: AudioContext): BaseAudioContext => {
 };
 /** Seconds before a paused track comes back: scenes often follow each other at once. */
 const RESUME_AFTER = 0.7;
+/** Milliseconds before a music file that did not arrive (switching apps cuts a download off) is fetched again. */
+const RETRY_AFTER = 3000;
 const TRACKS = {
   /** From the end of the tutorial on. Its first and last moments are near silence, so it loops without a seam. */
   bgm: { file: 'bgm.mp3', gain: 0.45, fade: 0.4, resumes: true },
@@ -34,7 +37,7 @@ const TRACKS = {
 export type MusicTrack = keyof typeof TRACKS;
 /** `ready`: loaded but silent: waiting to start at once, or paused. */
 export type MusicWant = 'off' | 'ready' | 'on';
-interface Deck { track: Track; want: MusicWant; loading: boolean; buffer: AudioBuffer | null; src: AudioBufferSourceNode | null; gain: GainNode | null; /** Where in the file it started, and when (AudioContext time). */ pos: number; at: number; /** Turned down under another sound, 1 = not. */ duck: number }
+interface Deck { track: Track; want: MusicWant; loading: boolean; /** Not fetched again before this (performance.now()). */ retry: number; buffer: AudioBuffer | null; src: AudioBufferSourceNode | null; gain: GainNode | null; /** Where in the file it started, and when (AudioContext time). */ pos: number; at: number; /** Turned down under another sound, 1 = not. */ duck: number }
 
 export interface AudioBus {
   /** Creates / resumes the AudioContext; call from a user gesture. */
@@ -118,7 +121,7 @@ export function createAudioBus(): AudioBus {
   let babble: Babble | null = null;
   let heart: Heart | null = null;
   let volumes = { master: 0.8, sfx: 0.8, music: 0.5 };
-  const deck = (track: Track): Deck => ({ track, want: 'off', loading: false, buffer: null, src: null, gain: null, pos: 0, at: 0, duck: 1 });
+  const deck = (track: Track): Deck => ({ track, want: 'off', loading: false, retry: 0, buffer: null, src: null, gain: null, pos: 0, at: 0, duck: 1 });
   const decks: Record<MusicTrack, Deck> = { bgm: deck(TRACKS.bgm), run: deck(TRACKS.run), exam: deck(TRACKS.exam) };
   const buffers = new Map<string, AudioBuffer | null>();
   /** Last start per sound: a voice line does not restart over itself. */
@@ -143,6 +146,11 @@ export function createAudioBus(): AudioBus {
   };
 
   const musicLevel = (d: Deck): number => volumes.music * d.track.gain * d.duck;
+  /** Where in its file a playing track is now. */
+  const heardTo = (d: Deck, now: number): number => {
+    const { from = 0, to } = d.track, length = (to ?? d.src!.buffer!.duration) - from;
+    return from + ((d.pos - from + Math.max(0, now - d.at)) % length);
+  };
   /** Brings one track in line with what is wanted; its file is fetched the first time it is needed. */
   const syncDeck = (d: Deck): void => {
     if (!ctx || !master) return;
@@ -150,20 +158,19 @@ export function createAudioBus(): AudioBus {
       if (d.at > ctx.currentTime) d.gain.gain.cancelScheduledValues(ctx.currentTime); // still in the breath before it comes back
       d.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
       d.src.stop(ctx.currentTime + 1.5);
-      const { from = 0, to } = d.track, length = (to ?? d.src.buffer!.duration) - from;
-      d.pos = d.track.resumes ? from + ((d.pos - from + Math.max(0, ctx.currentTime - d.at)) % length) : 0;
+      d.pos = d.track.resumes ? heardTo(d, ctx.currentTime) : 0;
       d.src = d.gain = null;
     }
     if (d.want === 'off') { d.buffer = null; d.pos = 0; return; } // minutes of decoded sound are tens of MB
     if (!d.buffer) {
-      if (d.loading) return;
+      if (d.loading || performance.now() < d.retry) return;
       d.loading = true;
       const c = ctx;
       void fetch(`${import.meta.env.BASE_URL}sounds/${d.track.file}`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((b) => musicDecoder(c).decodeAudioData(b))
         .then((buf) => { d.buffer = buf; d.loading = false; syncDeck(d); })
-        .catch((err: unknown) => { d.loading = false; console.warn(`[audio] ${d.track.file}`, err); });
+        .catch((err: unknown) => { d.loading = false; d.retry = performance.now() + RETRY_AFTER; console.warn(`[audio] ${d.track.file}`, err); });
       return;
     }
     if (d.want !== 'on') return;
@@ -184,30 +191,41 @@ export function createAudioBus(): AudioBus {
     d.gain!.gain.setTargetAtTime(musicLevel(d), Math.max(d.at, ctx.currentTime), d.track.fade);
   };
 
-  // Another tab or app in front: everything pauses, and goes on from the same spot on the way back.
-  const onVisibility = (): void => {
-    if (!ctx) return;
-    void (document.hidden ? ctx.suspend() : ctx.resume());
+  const open = (): void => {
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    sfxBus = ctx.createGain();
+    sfxBus.connect(master).connect(ctx.destination);
+    apply();
+    foley = createFoley(ctx, sfxBus);
+    babble = createBabble(ctx, sfxBus);
+    heart = createHeart(ctx, sfxBus);
+    load(ctx);
+    Object.values(decks).forEach(syncDeck);
   };
-  document.addEventListener('visibilitychange', onVisibility);
+  /** The old context will not sound again: a new one, the music from where it was. */
+  const rebuild = (): void => {
+    const old = ctx;
+    if (!old) return;
+    for (const d of Object.values(decks)) {
+      if (d.src) d.pos = heardTo(d, old.currentTime);
+      d.src = d.gain = null;
+    }
+    heart?.set(null);
+    playing.clear();
+    if (old.state !== 'closed') void old.close().catch(() => undefined);
+    open();
+  };
+  const keep = keepSound(() => ctx, rebuild, () => {
+    for (const d of Object.values(decks)) if (d.want !== 'off' && !d.buffer) syncDeck(d);
+  });
 
   return {
     get foley() { return ctx?.state === 'running' ? foley : null; },
     get babble() { return ctx?.state === 'running' ? babble : null; },
     unlock() {
-      if (!ctx) {
-        ctx = new AudioContext();
-        master = ctx.createGain();
-        sfxBus = ctx.createGain();
-        sfxBus.connect(master).connect(ctx.destination);
-        apply();
-        foley = createFoley(ctx, sfxBus);
-        babble = createBabble(ctx, sfxBus);
-        heart = createHeart(ctx, sfxBus);
-        load(ctx);
-        Object.values(decks).forEach(syncDeck);
-      }
-      if (ctx.state === 'suspended') void ctx.resume();
+      if (!ctx) open();
+      keep.wake();
     },
     setVolumes(m, s, mu) {
       volumes = { master: m, sfx: s, music: mu };
@@ -263,7 +281,7 @@ export function createAudioBus(): AudioBus {
       }
     },
     dispose() {
-      document.removeEventListener('visibilitychange', onVisibility);
+      keep.dispose();
       for (const d of Object.values(decks)) { d.want = 'off'; d.src = d.gain = d.buffer = null; }
       void ctx?.close();
       ctx = null;
