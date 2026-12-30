@@ -54,6 +54,7 @@ import { hideTooSmall } from './core/staticMerge';
 import { compileAhead } from './core/compileAhead';
 import { skipStillMatrices } from './core/stillMatrices';
 import { setOccluders, type OccluderGroup } from './core/occlusion';
+import { createSpeedFx } from './ui/speedFx';
 import { leaveOutUnseen, LIGHT_VIEW, VIEW } from './core/phoneView';
 import { createTextureBudget } from './core/textureBudget';
 import { viewHeight, viewWidth, watchView } from './core/viewSize';
@@ -2360,6 +2361,7 @@ async function boot(): Promise<void> {
     });
   }
 
+  const speedFx = createSpeedFx(document.getElementById('ui-root')!);
   const updateDebug = createDebugHud(debugEl, renderer);
   let clockSeconds = 0;
   let lastSave = 0;
@@ -2777,6 +2779,8 @@ async function boot(): Promise<void> {
       !!seat || !!knock || inWater || crouching || bikes.ridden >= 0 || wardrobeFront !== null || !!ui.sport,
       ui.phase === 'menu');
     rig.setFirstPerson(playing && sports.firstPerson);
+    rig.rush = playing ? story.rush : 0;
+    speedFx.frame(dt, rig.rush);
     rig.update(dt, f, colliders[eid], cameraFilter);
     // In a tight spot the camera sits right behind the character: hide it rather than fill the view.
     // Seated in a small room: keep it on screen. Lying in a loft bed the arm is cramped under the ceiling and
@@ -2815,9 +2819,13 @@ async function boot(): Promise<void> {
     // at the start point. Streaming around the player there left the floor missing, so the load timed out
     // (10 s of black) and dropped you back at the respawn point.
     const keepLoaded = streamAt ? f : null; // don't unload the floor the player is standing on meanwhile
-    library.update(near.x, near.y, near.z, keepLoaded);
-    for (const b of handBuilt) b.update(near.x, near.y, near.z, keepLoaded);
-    interiors.update(near.x, near.y, near.z, keepLoaded);
+    // 路跑 on a phone: the course is fenced off, so no building you run past needs its rooms. They came and went all the way
+    // round, 60 MB and more of pictures each, until the phone loaded the page again (使用者 2026-12-30：路跑跑到一半重新整理).
+    const outside = LIGHT_VIEW && playing && !streamAt && !!storyStore.getState().live.race;
+    const nx = outside ? 1e6 : near.x, nz = outside ? 1e6 : near.z;
+    library.update(nx, near.y, nz, keepLoaded);
+    for (const b of handBuilt) b.update(nx, near.y, nz, keepLoaded);
+    interiors.update(nx, near.y, nz, keepLoaded);
     frameWork.run(FRAME_WORK_MS);
     const earned = playing ? (playground?.update(dt, time, f.x, f.z) ?? 0) + sports.update(dt, time, f.x, f.y, f.z, rig.yaw, rig.pitch) : 0;
     if (earned > 0) {
