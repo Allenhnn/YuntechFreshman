@@ -436,7 +436,7 @@ export function Exam(): ReactNode {
         <div className="ex-count">
           {intro ? (
             <section className="ex-board">
-              <header><h2>期中小考</h2><span>MB109・監考 {PROFESSOR}教授</span></header>
+              <header><h2>期中小考</h2><span>MB109・監考 {PROFESSOR}</span></header>
               <dl className="ex-facts">
                 <div><dt>題數</dt><dd>{EXAM.length}<small>題</small></dd></div>
                 <div><dt>時間</dt><dd>{EXAM_TIME / 60}<small>分鐘</small></dd></div>

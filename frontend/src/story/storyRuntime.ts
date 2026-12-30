@@ -1052,7 +1052,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       add('cl2', '📷 攝影社', near(c, 0, 4), { shirt: 0x26a69a, pants: 0x34495e, hair: 0x2b211b }, true);
       add('cl3', '🏀 籃球社', near(c, 3, 3), { shirt: 0xf08a24, pants: 0x1f1f24, hair: 0x1c1a19 }, true);
     }
-    if (step && step.cond.t === 'quiz') add('teacher', `${PROFESSOR}教授`, near(step.room ? d.placeOf(step.room) : insidePoint(step.place), 0, 0), LOOKS.teacher);
+    if (step && step.cond.t === 'quiz') add('teacher', PROFESSOR, near(step.room ? d.placeOf(step.room) : insidePoint(step.place), 0, 0), LOOKS.teacher);
     // 隱藏劇情「休學」: only 陳家豪 meets the clerk, once near the office (name tags show through walls).
     const office = on() && mayLeave(playerName()) ? d.placeOf('資管系辦') : null;
     if (office && lastFrame && Math.abs(lastFrame.y - office.y!) < 1.5 && Math.hypot(office.x - lastFrame.x, office.z - lastFrame.z) < 30) {
@@ -1352,8 +1352,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           window.setTimeout(() => {
             if (currentStep()?.cond.t !== 'quiz' || st().scene) return;
             open({ kind: 'vn', id: 'retakeVn', lines: [
-              { who: `${PROFESSOR}教授`, text: `${r.score} 分……不及格喔。` },
-              { who: `${PROFESSOR}教授`, text: '給你一次機會，這份考卷重寫，及格才能離開。' },
+              { who: PROFESSOR, text: `${r.score} 分……不及格喔。` },
+              { who: PROFESSOR, text: '給你一次機會，這份考卷重寫，及格才能離開。' },
             ] });
           }, 400);
           return;
@@ -2024,7 +2024,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           setFlags({ skipped: (prog().flags.skipped ?? 0) + 1 });
           open({ kind: 'vn', id: 'skipVn', lines: [
             { who: '你', text: '（呼……成功溜出來了！）' },
-            { who: '', text: `就這樣翹掉了${PROFESSOR}教授的${COURSE}。` },
+            { who: '', text: `就這樣翹掉了${PROFESSOR}的${COURSE}。` },
             { who: '你', text: '下次點名會不會被抓到啊……算了，先去吃飯！' },
           ] });
         } else {
@@ -2034,9 +2034,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
             sneak.caught = true;
             setFlags({ badRecord: (prog().flags.badRecord ?? 0) + 1 });
             open({ kind: 'vn', id: 'caughtVn', lines: [
-              { who: `${PROFESSOR}教授`, text: '那位蹲在走道上的同學，你要去哪裡？', shake: true },
+              { who: PROFESSOR, text: '那位蹲在走道上的同學，你要去哪裡？', shake: true },
               { who: '你', text: '呃……我、我在找我的筆……' },
-              { who: `${PROFESSOR}教授`, text: '回座位坐好。上課不要亂跑。' },
+              { who: PROFESSOR, text: '回座位坐好。上課不要亂跑。' },
             ] });
           }
           storyActions.setLive({ sneak: { risk: sneak.risk } });

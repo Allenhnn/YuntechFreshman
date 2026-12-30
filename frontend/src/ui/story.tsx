@@ -52,7 +52,7 @@ export function useVoice(who: string | null, text: string, volume = 1): void {
     return () => api.hush();
   }, [who, text]); // eslint-disable-line react-hooks/exhaustive-deps
 }
-const PROF = `${PROFESSOR}教授`;
+const PROF = PROFESSOR;
 
 function sideText(id: string, p: StoryProgress): string {
   const q = SIDE_QUESTS.find((s) => s.id === id)!;
@@ -651,7 +651,7 @@ function IdentityCheck({ me, onDone }: { me: string; onDone: (ok: boolean) => vo
     // Easy ones about this class and yourself (使用者：簡單一點).
     const pool: { q: string; a: string; wrong: string[] }[] = [
       { q: '這堂課叫什麼名字？', a: COURSE, wrong: ['資料結構', '計算機概論', '會計學'] },
-      { q: '這堂課的教授叫什麼名字？', a: `${PROFESSOR}`, wrong: ['王大明', '林志豪', '張雅婷'] },
+      { q: '這堂課是哪位教授的課？', a: PROFESSOR, wrong: ['王教授', '林教授', '張教授'] },
       { q: '我們現在在哪間教室上課？', a: 'MA214', wrong: ['MA213', 'MA221', 'MB101'] },
       { q: '這間教室在管理一館的幾樓？', a: '2 樓', wrong: ['1 樓', '3 樓', '4 樓'] },
       { q: '你是哪一系的學生？', a: '資訊管理系', wrong: ['企業管理系', '財務金融系', '會計系'] },
@@ -980,9 +980,9 @@ function Diploma(): ReactNode {
   const [i, setI] = useState(0);
   const lines: { who: string; text: string }[] = [
     { who: '', text: '小考成績公布——及格了！教授請你留下來一下。' },
-    { who: `${PROFESSOR}教授`, text: '這一週你遲到過、跑過路跑、逛過社團，也撐過了我的小考。' },
-    { who: `${PROFESSOR}教授`, text: '雖然還只是大一的第一週……但我覺得你值得這個。' },
-    { who: `${PROFESSOR}教授`, text: `${name || '同學'}，恭喜你，從「新生第一週」畢業了！` },
+    { who: PROFESSOR, text: '這一週你遲到過、跑過路跑、逛過社團，也撐過了我的小考。' },
+    { who: PROFESSOR, text: '雖然還只是大一的第一週……但我覺得你值得這個。' },
+    { who: PROFESSOR, text: `${name || '同學'}，恭喜你，從「新生第一週」畢業了！` },
     { who: '你', text: '（雙手接過證書）謝謝教授！！' },
     { who: '', text: '從今天起，校園任你自由探索。還沒完成的支線和成就，隨時都可以繼續！' },
   ];
