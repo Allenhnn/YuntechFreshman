@@ -148,7 +148,7 @@ export const LECTURE: readonly { who: string; text: string }[] = [
 ];
 export const COURSE = '物件導向軟體工程';
 /** The professor of the MA214 class. */
-export const PROFESSOR = '郭姝妤';
+export const PROFESSOR = '郭教授';
 
 /** A line of a visual-novel scene: a speaker (empty = narration), the text, and how it is shown. */
 export interface VnLine {
@@ -197,9 +197,9 @@ export const LATE_VN: VnLine[] = [
 /** Sitting down late in MA214, before the make-up roll call. */
 export const MAKEUP_VN: VnLine[] = [
   { who: '', text: '你壓低身子走進教室，找了個空位坐下。全班都轉過頭來看你。' },
-  { who: `${PROFESSOR}教授`, text: '那位剛進來的同學，點名都點完了，你現在才到？' },
+  { who: PROFESSOR, text: '那位剛進來的同學，點名都點完了，你現在才到？' },
   { who: '你', text: '教授對不起，我睡過頭了……可以補點名嗎？' },
-  { who: `${PROFESSOR}教授`, text: '……好吧，第一週，給你一次機會。叫到你的時候，舉手說「有」。' },
+  { who: PROFESSOR, text: '……好吧，第一週，給你一次機會。叫到你的時候，舉手說「有」。' },
 ];
 /** Out of the dorm on Day 1: the bikes outside (the clock stops while it is read). */
 export const BIKE_VN: VnLine[] = [
