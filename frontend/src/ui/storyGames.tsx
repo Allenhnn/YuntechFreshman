@@ -25,7 +25,7 @@ let ctx: AudioContext | null = null;
 export function audio(): AudioContext | null {
   try {
     ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state !== 'running') void ctx.resume(); // an iPhone's 'interrupted' (a call, Siri) too
     return ctx;
   } catch {
     return null;
