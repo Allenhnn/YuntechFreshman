@@ -29,6 +29,8 @@ export interface StoryProgress {
     absent?: number;
     /** Late for the class of the current step: the roll call is over and waits to be made up. */
     late?: boolean;
+    /** Was late for a roll call at some point (kept: the professor mentions it on graduation day). */
+    wasLate?: boolean;
     /** Seconds left to reach the class of the current step (kept every few seconds). */
     classLeft?: number;
     /** 新手教學: tasks done so far (current step only). */

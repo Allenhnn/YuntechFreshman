@@ -246,7 +246,7 @@ export function createSportsGames(scene: Scene, tracker: ResourceTracker, courts
   const hud = (charge: number | null = null, sweet: [number, number] | null = null): void => {
     if (!kind) { actions.setSport(null); topTimer.clear(); return; }
     // The clock itself is the top-centre countdown bar (使用者：所有倒數都用同一個 HUD).
-    if (kind === 'basketball') topTimer.set({ label: '籃球・限時投籃', left: timeLeft, total: 60, where: '時間內投進越多越好' });
+    if (kind === 'basketball') topTimer.set({ label: '籃球・限時投籃', left: timeLeft, total: 60, where: '時間內投進越多越好', aside: true });
     else if (kind === 'soccer') topTimer.set({ label: '足球・限時射門', left: soccerTime, total: 60, where: '時間內踢進越多越好' });
     else topTimer.clear();
     const info = kind === 'basketball' ? '時間內投進越多越好' : kind === 'soccer' ? `跑速 ×${(1 + Math.min(1.2, elapsed / 50)).toFixed(1)}`

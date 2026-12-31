@@ -1,3 +1,4 @@
+import { TOUCH } from './touch';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { uiScale } from './uiScale';
 import { ItemIcon } from './itemIcon';
@@ -165,7 +166,7 @@ export function InventoryModal(): ReactNode {
             )}
           </div>
         </div>
-        <p className="footer"><kbd>Tab</kbd> 或 <kbd>Esc</kbd> 關閉 · 點一下選取 · 拖曳換位置 · 雙擊拿出來看</p>
+        <p className="footer">{!TOUCH && <><kbd>Tab</kbd> 或 <kbd>Esc</kbd> 關閉 · </>}點一下選取 · 拖曳換位置 · {TOUCH ? '點兩下' : '雙擊'}拿出來看</p>
       </div>
       {ghostStack && <Ghost icon={<ItemIcon id={ghostStack.id} />} />}
     </div>

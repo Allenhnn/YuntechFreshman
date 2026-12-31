@@ -33,7 +33,7 @@ export function ElevatorModal(): ReactNode {
             </button>
           ))}
         </div>
-        <p className="footer">灰色樓層尚在建置中 · <kbd>Esc</kbd> 關閉</p>
+        <p className="footer">灰色樓層尚在建置中{!TOUCH && <> · <kbd>Esc</kbd> 關閉</>}</p>
       </div>
     </div>
   );
@@ -68,7 +68,7 @@ export function ShopModal(): ReactNode {
             ))}
           </div>
         )}
-        <p className="footer">你有 NT$ {coins} · <kbd>Esc</kbd> 關閉</p>
+        <p className="footer">你有 NT$ {coins}{!TOUCH && <> · <kbd>Esc</kbd> 關閉</>}</p>
       </div>
     </div>
   );

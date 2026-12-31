@@ -4,7 +4,7 @@ import type { HandBuiltBuilding } from '../buildings/buildingWorld';
 import { finishSteps, type Steps } from '../core/steps';
 import { MOUND_BOX, moundAt } from '../campus/mound';
 import { SIDEWALK_W, isLongtanMain } from '../campus/longtanConst';
-import { NavGrid, meshSolids, solidsFromPhysics, type NavField, type NavSolid } from './navGrid';
+import { INDOOR_STEP, NavGrid, postSolid, meshSolids, solidsFromPhysics, type NavField, type NavSolid } from './navGrid';
 
 /**
  * Navigation for the player, outdoors and inside buildings: one grid for the campus and one per storey
@@ -23,6 +23,8 @@ export interface NavRoute {
   via: string | null;
   /** The whole way on the map [x, z, …]. */
   path: number[];
+  /** The stretches after that one, each from where its predecessor's stairs / lift / door puts you. */
+  rest: { pts: number[]; via: string | null }[];
   /** Goal in a building whose inside is not loaded yet: the route ends at its door for now. */
   partial: boolean;
 }
@@ -65,7 +67,7 @@ interface Deps {
   closed: readonly Ring[];
   links(): readonly NavLink[];
   /** Collision meshes of the campus chunks loaded so far: shells, steps, terraces. They stream in as you walk. */
-  groundMeshes(): readonly { key: string; vertices: Float32Array; indices: Uint32Array }[];
+  groundMeshes(): readonly { key: string; vertices: Float32Array; indices: Uint32Array; trunks: readonly (readonly [number, number, number, number])[] }[];
 }
 
 /** A storey of a building; null stands for the campus outdoors. */
@@ -83,6 +85,17 @@ const inRing = (x: number, z: number, r: readonly number[]): boolean => {
   }
   return hit;
 };
+
+/** A route from its stretches, the one to walk now first. */
+export function routeOf(legs: NavRoute['rest'], partial: boolean): NavRoute {
+  const path: number[] = [];
+  for (const l of legs) for (let i = 0; i < l.pts.length; i += 3) {
+    const x = l.pts[i]!, z = l.pts[i + 2]!;
+    if (path.length < 2 || Math.hypot(path[path.length - 2]! - x, path[path.length - 1]! - z) > 0.05) path.push(x, z);
+  }
+  if (path.length === 2) path.push(path[0]!, path[1]!);
+  return { leg: legs[0]!.pts, via: legs[0]!.via, rest: legs.slice(1), path, partial };
+}
 
 export function createNavigator(d: Deps): Navigator {
   // --- Campus grid (built on first use) -----------------------------------------------------------
@@ -160,6 +173,7 @@ export function createNavigator(d: Deps): Navigator {
       });
       yield;
       yield* g.stack(low, PAD, shut);
+      yield* g.stack(m.trunks.map(([x, z, radius, height]) => postSolid(x, z, radius, height)), PAD, shut);
       beside.push(...got);
       for (const b of by) storeys.delete(b);
       if (by.size) lastGoal = null;
@@ -323,7 +337,7 @@ export function createNavigator(d: Deps): Navigator {
       x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz);
     }
     const onGround = Math.abs(z.base - moundAt((x0 + x1) / 2, (z0 + z1) / 2)) < 0.05;
-    const g = new NavGrid(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5, IN_CELL, onGround ? 0 : NaN);
+    const g = new NavGrid(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5, IN_CELL, onGround ? 0 : NaN, INDOOR_STEP);
     const og = outdoor();
     if (onGround) for (let i = 0; i < g.y.length; i++) g.y[i] = pit[og.at(g.x(i), g.z(i))] ? NaN : moundAt(g.x(i), g.z(i));
     const win = { x0: x0 - 2, z0: z0 - 2, x1: x1 + 2, z1: z1 + 2, y0: z.base - 0.7, y1: z.base + 2.2 };
@@ -371,7 +385,8 @@ export function createNavigator(d: Deps): Navigator {
       for (const c of s.grid.around(at.x, at.y, at.z, 3, 0.9)) {
         if (!s.in[c] || tried.has(c)) continue;
         const f = yield* s.grid.search(c, -1, (i) => !s.in[i]);
-        if (!best || f.count > best.field.count) best = { cell: c, field: f };
+        // Nearest first, so a further one has to be a good deal bigger: the room next door (through the wall) is about as big as this one.
+        if (!best || f.count > best.field.count * 3) best = { cell: c, field: f };
         // A spot boxed in by furniture: try the next bit of floor beside it.
         if (f.count > 400 || ++n >= 5) break;
         for (let i = 0; i < f.g.length; i++) if (f.g[i]! < Infinity) tried.add(i);
@@ -486,13 +501,7 @@ export function createNavigator(d: Deps): Navigator {
     }
     // Standing right at the stairs / door already: still a line, so its marker shows.
     for (const l of legs) if (l.pts.length === 3) l.pts.push(...l.pts);
-    const path: number[] = [];
-    for (const l of legs) for (let i = 0; i < l.pts.length; i += 3) {
-      const x = l.pts[i]!, z = l.pts[i + 2]!;
-      if (path.length < 2 || Math.hypot(path[path.length - 2]! - x, path[path.length - 1]! - z) > 0.05) path.push(x, z);
-    }
-    if (path.length === 2) path.push(path[0]!, path[1]!);
-    return { leg: legs[0]!.pts, via: legs[0]!.via, path, partial };
+    return routeOf(legs, partial);
   };
 
   /** Stand-ins for goals in rooms one cannot get into. */

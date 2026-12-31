@@ -14,6 +14,7 @@ import {
   type Scene,
 } from 'three';
 import type { ResourceTracker } from '../core/resources';
+import { TAG_REACH } from './npcs';
 
 /**
  * 三位神秘人物 (管院貓咪, 操場黑狗, 宿舍大笨鳥) and the 熱音社 drum kit: small low-poly figures
@@ -191,6 +192,7 @@ export function createCritters(scene: Scene, tracker: ResourceTracker): Critters
         const d = Math.hypot(dx, dz);
         l.root.visible = d < 120;
         if (!l.root.visible) continue;
+        if (l.tag) l.tag.visible = d < TAG_REACH;
         if (l.spec.kind === 'drumkit') { l.root.rotation.y = l.yaw; continue; }
         if (d < 10) {
           let dy = Math.atan2(dx, dz) - l.yaw;

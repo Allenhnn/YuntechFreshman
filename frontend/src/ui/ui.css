@@ -177,7 +177,7 @@ html.touch, html.touch body { overscroll-behavior: none; touch-action: none; }
 .login-taken-card p { margin: 0 0 20px; font-size: 14px; line-height: 1.7; color: var(--ink-soft); }
 .login-taken-card .btn { width: 100%; padding: 12px; font-size: 16px; }
 .login-offline { display: flex; flex-direction: column; gap: 10px; }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (pointer: fine) {
   .login-card { grid-template-columns: 1fr; }
   .login-hero { padding: 26px 24px; }
   .login-perks { display: none; }
@@ -290,7 +290,7 @@ kbd {
 @media (max-width: 1100px) {
   .map-keys { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (pointer: fine) {
   .map-legend { display: none; }
 }
 .map-menu {
@@ -424,13 +424,14 @@ kbd {
 .phone .page .setting { grid-template-columns: 84px 1fr 40px; gap: 8px; font-size: 13px; }
 .phone .home-bar { width: 110px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); margin: 8px auto 10px; }
 
+/* Below: narrow rules are for upright screens and small windows. A phone on its side is laid out on a virtual screen (uiScale.ts). */
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(0.96) translateY(6px); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes slide-up { from { opacity: 0; transform: translateY(40px); } }
 @keyframes bump { 40% { transform: scale(1.18); } }
 
-@media (max-width: 720px) {
+@media (max-width: 720px) and (orientation: portrait), (max-width: 720px) and (pointer: fine) {
   .coins { right: 14px; top: 242px; }
   .inventory { grid-template-columns: auto; }
 }
@@ -604,9 +605,9 @@ kbd {
 .sport-meter .sweet { position: absolute; top: 0; bottom: 0; background: rgba(47, 179, 90, 0.45); }
 .sport-meter .fill { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, #f2c21b, #f08a24 60%, #d22b26); }
 .sport-msg { font-size: 22px; font-weight: 800; color: var(--orange); animation: pop-in 0.2s ease; }
-.sport-hint { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+.sport-hint { text-wrap: balance; font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
 .title-screen .title-credit { left: min(430px, 100%); }
-@media (max-width: 760px) { .title-screen .title-credit, .login-screen .title-credit { display: none; } }
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (pointer: fine) { .title-screen .title-credit, .login-screen .title-credit { display: none; } }
 
 /* Settings → account */
 .account-settings { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -666,7 +667,7 @@ kbd {
 .ach-title b { display: block; font-weight: 400; font-size: 16px; }
 .ach-title span { font-size: 12px; }
 .title-tag { position: absolute; top: 72px; right: 210px; display: flex; align-items: center; gap: 5px; padding: 5px 13px 5px 10px; border-radius: 999px; background: #f2c230; color: #4a3300; font-size: 15px; box-shadow: var(--shadow); }
-@media (max-width: 720px) { .title-tag { right: 14px; top: 288px; } }
+@media (max-width: 720px) and (orientation: portrait), (max-width: 720px) and (pointer: fine) { .title-tag { right: 14px; top: 288px; } }
 .ach { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 12px; background: #eef1ee; text-align: center; filter: grayscale(1); opacity: 0.7; }
 .ach.got { background: #fff6dc; filter: none; opacity: 1; box-shadow: inset 0 0 0 2px #f2c230; }
 .ach i { font-style: normal; font-size: 26px; }
@@ -702,7 +703,7 @@ kbd {
 .admin-ach { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 11px; cursor: pointer; opacity: 0.6; }
 .chip.on { background: #fff6dc; border-color: #f2c230; opacity: 1; }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (pointer: fine) {
   .quest-tracker { top: 86px; width: min(320px, calc(calc(100 * var(--vw)) - 222px)); min-width: 170px; }
   .quiz-options { grid-template-columns: 1fr; }
 }
@@ -1116,7 +1117,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .wd-trend { margin-left: auto; padding: 1px 6px; border-radius: 6px; background: #ff7a1a; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; }
 .wd-trend.xmas { background: #c62f35; }
 .wd-note { margin: 0; font-size: 13px; color: var(--ink-soft); }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (pointer: fine) {
   html:not(.touch) .wd-shell { flex-direction: column; align-items: stretch; }
   html:not(.touch) .wd-shell > .wd-preview { width: auto; height: calc(34 * var(--vh)); }
   html:not(.touch) .wd-shell > .wardrobe { width: auto; height: auto; flex: 1; min-height: 0; align-self: stretch; }
@@ -1133,6 +1134,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .touch .wd-parts button { position: relative; min-width: 0; padding: 10px 2px; }
 .touch .wd-parts button.worn::after { position: absolute; top: 2px; right: 6px; }
 .touch .wd-item { min-height: 54px; min-width: 0; }
+.wd-item { text-wrap: balance; }
 .ui-portrait.touch .wd-shell { flex-direction: column; align-items: stretch; }
 .ui-portrait.touch .wd-shell > .wd-preview { height: auto; }
 .ui-portrait.touch .wd-shell > .wardrobe { width: auto; max-height: 48%; align-self: stretch; }
@@ -1221,7 +1223,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 .mx-end { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mx-end p { margin: 0; color: var(--ink-soft); }
 .mx-end .btn { margin-left: auto; }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (pointer: fine) {
   .mx-pt { height: calc(40 * var(--vh)); }
   .mx-pt.me { height: calc(32 * var(--vh)); }
   .mx-opts { grid-template-columns: 1fr; }
@@ -1477,6 +1479,7 @@ html.touch.ui-portrait .exam3d .ex-sus { top: 220px; }
 html.touch:not(.ui-portrait) .story-card .game-quit { position: fixed; inset: 12px 14px auto auto; transform: none; z-index: 5; }
 html.touch:not(.ui-portrait) #ui-root:has(.top-cd) .story-screen:has(.guitar, .boxing) { padding-bottom: clamp(12px, 100 * var(--vh) - 590px, 90px); }
 /* The full map has the screen to itself (its search box sits where the quest card is). */
+html.touch #ui-root:has(.inventory) .qt { visibility: hidden; } /* it would cover the title */
 html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-menu, .coins) { display: none; }
 
 /* Phones and tablets: a blurred panel over the moving picture is blurred again on every frame. */

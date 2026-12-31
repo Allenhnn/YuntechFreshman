@@ -75,7 +75,7 @@ export function InspectView(): ReactNode {
           <small>{def.description}</small>
         </div>
         <button className="btn primary" onClick={() => { api.useItem(insp.slot); api.closeModal(); }}>{actionLabel(insp.id)}</button>
-        <button className="btn" onClick={back}>{insp.fromInventory ? '放回背包' : '收起'} <kbd>Esc</kbd></button>
+        <button className="btn" onClick={back}>{insp.fromInventory ? '放回背包' : '收起'}{!TOUCH && <> <kbd>Esc</kbd></>}</button>
       </div>
     </div>
   );

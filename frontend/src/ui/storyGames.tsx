@@ -144,7 +144,7 @@ export function Lunch(): ReactNode {
       <div className="speaker"><Icon name="bento" /> 學生餐廳・猜拳輸的人請客{phase !== 'intro' && phase !== 'done' ? `　第 ${round} 輪` : ''}</div>
       {phase === 'intro' ? (
         <>
-          <p className="story-text">{ROOMMATE}：「位子佔好了！老規矩，猜拳輸的人請客，三個人一人 NT$ {LUNCH_EACH}。」<br />{ROOMMATE2}：「輸了可以上訴一次喔，公平吧？」</p>
+          <p className="story-text">{ROOMMATE}：「位子佔好了！老規矩，猜拳輸的人請客，三個人一人 NT${'\u00a0'}{LUNCH_EACH}。」<br />{ROOMMATE2}：「輸了可以上訴一次喔，公平吧？」</p>
           <IntroBtns label="剪刀、石頭——" onStart={() => setPhase('pick')} />
         </>
       ) : (
@@ -180,7 +180,7 @@ export function Lunch(): ReactNode {
           )}
           {phase === 'done' && payer && (
             <>
-              <p className="story-text">{payer === 'me' ? `結果：你請客，等等付 NT$ ${LUNCH_EACH * 3}。` : `結果：${WHO_NAME[payer]} 請客！你這餐免費`}</p>
+              <p className="story-text">{payer === 'me' ? `結果：你請客，等等付 NT$\u00a0${LUNCH_EACH * 3}。` : `結果：${WHO_NAME[payer]} 請客！你這餐免費`}</p>
               <button className="btn primary" onClick={() => storyEvents.finishScene({ kind: 'lunch', payer, appealWon })}>去排隊買餐！</button>
             </>
           )}

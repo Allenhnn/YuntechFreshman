@@ -88,7 +88,7 @@ export function QuestTracker(): ReactNode {
               <div className="mq-goal">{(p.flags.late && step.lateText) || ((p.flags.lunchQueue || p.flags.windDone || p.flags.fairStay) && step.queueText) || step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
-                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
+                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i><b>{live.place ?? step.place}</b><em>•</em>{live.distance}m</span>}
                 {live.timer && <span className="mq-timer">{live.timer}</span>}
                 {!TOUCH && live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
@@ -198,7 +198,7 @@ export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
     </div>
   );
   return (
-    <div className={`top-cd dial${urgent ? ' urgent' : ''}${live ? ' live' : ''}`} role="timer" aria-label={label}>
+    <div className={`top-cd dial${urgent ? ' urgent' : ''}${live ? ' live' : ''}${live?.aside ? ' aside' : ''}`} role="timer" aria-label={label}>
       <div className="top-cd-face">
         {ring(42, 9)}
         <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}</>}</div>
@@ -336,7 +336,7 @@ function QuitGame(): ReactNode {
   }, []);
   return (
     <>
-      <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開 <kbd>Esc</kbd></button>
+      <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開{!TOUCH && <> <kbd>Esc</kbd></>}</button>
       {ask && (
         <div className="game-quit-ask">
           <div>
@@ -981,7 +981,7 @@ function Diploma(): ReactNode {
   const [i, setI] = useState(0);
   const lines: { who: string; text: string }[] = [
     { who: '', text: '小考成績公布——及格了！教授請你留下來一下。' },
-    { who: PROFESSOR, text: '這一週你遲到過、跑過路跑、逛過社團，也撐過了我的小考。' },
+    { who: PROFESSOR, text: p.flags.wasLate || p.rollcalls.ok < p.rollcalls.total ? '這一週你遲到過、跑過路跑、逛過社團，也撐過了我的小考。' : '這一週你準時上課、跑過路跑、逛過社團，也撐過了我的小考。' },
     { who: PROFESSOR, text: '雖然還只是大一的第一週……但我覺得你值得這個。' },
     { who: PROFESSOR, text: `${name || '同學'}，恭喜你，從「新生第一週」畢業了！` },
     { who: '你', text: '（雙手接過證書）謝謝教授！！' },

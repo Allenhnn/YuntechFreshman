@@ -15,6 +15,17 @@ export function markNavPassable<T extends RAPIER.Collider>(c: T): T {
   return c;
 }
 
+/** Colliders that move about with the player (the tree trunks beside you): the grids know those trees from elsewhere. */
+const skipped = new WeakSet<RAPIER.Collider>();
+export function markNavSkip(c: RAPIER.Collider): RAPIER.Collider {
+  skipped.add(c);
+  return c;
+}
+
+/** A round post standing on the ground, e.g. a tree trunk. */
+export const postSolid = (x: number, z: number, r: number, h: number): NavSolid =>
+  ({ poly: null, cx: x, cz: z, r, x0: x - r, z0: z - r, x1: x + r, z1: z + r, y0: 0, y1: h, tris: null, door: false });
+
 /** One solid: its footprint (convex polygon, or a circle) and its height over any point of it. */
 export interface NavSolid {
   /** Footprint corners [x, z, …] (counter- or clockwise), or null for a circle. */
@@ -102,7 +113,7 @@ export function solidsFromPhysics(world: RAPIER.World, win?: { x0: number; z0: n
   const T = RAPIER.ShapeType;
   const hit = (s: NavSolid): boolean => !win || (s.x1 >= win.x0 && s.x0 <= win.x1 && s.z1 >= win.z0 && s.z0 <= win.z1 && s.y1 >= win.y0 && s.y0 <= win.y1);
   world.forEachCollider((c) => {
-    if (c.parent() || c.isSensor() || (only && !only(c))) return;
+    if (c.parent() || c.isSensor() || skipped.has(c) || (only && !only(c))) return;
     const t = c.translation(), type = c.shapeType();
     if (type === T.HeightField) return; // the flat campus ground: the grids' base height
     const q = c.rotation();
@@ -147,8 +158,10 @@ export function solidsFromPhysics(world: RAPIER.World, win?: { x0: number; z0: n
   return out;
 }
 
-/** Biggest step between neighbouring cells (the character's autostep is 0.35 m). */
+/** Biggest step between neighbouring cells of the campus grid (the character's autostep is 0.35 m; two treads can fall into one cell). */
 const STEP = 0.38;
+/** …and of a storey's fine grid: what the character climbs and no more, or routes lead over benches (0.36 m) and tables. */
+export const INDOOR_STEP = 0.35;
 /** How much more a step costs away from the course a walk should follow. */
 const OFF_COURSE = 2.5;
 /** What a step costs on each kind of ground (`NavGrid.ground`): roads first, then footpaths, then the rest. */
@@ -187,7 +200,7 @@ export class NavGrid {
   /** Columns and rows changed by `stack` since `finish`: [c0, r0, c1, r1]. */
   private touched: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
 
-  constructor(readonly x0: number, readonly z0: number, x1: number, z1: number, readonly cell: number, base: number) {
+  constructor(readonly x0: number, readonly z0: number, x1: number, z1: number, readonly cell: number, base: number, readonly step = STEP) {
     this.w = Math.max(1, Math.ceil((x1 - x0) / cell));
     this.h = Math.max(1, Math.ceil((z1 - z0) / cell));
     this.y = new Float32Array(this.w * this.h).fill(base);
@@ -312,7 +325,7 @@ export class NavGrid {
 
   /** Call once the heights are final (again after more `stack`s: only the part they touched is redone). */
   *finish(): Steps<void> {
-    const { w, h, y } = this;
+    const { w, h, y, step } = this;
     const first = !this.near.length;
     if (first) this.near = new Uint8Array(w * h);
     const [x0, z0, x1, z1] = this.touched;
@@ -328,14 +341,14 @@ export class NavGrid {
       for (let dr = -1; dr <= 1 && !this.near[i]; dr++) for (let dc = -1; dc <= 1; dc++) {
         const rr = r + dr, cc = c + dc;
         if (rr < 0 || cc < 0 || rr >= h || cc >= w) continue;
-        if (!(Math.abs(y[rr * w + cc]! - y[i]!) <= STEP)) { this.near[i] = 1; break; }
+        if (!(Math.abs(y[rr * w + cc]! - y[i]!) <= step)) { this.near[i] = 1; break; }
       }
     }
   }
 
   /** Numbers the joined-up pieces of floor (0: no floor), walking straight steps only, and says which is the biggest. */
   *parts(): Steps<{ of: Uint16Array<ArrayBuffer>; main: number }> {
-    const { w, h, y } = this, out = new Uint16Array(w * h), queue = new Int32Array(w * h);
+    const { w, h, y, step } = this, out = new Uint16Array(w * h), queue = new Int32Array(w * h);
     let n = 0, main = 0, most = 0, work = 0;
     for (let s = 0; s < out.length; s++) {
       if (s % 65536 === 0) yield;
@@ -349,7 +362,7 @@ export class NavGrid {
         const yi = y[i]!;
         for (let k = 0; k < 4; k++) {
           const j = k === 0 ? (c > 0 ? i - 1 : -1) : k === 1 ? (c < w - 1 ? i + 1 : -1) : k === 2 ? i - w : i + w;
-          if (j < 0 || j >= out.length || out[j] || !(Math.abs(y[j]! - yi) <= STEP)) continue;
+          if (j < 0 || j >= out.length || out[j] || !(Math.abs(y[j]! - yi) <= step)) continue;
           out[j] = n; queue[tail++] = j;
         }
       }
@@ -358,7 +371,7 @@ export class NavGrid {
     return { of: out, main };
   }
 
-  open(i: number, j: number): boolean { return Math.abs(this.y[i]! - this.y[j]!) <= STEP; }
+  open(i: number, j: number): boolean { return Math.abs(this.y[i]! - this.y[j]!) <= this.step; }
 
   /** Cells within `reach` metres whose floor is within `dy` of height `y`, nearest first. */
   around(x: number, y: number, z: number, reach: number, dy: number): number[] {
@@ -381,7 +394,7 @@ export class NavGrid {
    * `off` (from `offCourse`): cells that cost more to walk.
    */
   *search(from: number, to: number, stop?: (i: number) => boolean, off?: Uint8Array | null): Steps<NavField> {
-    const { w, h, y, near, cell, ground } = this;
+    const { w, h, y, near, cell, ground, step } = this;
     let m = to < 0 ? null : this.scratch;
     if (!m) {
       m = { g: new Float32Array(w * h).fill(Infinity), prev: new Int32Array(w * h).fill(-1), closed: new Uint8Array(w * h), used: [] };
@@ -418,9 +431,9 @@ export class NavGrid {
         const cc = c + dc, rr = r + dr;
         if (cc < 0 || rr < 0 || cc >= w || rr >= h) continue;
         const j = rr * w + cc;
-        if (closed[j] || !(Math.abs(y[j]! - yi) <= STEP)) continue;
+        if (closed[j] || !(Math.abs(y[j]! - yi) <= step)) continue;
         // No cutting a corner diagonally.
-        if (dr && dc && (!(Math.abs(y[r * w + cc]! - yi) <= STEP) || !(Math.abs(y[rr * w + c]! - yi) <= STEP))) continue;
+        if (dr && dc && (!(Math.abs(y[r * w + cc]! - yi) <= step) || !(Math.abs(y[rr * w + c]! - yi) <= step))) continue;
         const ng = g[i]! + (dr && dc ? 1.4142 : 1) * cell * (near[j] ? 2 : 1) * (off?.[j] ? OFF_COURSE : 1) * (ground ? GROUND_COST[ground[j]! as 0 | 1 | 2] : 1);
         if (ng < g[j]!) { if (g[j] === Infinity) used.push(j); g[j] = ng; prev[j] = i; heap.push(ng + est(j), j); }
       }

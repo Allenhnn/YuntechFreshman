@@ -28,7 +28,22 @@ export function createNavPointer(): NavPointer {
   const dials = document.getElementsByClassName('top-cd dial'); // the countdown at the top centre (live list)
   const DIAL_BOTTOM = 130, DIAL_REACH = 180; // px: kept clear below it, and to each side of the centre
   const lanes = document.getElementsByClassName('notices'); // toasts, messages, achievements (ui/notices.tsx)
+  const cards = document.getElementsByClassName('mq'), maps = document.getElementsByClassName('minimap-wrap'); // the story card (left), the map (right)
+  /** Lowers the tag's middle `y` when it would lie over the story card or the map at the top corners. */
+  const below = (x: number, y: number): number => {
+    const hw = el.offsetWidth / 2 + 8, hh = el.offsetHeight / 2 + 8;
+    for (const c of [cards[0], maps[0]]) {
+      const r = c?.getBoundingClientRect();
+      if (r?.height && x + hw > r.left && x - hw < r.right && y + hh > r.top && y - hh < r.bottom) y = r.bottom + hh;
+    }
+    return y;
+  };
   const touch = isTouchDevice();
+  /** Keeps all of the tag on the screen: a long name reaches further than the margin. */
+  const within = (x: number, W: number): number => {
+    const hw = (el.offsetWidth / 2) * (touch ? uiScale() : 1) + 8;
+    return Math.max(hw, Math.min(W - hw, x));
+  };
   let lastName = '', lastColor = '';
   return {
     update(camera, target, px, pz, visible) {
@@ -55,6 +70,9 @@ export function createNavPointer(): NavPointer {
         el.classList.remove('edge');
         arrow.style.transform = '';
         if (clear && Math.abs(sx - W / 2) < reach) sy = Math.max(sy, clear + el.offsetHeight);
+        const half = el.offsetHeight / 2;
+        sx = within(sx, W);
+        sy = below(sx, sy - half) + half;
         el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)${size}`;
         return;
       }
@@ -66,9 +84,11 @@ export function createNavPointer(): NavPointer {
       dx *= k; dy *= k;
       dy = Math.min(dy, floor - cy);
       if (clear && Math.abs(dx) < reach) dy = Math.max(dy, clear + el.offsetHeight / 2 - cy);
+      const x = within(cx + dx, W);
+      dy = below(x, cy + dy) - cy;
       el.classList.add('edge');
       arrow.style.transform = `rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
-      el.style.transform = `translate(${cx + dx}px, ${cy + dy}px) translate(-50%, -50%)${size}`;
+      el.style.transform = `translate(${x}px, ${cy + dy}px) translate(-50%, -50%)${size}`;
     },
     dispose() {
       el.remove();
