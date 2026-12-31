@@ -177,19 +177,20 @@ export function WindEnd({ tally, loser }: { tally: { name: string; n: number; me
   };
   useKeys((e) => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) throwHand(i); });
   const done = (sings: boolean): void => { api.click(); storyEvents.finishScene({ kind: 'windEnd', sing: sings }); };
-  const most = tally[0]?.n ?? 0;
+  const most = tally[0]?.n ?? 0, tied = tally.filter((x) => x.n === most).length;
+  const why = tied > 1 ? `有 ${tied} 個人都當鬼 ${most} 次，抽籤抽到${loser.me ? '你' : loser.name}了` : `${loser.me ? '你' : loser.name}當鬼最多次（${most} 次）`;
   return (
     <div className="wind-end">
       <div className="speaker">大風吹結束！</div>
       <div className="wind-rank">{tally.slice(0, 5).map((x) => <div key={x.name} className={x.name === loser.name ? 'most' : ''}><b>{x.name}</b><span>當鬼 {x.n} 次</span></div>)}</div>
       {!loser.me ? (
         <>
-          <p className="story-text">{loser.name}當鬼最多次（{most} 次），罰{loser.name}到中間唱一首歌！</p>
+          <p className="story-text">{why}，罰{loser.name}到中間唱一首歌！</p>
           <button className="btn primary" onClick={() => done(true)}>鼓掌！請{loser.name}唱歌</button>
         </>
       ) : duel === null ? (
         <>
-          <p className="story-text">你當鬼最多次（{most} 次），要接受小懲罰！</p>
+          <p className="story-text">{why}，要接受小懲罰！</p>
           <div className="rps-picks">
             <button className="btn primary" onClick={() => done(true)}>到中間唱歌</button>
             <button className="btn" onClick={() => { api.click(); setDuel('pick'); }}>和小安猜拳，贏了免罰</button>

@@ -2,6 +2,7 @@ import * as api from './authApi';
 import type { AuthUser } from './authApi';
 import { loadProgress, replaceProgress, saveListeners, type SaveData } from '../state/saveGame';
 import { actions, gameStore, type SpawnPoint } from '../state/store';
+import { setDepartment } from '../state/department';
 import { setPlayerName } from '../state/playerName';
 import { storyActions, storyStore, type StoryProgress } from '../state/story';
 
@@ -80,7 +81,7 @@ function parse(data: Record<string, unknown>): Payload | null {
 function applyLocally(p: Payload, owner: string): void {
   // Another account's player: their name is not this one's (it is asked for again).
   const before = readMeta().owner;
-  if (before !== null && before !== owner) setPlayerName('');
+  if (before !== null && before !== owner) { setPlayerName(''); setDepartment(''); }
   replaceProgress(p.progress);
   storyActions.replace(p.story ?? null);
   storyActions.resetPhone(); // the last player's chats

@@ -1,3 +1,4 @@
+import { department } from './state/department';
 import { ACESFilmicToneMapping, Euler, Group, type Mesh, type Object3D, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_BED, MY_ROOM } from './story/storyData';
@@ -175,7 +176,7 @@ import { stripEmoji } from './ui/icons';
 import { outsideRing, safeTeleportTarget } from './game/teleport';
 import { buildNavGraph, pathAhead, progressOn } from './game/navGraph';
 import { createGroundSurface } from './game/groundSurface';
-import { createNavigator, type NavLink, type NavRoute } from './game/navigator';
+import { createNavigator, routeOf, type NavLink, type NavRoute } from './game/navigator';
 import { createNavLine, legAhead, legLength, nearestOnLeg } from './game/navLine';
 import { CHECKPOINT_KEY, INTERIOR_LAYOUT, loadProgress, saveProgress } from './state/saveGame';
 import { animationSystem } from './ecs/systems/animation';
@@ -912,7 +913,7 @@ async function boot(): Promise<void> {
       if (name === '路跑起點') return snapToRoad(RACE_ROUTE[0]!.x, RACE_ROUTE[0]!.z, true);
       if (name === 'MA214' && ma) { const [x, z] = ma.planToWorld(47.75, 19.25); return { x, z, y: 3.6 }; }
       if (name === '資管系辦' && ma) { const [x, z] = ma.planToWorld(23.75, 22.5); return { x, z, y: 3.6 }; } // the end of the counter
-      if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(26, 49); return { x, z }; }
+      if (name === 'MB109' && mb) { const [x, z] = mb.planToWorld(30.45, 49); return { x, z }; } // the free strip behind the last row
       if (name === '學餐餐桌') return { ...CAFETERIA_TABLE };
       if (name === '街宣') return { ...PROMO_STAND };
       if (name === '聯誼廣場') return { ...MIXER_PLAZA };
@@ -1533,7 +1534,7 @@ async function boot(): Promise<void> {
   // --- Navigation upkeep: trim the guide as the player walks, reroute when far off it, arrive.
   let lastNavCheck = 0;
   let lastReroute = -Infinity;
-  const NAV_ARRIVE = 6, NAV_OFF_ROUTE = 15;
+  const NAV_ARRIVE = 3, NAV_OFF_ROUTE = 15;
   /** The route to a goal from where the player stands; the road race follows the roads instead. */
   type NavGoal = { name: string; x: number; y?: number; z: number };
   const planRoute = (x: number, z: number, wanted: NavGoal): NavRoute => {
@@ -1542,20 +1543,20 @@ async function boot(): Promise<void> {
     const course = navRoads ? story.raceLeg(to.x, to.z) : null;
     const path = course ? pathAhead(course, x, z) : navRoute(x, z, to.x, to.z), leg: number[] = [];
     for (let i = 0; i < path.length; i += 2) leg.push(path[i]!, moundAt(path[i]!, path[i + 1]!), path[i + 1]!);
-    return { leg, via: null, path, partial: false };
+    return { leg, via: null, rest: [], path, partial: false };
   };
   const showRoute = (nav: NavGoal, r: NavRoute, x: number, z: number): void => {
-    actions.setNav({ name: nav.name, x: nav.x, z: nav.z, ...(nav.y === undefined ? {} : { y: nav.y }), path: r.path, leg: r.leg, via: r.via, partial: r.partial, remaining: progressOn(r.path, x, z).remaining });
+    actions.setNav({ name: nav.name, x: nav.x, z: nav.z, ...(nav.y === undefined ? {} : { y: nav.y }), path: r.path, leg: r.leg, via: r.via, rest: r.rest, partial: r.partial, remaining: progressOn(r.path, x, z).remaining });
     navLine.set(r.leg);
     lastReroute = time;
   };
   /** A route being worked out, a few milliseconds per frame so the game does not stop for it; and where it starts. */
-  let routing: { goal: NavGoal; x: number; y: number; z: number } | null = null;
+  let routing: { goal: NavGoal; x: number; y: number; z: number; at: number } | null = null;
   const ROUTE_MS = 4;
   const startRoute = (goal: NavGoal): void => {
     const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
     if (navRoads) { routing = null; showRoute(goal, planRoute(x, z, goal), x, z); return; }
-    routing = { goal, x, y, z };
+    routing = { goal, x, y, z, at: time };
     const to = staffDetour(x, z, goal);
     navigator.begin({ x, y, z }, to.y === undefined ? { x: to.x, z: to.z } : { x: to.x, y: to.y, z: to.z }, story.courseTo(goal.x, goal.z));
   };
@@ -1564,11 +1565,13 @@ async function boot(): Promise<void> {
     const { goal } = routing, nav = gameStore.getState().nav;
     // Ended, or already there.
     if (!nav || nav.x !== goal.x || nav.z !== goal.z || nav.y !== goal.y) { routing = null; return; }
-    const r = navigator.advance(ROUTE_MS);
+    const r = navigator.advance(time - routing.at > 1 ? ROUTE_MS * 2 : ROUTE_MS);
     if (r === undefined) return;
     const x = Transform.x[eid]!, y = Transform.y[eid]!, z = Transform.z[eid]!;
-    // Taken elsewhere meanwhile (stairs, a lift, a teleport): again from here.
-    if (Math.abs(y - routing.y) > 1.6 || Math.hypot(x - routing.x, z - routing.z) > 15) { startRoute(goal); return; }
+    // Taken elsewhere meanwhile (stairs, a lift, a teleport): again from here. Not for having run on along the way it found:
+    // a long route takes seconds, and one that started over every 15 m never came to an end while running.
+    const moved = Math.hypot(x - routing.x, z - routing.z) > 15;
+    if (Math.abs(y - routing.y) > 1.6 || (moved && !(r && nearestOnLeg(r.leg, x, y, z).off < 8))) { startRoute(goal); return; }
     routing = null;
     showRoute(goal, r ?? planRoute(x, z, goal), x, z);
   };
@@ -1582,7 +1585,7 @@ async function boot(): Promise<void> {
     const left = nav.via || navRoads ? Infinity : legLength(legAhead(nav.leg, x, y, z)) + nearestOnLeg(nav.leg, x, y, z).off;
     // Arrived: near it, on its floor, and (indoors) past the walls in between.
     // Or at the end of the line, when the goal itself is shut off (a locked room, a closed building).
-    if (left < 1.5 || (Math.hypot(nav.x - x, nav.z - z) < NAV_ARRIVE && Math.abs((nav.y ?? moundAt(nav.x, nav.z)) - y) < 2 && (navRoads || left < (indoors ? 3 : NAV_ARRIVE + 2)))) {
+    if (left < 1.5 || (Math.hypot(nav.x - x, nav.z - z) < NAV_ARRIVE && Math.abs((nav.y ?? moundAt(nav.x, nav.z)) - y) < 2 && (navRoads || left < (indoors ? 1.8 : NAV_ARRIVE + 2)))) {
       actions.setNav(null);
       navLine.set(null);
       actions.toast(`🏁 已抵達 ${nav.name}`);
@@ -1592,6 +1595,11 @@ async function boot(): Promise<void> {
     // Off the line (closer rules indoors), on another floor (stairs, lift, a door), or the goal's building has loaded.
     const here = nearestOnLeg(nav.leg, x, y, z);
     const floorChanged = here.dy > 1.6 && !navRoads;
+    if (floorChanged) {
+      // Up or down as told: on with the next stretch at once (working it all out again took seconds, with 「下樓」 still showing).
+      const k = nav.rest.findIndex((l) => { const p = nearestOnLeg(l.pts, x, y, z); return p.off < 4 && p.dy < 1.6; });
+      if (k >= 0) { routing = null; showRoute(nav, routeOf(nav.rest.slice(k), nav.partial), x, z); return; }
+    }
     const stray = here.off > (navRoads ? NAV_OFF_ROUTE : navigator.indoors({ x, y, z }) ? 2.5 : 6);
     const blocked = !navRoads && !navigator.holds(nav.leg); // steps or a terrace that loaded just now
     // The old line stays until the new one is ready.
@@ -1700,7 +1708,7 @@ async function boot(): Promise<void> {
         const px = Transform.x[eid]!, pz = Transform.z[eid]!;
         navRoads = !!cmd.roads;
         // The goal at once; the way there as soon as it is worked out.
-        actions.setNav({ name: cmd.name, x: cmd.x, z: cmd.z, ...(cmd.y === undefined ? {} : { y: cmd.y }), path: [px, pz, px, pz], leg: [], via: null, partial: false, remaining: Math.hypot(cmd.x - px, cmd.z - pz) });
+        actions.setNav({ name: cmd.name, x: cmd.x, z: cmd.z, ...(cmd.y === undefined ? {} : { y: cmd.y }), path: [px, pz, px, pz], leg: [], via: null, rest: [], partial: false, remaining: Math.hypot(cmd.x - px, cmd.z - pz) });
         navLine.set(null);
         startRoute(cmd);
         if (!cmd.quiet) actions.toast(`開始導航：${cmd.name}`);
@@ -1822,7 +1830,7 @@ async function boot(): Promise<void> {
         if (item && FOOD.has(item)) storyEvents.eat(item);
         if (item === 'poop') afterEffects.poop();
         if (item === 'condom') afterEffects.condom();
-        if (item === 'studentCard') actions.toast(`🪪 國立雲林科技大學・${playerName()}　學號 ${studentId(storyStore.getState().progress.studentNo)}`);
+        if (item === 'studentCard') actions.toast(`🪪 ${playerName()}　學號 ${studentId(storyStore.getState().progress.studentNo)}\n國立雲林科技大學・${department()}`);
         return;
       }
       case 'storyGuide':
@@ -2471,7 +2479,7 @@ async function boot(): Promise<void> {
       rig.rotate(mouse.dx * k, mouse.dy * k * (ui.settings.invertY ? -1 : 1));
       // Game clock: one real second = one game minute, frozen in menus.
       // …and stopped while a visual-novel scene is on screen.
-      { const k = storyStore.getState().scene?.kind; if (k !== 'vn' && k !== 'leave') clockSeconds += dt; }
+      { const k = storyStore.getState().scene?.kind; if (k !== 'vn' && k !== 'leave') clockSeconds += dt * story.clockRate; }
       actions.setGameMinutes(START_MINUTES + Math.floor(clockSeconds));
     }
 
@@ -2541,7 +2549,7 @@ async function boot(): Promise<void> {
         actions.toast('已回到重生點');
       }
       // Walking into the invisible campus boundary: say why, at most every few seconds.
-      if (playing && time - lastBoundaryWarning > 4 && env.distanceToBoundary(Transform.x[eid]!, Transform.z[eid]!) < 1.2) {
+      if (playing && time - lastBoundaryWarning > 4 && env.distanceToBoundary(Transform.x[eid]!, Transform.z[eid]!) < 0.8) { // up against it (a route may pass a metre away)
         lastBoundaryWarning = time;
         actions.toast('🚧 校外區域禁止進入');
       }

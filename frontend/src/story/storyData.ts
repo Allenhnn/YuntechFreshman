@@ -1,3 +1,4 @@
+import { department, departmentShort } from '../state/department';
 import { MIXER_GUESTS } from './mixerGuests';
 import type { ItemId } from '../state/items';
 
@@ -72,6 +73,8 @@ export interface Step {
   cond: Cond;
   /** Clock (minutes of the day) when the step begins, if the story moves time on. */
   at?: number;
+  /** Minute of the day the clock stops at until this step is done, so lunch is never at midnight. Without it: DAY_END. */
+  until?: number;
   /** Clock (minutes of the day) when the step is done (the basketball game runs until dark). */
   doneAt?: number;
   /** Item handed over when the step begins. */
@@ -99,6 +102,8 @@ export interface Day {
   steps: Step[];
 }
 
+/** Where the clock stops on a day of the story that is not over yet. */
+export const DAY_END = 21 * 60 + 30;
 const hm = (h: number, m = 0): number => h * 60 + m;
 
 /**
@@ -146,6 +151,22 @@ export const LECTURE: readonly { who: string; text: string }[] = [
   { who: '同學', text: '（小聲）好想睡…' },
   { who: '郭教授', text: '多型呢，同一個方法呼叫，不同的物件會有不同的行為。' },
 ];
+/** 上課別睡著（使用者 2026-12-31：老師持續講話，有對話框）: the lesson goes on, line after line, while you fight to stay awake. */
+export const AWAKE_LECTURE: readonly string[] = [
+  '剛剛講到封裝。封裝就是把資料和操作資料的方法包在一起，外面只看得到介面。',
+  '就像你的鬧鐘，按一下它就停，你不用知道裡面怎麼響，結果你還是睡過頭。',
+  '所以屬性要設成 private，想改就呼叫方法，不要直接伸手進去拿，知道嗎？',
+  '接下來是繼承。子類別可以把父類別的屬性和方法拿來用，再加上自己的東西。',
+  '學生是人，老師也是人，共同的部分就寫在「人」這個類別，不用重複寫兩次。',
+  '這張 UML 類別圖大家抄一下，空心三角形的箭頭指向父類別，不要畫反了。',
+  '再來是多型。同一個方法呼叫，不同的物件會有不同的行為。',
+  '你叫貓出聲，牠喵一聲；你叫狗出聲，牠汪一聲，呼叫的都是同一行程式。',
+  '這三個詞期末一定考。我每年都這樣講，每年還是有人寫錯。',
+  '最後再複習一次：封裝、繼承、多型。下週小考會出，回去自己畫一遍類別圖。',
+];
+/** What the professor says while staring at you, and when the bell rings. */
+export const AWAKE_STARE = '後面那位同學，眼睛張開喔。我在看你，不要以為我沒發現。';
+export const AWAKE_DISMISS = '好，今天先上到這裡，下課！';
 export const COURSE = '物件導向軟體工程';
 /** The professor of the MA214 class. */
 export const PROFESSOR = '郭教授';
@@ -184,7 +205,7 @@ export const WAKE_VN: VnLine[] = [
   { who: '', text: '迷迷糊糊地摸到手機，螢幕上是室友傳來的訊息——' },
   // 使用者 2026-12-29: says who you are and what you are late for (asked again when 郭教授 doubts it is you).
   { who: ROOMMATE, text: '你人咧？？郭教授的物件導向在點名了！', phone: true, clock: '07:52' },
-  { who: ROOMMATE, text: '我們資訊管理系就剩你還沒到，快來管一 MA214！', phone: true, clock: '07:52' },
+  { who: ROOMMATE, get text() { return `我們${department()}就剩你還沒到，快來管一 MA214！`; }, phone: true, clock: '07:52' },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
 ];
@@ -247,47 +268,47 @@ export const DAYS: Day[] = [
   {
     title: '遲到危機與學餐猜拳',
     steps: [
-      { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '你人咧？？郭教授的物件導向正準備點名！我們資訊管理系就剩你還沒到，快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
-      { id: '1-T', text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
-      { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' }, lateText: '點名已經結束了…快到管理一館 2F 的 MA214 找空位坐下，跟教授補點名' },
-      { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'scene', scene: 'stayAwake' } },
-      { id: '1-4', text: '下課了，到學生餐廳和室友同一桌吃飯：猜拳輸的人請客！', place: CAFETERIA, cond: { t: 'talk', prompt: '按 E 和室友一起吃飯（猜拳）', scene: 'lunch' }, queueText: '到猴子食堂和室友一起排隊買餐', at: hm(12, 0), msg: { from: ROOMMATE, text: '我跟小胖在學餐佔好位子了，快來！今天老規矩，猜拳輸的請客 ✊✌️🖐', replies: [{ text: '馬上到！', answer: '快喔，飯要冷了 🍛' }, { text: '今天換我贏 ✊', answer: '哈哈你上次連輸三把耶，等著請客吧 😏' }, { text: '可以不要猜拳嗎…', answer: '不行！老規矩就是老規矩 🤣 不過輸了可以上訴一次' }] } },
+      { id: '1-1', until: hm(8, 5), text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, get text() { return `你人咧？？郭教授的物件導向正準備點名！我們${department()}就剩你還沒到，快來管一！`; }, replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
+      { id: '1-T', until: hm(8, 40), text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
+      { id: '1-2', until: hm(9, 10), text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' }, at: hm(8, 10), lateText: '點名已經結束了…快到管理一館 2F 的 MA214 找空位坐下，跟教授補點名' },
+      { id: '1-3', until: hm(11, 0), text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'scene', scene: 'stayAwake' } },
+      { id: '1-4', until: hm(13, 30), text: '下課了，到學生餐廳和室友同一桌吃飯：猜拳輸的人請客！', place: CAFETERIA, cond: { t: 'talk', prompt: '按 E 和室友一起吃飯（猜拳）', scene: 'lunch' }, queueText: '到猴子食堂和室友一起排隊買餐', at: hm(12, 0), msg: { from: ROOMMATE, text: '我跟小胖在學餐佔好位子了，快來！今天老規矩，猜拳輸的請客 ✊✌️🖐', replies: [{ text: '馬上到！', answer: '快喔，飯要冷了 🍛' }, { text: '今天換我贏 ✊', answer: '哈哈你上次連輸三把耶，等著請客吧 😏' }, { text: '可以不要猜拳嗎…', answer: '不行！老規矩就是老規矩 🤣 不過輸了可以上訴一次' }] } },
       { id: '1-5', text: '吃飽了，回宿舍 C3214 寢室的床上睡覺', place: DORM, cond: { t: 'sleep', until: 'nextDay' } },
     ],
   },
   {
     title: '聯誼與跑腿',
     steps: [
-      { id: '2-1', text: '起床！今天早上有聯誼', place: DORM, cond: { t: 'getUp' }, at: hm(8, 30), wake: true, msg: { from: ROOMMATE, text: '早上十點活動中心旁邊廣場的聯誼別忘了！穿帥一點啊 😎', replies: [{ text: '收到，我會穿帥一點', answer: '回寢室打開衣櫃挑一套！別穿拖鞋去 🩴❌' }, { text: '聯誼要幹嘛？', answer: '就聊天玩遊戲啊，記得多找人聊幾句 😉' }, { text: '不太想去…', answer: '去啦！說不定就脫單了 💘' }] } },
-      { id: '2-2', text: '回 C3214 寢室打開衣櫃，換一套帥氣穿搭', place: DORM, cond: { t: 'outfit' } },
-      { id: '2-3', text: '到活動中心廣場參加聯誼', queueText: '大風吹結束！自由聊天開始社交', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入大風吹', scene: 'mixer' }, at: hm(10, 0) },
-      { id: '2-4', text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿到校門口前的噴泉嗎？我在那邊等，會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接來校門口噴泉找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
+      { id: '2-1', until: hm(9, 0), text: '起床！今天早上有聯誼', place: DORM, cond: { t: 'getUp' }, at: hm(8, 30), wake: true, msg: { from: ROOMMATE, text: '早上十點活動中心旁邊廣場的聯誼別忘了！穿帥一點啊 😎', replies: [{ text: '收到，我會穿帥一點', answer: '回寢室打開衣櫃挑一套！別穿拖鞋去 🩴❌' }, { text: '聯誼要幹嘛？', answer: '就聊天玩遊戲啊，記得多找人聊幾句 😉' }, { text: '不太想去…', answer: '去啦！說不定就脫單了 💘' }] } },
+      { id: '2-2', until: hm(9, 50), text: '回 C3214 寢室打開衣櫃，換一套帥氣穿搭', place: DORM, cond: { t: 'outfit' } },
+      { id: '2-3', until: hm(11, 30), text: '到活動中心廣場參加聯誼', queueText: '大風吹結束！自由聊天開始社交', place: '聯誼廣場', cond: { t: 'talk', prompt: '按 E 加入大風吹', scene: 'mixer' }, at: hm(10, 0) },
+      { id: '2-4', until: hm(15, 0), text: '阿凱的隨身碟忘在管理二館 MB109，去幫他拿', place: CLASS2, room: 'MB109', cond: { t: 'pickup', item: 'usbDrive' }, msg: { from: ROOMMATE, text: '救命！我的隨身碟忘在管二 MB109 的桌上了，報告檔案全在裡面 😭 可以幫我拿到校門口前的噴泉嗎？我在那邊等，會給你跑腿費！', replies: [{ text: '好，我去拿', answer: '你是我的救命恩人 🙏 拿到直接來校門口噴泉找我' }, { text: '跑腿費多少？', answer: 'NT$100！夠你吃一頓了吧 💰' }, { text: '你自己去啦', answer: '拜託～我在趕報告走不開 😭 跑腿費 NT$100，好不好？' }] } },
       // Handing it over ends the day: the screen fades and Day 3 opens in your dorm bed (使用者).
-      { id: '2-5', text: '把隨身碟拿到校門口前的噴泉交給阿凱', place: GATE_FOUNTAIN, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
+      { id: '2-5', until: hm(17, 0), text: '把隨身碟拿到校門口前的噴泉交給阿凱', place: GATE_FOUNTAIN, cond: { t: 'talk', prompt: '按 E 把隨身碟交給阿凱', scene: 'returnUsb' } },
     ],
   },
   {
     title: '校園路跑',
     steps: [
-      { id: '3-1', text: '早起！今天是雲科路跑，下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 0), wake: true, give: 'raceBib', msg: { from: ROOMMATE, text: '號碼布幫你領了，在你桌上！七點半操場集合', replies: [{ text: '謝啦！', answer: '不客氣～號碼布記得別在胸前 🏃' }, { text: '可以不要跑嗎…', answer: '報名了就要跑完啦！跑完請你喝飲料 🧋' }, { text: '要跑多遠？', answer: '繞校園一大圈，有好幾個檢查點，照路線跑就對了。不能騎車喔！' }] } },
-      { id: '3-2', text: '到操場集合', place: '操場', cond: { t: 'enter' } },
+      { id: '3-1', until: hm(7, 20), text: '早起！今天是雲科路跑，下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 0), wake: true, give: 'raceBib', msg: { from: ROOMMATE, text: '號碼布幫你領了，在你桌上！七點半操場集合', replies: [{ text: '謝啦！', answer: '不客氣～號碼布記得別在胸前 🏃' }, { text: '可以不要跑嗎…', answer: '報名了就要跑完啦！跑完請你喝飲料 🧋' }, { text: '要跑多遠？', answer: '繞校園一大圈，有好幾個檢查點，照路線跑就對了。不能騎車喔！' }] } },
+      { id: '3-2', until: hm(7, 30), text: '到操場集合', place: '操場', cond: { t: 'enter' } },
       // Finishing the race ends the day: the screen fades and Day 4 opens in your dorm bed (使用者).
-      { id: '3-3', text: '跑完全程：依路線通過所有檢查點（不能騎車）', place: '路跑起點', cond: { t: 'run' } },
+      { id: '3-3', until: hm(9, 30), text: '跑完全程：依路線通過所有檢查點（不能騎車）', place: '路跑起點', cond: { t: 'run' } },
     ],
   },
   {
     title: '社團博覽會',
     steps: [
-      { id: '4-1', text: '起床，今天活動中心 B1 有社團博覽會', place: DORM, cond: { t: 'getUp' }, at: hm(9, 30), wake: true, msg: { from: ROOMMATE, text: '今天活動中心 B1 有社團博覽會！熱舞、熱音、吉他、拳擊、德撲、桌球都有擺攤，每攤都有小遊戲 🎪', replies: [{ text: '好啊，我去看看', answer: '加油！玩得好社長還會發獎金 💰' }, { text: '要玩幾攤？', answer: '至少逛三攤吧，集點才算逛完 😆' }, { text: 'B1 在哪？', answer: '活動中心湖邊那側的下沉廣場往裡走，長長的花磚走廊就是了' }] } },
+      { id: '4-1', until: hm(10, 0), text: '起床，今天活動中心 B1 有社團博覽會', place: DORM, cond: { t: 'getUp' }, at: hm(9, 30), wake: true, msg: { from: ROOMMATE, text: '今天活動中心 B1 有社團博覽會！熱舞、熱音、吉他、拳擊、德撲、桌球都有擺攤，每攤都有小遊戲 🎪', replies: [{ text: '好啊，我去看看', answer: '加油！玩得好社長還會發獎金 💰' }, { text: '要玩幾攤？', answer: '至少逛三攤吧，集點才算逛完 😆' }, { text: 'B1 在哪？', answer: '活動中心湖邊那側的下沉廣場往裡走，長長的花磚走廊就是了' }] } },
       // From the third booth on you choose: home to bed (Day 5 opens there) or play on (使用者).
-      { id: '4-2', text: `到活動中心 B1 的社團博覽會，挑戰 ${CLUB_NEED} 個社團攤位的小遊戲`, queueText: '想玩就繼續逛攤位；玩夠了，回宿舍 C3214 寢室的床上睡覺', place: '社團博覽會', cond: { t: 'clubs', need: CLUB_NEED } },
+      { id: '4-2', until: hm(20, 0), text: `到活動中心 B1 的社團博覽會，挑戰 ${CLUB_NEED} 個社團攤位的小遊戲`, queueText: '想玩就繼續逛攤位；玩夠了，回宿舍 C3214 寢室的床上睡覺', place: '社團博覽會', cond: { t: 'clubs', need: CLUB_NEED } },
     ],
   },
   {
     title: '期中小考',
     steps: [
-      { id: '5-1', text: '起床！今天 MB109 小考', place: DORM, cond: { t: 'getUp' }, at: hm(8, 0), wake: true, msg: { from: ROOMMATE, text: '今天八點四十 MB109 小考！物件導向的筆記借你看 📒', replies: [{ text: '謝啦，救星！', answer: '考好請我吃飯 😎' }, { text: '考什麼範圍？', answer: '類別、繼承、多型、UML 那些。多型一定會考！' }, { text: '我可以偷看你的嗎', answer: '我坐你右邊…但我也在亂猜 😅 而且教授會巡堂喔！' }] } },
-      { id: '5-2', text: `到管理二館 MB109 考試（10 題，${EXAM_PASS} 分及格）`, place: CLASS2, room: 'MB109', cond: { t: 'quiz' }, at: hm(8, 40) },
+      { id: '5-1', until: hm(8, 30), text: '起床！今天 MB109 小考', place: DORM, cond: { t: 'getUp' }, at: hm(8, 0), wake: true, msg: { from: ROOMMATE, text: '今天八點四十 MB109 小考！物件導向的筆記借你看 📒', replies: [{ text: '謝啦，救星！', answer: '考好請我吃飯 😎' }, { text: '考什麼範圍？', answer: '類別、繼承、多型、UML 那些。多型一定會考！' }, { text: '我可以偷看你的嗎', answer: '我坐你右邊…但我也在亂猜 😅 而且教授會巡堂喔！' }] } },
+      { id: '5-2', until: hm(9, 30), text: `到管理二館 MB109 考試（10 題，${EXAM_PASS} 分及格）`, place: CLASS2, room: 'MB109', cond: { t: 'quiz' }, at: hm(8, 40) },
     ],
   },
 ];
@@ -341,6 +362,8 @@ export interface Achievement {
   unavailable?: string;
 }
 
+/** 校園探險家: with the closed buildings about ten can be walked into (15 could not be done, nor could 強者 then). */
+export const EXPLORER_NEED = 8;
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'responsibleAdult', title: '負責任的大人', icon: '🛡️', desc: '購買保險套', secret: true, hint: '活動中心的販賣機，賣的不只有衛生紙' },
   { id: 'toiletTreasure', title: '發現大秘寶', icon: '💩', desc: '在活動中心的馬桶上撿到大便', secret: true, hint: '寶藏不一定在寶箱裡，活動中心的廁所去過了嗎？' },
@@ -348,16 +371,16 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'lake', title: '跳雲夢湖', icon: '🌊', desc: '跳進學生活動中心前的雲夢湖' },
   { id: 'run2020', title: '2020跑完', icon: '🏃', desc: '跑完雲科路跑全程' },
   { id: 'skip', title: '翹課', icon: '🚪', desc: '上課途中溜出教室', secret: true, hint: '老師講課好無聊，門又沒有鎖…' },
-  { id: 'cheat', title: '作弊', icon: '👀', desc: '小考時偷看隔壁', secret: true, hint: '考試時，眼睛不一定只看自己的考卷' },
+  { id: 'cheat', title: '作弊', icon: '👀', desc: '小考時偷用手機查答案', secret: true, hint: '考試時，手上拿的不一定是筆' },
   { id: 'bikeHit', title: '騎腳踏車撞別人', icon: '🚲', desc: '騎腳踏車撞到路人', secret: true, hint: '騎車不看路，會發生什麼事？' },
   { id: 'robBike', title: '搶腳踏車', icon: '🦹', desc: '把路人騎的腳踏車搶來騎', secret: true, hint: '找不到車？路上不是很多人在騎嗎' },
   { id: 'steal', title: '偷竊', icon: '🫣', desc: '在萊爾富沒付錢就拿走商品', secret: true, hint: '不是每個人都會走到萊爾富的櫃台' },
-  { id: 'perfectAttendance', title: '全勤寶寶', icon: '📅', desc: '一週所有點名都成功' },
+  { id: 'perfectAttendance', title: '全勤寶寶', icon: '📅', desc: '一週都沒遲到，每次點名都成功' },
   { id: 'earlyBird', title: '早起的鳥兒', icon: '🐦', desc: '08:30 前完成當天第二個目標' },
   { id: 'runGod', title: '路跑之神', icon: '⚡', desc: '路跑在目標時間內完賽' },
   { id: 'sharpShooter', title: '三分神射', icon: '🏀', desc: '一次投籃挑戰拿到 15 分以上' },
   { id: 'safeRider', title: '交通安全模範生', icon: '🦺', desc: '騎腳踏車累計 1 公里都沒撞到人' },
-  { id: 'explorer', title: '校園探險家', icon: '🧭', desc: '走進 15 棟不同的建築' },
+  { id: 'explorer', title: '校園探險家', icon: '🧭', desc: `走進 ${EXPLORER_NEED} 棟不同的建築` },
   { id: 'mixerStar', title: '聯誼之星', icon: '💫', desc: '聯誼時和三個人都聊得來、互加 LINE' },
   { id: 'selfie', title: '自拍一張', icon: '🤳', desc: '用手機相機的自拍模式拍一張照' },
   { id: 'graduateWeek', title: '第一週畢業', icon: '🎓', desc: '完成第一週的主線' },
@@ -452,7 +475,7 @@ export const MIXER: MixerPerson[] = [
         { text: '綠色隧道哪個時間最好拍？我也想去看看', delta: 10, reply: '早上！光線從樹葉縫灑下來超美。' },
       ] },
       { say: '那你呢？什麼系的？平常都在幹嘛？', options: [
-        { text: '資管系，平常打打球，偶爾也會亂拍照，不過都用手機哈哈', delta: 12, reply: '那下次可以一起去拍！' },
+        { get text() { return `${departmentShort()}，平常打打球，偶爾也會亂拍照，不過都用手機哈哈`; }, delta: 12, reply: '那下次可以一起去拍！' },
         { text: '就…上課啊，沒什麼特別的', delta: -6, reply: '這樣啊…', mood: 'meh' },
         { text: '我從國小開始說起好了…（講了五分鐘自己的人生）', delta: -12, reply: '……（她偷偷看了一下手機）', mood: 'awkward' },
         { text: '你猜猜看 😏', delta: -4, reply: '我不太會猜欸…', mood: 'meh' },

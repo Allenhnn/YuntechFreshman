@@ -112,6 +112,8 @@ export interface NavState {
   via: string | null;
   /** The goal's building has not loaded yet: the route ends at its door for now. */
   partial: boolean;
+  /** The stretches after this one (see NavRoute.rest). */
+  rest: { pts: number[]; via: string | null }[];
   remaining: number;
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TYPE_MS } from '../audio/babble';
+import { useDepartment } from '../state/department';
 import { usePlayerName, studentId } from '../state/playerName';
 import { useStory } from '../state/story';
 import { LEAVE_CLERK, LEAVE_CLOSING, LEAVE_ENDING, LEAVE_REASONS, LEAVE_STAY, leaveIntro } from '../story/leaveStory';
@@ -20,7 +21,7 @@ type Phase = 'intro' | 'ask' | 'reason' | 'reply' | 'form' | 'closing' | 'ending
 
 export function Leave(): ReactNode {
   const api = useApi();
-  const name = usePlayerName();
+  const name = usePlayerName(), dept = useDepartment();
   const no = useStory((s) => s.progress.studentNo);
   const [again] = useState(() => !!storyEvents.leftBefore());
   const [phase, setPhase] = useState<Phase>('intro');
@@ -102,7 +103,7 @@ export function Leave(): ReactNode {
         <div className="lv-form">
           <h2>休學申請書</h2>
           <dl>
-            <dt>系所</dt><dd>資訊管理系</dd>
+            <dt>系所</dt><dd>{dept}</dd>
             <dt>學號</dt><dd>{studentId(no)}</dd>
             <dt>姓名</dt><dd>{name}</dd>
             <dt>原因</dt><dd>{LEAVE_REASONS[reason]!.text}</dd>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { auth, useAuth } from '../state/auth';
+import { department } from '../state/department';
 import { nameStore } from '../state/playerName';
 import { useStory } from '../state/story';
 import { DAYS } from '../story/storyData';
@@ -111,7 +112,7 @@ export function IdLobby({ hasSave, hint, onContinue, onNew, onControls, onSettin
         <span className="idc-body">
           <span className="idc-photo"><img src="/icons/student-photo.jpg" alt="" draggable={false} /></span>
           <span className="idc-rows">
-            <span className="idc-row"><small>姓名</small><b>{name || '還沒取名字'}</b></span>
+            <span className="idc-row"><small>{name ? department() : '姓名'}</small><b>{name || '還沒取名字'}</b></span>
             <span className="idc-row">
               <small>帳號</small>
               <b>{online && user ? user.display_name || user.username : '離線遊玩'}</b>

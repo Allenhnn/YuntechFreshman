@@ -43,6 +43,7 @@ import { createCampusMaterials, type CampusMaterials } from './campusMaterials';
 import { CHUNK_SIZE, chunkKey, chunkOf, type CampusData, type ChunkBuild, type MeshBuffers, type Ring } from './campusTypes';
 import type { CampusWorkerApi } from './campusWorker';
 import { DEFAULT_CAMPUS_STYLE, DEFAULT_TOWN_STYLE, type FacadeData } from './facadeTypes';
+import { markNavSkip } from '../game/navGrid';
 import type { Entrance } from './entrances';
 
 /** Visual streaming radius (m, to the nearest point of a chunk) and unload hysteresis. */
@@ -79,7 +80,8 @@ export interface CampusWorld {
   update(x: number, z: number): void;
   /** Resolves once every chunk within the load radius of (x, z) is built. */
 /** Collision meshes of the chunks loaded now (shells, steps, terraces), for navigation. */
-  groundMeshes(): { key: string; vertices: Float32Array; indices: Uint32Array }[];
+  /** `trunks`: the chunk's trees, each x, z, radius, height. */
+  groundMeshes(): { key: string; vertices: Float32Array; indices: Uint32Array; trunks: [number, number, number, number][] }[];
     loadAround(x: number, z: number, onProgress?: (fraction: number) => void): Promise<void>;
   followShadow(x: number, z: number): void;
   setShadowQuality(quality: ShadowQuality): void;
@@ -451,6 +453,45 @@ export function createCampusWorld(
     });
   };
 
+  // --- Tree trunks -------------------------------------------------------------------------------
+  // Thousands of trees, but only the few beside you can be bumped into: a handful of posts that move along with you.
+  // (You used to walk, ride and look right through the trunks.)
+  const TRUNK_RADIUS = 0.22, TRUNK_HEIGHT = 3.2, TRUNK_REACH = 11, TRUNK_POSTS = 16;
+  const trunksOf = (rec: ChunkRecord): [number, number, number, number][] => {
+    const m = rec.trees?.matrices, out: [number, number, number, number][] = [];
+    if (m) for (let i = 0; i < m.length; i += 16) { const s = Math.hypot(m[i]!, m[i + 2]!); out.push([m[i + 12]!, m[i + 14]!, TRUNK_RADIUS * s, TRUNK_HEIGHT * m[i + 5]!]); }
+    return out;
+  };
+  const posts = Array.from({ length: TRUNK_POSTS }, () => {
+    const c = physics.createCollider(RAPIER.ColliderDesc.cylinder(TRUNK_HEIGHT / 2, TRUNK_RADIUS));
+    c.setEnabled(false);
+    markNavSkip(c);
+    return tracker.collider(c);
+  });
+  let postX = Infinity, postZ = Infinity, postChunks = -1;
+  const placePosts = (x: number, z: number): void => {
+    let ready = 0;
+    for (const rec of chunks.values()) if (rec.trees) ready++;
+    if (ready === postChunks && Math.hypot(x - postX, z - postZ) < 1.5) return;
+    postX = x; postZ = z; postChunks = ready;
+    const near: { d: number; m: Float32Array; i: number }[] = [];
+    for (const rec of chunks.values()) {
+      if (!rec.trees || rectDist(rec.cx, rec.cz, x, z) > TRUNK_REACH) continue;
+      const m = rec.trees.matrices;
+      for (let i = 0; i < m.length; i += 16) { const d = Math.hypot(m[i + 12]! - x, m[i + 14]! - z); if (d < TRUNK_REACH) near.push({ d, m, i }); }
+    }
+    near.sort((a, b) => a.d - b.d);
+    posts.forEach((c, k) => {
+      const t = near[k];
+      if (c.isEnabled() !== !!t) c.setEnabled(!!t);
+      if (!t) return;
+      const s = Math.hypot(t.m[t.i]!, t.m[t.i + 2]!), h = TRUNK_HEIGHT * t.m[t.i + 5]!;
+      c.setRadius(TRUNK_RADIUS * s);
+      c.setHalfHeight(h / 2);
+      c.setTranslation({ x: t.m[t.i + 12]!, y: t.m[t.i + 13]! + h / 2, z: t.m[t.i + 14]! });
+    });
+  };
+
   const dropCollider = (rec: ChunkRecord): void => {
     if (rec.collider) {
       physics.removeCollider(rec.collider, false);
@@ -525,6 +566,7 @@ export function createCampusWorld(
       }
     }
     if (queue.length) pump();
+    placePosts(x, z);
   };
 
   const snapStep = (): number => (2 * SHADOW_EXTENT) / sun.shadow.mapSize.x;
@@ -542,7 +584,7 @@ export function createCampusWorld(
       return { x: b.px + b.nx * margin, z: b.pz + b.nz * margin };
     },
     update: (x, z) => update(x, z),
-    groundMeshes: () => [...chunks].flatMap(([key, rec]) => (rec.state === 'ready' && rec.colliderData ? [{ key, vertices: rec.colliderData.vertices, indices: rec.colliderData.indices }] : [])),
+    groundMeshes: () => [...chunks].flatMap(([key, rec]) => (rec.state === 'ready' && rec.colliderData ? [{ key, vertices: rec.colliderData.vertices, indices: rec.colliderData.indices, trunks: trunksOf(rec) }] : [])),
     loadAround(x, z, onProgress) {
       update(x, z, true);
       const total = Math.max(1, [...chunks.values()].length);

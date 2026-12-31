@@ -490,7 +490,9 @@ export function createHandBuiltBuilding(
       lvl.furnitureColliders.forEach(({ h }, i) => {
         // The activity centre also stores corridor partitions in its custom fixture list.
         const partition = src.id === 'activity-centre' && h[1] >= 1 && Math.min(h[0], h[2]) <= .15;
-        if (!partition) seeThrough(colliders[before + i]!);
+        // Behind a pillar up to the ceiling the camera would see nothing but the pillar.
+        const pillar = h[1] >= 1.2 && Math.min(h[0], h[2]) >= 0.15;
+        if (!partition && !pillar) seeThrough(colliders[before + i]!);
       });
 
       // Door leaves: closed doors (stairs not yet open) and elevator doors.
