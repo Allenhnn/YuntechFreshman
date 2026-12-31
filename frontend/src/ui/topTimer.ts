@@ -18,6 +18,8 @@ export interface TopTimer {
   progress?: number;
   /** A short line under the label: what to do before the time runs out. */
   where?: string;
+  /** Left of the centre: what you aim at is behind the middle (the hoop). */
+  aside?: boolean;
 }
 
 const store = createStore<{ timer: TopTimer | null }>(() => ({ timer: null }));

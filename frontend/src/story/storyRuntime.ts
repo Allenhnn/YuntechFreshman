@@ -8,8 +8,9 @@ import { ITEMS, type ItemId } from '../state/items';
 import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
+  EXPLORER_NEED,
   ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
-  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_TALKS, WIND_VN, MIXER_GOAL, type Line } from './storyData';
+  STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, DAY_END, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_TALKS, WIND_VN, MIXER_GOAL, type Line } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
 import { awakeView } from '../game/awakeView';
@@ -182,6 +183,8 @@ export interface StoryRuntime {
   seatTaken(x: number, z: number): boolean;
   /** Movement speed multiplier (race stamina). */
   readonly speedFactor: number;
+  /** Game minutes per real second. */
+  readonly clockRate: number;
   /** How much faster (0…1) or slower (0…−1) than usual you run: speed pads and drinks (ui/speedFx.ts). */
   readonly rush: number;
   /** The roads [x, z, …] a route to this goal keeps to (the current step's, when it is the step's place), or null. */
@@ -446,6 +449,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     length: number;
   } | null = null;
   let speedFactor = 1;
+  /** Seconds since the last dialogue, before the race is set up. */
+  let runWait = 0;
   /** 路跑: the two item slots (the ? boxes fill them), and the last standings sent to the HUD. */
   let raceSlots: ItemId[] = [];
   let raceLive: { place: number; field: number; slots: ItemId[]; lap: string } | null = null;
@@ -883,13 +888,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     });
     d.navigate(points[0]!.x, points[0]!.z, RACE_ROUTE[1]!.name, true, true);
   };
-  /** Target time for 路跑之神: total route at a steady 5.5 m/s. */
-  const runTarget = (): number => {
-    if (!run) return Infinity;
-    let len = 0, px = d.placeOf('路跑起點')?.x ?? 0, pz = d.placeOf('路跑起點')?.z ?? 0;
-    for (const p of run.points) { len += Math.hypot(p.x - px, p.z - pz) * 1.25; px = p.x; pz = p.z; }
-    return len / 5.5;
-  };
+  /** Target time for 路跑之神: the whole course at 8.3 m/s, the lead pack's pace (5.5 m/s along a padded
+   *  straight-line length gave 9:34 for a race that takes about 3:30, so everybody got it). */
+  const runTarget = (): number => (run ? run.length / 8.3 : Infinity);
 
   // --- Beacons and characters -----------------------------------------------------------------
   const beacons = createBeacons(d.scene, d.tracker);
@@ -988,8 +989,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (payer === 'me' && coins < LUNCH_EACH * 3) {
           // 使用者 2026-12-24：輸了至少要有錢請客. The menu opens once the money is there.
           open({ kind: 'vn', id: 'lunchMoneyVn', lines: [
-            { who: '你', text: `（翻開錢包）……只剩 NT$ ${coins}？請三個人要 NT$ ${LUNCH_EACH * 3} 耶！`, shake: true },
-            { who: '媽媽', text: `這禮拜的生活費 NT$ ${LUNCH_ALLOWANCE} 轉過去囉，記得要吃飽！`, phone: true, buzz: true },
+            { who: '你', text: `（翻開錢包）……只剩 NT$\u00a0${coins}？請三個人要 NT$\u00a0${LUNCH_EACH * 3} 耶！`, shake: true },
+            { who: '媽媽', text: `這禮拜的生活費 NT$\u00a0${LUNCH_ALLOWANCE} 轉過去囉，記得要吃飽！`, phone: true, buzz: true },
             { who: '你', text: '得救了……謝謝媽！' },
           ] });
           return;
@@ -1132,7 +1133,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
   const boothDone = (id: ClubId, win: boolean, coins: number): void => {
     const b = CLUB_BOOTHS.find((c) => c.id === id)!;
     if (coins > 0) actions.addCoins(coins);
-    toast(`${b.icon} ${b.name}：${win ? '挑戰成功！' : '挑戰結束'}${coins ? `　+NT$ ${coins}` : ''}`);
+    toast(`${b.icon} ${b.name}：${win ? '挑戰成功！' : '挑戰結束'}${coins ? `　+NT$\u00a0${coins}` : ''}`);
     const done = prog().flags.clubs ?? [];
     if (!done.includes(id)) setFlags({ clubs: [...done, id] });
     const step = currentStep();
@@ -1262,8 +1263,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     storyActions.update((p) => ({ ...p, side: { ...p.side, [id]: { ...s, done, state: finished ? 'done' : 'active' } } }));
     if (finished) {
       if (q.reward.coins) actions.addCoins(q.reward.coins);
-      storyActions.celebrate(`支線完成：${q.title}`, [q.reward.coins ? `+NT$ ${q.reward.coins}` : '', q.reward.title ? `獲得稱號「${q.reward.title}」` : ''].filter(Boolean).join('　'));
-      toast(`🎉 支線完成：${q.title}${q.reward.coins ? `　+NT$ ${q.reward.coins}` : ''}${q.reward.title ? `　獲得稱號「${q.reward.title}」` : ''}`);
+      storyActions.celebrate(`支線完成：${q.title}`, [q.reward.coins ? `+NT$\u00a0${q.reward.coins}` : '', q.reward.title ? `獲得稱號「${q.reward.title}」` : ''].filter(Boolean).join('　'));
+      toast(`🎉 支線完成：${q.title}${q.reward.coins ? `　+NT$\u00a0${q.reward.coins}` : ''}${q.reward.title ? `　獲得稱號「${q.reward.title}」` : ''}`);
       d.sound('coin');
     } else {
       toast(`📌 ${q.title}：${done.length}/${q.total}`);
@@ -1358,14 +1359,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
           }, 400);
           return;
         }
-        toast(`📝 小考成績：${r.score} 分　及格！${r.cheated ? '（偷看了隔壁…）' : ''}`);
+        toast(`📝 小考成績：${r.score} 分　及格！${r.cheated ? '（偷偷用手機查了…）' : ''}`);
         // No dorm chat: 郭教授 presents the 畢業證書 right here.
         window.setTimeout(() => { pendingScene = 'diploma'; open({ kind: 'diploma' }); }, 600);
         return;
       }
       case 'diploma': {
         unlock('graduateWeek');
-        if (prog().rollcalls.total >= 2 && prog().rollcalls.ok === prog().rollcalls.total) unlock('perfectAttendance');
+        if (prog().rollcalls.total >= 1 && prog().rollcalls.ok === prog().rollcalls.total && !prog().flags.wasLate) unlock('perfectAttendance');
         actions.giveItem('diploma');
         if (step?.cond.t === 'quiz') advance(true);
         storyActions.celebrate('🎓 第一週畢業！', '自由探索模式開啟：支線和成就隨時都能繼續');
@@ -1397,7 +1398,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (payer === 'me') {
           const pay = LUNCH_EACH * 3; // you have it: see lunchMoneyVn
           actions.addCoins(-pay);
-          toast(`💸 猜拳輸了，你請客！付了 NT$ ${pay}`);
+          toast(`💸 猜拳輸了，你請客！付了 NT$\u00a0${pay}`);
         } else {
           unlock('treated');
           toast(`🎉 ${payer === 'kai' ? ROOMMATE : ROOMMATE2} 請客！這餐免費`);
@@ -1423,7 +1424,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (coins) actions.addCoins(coins);
         if (r.level >= 5) unlock('drummer');
         if (boothPlaying === 'band') { boothPlaying = null; boothDone('band', r.level >= 3, 0); }
-        else toast(`🥁 打鼓挑戰：過了 ${r.level} 關${coins ? `　+NT$ ${coins}` : ''}`);
+        else toast(`🥁 打鼓挑戰：過了 ${r.level} 關${coins ? `　+NT$\u00a0${coins}` : ''}`);
         if (step?.cond.t === 'talk' && step.cond.scene === 'drums') advance();
         return;
       }
@@ -1433,7 +1434,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (coins) actions.addCoins(coins);
         if (r.perfect >= 5) unlock('dancer');
         if (boothPlaying === 'dance') { boothPlaying = null; boothDone('dance', r.score >= 2000, 0); }
-        else toast(`🕺 熱舞社：${r.score} 分${coins ? `　+NT$ ${coins}` : ''}`);
+        else toast(`🕺 熱舞社：${r.score} 分${coins ? `　+NT$\u00a0${coins}` : ''}`);
         return;
       }
       case 'stayAwake':
@@ -1453,7 +1454,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (r.id === 'wakeVn' && step?.cond.t === 'getUp') { d.standUp(); advance(true); }
         if (r.id === 'lunchMoneyVn') {
           actions.addCoins(LUNCH_ALLOWANCE);
-          toast(`💰 收到生活費 NT$ ${LUNCH_ALLOWANCE}`);
+          toast(`💰 收到生活費 NT$\u00a0${LUNCH_ALLOWANCE}`);
           d.sound('coin');
         }
         if (r.id === 'lunchVn' && step?.cond.t === 'talk' && step.cond.scene === 'lunch') {
@@ -1520,7 +1521,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         return;
       case 'summary':
         unlock('graduateWeek');
-        if (prog().rollcalls.total >= 2 && prog().rollcalls.ok === prog().rollcalls.total) unlock('perfectAttendance');
+        if (prog().rollcalls.total >= 1 && prog().rollcalls.ok === prog().rollcalls.total && !prog().flags.wasLate) unlock('perfectAttendance');
         advance();
         toast('🎓 第一週結束！之後可以自由探索校園，繼續完成支線和成就');
         return;
@@ -1768,7 +1769,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     }
     return hit;
   };
-  const sealed = new Set(d.campus.buildings.filter((b) => b.sealed && b.name).map((b) => b.name!));
+  const sealed = new Set(d.campus.buildings.filter((b) => b.sealed && b.name).map((b) => b.name!)).add('觀雲閣'); // 觀雲閣 is an outside only: walking up to it is the visit
   const nearWalls = (f: StoryFrame, place: string, within: number): boolean =>
     (rings.get(place) ?? []).some((r) => {
       for (let i = 0, n = r.length / 2; i < n; i++) {
@@ -1832,7 +1833,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (tgt && far && (cur.room || tgt.y !== undefined || !inPlace(f, cur.place))) d.navigate(tgt.x, tgt.z, navName(cur), true, false, tgt.y);
       }
       const list = beaconList(f);
-      beacons.set(awakeView.on ? [] : list);
+      beacons.set(awakeView.on || gameStore.getState().sport ? [] : list); // not in front of the net or the goal while you play
       storyActions.setPins(list.filter((b) => b.key !== 'nav' && b.key !== 'card'));
       npcs.set(lastNpcs);
       lastCritters = critterSpecs();
@@ -1850,8 +1851,8 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       lastArea = f.area;
       if (f.area && buildingNames.has(f.area) && !prog().visited.includes(f.area)) {
         storyActions.update((p) => ({ ...p, visited: [...p.visited, f.area!] }));
-        if (prog().visited.length >= 15) unlock('explorer');
       }
+      if (on() && prog().visited.length >= EXPLORER_NEED) unlock('explorer'); // saves from when it asked for more get it too
       if (f.area === '大門') startSide('tour');
 
     }
@@ -1944,7 +1945,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
         if (cls.phase === 'timed' && cls.t <= 0) {
           // Too late (使用者 2026-12-23): the class is not lost, the roll call is made up once you sit in it.
           cls.phase = 'late';
-          setFlags({ late: true });
+          setFlags({ late: true, wasLate: true });
           open({ kind: 'vn', id: 'lateVn', lines: LATE_VN });
         }
       }
@@ -2086,7 +2087,10 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       }
     }
     // Race.
-    if (step?.cond.t === 'run' && !endingDay) {
+    // Not while 「集合完成」 is still being read out: the countdown ran, and then the clock, behind the dialogue.
+    if (step?.cond.t !== 'run') runWait = 0;
+    else if (!run) runWait = st().scene || st().unlockQueue.length ? 0 : runWait + dt;
+    if (step?.cond.t === 'run' && !endingDay && (run || runWait > 0.8)) {
       if (!run) {
         // From the 操場 assembly to the start line.
         const s0 = d.placeOf('路跑起點');
@@ -2177,7 +2181,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               // The result: your time, place, prize and whether you beat the 路跑之神 target.
               const mmss = `${Math.floor(t / 60)} 分 ${String(Math.floor(t % 60)).padStart(2, '0')} 秒`;
               window.setTimeout(() => storyActions.celebrate(`路跑完賽！成績 ${mmss}`,
-                `第 ${place} 名・${prize ? `獎金 NT$ ${prize}` : '前三名才有獎金'}・${t <= target ? '達成路跑之神目標！' : `目標 ${Math.floor(target / 60)} 分 ${String(Math.round(target % 60)).padStart(2, '0')} 秒`}`), 900);
+                `第 ${place} 名・${prize ? `獎金 NT$\u00a0${prize}` : '前三名才有獎金'}・${t <= target ? '達成路跑之神目標！' : `目標 ${Math.floor(target / 60)} 分 ${String(Math.round(target % 60)).padStart(2, '0')} 秒`}`), 900);
               setFlags({ runTime: Math.round(t) });
               unlock('run2020');
               if (t <= target) unlock('runGod');
@@ -2213,14 +2217,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       }
       const timer = null;
       storyActions.setLive({
-        distance: step!.cond.t === 'tutorial' ? 0 : step!.cond.t !== 'run' && inPlace(f, step!.place) && (step!.cond.t !== 'talk' || closeTo(step!.cond.scene, f)) ? 0 : Math.round(dist),
+        distance: step!.cond.t === 'tutorial' ? 0 : step!.cond.t !== 'run' && !prog().flags.fairStay && inPlace(f, step!.place) && (step!.cond.t !== 'talk' || closeTo(step!.cond.scene, f)) ? 0 : Math.round(dist),
         bearing: idx,
         timer,
         countdown: classTimer ? cdOf(Math.max(0, Math.ceil(cls.t)), cls.limit, `${step!.place} ${step!.room ?? ''}`.trim()) : null,
         stamina: null,
         note: null,
         place: run && step!.cond.t === 'run' ? `檢查點 ${run.next + 1}/${run.points.length}`
-          : step!.cond.t === 'talk' && !choosing(step!) && npcsFor(step!.cond.scene)[0] ? npcsFor(step!.cond.scene)[0]!.name : prog().flags.fairStay ? navName(step!) : step!.place,
+          : step!.cond.t === 'talk' && step!.cond.scene !== 'mixer' && !choosing(step!) && npcsFor(step!.cond.scene)[0] ? npcsFor(step!.cond.scene)[0]!.name : prog().flags.fairStay ? navName(step!) : step!.place,
       });
     } else {
       storyActions.setLive({ distance: null, bearing: null, timer: null, countdown: null, stamina: null, note: null, place: null });
@@ -2302,6 +2306,14 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     talkSpot,
     interact,
     get speedFactor() { return speedFactor; },
+    /** The five real minutes to the roll call are half an hour of the morning, not five hours (the class was at one in the afternoon). */
+    get clockRate() {
+      const step = on() ? currentStep() : null;
+      if (!step) return 1;
+      // Held at the step's own hour: a slow walk round the campus made it lunch at midnight.
+      if (gameStore.getState().gameMinutes >= dayStart(prog().day, step.until ?? DAY_END)) return 0;
+      return step.cond.t === 'class' ? 0.1 : 1;
+    },
     get rush() {
       const f = speedFactor / (run?.started ? 1.3 : 1);
       return f > 1.05 ? Math.min(1, (f - 1) / 0.6) : f < 0.95 ? -1 : 0;

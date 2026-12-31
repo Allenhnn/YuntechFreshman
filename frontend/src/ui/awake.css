@@ -44,6 +44,16 @@ body.awake-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.awake
 .aw-tip.on { opacity: 1; animation: aw-tip 0.28s ease-out; }
 @keyframes aw-tip { from { opacity: 0; scale: 0.6; } 60% { scale: 1.12; } }
 
+/* What the professor is saying, like the subtitles in class. Typed out: the rest of the line keeps its place. */
+.aw-line { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); box-sizing: border-box; display: none; align-items: baseline; gap: 14px; width: max-content; max-width: min(780px, calc(100 * var(--vw) - 200px)); padding: 11px 22px; border-radius: 16px; background: rgba(12, 16, 14, 0.86); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16); color: #fff; font-size: 20px; line-height: 1.45; pointer-events: none; transition: opacity 0.4s; }
+.aw-line.on { display: flex; }
+.aw-line em { flex: none; font-style: normal; color: #7fe0a0; }
+.aw-line p { margin: 0; }
+.aw-line b { font-weight: 400; }
+.aw-line i { font-style: normal; visibility: hidden; }
+.aw-line.hot { background: rgba(150, 30, 34, 0.94); }
+.aw-line.hot em { color: #ffd65a; }
+
 .aw-say { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); box-sizing: border-box; width: min(680px, calc(calc(100 * var(--vw)) - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px 24px 20px; border-radius: 20px; background: #fffdf6; color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); cursor: default; }
 html.ui-phone .aw-say { bottom: 20px; } /* low screen: clear of the professor's face */
 .aw-say p { margin: 0; font-size: 19px; line-height: 1.6; }

@@ -43,6 +43,8 @@ export interface Npcs {
 }
 
 const LEG = 0.8;
+/** Name tags show through walls, so only this near (m). */
+export const TAG_REACH = 30;
 /** Seconds from being punched to standing again. */
 const FALL_TIME = 2.2;
 
@@ -142,6 +144,7 @@ export function createNpcs(scene: Scene, tracker: ResourceTracker): Npcs {
         const d = Math.hypot(dx, dz);
         l.root.visible = d < 120;
         if (!l.root.visible) continue;
+        l.tag.visible = d < TAG_REACH;
         if (at) {
           l.tag.position.y = (at.sitting ? 1.72 : 2.05) + (l.spec.talk ? Math.abs(Math.sin(time * 3 + l.seed)) * 0.12 : 0);
           continue;

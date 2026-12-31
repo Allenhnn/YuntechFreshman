@@ -9,6 +9,8 @@ import { dispatch } from '../state/commands';
 import { StoryAdmin } from './story';
 import { Icon, Rich } from './icons';
 import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerName';
+import { setDepartment } from '../state/department';
+import { DeptScreen } from './deptPick';
 import { ReportPanel } from './report';
 import { CAN_INSTALL, InstallGuide } from './installGuide';
 import { IdLobby } from './idCard';
@@ -62,9 +64,9 @@ export function LoadingScreen(): ReactNode {
 }
 
 /** 取名字: what the player is called in the story (roll call, student card), with a dice for a name. */
-function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack: () => void }): ReactNode {
+function NameScreen({ initial, onDone, onBack }: { initial: string; onDone: (name: string) => void; onBack: () => void }): ReactNode {
   const api = useApi();
-  const [name, setName] = useState(() => nameStore.getState().name);
+  const [name, setName] = useState(initial);
   const [spin, setSpin] = useState(0);
   const ok = name.trim().length > 0;
   const roll = (): void => {
@@ -76,7 +78,7 @@ function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack
     <div className="screen">
       <form
         className="card name-card"
-        onSubmit={(e) => { e.preventDefault(); if (ok) onDone(name); }}
+        onSubmit={(e) => { e.preventDefault(); if (ok) onDone(name.trim()); }}
       >
         <Brand />
         <h2>你叫什麼名字？</h2>
@@ -96,7 +98,7 @@ function NameScreen({ onDone, onBack }: { onDone: (name: string) => void; onBack
         </div>
         <p className="name-note"><Icon name="lock" /> 名字只存在這台裝置，不會上傳或外流。骰子會挑台灣最常撞名的名字。</p>
         <div className="name-btns">
-          <button type="submit" className="btn primary" disabled={!ok}>就是這個名字，出發！</button>
+          <button type="submit" className="btn primary" disabled={!ok}>下一步，選系所</button>
           <button type="button" className="btn back" onClick={onBack}>返回</button>
         </div>
       </form>
@@ -113,6 +115,10 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   const [confirmingNew, setConfirmingNew] = useState(false);
   /** Asking for the player's name before a new game (or a save that has none yet). */
   const [naming, setNaming] = useState<null | 'new' | 'continue'>(null);
+  /** The name just given, while the 系所 is being chosen. */
+  const [named, setNamed] = useState<string | null>(null);
+  /** What was typed, kept when you come back from the 系所. */
+  const [draft, setDraft] = useState<string | null>(null);
   const [guide, setGuide] = useState(false); // 加到主畫面
   const account = useAuth((s) => s.status);
   const startNew = (): void => { api.click(); setConfirmingNew(false); setNaming('new'); };
@@ -152,13 +158,26 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
     );
   }
   if (panel === 'report') return <ReportPanel onBack={() => open('root')} />;
-  if (!paused && naming) {
+  if (!paused && naming && named === null) {
     return (
       <NameScreen
-        onBack={() => { api.click(); setNaming(null); }}
-        onDone={(name) => {
-          setPlayerName(name);
+        initial={draft ?? nameStore.getState().name}
+        onBack={() => { api.click(); setNaming(null); setDraft(null); }}
+        onDone={(name) => { api.click(); setDraft(name); setNamed(name); }}
+      />
+    );
+  }
+  if (!paused && naming && named !== null) {
+    return (
+      <DeptScreen
+        name={named}
+        onBack={() => { api.click(); setNamed(null); }}
+        onDone={(department) => {
+          setPlayerName(named);
+          setDepartment(department);
           setNaming(null);
+          setNamed(null);
+          setDraft(null);
           if (naming === 'new') api.startGame();
           else api.continueGame();
         }}

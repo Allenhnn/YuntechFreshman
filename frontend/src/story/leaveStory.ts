@@ -1,3 +1,4 @@
+import { DEFAULT_DEPARTMENT, department, departmentShort } from '../state/department';
 import type { Line } from './storyData';
 
 /** 隱藏劇情「休學」: who it is for, and its words. The scene itself: ui/leave.tsx. */
@@ -17,7 +18,9 @@ export const leaveIntro = (name: string, again: boolean): Line[] => (again ? [
   { who: '你', text: '我想辦休學。' },
   { who: LEAVE_CLERK, text: '……咦？你不是才剛入學嗎？你叫什麼名字？' },
   { who: '你', text: `${name}。` },
-  { who: LEAVE_CLERK, text: `我查一下……光我們學校就有七個${name}。你是資管系的那個吧？` },
+  { who: LEAVE_CLERK, text: `我查一下……光我們學校就有七個${name}。你是${departmentShort()}的那個吧？` },
+  // The counter is 資管系's.
+  ...(department() === DEFAULT_DEPARTMENT ? [] : [{ who: LEAVE_CLERK, text: '沒關係，都是管院的，我這邊可以一起幫你辦。' }]),
 ]);
 
 export const LEAVE_REASONS: { text: string; reply: string }[] = [

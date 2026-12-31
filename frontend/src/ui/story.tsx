@@ -1,5 +1,6 @@
 import { TOUCH } from './touch';
 import { touchText } from './touchText';
+import { department, otherDepartments } from '../state/department';
 import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGame } from '../state/store';
@@ -87,7 +88,7 @@ export function QuestTracker(): ReactNode {
               <div className="mq-goal">{(p.flags.late && step.lateText) || ((p.flags.lunchQueue || p.flags.windDone || p.flags.fairStay) && step.queueText) || step.text}</div>
               <div className="mq-foot">
                 {live.distance === 0 ? <span className="mq-here"><Icon name="pin" /> 就在這裡</span>
-                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i>{live.place ?? step.place}<em>•</em>{live.distance}m</span>}
+                  : live.distance !== null && <span className="mq-dist"><i style={{ transform: `rotate(${(live.bearing ?? 0) * 45}deg)` }}>↑</i><b>{live.place ?? step.place}</b><em>•</em>{live.distance}m</span>}
                 {live.timer && <span className="mq-timer">{live.timer}</span>}
                 {!TOUCH && live.distance !== 0 && <span className={`mq-nav${nav ? ' on' : ''}`}><kbd>G</kbd>{nav ? '導航中' : '導航'}</span>}
               </div>
@@ -197,7 +198,7 @@ export function TopCountdown({ hud }: { hud: boolean }): ReactNode {
     </div>
   );
   return (
-    <div className={`top-cd dial${urgent ? ' urgent' : ''}${live ? ' live' : ''}`} role="timer" aria-label={label}>
+    <div className={`top-cd dial${urgent ? ' urgent' : ''}${live ? ' live' : ''}${live?.aside ? ' aside' : ''}`} role="timer" aria-label={label}>
       <div className="top-cd-face">
         {ring(42, 9)}
         <div className="top-cd-time">{short ? <>{left.toFixed(1)}<small>秒</small></> : <>{mm}<i>:</i>{ss}</>}</div>
@@ -335,7 +336,7 @@ function QuitGame(): ReactNode {
   }, []);
   return (
     <>
-      <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開 <kbd>Esc</kbd></button>
+      <button className="game-quit interactive" onClick={() => setAsk(true)} aria-label="離開小遊戲"><Icon name="close" /> 離開{!TOUCH && <> <kbd>Esc</kbd></>}</button>
       {ask && (
         <div className="game-quit-ask">
           <div>
@@ -654,7 +655,7 @@ function IdentityCheck({ me, onDone }: { me: string; onDone: (ok: boolean) => vo
       { q: '這堂課是哪位教授的課？', a: PROFESSOR, wrong: ['王教授', '林教授', '張教授'] },
       { q: '我們現在在哪間教室上課？', a: 'MA214', wrong: ['MA213', 'MA221', 'MB101'] },
       { q: '這間教室在管理一館的幾樓？', a: '2 樓', wrong: ['1 樓', '3 樓', '4 樓'] },
-      { q: '你是哪一系的學生？', a: '資訊管理系', wrong: ['企業管理系', '財務金融系', '會計系'] },
+      { q: '你是哪一系的學生？', a: department(), wrong: otherDepartments().slice(0, 3) },
       { q: '我們學校的全名是？', a: '國立雲林科技大學', wrong: ['國立成功大學', '國立中正大學', '國立臺灣科技大學'] },
     ];
     return pool
@@ -980,7 +981,7 @@ function Diploma(): ReactNode {
   const [i, setI] = useState(0);
   const lines: { who: string; text: string }[] = [
     { who: '', text: '小考成績公布——及格了！教授請你留下來一下。' },
-    { who: PROFESSOR, text: '這一週你遲到過、跑過路跑、逛過社團，也撐過了我的小考。' },
+    { who: PROFESSOR, text: p.flags.wasLate || p.rollcalls.ok < p.rollcalls.total ? '這一週你遲到過、跑過路跑、逛過社團，也撐過了我的小考。' : '這一週你準時上課、跑過路跑、逛過社團，也撐過了我的小考。' },
     { who: PROFESSOR, text: '雖然還只是大一的第一週……但我覺得你值得這個。' },
     { who: PROFESSOR, text: `${name || '同學'}，恭喜你，從「新生第一週」畢業了！` },
     { who: '你', text: '（雙手接過證書）謝謝教授！！' },

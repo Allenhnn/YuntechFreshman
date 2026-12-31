@@ -21,6 +21,8 @@ export const VIEW = LIGHT_VIEW
 const TOO_LOW = LIGHT_VIEW ? 0.017 : 0.005;
 /** …and back once a little larger, so that it doesn't flicker at the limit. */
 const BACK = TOO_LOW * 1.25;
+/** In thick haze: at most this part of the screen's height. */
+const HAZED = 0.06;
 /** Below this the camera is in the closed dorm rooms under the campus (floor −17.9 m): the campus is out of sight. */
 const UNDER = -10;
 /** Shadows are drawn some 45 m around you. */
@@ -115,7 +117,10 @@ function largeEnough(o: Mesh | Line | Points, camera: PerspectiveCamera, tan: nu
   if (!o.frustumCulled || o instanceof InstancedMesh || !g.getAttribute('position')) return true;
   const d = centre(g, o.matrixWorld).distanceTo(camera.position);
   const r = g.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis();
-  const yes = !(r <= d * tan * (large.has(o) ? TOO_LOW : BACK)); // this way round: a part of 管理二館 has a size of NaN, and is to be drawn
+  // The haze takes small things from sight sooner, and all of what lies wholly beyond it.
+  const clear = (VIEW.hazeTo - (d - r)) / (VIEW.hazeTo - VIEW.hazeFrom);
+  const limit = Math.min(HAZED, (large.has(o) ? TOO_LOW : BACK) / Math.min(1, Math.max(0.01, clear)));
+  const yes = !(clear < 0 || r <= d * tan * limit); // this way round: a part of 管理二館 has a size of NaN, and is to be drawn
   if (yes) large.add(o); else large.delete(o);
   return yes;
 }

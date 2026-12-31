@@ -128,6 +128,7 @@ function Play({ run, paused, end }: PlayProps): ReactNode {
       if (c !== 'duck' && now < g.counter) { // the counter after a duck
         g.counter = 0;
         g.combo++;
+        g.best = Math.max(g.best, g.combo);
         g.score += Math.round(200 * (1 + Math.min(g.combo, 20) * 0.05));
         g.power = Math.min(100, g.power + 15);
         g.punch[c === 'left' ? 0 : 1] = { at: now, to: FACE };
