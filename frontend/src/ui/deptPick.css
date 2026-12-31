@@ -36,6 +36,7 @@
 .dp-list button:not(:disabled, .on):hover { background: rgba(255, 255, 255, 0.1) !important; }
 #ui-root .dp-list button.on { background: #f2c230; color: #3b2a00; }
 #ui-root .dp-list button:disabled { color: rgba(255, 255, 255, 0.55); font-size: 21px; }
+#ui-root .dp-list.many button { font-size: 20px; }
 .dp-list em { flex: none; width: 30px; font-size: 16px; font-style: normal; opacity: 0.75; }
 .dp-list span { flex: 1; min-width: 0; }
 .dp-list small { font-size: 17px; }

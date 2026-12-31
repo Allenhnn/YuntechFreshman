@@ -1,4 +1,4 @@
-import { department } from '../state/department';
+import { department, programme } from '../state/department';
 import { drawIcon, iconOf } from '../ui/icons';
 import {
   Color,
@@ -189,7 +189,7 @@ function paintCardFront(g: CanvasRenderingContext2D, W: number, H: number, who: 
   // The holder's lines.
   g.textAlign = 'left';
   g.fillStyle = '#1e1e1e';
-  const lines: [string, string][] = [['學號', who.id], ['姓名', who.name], ['學制', '四年制'], ['系所', dept]];
+  const lines: [string, string][] = [['學號', who.id], ['姓名', who.name], ['學制', programme(dept)], ['系所', dept]];
   lines.forEach(([k, v], i) => {
     const y = 300 + i * 66;
     g.font = `bold 42px ${KAI}`;

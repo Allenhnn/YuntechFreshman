@@ -30,7 +30,7 @@ export function DeptScreen({ name, onDone, onBack }: { name: string; onDone: (de
               <p>{college.open ? `${name}，你要去哪一系報到？` : '施工中，目前只開放管理學院'}</p>
             </div>
           </header>
-          <div className="dp-list" key={college.name} role="radiogroup" aria-label={`${college.name}的系所`}>
+          <div className={`dp-list${college.departments.length > 7 ? ' many' : ''}`} key={college.name} role="radiogroup" aria-label={`${college.name}的系所`}>
             {college.departments.map((d, i) => (
               <button key={d} type="button" role="radio" aria-checked={d === mine} disabled={!college.open} className={d === mine ? 'on' : ''}
                 onClick={() => { api.click(); setMine(d); }}>

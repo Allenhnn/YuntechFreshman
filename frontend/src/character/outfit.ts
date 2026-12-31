@@ -63,7 +63,7 @@ export const OUTFIT_ITEMS: readonly OutfitItem[] = [
   { id: 'shirtPink', part: 'shirt', name: '粉色襯衫', color: 0xf3a6bf },
   { id: 'poloBlue', part: 'shirt', name: '藍色 POLO', color: 0x2c6fd6 },
   { id: 'teeOversize', part: 'shirt', name: '卡其 oversize T', color: 0xc9b48f, trend: true },
-  { id: 'teeDept', part: 'shirt', get name() { return `${departmentShort()}系 T`; }, color: 0x1d3f7a },
+  { id: 'teeDept', part: 'shirt', get name() { return `${departmentShort()}${departmentShort().endsWith('系') ? '系' : ''} T`; }, color: 0x1d3f7a },
   { id: 'sunglasses', part: 'accessory', name: '墨鏡', color: 0x17171b, style: 'sunglasses', trend: true },
   { id: 'necklace', part: 'accessory', name: '項鍊', color: 0xe8b830, style: 'necklace' },
   { id: 'woolHat', part: 'accessory', name: '毛帽', color: 0xc62f35, style: 'woolHat' },
