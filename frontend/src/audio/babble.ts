@@ -72,7 +72,7 @@ interface Syllable { at: number; dur: number; h: number; bend: number; loud: num
 
 const SPOKEN = /[\p{L}\p{N}]/u;
 /** When each syllable falls. What is in （brackets） is thought or described, not said. */
-export function syllables(text: string): { list: Syllable[]; secs: number } {
+export function syllables(text: string, pace = 1): { list: Syllable[]; secs: number } {
   const chars = [...text];
   let depth = 0;
   const said = chars.map((c) => {
@@ -82,7 +82,7 @@ export function syllables(text: string): { list: Syllable[]; secs: number } {
     return ok;
   });
   const n = said.filter(Boolean).length;
-  const short = n <= SHORT, step = (short ? SHORT_MS : TYPE_MS) / 1000, every = short ? 1 : 2;
+  const short = n <= SHORT, step = ((short ? SHORT_MS : TYPE_MS) * pace) / 1000, every = short ? 1 : 2;
   const list: Syllable[] = [];
   let run = 0; // characters since the last pause
   chars.forEach((c, i) => {
@@ -101,8 +101,8 @@ export function syllables(text: string): { list: Syllable[]; secs: number } {
 }
 
 /** One line as samples at RATE (null: nothing to say). */
-export function renderLine(voice: Voice, text: string): Float32Array<ArrayBuffer> | null {
-  const { list, secs } = syllables(text);
+export function renderLine(voice: Voice, text: string, pace = 1): Float32Array<ArrayBuffer> | null {
+  const { list, secs } = syllables(text, pace);
   if (!list.length) return null;
   const long = voice.animal ? 0.45 : 0;
   const out = new Float32Array(Math.ceil((secs + long) * RATE));
@@ -160,7 +160,7 @@ export function renderLine(voice: Voice, text: string): Float32Array<ArrayBuffer
 
 export interface Babble {
   /** Speaks a line, cutting off the one before. */
-  say(who: string, text: string, volume?: number): void;
+  say(who: string, text: string, volume?: number, /** 2 = half as fast. */ pace?: number): void;
   hush(): void;
 }
 
@@ -178,10 +178,10 @@ export function createBabble(ctx: AudioContext, out: AudioNode): Babble {
     now = null;
   };
   return {
-    say(who, text, volume = 1) {
+    say(who, text, volume = 1, pace = 1) {
       hush();
       const voice = voiceOf(who);
-      const data = voice && renderLine(voice, text);
+      const data = voice && renderLine(voice, text, pace);
       if (!data) return;
       const buf = ctx.createBuffer(1, data.length, RATE);
       buf.copyToChannel(data, 0);

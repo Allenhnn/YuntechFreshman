@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { awakeView } from '../game/awakeView';
 import { TYPE_MS } from '../audio/babble';
-import { COURSE, LECTURE } from '../story/storyData';
+import { AWAKE_DISMISS, AWAKE_LECTURE, AWAKE_STARE, COURSE, PROFESSOR } from '../story/storyData';
 import { storyEvents } from '../story/storyRuntime';
 import { useApi } from './api';
 import { Icon } from './icons';
@@ -29,7 +29,9 @@ const TIPS = {
 type Tip = keyof typeof TIPS;
 const TIP_ORDER = Object.keys(TIPS) as Tip[];
 const CLOUDS = [{ x: 24, y: 34, s: 1.1 }, { x: 74, y: 40, s: 1.25 }, { x: 48, y: 40, s: 0.9 }] as const;
-const TEACHER = LECTURE[0]!.who;
+const TEACHER = PROFESSOR;
+/** The professor drones: this much slower than in a dialogue, and only a breath (s) between two lines. */
+const DRONE = 1.9, BREATH = 0.4;
 const SCOLD = '這位同學！上課睡覺？昨天晚上是跑去夜衝了嗎？眼睛睜開，這段期末會考，我們從頭再講一次。';
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -38,7 +40,8 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
  * 上課撐住別睡 (使用者 2026-12-22：重新設計、去除大多文字、完整體驗；選 A「眼皮」). The whole screen is your
  * eyes: tap Space (or the screen) fast to keep the lids up (使用者：長按改為快速連點，過程有提示跳出); stop and
  * they sink. Holding the key does nothing. The rules come first, on the exam's blackboard. Yawns pull harder, a daydream drifts in as
- * clouds (they stay, and pull you under, until you poke each one: 使用者 2026-12-23), the professor falls silent and stares (nod off then and you go twice as fast);
+ * clouds (they stay, and pull you under, until you poke each one: 使用者 2026-12-23), the professor speaks to you and stares (nod off then and you go twice as fast);
+ * the lesson itself never stops: line after line, spoken and in a box like in class（使用者 2026-12-31）;
  * a short tip pops up at each of these. Asleep: dark, then a piece of
  * chalk, the professor's scolding, and a button to start the lesson over; awake to the end: the bell.
  */
@@ -59,15 +62,24 @@ export function StayAwake(): ReactNode {
     const $ = <T extends Element>(s: string): T => el.querySelector<T>(s)!;
     const top = $<SVGPathElement>('.aw-top'), low = $<SVGPathElement>('.aw-low'), haze = $<HTMLElement>('.aw-haze');
     const alert = $<HTMLElement>('.aw-alert'), chalk = $<HTMLElement>('.aw-chalk'), bar = $<HTMLElement>('.aw-bar i'), pct = $<HTMLElement>('.aw-bar b'), flash = $<HTMLElement>('.aw-flash'), key = $<HTMLElement>('.aw-key'), tipEl = $<HTMLElement>('.aw-tip');
+    const lineEl = $<HTMLElement>('.aw-line'), typed = $<HTMLElement>('.aw-line b'), rest = $<HTMLElement>('.aw-line i');
     const clouds = [...el.querySelectorAll<HTMLElement>('.aw-cloud')];
     let waiting = true, raf = 0, last = performance.now(), lid = 0.5, now = 0;
-    let t = 0, val = 0.7, tapped = -1, out = 0, over: null | 'ok' | 'bad' = null, overT = 0, line = -1, wasStare = false, wasYawn = false, dreamt = false, hit = false, done = false;
+    let t = 0, val = 0.7, tapped = -1, out = 0, over: null | 'ok' | 'bad' = null, overT = 0, wasStare = false, wasYawn = false, dreamt = false, hit = false, scolded = false, done = false;
     let yawnA = 0, yawnB = 0, dreamAt = 0, stareAt = 0;
     let tip: Tip | null = null, tipAt = 0;
+    /** The professor's line: which comes next, the one being said, how long it has been going, how much of it is typed.
+     *  Real time, not the game's: on a slow device the game's runs behind, and the words would trail the voice. */
+    let next = 0, saying = '', saidFor = 0, shown = -1;
+    const speak = (text: string, volume = 1): void => {
+      saying = text; saidFor = 0; shown = -1;
+      lineEl.classList.toggle('on', !!text);
+      if (text) api.say(TEACHER, text, volume, DRONE); else api.hush();
+    };
     /** Per cloud: 0 away, 1 in view, then up to 2 popping. */
     let puffs = [0, 0, 0];
     const start = (): void => {
-      t = 0; val = 0.7; out = 0; over = null; overT = 0; line = -1; wasStare = wasYawn = dreamt = hit = false; puffs = [0, 0, 0];
+      t = 0; val = 0.7; out = 0; over = null; overT = 0; next = 0; speak(''); wasStare = wasYawn = dreamt = hit = scolded = false; puffs = [0, 0, 0];
       yawnA = 4.5 + Math.random(); yawnB = 20 + Math.random(); dreamAt = 8.5 + Math.random(); stareAt = 15 + Math.random();
       setEnd(null);
     };
@@ -101,6 +113,7 @@ export function StayAwake(): ReactNode {
 
     const step = (stamp: number): void => {
       const dt = Math.min(0.05, Math.max(0, (stamp - last) / 1000));
+      saidFor += Math.min(0.4, Math.max(0, (stamp - last) / 1000));
       last = stamp;
       now += dt;
       const dreaming = puffs.filter((p) => p === 1).length;
@@ -116,20 +129,19 @@ export function StayAwake(): ReactNode {
         const drain = t < 1.2 ? 0 : (yawning ? 5 : 2.6 + (t / LESSON) * 1.2) + dreaming * 0.4;
         val = Math.max(0, val - drain * TAP * dt);
         out = val < DROWSY ? out + dt * (staring ? 1.8 : 1) : Math.max(0, out - dt * 1.5);
-        // The lecture goes on, further away the sleepier you are; the silence is what warns you of the stare.
-        const at = Math.floor(t / 4.5);
-        if (staring && !wasStare) { api.hush(); line = at; }
-        else if (!staring && at !== line) {
-          line = at;
-          const said = LECTURE[at % LECTURE.length]!;
-          api.say(said.who, said.text, (said.who === TEACHER ? 0.7 : 0.4) * (val < DROWSY ? 0.5 : 1));
+        // The lecture goes on and on, further away the sleepier you are; what interrupts it is meant for you.
+        if (staring && !wasStare) speak(AWAKE_STARE);
+        else if (saidFor > (saying.length * TYPE_MS * DRONE) / 1000 + BREATH || !saying) {
+          speak(AWAKE_LECTURE[next % AWAKE_LECTURE.length]!, val < DROWSY ? 0.4 : 0.75);
+          next++;
         }
-        if (val <= 0 || out >= LIMIT) { over = 'bad'; puffs = [0, 0, 0]; api.hush(); }
-        else if (t >= LESSON) { over = 'ok'; puffs = [0, 0, 0]; api.hush(); api.awake('bell'); setEnd('ok'); }
+        if (val <= 0 || out >= LIMIT) { over = 'bad'; puffs = [0, 0, 0]; speak(''); }
+        else if (t >= LESSON) { over = 'ok'; puffs = [0, 0, 0]; speak(''); api.awake('bell'); setEnd('ok'); }
       } else {
         overT += dt;
         if (over === 'bad' && overT > 0.95) hit = true;
-        if (over === 'bad' && overT > 1.3 && line !== -2) { line = -2; setEnd('bad'); }
+        if (over === 'bad' && overT > 1.3 && !scolded) { scolded = true; setEnd('bad'); }
+        if (over === 'ok' && overT > 0.6 && !saying) speak(AWAKE_DISMISS, 0.9);
         if (over === 'ok' && overT > 3) { finish(); return; }
       }
       // The tip for what is happening; one stays long enough to read unless something more urgent comes.
@@ -144,6 +156,12 @@ export function StayAwake(): ReactNode {
           void tipEl.offsetWidth; // so the pop plays again
           tipEl.classList.add('on');
         }
+      }
+      if (saying) {
+        const n = Math.min(saying.length, Math.floor((saidFor * 1000) / (TYPE_MS * DRONE)) + 1);
+        if (n !== shown) { shown = n; typed.textContent = saying.slice(0, n); rest.textContent = saying.slice(n); }
+        lineEl.style.opacity = over ? '1' : val < DROWSY ? '0.55' : '1';
+        lineEl.classList.toggle('hot', staring);
       }
       wasYawn = yawning;
       wasStare = staring;
@@ -255,6 +273,7 @@ export function StayAwake(): ReactNode {
       )}
       <div className="aw-bar" role="progressbar" aria-label="上課進度"><Icon name="book" /><span><i /></span><b>0%</b><Icon name="bell" /></div>
       <div className="aw-tip" role="status" />
+      <div className="aw-line"><em>{TEACHER}</em><p><b /><i /></p></div>
       {end === 'bad' && <Scold onAgain={() => game.current.again()} />}
       {count >= 0 && (
         <div className="ex-count" onPointerDown={(e) => e.stopPropagation()}>

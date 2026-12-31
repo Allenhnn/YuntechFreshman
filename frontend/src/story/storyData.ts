@@ -147,6 +147,22 @@ export const LECTURE: readonly { who: string; text: string }[] = [
   { who: '同學', text: '（小聲）好想睡…' },
   { who: '郭教授', text: '多型呢，同一個方法呼叫，不同的物件會有不同的行為。' },
 ];
+/** 上課別睡著（使用者 2026-12-31：老師持續講話，有對話框）: the lesson goes on, line after line, while you fight to stay awake. */
+export const AWAKE_LECTURE: readonly string[] = [
+  '剛剛講到封裝。封裝就是把資料和操作資料的方法包在一起，外面只看得到介面。',
+  '就像你的鬧鐘，按一下它就停，你不用知道裡面怎麼響，結果你還是睡過頭。',
+  '所以屬性要設成 private，想改就呼叫方法，不要直接伸手進去拿，知道嗎？',
+  '接下來是繼承。子類別可以把父類別的屬性和方法拿來用，再加上自己的東西。',
+  '學生是人，老師也是人，共同的部分就寫在「人」這個類別，不用重複寫兩次。',
+  '這張 UML 類別圖大家抄一下，空心三角形的箭頭指向父類別，不要畫反了。',
+  '再來是多型。同一個方法呼叫，不同的物件會有不同的行為。',
+  '你叫貓出聲，牠喵一聲；你叫狗出聲，牠汪一聲，呼叫的都是同一行程式。',
+  '這三個詞期末一定考。我每年都這樣講，每年還是有人寫錯。',
+  '最後再複習一次：封裝、繼承、多型。下週小考會出，回去自己畫一遍類別圖。',
+];
+/** What the professor says while staring at you, and when the bell rings. */
+export const AWAKE_STARE = '後面那位同學，眼睛張開喔。我在看你，不要以為我沒發現。';
+export const AWAKE_DISMISS = '好，今天先上到這裡，下課！';
 export const COURSE = '物件導向軟體工程';
 /** The professor of the MA214 class. */
 export const PROFESSOR = '郭教授';
