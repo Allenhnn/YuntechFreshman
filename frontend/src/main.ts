@@ -2586,7 +2586,7 @@ async function boot(): Promise<void> {
       else actions.toast('🚫 警衛：滾出去！');
     }
     turnedAway &&= Math.hypot(Transform.x[eid]! - staffGuard.x, Transform.z[eid]! - staffGuard.z) < 14; // said once each time you come
-    if (playing && gateEvent === 'opened') { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
+    if (playing && gateEvent === 'opened' && !story.racing) { actions.toast('嗶！學生證感應成功'); audio.play('click'); }
     else if (playing && gateEvent === 'noCard') actions.toast('🚫 需要學生證感應才能通過');
     if (!playing) lastSave = time;
     else if (time - lastSave > AUTOSAVE_SECONDS) {
