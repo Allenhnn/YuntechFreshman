@@ -1,60 +1,72 @@
 # 報告當天保溫後端，避免冷啟動
 #
-# Render 免費方案的服務「沒有流量超過 15 分鐘就會休眠」，下一個請求要等約一分鐘才醒
-# （實測線上冷啟動 23 秒、本機模擬 0.1 CPU 是 29~34 秒）。Vercel 代理到外部後端的逾時
-# 是 120 秒，所以不會變成 504，但使用者就是得乾等——報告當場盯著白畫面半分鐘很難看。
-# 所以報告前後這段時間固定去戳一下，讓它保持清醒。
+# Render 免費方案的服務「沒有流量超過 15 分鐘就會休眠」，下一個請求要等約半分鐘到一分鐘才醒。
+# 報告前手動啟動這個 workflow，它會每 5 分鐘戳一次後端，持續到設定的時數為止。
 #
-# 只在 WINDOW_START ~ WINDOW_END 之間才真的去戳（台灣時間），其他時間排程照跑但什麼都不做，
-# 免得整個月都在保溫——那樣 Render 的 750 instance hours 和 Neon 的額度都會被吃掉。
+# 用法：GitHub → Actions → keep-warm → Run workflow → 選要保溫幾小時 → 報告前 10 分鐘以上按下去。
+# 提早結束：進到那次執行按 Cancel workflow。再按一次 Run workflow 會取代舊的，重新計時。
+#
+# 為什麼不用 schedule：GitHub 的排程不保證準時。實測 2026-12-17 ~ 12-31 設「每 5 分鐘」，
+# 實際間隔中位數是 5.5 小時、最短 2.75 小時，每次都超過 15 分鐘，等於沒有保溫。
+#
+# 後端網址直接讀 frontend/vercel.json，跟使用者實際連的永遠是同一台，換後端時不用改這裡。
 #
 # 打的是 /ping 不是 /health：/ping 不碰 Postgres，所以 Render 保持醒著的同時
-# Neon 照樣可以休眠省額度，真的有人存檔時才會被叫醒（Neon 喚醒不到一秒）。
+# Neon 照樣可以休眠省額度，真的有人存檔時才會被叫醒。
 name: keep-warm
 
 on:
-  schedule:
-    # 每 5 分鐘。GitHub 的排程常常會延遲 5~10 分鐘，用 5 分鐘才來得及趕在 15 分鐘休眠前戳到。
-    - cron: '*/5 * * * *'
-  workflow_dispatch: # 也可以在 Actions 頁面手動按，不管在不在時段內都會戳
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: 要保溫幾小時
+        type: choice
+        options: ['1', '2', '3', '4', '5']
+        default: '4'
 
-env:
-  BACKEND_URL: https://yuntechfreshman-1.onrender.com
-  # ↓↓↓ 報告當天改這兩行（台灣時間，格式 YYYY-MM-DD HH:MM）↓↓↓
-  # 建議設成報告前一小時 ~ 報告後半小時
-  WINDOW_START: '2026-12-24 08:00'
-  WINDOW_END: '2026-12-24 12:00'
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: true
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 330 # GitHub 單一 job 上限是 6 小時
     steps:
-      - name: 確認現在在不在保溫時段內
-        id: window
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            echo "手動觸發，直接保溫"
-            echo "go=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          now=$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')
-          # 格式固定，字串比大小就等於比時間
-          if [[ "$now" > "$WINDOW_START" && "$now" < "$WINDOW_END" ]]; then
-            echo "現在 $now，在 $WINDOW_START ~ $WINDOW_END 之間 → 保溫"
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "現在 $now，不在 $WINDOW_START ~ $WINDOW_END 之間 → 這次不做事"
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          EVENT: ${{ github.event_name }}
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: frontend/vercel.json
+          sparse-checkout-cone-mode: false
 
-      - name: 戳 /ping
-        if: steps.window.outputs.go == 'true'
+      - name: 持續戳 /ping
+        env:
+          HOURS: ${{ inputs.hours }}
         run: |
           set -euo pipefail
-          # 服務已經睡著的話，醒來要約一分鐘，所以給 90 秒
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 90 --retry 2 --retry-delay 5 "$BACKEND_URL/ping")
-          echo "GET $BACKEND_URL/ping -> $code"
-          test "$code" = "200"
+          # "https://xxx.onrender.com/:path*" → "https://xxx.onrender.com"
+          backend=$(jq -er 'first(.rewrites[] | select(.source | startswith("/api/")) | .destination) | sub("/:path\\*$"; "")' frontend/vercel.json)
+          end=$(( $(date +%s) + HOURS * 3600 ))
+          echo "保溫 ${backend}，到 $(TZ=Asia/Taipei date -d "@$end" '+%m-%d %H:%M')（台灣時間）"
+
+          fails=0
+          while [ "$(date +%s)" -lt "$end" ]; do
+            # 服務已經睡著的話，醒來要約一分鐘，所以給 90 秒
+            result=$(curl -sS -o /dev/null -w '%{http_code} %{time_total}s' --max-time 90 "$backend/ping") || true
+            echo "$(TZ=Asia/Taipei date '+%H:%M:%S') /ping -> $result"
+            if [[ "$result" == 200\ * ]]; then
+              fails=0
+              sleep 300
+            else
+              # 偶爾失敗沒關係，30 秒後重試；連續 5 次就是真的壞了，讓 job 變紅
+              fails=$(( fails + 1 ))
+              if [ "$fails" -ge 5 ]; then
+                echo "::error::後端連續 ${fails} 次沒有回 200，請到 Render 檢查服務狀態"
+                exit 1
+              fi
+              sleep 30
+            fi
+          done
+          echo "保溫時間到，結束"
