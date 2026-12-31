@@ -1,3 +1,4 @@
+import { department, departmentShort } from '../state/department';
 import { MIXER_GUESTS } from './mixerGuests';
 import type { ItemId } from '../state/items';
 
@@ -184,7 +185,7 @@ export const WAKE_VN: VnLine[] = [
   { who: '', text: '迷迷糊糊地摸到手機，螢幕上是室友傳來的訊息——' },
   // 使用者 2026-12-29: says who you are and what you are late for (asked again when 郭教授 doubts it is you).
   { who: ROOMMATE, text: '你人咧？？郭教授的物件導向在點名了！', phone: true, clock: '07:52' },
-  { who: ROOMMATE, text: '我們資訊管理系就剩你還沒到，快來管一 MA214！', phone: true, clock: '07:52' },
+  { who: ROOMMATE, get text() { return `我們${department()}就剩你還沒到，快來管一 MA214！`; }, phone: true, clock: '07:52' },
   { who: '你', text: '……點名？現在幾點……七點五十二？！' },
   { who: '你', text: '糟糕！睡過頭了！趕快起床！', shake: true },
 ];
@@ -247,7 +248,7 @@ export const DAYS: Day[] = [
   {
     title: '遲到危機與學餐猜拳',
     steps: [
-      { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, text: '你人咧？？郭教授的物件導向正準備點名！我們資訊管理系就剩你還沒到，快來管一！', replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
+      { id: '1-1', text: '睡過頭了！快下床', place: DORM, cond: { t: 'getUp' }, at: hm(7, 52), wake: true, quietMsg: true, msg: { from: ROOMMATE, get text() { return `你人咧？？郭教授的物件導向正準備點名！我們${department()}就剩你還沒到，快來管一！`; }, replies: [{ text: '馬上到！', answer: '快點啦！老師已經點到一半了 😱' }, { text: '我睡過頭了啦…', answer: '我就知道 😂 我先幫你拖一下，快騎車過來！' }, { text: '幫我喊一下「有」🙏', answer: '老師在看我這邊啦 😰 你自己快來！MA214！' }] } },
       { id: '1-T', text: '新手教學：在宿舍門口學會基本操作', place: DORM, cond: { t: 'tutorial' } },
       { id: '1-2', text: '衝去管理一館 2F 的 MA214 教室，找空位坐下，被點到時舉手', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'class' }, lateText: '點名已經結束了…快到管理一館 2F 的 MA214 找空位坐下，跟教授補點名' },
       { id: '1-3', text: '教授開始上課…撐住別睡著！', place: CLASS1, room: 'MA214', course: MAIN_ROAD_TO_MA, cond: { t: 'scene', scene: 'stayAwake' } },
@@ -452,7 +453,7 @@ export const MIXER: MixerPerson[] = [
         { text: '綠色隧道哪個時間最好拍？我也想去看看', delta: 10, reply: '早上！光線從樹葉縫灑下來超美。' },
       ] },
       { say: '那你呢？什麼系的？平常都在幹嘛？', options: [
-        { text: '資管系，平常打打球，偶爾也會亂拍照，不過都用手機哈哈', delta: 12, reply: '那下次可以一起去拍！' },
+        { get text() { return `${departmentShort()}，平常打打球，偶爾也會亂拍照，不過都用手機哈哈`; }, delta: 12, reply: '那下次可以一起去拍！' },
         { text: '就…上課啊，沒什麼特別的', delta: -6, reply: '這樣啊…', mood: 'meh' },
         { text: '我從國小開始說起好了…（講了五分鐘自己的人生）', delta: -12, reply: '……（她偷偷看了一下手機）', mood: 'awkward' },
         { text: '你猜猜看 😏', delta: -4, reply: '我不太會猜欸…', mood: 'meh' },

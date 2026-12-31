@@ -1,3 +1,4 @@
+import { department } from './state/department';
 import { ACESFilmicToneMapping, Euler, Group, type Mesh, type Object3D, PCFShadowMap, PerspectiveCamera, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createToolProps, type ToolSpot } from './items/toolProps';
 import { MY_BED, MY_ROOM } from './story/storyData';
@@ -1822,7 +1823,7 @@ async function boot(): Promise<void> {
         if (item && FOOD.has(item)) storyEvents.eat(item);
         if (item === 'poop') afterEffects.poop();
         if (item === 'condom') afterEffects.condom();
-        if (item === 'studentCard') actions.toast(`🪪 國立雲林科技大學・${playerName()}　學號 ${studentId(storyStore.getState().progress.studentNo)}`);
+        if (item === 'studentCard') actions.toast(`🪪 國立雲林科技大學・${department()}　${playerName()}　學號 ${studentId(storyStore.getState().progress.studentNo)}`);
         return;
       }
       case 'storyGuide':
