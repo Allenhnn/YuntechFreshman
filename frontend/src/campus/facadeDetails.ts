@@ -1,6 +1,7 @@
 import { mulberry32 } from '../core/math';
 import type { CampusBuilding, CampusRoad, Ring } from './campusTypes';
 import type { FacadeStyle } from './facadeTypes';
+import { CAFETERIA_ID } from './customFacades';
 import { DOOR_WIDTH, buildingEntrance, type Entrance } from './entrances';
 import type { GeoBuilder } from './chunkBuilder';
 
@@ -179,7 +180,7 @@ export function addFacadeDetails(
 
   // Canopy over the entrance (or, for buildings without an interior, the wall facing the nearest road).
   const entrance = doors[0] ?? (style.canopy && !b.doorless ? buildingEntrance(b, roads, skipEdges) : null);
-  if (style.canopy && entrance) {
+  if (style.canopy && entrance && b.id !== CAFETERIA_ID) { // 學生餐廳的兩個口是敞開的穿廊，沒有雨遮
     const w = ws[entrance.edge];
     if (w && w.len >= 6) {
       const mid = entrance.along;

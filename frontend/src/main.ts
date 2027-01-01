@@ -87,6 +87,7 @@ import { createSportsGames } from './minigames/sportsGames';
 import { combineGames, createFieldGames } from './minigames/fieldGames';
 import { RESTAURANTS } from './buildings/restaurants';
 import { damp, dampAngle } from './core/math';
+import { CAFETERIA_ID } from './campus/customFacades';
 import { cafeteriaBikes, cafeteriaBlockers, cafeteriaClearings, createCafeteriaQuarter, reshapeCafeteria } from './campus/cafeteriaQuarter';
 import { createSkyBridge } from './buildings/skyBridge';
 import { createAutoDoors, type DoorSpec } from './buildings/autoDoors';
@@ -653,7 +654,7 @@ async function boot(): Promise<void> {
     // Listed in the traced index (even with no doors): its doors are the plan's, no fallback door.
     const listed = traced?.entrances[String(b.id)];
     const e = listed ? listed[0] : buildingEntrance(b, campus.roads, photoEdges);
-    if (!e) continue;
+    if (!e || b.id === CAFETERIA_ID) continue; // 學生餐廳只有兩個敞開的穿廊口，沒有門扇
     const r = b.outer, n = r.length / 2, j = (e.edge + 1) % n;
     const dx = r[j * 2]! - r[e.edge * 2]!, dz = r[j * 2 + 1]! - r[e.edge * 2 + 1]!, len = Math.hypot(dx, dz);
     const ux = dx / len, uz = dz / len, inx = -uz, inz = ux; // rings are CCW: (−dz, dx) points into the building
