@@ -888,9 +888,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     });
     d.navigate(points[0]!.x, points[0]!.z, RACE_ROUTE[1]!.name, true, true);
   };
-  /** Target time for 路跑之神: the whole course at 8.3 m/s, the lead pack's pace (5.5 m/s along a padded
-   *  straight-line length gave 9:34 for a race that takes about 3:30, so everybody got it). */
-  const runTarget = (): number => (run ? run.length / 8.3 : Infinity);
+  /** Target time for 路跑之神: about four minutes, the whole course at 10.9 m/s. Measured 2026-12-31: following the course over
+   *  most speed pads takes 3:09, a sprint without a single pad 4:47 (so at 8.3 m/s, 5:15, everybody got it). */
+  const runTarget = (): number => (run ? Math.round(run.length / 10.9) : Infinity);
 
   // --- Beacons and characters -----------------------------------------------------------------
   const beacons = createBeacons(d.scene, d.tracker);
@@ -2179,9 +2179,9 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               const prize = place === 1 ? 500 : place === 2 ? 300 : place === 3 ? 150 : 0;
               if (prize) actions.addCoins(prize);
               // The result: your time, place, prize and whether you beat the 路跑之神 target.
-              const mmss = `${Math.floor(t / 60)} 分 ${String(Math.floor(t % 60)).padStart(2, '0')} 秒`;
-              window.setTimeout(() => storyActions.celebrate(`路跑完賽！成績 ${mmss}`,
-                `第 ${place} 名・${prize ? `獎金 NT$\u00a0${prize}` : '前三名才有獎金'}・${t <= target ? '達成路跑之神目標！' : `目標 ${Math.floor(target / 60)} 分 ${String(Math.round(target % 60)).padStart(2, '0')} 秒`}`), 900);
+              const mmss = (q: number): string => `${Math.floor(q / 60)} 分 ${String(Math.floor(q % 60)).padStart(2, '0')} 秒`; // whole seconds, never 「60 秒」
+              window.setTimeout(() => storyActions.celebrate(`路跑完賽！成績 ${mmss(t)}`,
+                `第 ${place} 名・${prize ? `獎金 NT$\u00a0${prize}` : '前三名才有獎金'}・${t <= target ? '達成路跑之神目標！' : `目標 ${mmss(target)}`}`), 900);
               setFlags({ runTime: Math.round(t) });
               unlock('run2020');
               if (t <= target) unlock('runGod');
@@ -2189,7 +2189,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
               speedFactor = 1;
               successFx('完賽！', { color: FX.goal, big: true });
               endDayInBed('累死了，回宿舍睡到隔天早上…', 4500);
-              toast(`🏅 完賽！時間 ${Math.floor(t / 60)} 分 ${Math.round(t % 60)} 秒（目標 ${Math.floor(target / 60)} 分 ${Math.round(target % 60)} 秒）`);
+              toast(`🏅 完賽！時間 ${mmss(t)}（目標 ${mmss(target)}）`);
             }
           }
         }
