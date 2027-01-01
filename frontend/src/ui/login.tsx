@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { auth, useAuth } from '../state/auth';
 import { useApi } from './api';
+import { BulletinBoard } from './bulletinBoard';
 import { Brand } from './menus';
 import { Icon } from './icons';
 import { IdHead, useTap } from './idCard';
@@ -215,6 +216,7 @@ export function LoginScreen(): ReactNode {
           </>
         )}
         {taken}
+        <BulletinBoard tap={tap} launcher={false} />
       </div>
     );
   }
@@ -307,6 +309,7 @@ export function LoginScreen(): ReactNode {
         </div>
       </section>
       {taken}
+      <BulletinBoard tap={ui.click} launcher={false} />
       <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors</p>
     </div>
   );
