@@ -621,7 +621,7 @@ async function boot(): Promise<void> {
   const staffQuarter = createStaffQuarter(scene, physics, sceneResources, campus, env.materials, campusTreeGeometry()); // 學人宿舍一帶
   const eastLot = createEastLot(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 中山路龍潭路口停車場
   const libraryQuarter = createLibraryQuarter(scene, physics, sceneResources, env.materials, campusTreeGeometry()); // 圖書館、藝術中心、雲泰表演廳直牆與四周
-  const cafeteriaQuarter = createCafeteriaQuarter(scene, physics, sceneResources, campus, env.materials, campusTreeGeometry()); // 學生餐廳外觀與四周
+  const cafeteriaQuarter = createCafeteriaQuarter(scene, physics, sceneResources, campus, env.materials, campusTreeGeometry(), lakeBank); // 學生餐廳外觀與四周
   const constructionFence = createConstructionFence(scene, physics, campus, sceneResources); // 學生宿舍E.F 施工中
   const clerkPos=activity?.planToWorld(cooperativeStorefront.clerkX,cooperativeStorefront.clerkZ);
   const cooperativeClerk=clerkPos?{x:clerkPos[0],z:clerkPos[1],y:cooperativeEntrance.base}:null;

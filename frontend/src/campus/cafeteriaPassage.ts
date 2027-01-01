@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, OctahedronGeometry, PlaneGeometry, type MeshStandardMaterial,
+  BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, OctahedronGeometry, PlaneGeometry, Shape, type MeshStandardMaterial,
 } from 'three';
 import { poly, rnd, type P } from './groundMesh';
 import type { quarterParts } from './quarterParts';
@@ -77,33 +77,58 @@ export function buildPassage(kit: StoneKit, parts: ReturnType<typeof quarterPart
 
   // ---------------------------------------------------------------- East wall: piers, glazed bays
   const E1 = 37.52, E0 = 37.22;
-  for (const [v0, v1] of [[V0, 68.5], [70.1, 71], [73.6, 75.3], [77.9, 79.1], [81.7, V1]] as const) b.box(E0, v0, E1, v1, 0, C - 0.06, wash);
-  for (const [v0, v1] of [[68.5, 70.1], [71, 73.6], [75.3, 77.9], [79.1, 81.7]] as const) b.box(E0, v0, E1, v1, 2.93, C - 0.06, wash);
-  for (const [v0, v1] of [[V0, 68.5], [70.1, 71], [73.6, 75.3], [77.9, 79.1], [81.7, V1]] as const) b.box(E0 - 0.02, v0 + 0.01, E0, v1 - 0.01, F, F + 0.42, M.plinth);
+  for (const [v0, v1] of [[V0, 69.05], [70.1, 71], [73.6, 75.3], [77.9, 79.1], [81.7, V1]] as const) b.box(E0, v0, E1, v1, 0, C - 0.06, wash);
+  for (const [v0, v1] of [[69.05, 70.1], [71, 73.6], [75.3, 77.9], [79.1, 81.7]] as const) b.box(E0, v0, E1, v1, 2.93, C - 0.06, wash);
+  for (const [v0, v1] of [[V0, 69.05], [70.1, 71], [73.6, 75.3], [77.9, 79.1], [81.7, V1]] as const) b.box(E0 - 0.02, v0 + 0.01, E0, v1 - 0.01, F, F + 0.42, M.plinth);
   /** Dark framed bay: solid panel on top, diamond mesh, glass below. */
   const bay = (u: number, v0: number, v1: number, n: number): void => {
     b.box(u, v0, u + 0.04, v1, 2.62, 2.93, frame); b.box(u, v0, u + 0.04, v1, 1.95, 2.62, mesh); b.box(u, v0, u + 0.04, v1, F, 1.95, dim);
     for (let k = 0; k <= n; k++) { const v = Math.min(v1 - 0.08, Math.max(v0, v0 + ((v1 - v0) * k) / n - 0.04)); b.box(u - 0.06, v, u, v + 0.08, F, 2.93, frame); }
     for (const y of [F, 1.9, 2.58, 2.86]) b.box(u - 0.055, v0, u, v1, y, y + 0.08, frame);
   };
-  bay(37.5, 75.4, 77.8, 3); bay(37.38, 68.5, 70.1, 2);
+  bay(37.5, 75.4, 77.8, 3); bay(37.38, 69.05, 70.1, 2);
   for (const [v, y, w, h, m] of [[75.85, 1.35, 0.26, 0.36, paper], [76.55, 1.5, 0.3, 0.4, M.orange], [76.6, 1.12, 0.42, 0.28, paper], [77.35, 1.3, 0.36, 0.5, paper]] as const) face(37.49, v, y, w, h, m, -1);
   face(37.37, 69.7, 1.5, 0.3, 0.42, paper, -1);
   for (const [v, text] of [[74.45, '今日菜單'], [78.5, '營業時間'], [82.9, '公佈欄']] as const) {
     b.box(E0 - 0.05, v - 0.43, E0, v + 0.43, 0.95, 2.1, timber); face(E0 - 0.056, v, 1.525, 0.72, 1.01, words(0.72, 1.01, [[text, 0.1, 0.12], ['————', 0.05, 0.24], ['11:00 – 13:30', 0.07, 0.42], ['17:00 – 19:00', 0.07, 0.56]], '#50463c', '#f1eee5'), -1);
   }
   // Pink banners on weighted poles.
-  for (const [u, v] of [[36.85, 75], [36.85, 78.15]] as const) {
+  for (const [u, v] of [[36.85, 75], [36.85, 78.15], [35.95, 67]] as const) {
     b.add(new CylinderGeometry(0.19, 0.22, 0.09, 14), M.steel, u, F + 0.045, v); b.add(new CylinderGeometry(0.014, 0.014, 1.75, 6), M.white, u, F + 0.9, v);
-    const cloth = words(0.42, 1.25, [['學', 0.13, 0.13], ['生', 0.13, 0.3], ['餐', 0.13, 0.47], ['廳', 0.13, 0.64], ['歡迎光臨', 0.06, 0.86]], '#6b2230', '#eab9c4');
+    const cloth = words(0.42, 1.25, [...'幸福御弁當'].map((c, i) => [c, 0.15, 0.13 + i * 0.185] as const), '#6b2230', '#eab9c4');
     for (const out of [1, -1] as const) face(u + out * 0.008, v + 0.24, 1.42, 0.42, 1.25, cloth, out);
   }
-  // Shop sign hung at the south mouth, the drinks kiosk under its green awning at the north one.
+  // Shop sign hung at the south mouth, the lunch-box machine (幸福御弁當) under its green awning at the north one.
   b.box(36.25, 83.86, 37.2, 83.98, 2.05, 2.9, std(0xa32a2c));
   const shops = words(0.95, 0.85, [['猩猩複合式餐飲', 0.13, 0.3], ['猴子食堂', 0.2, 0.62]], '#fff3dc', '#a32a2c');
   b.add(new PlaneGeometry(0.95, 0.85), shops, 36.725, 2.475, 83.985, 0, false); b.add(new PlaneGeometry(0.95, 0.85), shops, 36.725, 2.475, 83.855, Math.PI, false);
-  b.box(36.65, 67.25, 37.3, 68.3, F, 2.1, lime); b.box(36.6, 67.35, 36.65, 68.2, 0.95, 1.9, paper); face(36.59, 67.77, 1.5, 0.5, 0.32, words(0.5, 0.32, [['飲料', 0.5, 0.5]], '#3c5a1c', '#ffffff'), -1);
-  b.add(new BoxGeometry(1.25, 0.05, 1.5).rotateZ(0.5), lime, 36.72, 2.45, 67.95);
+  {
+    const u0 = 36.36, v0 = 67.32, v1 = 69, H = 2.2;
+    b.box(u0, v0, 37.22, v1, F + 0.06, H, lime); b.box(u0 + 0.06, v0 + 0.06, 37.2, v1 - 0.06, F, F + 0.06, frame);
+    // White front: pictures of the lunch boxes, a pay screen and the pick-up hatch.
+    const menu = std(0xffffff, { roughness: 0.5, map: canvas(512, 768, (q) => {
+      q.fillStyle = '#fbfaf5'; q.fillRect(0, 0, 512, 768); q.fillStyle = '#6fae2c'; q.fillRect(0, 0, 512, 92);
+      q.fillStyle = '#ffffff'; q.font = "700 62px 'Noto Sans TC','Microsoft JhengHei',sans-serif"; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('幸福御弁當', 256, 50);
+      for (let i = 0; i < 12; i++) {
+        const x = 20 + (i % 3) * 164, y = 112 + Math.floor(i / 3) * 164;
+        q.fillStyle = '#2f2622'; q.fillRect(x, y, 144, 96); q.fillStyle = '#f7f3e6'; q.fillRect(x + 7, y + 7, 70, 82); q.fillStyle = ['#c0562a', '#d98b33', '#8f3d22', '#e0a94a'][i % 4]!; q.fillRect(x + 20, y + 20, 48, 54);
+        q.fillStyle = '#5f9a34'; q.fillRect(x + 83, y + 7, 54, 38); q.fillStyle = i % 2 ? '#e9c347' : '#cc3f2c'; q.fillRect(x + 83, y + 51, 54, 38);
+        q.fillStyle = '#3a3029'; q.font = "700 30px 'Noto Sans TC','Microsoft JhengHei',sans-serif"; q.fillText(`$${[75, 80, 85, 90][i % 4]}`, x + 72, y + 122);
+      }
+    }) });
+    b.box(u0 - 0.05, v0 + 0.08, u0, v1 - 0.08, F + 0.1, H - 0.06, paper); face(u0 - 0.056, v0 + 0.62, 1.4, 0.98, 1.47, menu, -1);
+    b.box(u0 - 0.07, v1 - 0.5, u0 - 0.05, v1 - 0.16, 1.45, 1.95, frame); face(u0 - 0.076, v1 - 0.33, 1.7, 0.28, 0.42, words(0.28, 0.42, [['點餐', 0.28, 0.3], ['付款', 0.28, 0.68]], '#ffffff', '#2f6fb0'), -1);
+    b.box(u0 - 0.07, v1 - 0.46, u0 - 0.05, v1 - 0.2, 1.12, 1.32, M.steel); b.box(u0 - 0.065, v1 - 0.56, u0 - 0.05, v1 - 0.12, 0.66, 0.96, frame);
+    face(u0 - 0.056, v0 + 0.62, 0.57, 0.8, 0.14, words(0.8, 0.14, [['自助便當販賣機', 0.8, 0.5]], '#4b6f1f', '#ffffff'), -1);
+    // Wedge-shaped awning, closed at its sides.
+    const wedge = new Shape(); wedge.moveTo(37.22, 2.42); wedge.lineTo(37.22, 2.95); wedge.lineTo(35.82, 2.36); wedge.lineTo(35.82, 2.3); wedge.closePath();
+    b.add(new ExtrudeGeometry(wedge, { depth: 1.84, bevelEnabled: false }), lime, 0, 0, 67.3);
+    // Round sign on its stand, the red mat before the open door.
+    b.add(new CylinderGeometry(0.17, 0.2, 0.05, 16), frame, 36.55, F + 0.03, 69.55); b.add(new CylinderGeometry(0.02, 0.02, 0.62, 8), frame, 36.55, F + 0.35, 69.55);
+    b.add(new CylinderGeometry(0.28, 0.28, 0.06, 28).rotateZ(Math.PI / 2), frame, 36.55, F + 0.9, 69.55);
+    for (const out of [1, -1] as const) face(36.55 + out * 0.032, 69.55, F + 0.9, 0.36, 0.36, words(0.36, 0.36, [['♥', 0.4, 0.3], ['歡迎光臨', 0.2, 0.7]], '#b3242b', '#f6f4ee'), out);
+    flat(36.08, 71.4, 37.12, 73.2, F + 0.014, std(0x7a2b2b, { roughness: 1, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
+  }
 
   // ---------------------------------------------------------------- West wall
   const X = U0 + 0.12, W = X + 0.2, /* the room wall behind ends at 29.20 */ west = (v0: number, v1: number, y0 = 0, y1 = C - 0.06): void => b.box(U0 - 0.02, v0, W, v1, y0, y1, wash);
