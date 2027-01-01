@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from app import models  # noqa: F401  確保資料表註冊到 Base
 from app.api.admin import router as admin_router
+from app.api.announcement import router as announcement_router
 from app.api.auth import router as auth_router
 from app.api.report import router as report_router
 from app.api.save import router as save_router
@@ -33,6 +34,7 @@ def _include_routers(app: FastAPI) -> None:
     app.include_router(save_router)
     app.include_router(report_router)
     app.include_router(admin_router)
+    app.include_router(announcement_router)
 
 
 def create_app() -> FastAPI:

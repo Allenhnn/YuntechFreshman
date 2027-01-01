@@ -82,7 +82,8 @@ export function ChalkLayer({ id }: { id: string }) {
 const TRAY_REACH = 56;
 
 // Click a tool to pick it up, hold the left button to use it, click near the tray to put it back.
-export function ChalkTray() {
+// Another `page` on the board wipes it: marks made on the last one would not fit.
+export function ChalkTray({ page }: { page: string }) {
   const held = useRef<HTMLDivElement>(null);
   const active = useRef<{ button: HTMLButtonElement; tool: Tool } | null>(null);
   const stroke = useRef<number | null>(null);
@@ -123,6 +124,9 @@ export function ChalkTray() {
     const board = held.current!.closest('dialog')!;
     const listeners = new AbortController();
     const { signal } = listeners;
+    // The log's own surface changes height when notices or pictures arrive; the canvas would be stretched.
+    const sizes = new ResizeObserver(() => { if (layers.current.length) reset(); });
+    board.querySelectorAll('.chalk-surface').forEach(s => sizes.observe(s));
     const reset = () => {
       putBack();
       layers.current.forEach(layer => layer.clear());
@@ -138,7 +142,7 @@ export function ChalkTray() {
     board.addEventListener('pointerdown', e => {
       swallowClick.current = false;
       if (!active.current || e.button !== 0) return;
-      if ((e.target as Element).closest('.bulletin-close')) return;
+      if ((e.target as Element).closest('.bulletin-close, .bulletin-back')) return;
       swallowClick.current = true;
       e.stopPropagation();
       if (stroke.current !== null) return;
@@ -165,14 +169,23 @@ export function ChalkTray() {
     }
     board.addEventListener('click', e => {
       // detail 0 is a keyboard click, which never follows a tool press.
-      if (swallowClick.current && e.detail !== 0) e.stopPropagation();
+      if (swallowClick.current && e.detail !== 0) {
+        e.stopPropagation();
+        e.preventDefault(); // nor follow a link in a notice
+      }
       swallowClick.current = false;
     }, { capture: true, signal });
+    // Dragging a link or a picture would take the pointer away from the stroke.
+    board.addEventListener('dragstart', e => { if (active.current) e.preventDefault(); }, { signal });
     board.addEventListener('close', reset, { signal });
     window.addEventListener('resize', reset, { signal });
     window.addEventListener('blur', endStroke, { signal });
-    return () => listeners.abort();
-  }, []);
+    return () => {
+      listeners.abort();
+      sizes.disconnect();
+      reset();
+    };
+  }, [page]);
 
   function pick(e: PointerEvent<HTMLButtonElement>, tool: Tool) {
     if (e.button !== 0 || active.current) return;
