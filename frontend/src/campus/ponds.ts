@@ -639,7 +639,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
       if (!inRing(x, z, r)) continue;
       const e = edgeDist(x, z, r);
-      if (pond === PONDS[0] && x > 100 && x < 195 && z > 190 && southGap(x, z) < 9.5) continue; // the steps and the stage reach out there
+      if (pond === PONDS[0] && x > 100 && x < 195 && z > 190 && southGap(x, z) < (x < 124 ? 19 : 9.5)) continue; // the steps and the stage reach out there
       const waterY = level(x, z);
       if (bed(x,z)>waterY-.08 || e < (pond.lotus > 20 ? 1 : 1.5) || (pond.lotus < 2 && e > 7)) continue; // the big lake: lotus near its edges only
       const k = 0.5 + rnd() * 0.7;

@@ -234,14 +234,14 @@ export function createCafeteriaQuarter(
   for (const [u0, u1] of [[18.9, 23.6], [24.4, 28.6]] as const) { b.box(u0, 71.12, u1, 71.2, 4.9, 7, M.glass); for (let u = u0; u <= u1 + 0.01; u += (u1 - u0) / 4) b.box(u - 0.035, 71.06, u + 0.035, 71.14, 4.9, 7, black); }
   b.box(14.52, 69, 14.6, 73.6, 5, 7, M.glass); for (let v = 69; v <= 73.7; v += 1.15) b.box(14.47, v - 0.035, 14.55, v + 0.035, 5, 7, black);
   b.box(15, 79.2, 24.2, 79.27, 4.7, 6.9, M.glass); for (let u = 15; u < 24.4; u += 1.15) b.box(u - 0.035, 79.2, u + 0.035, 79.33, 4.7, 6.9, black);
-  guard([18.5, 66.5], [29, 66.7], SHELL + 0.1); guard([29.1, 66.7], [36, 66.8], SHELL + 0.1);
+  guard([20.05, 66.53], [29, 66.7], SHELL + 0.1); /* open at the head of the outside stair */ guard([29.1, 66.7], [36, 66.8], SHELL + 0.1);
   // Two lifted roofs with timber ceilings.
   slab([[17, 8.2, 61.6], [23, 9.7, 61.2], [23, 8, 72.4], [17, 7.9, 72.4]], 0.34, seam, timber, M.white);
   slab([[23, 9.7, 61.2], [30.5, 8.7, 61.8], [30.5, 7.8, 72.4], [23, 8, 72.4]], 0.34, seam, timber, M.white);
   slab([[5.4, 9.1, 74.4], [14.6, 7.8, 74.4], [14.6, 7.8, 80.4], [5.4, 9.1, 80.4]], 0.34, seam, timber, M.white);
   slab([[14, 7.85, 78.9], [24.4, 7.85, 78.9], [24.4, 8.35, 83.4], [14, 8.35, 83.4]], 0.3, seam, timber, M.white);
   for (const u of [17.5, 21]) column(u, 83, SHELL, 8.25, 0.09, black);
-  for (const [u, v, y] of [[20, 67.2, 8.4], [23.2, 67.2, 8.75], [26.6, 67.2, 8.3], [28.4, 67.2, 8.1]] as const) column(u, v, SHELL, y, 0.13, M.white, true);
+  for (const [u, v, y] of [[20.4, 67.2, 8.45], [23.2, 67.2, 8.75], [26.6, 67.2, 8.3], [28.4, 67.2, 8.1]] as const) column(u, v, SHELL, y, 0.13, M.white, true);
   // White loggia under the western roof.
   b.box(8.75, 75.4, 13.05, 79.95, 4, SHELL + 0.05, painted, true); b.box(8.75, 75.4, 13.05, 79.95, 0, 0.16, M.plinth, true);
   for (const [u, v] of [[8.75, 75.4], [8.75, 79.5], [12.1, 75.4]] as const) b.box(u, v, u + 0.5, v + 0.45, 0, 4, painted, true);
@@ -249,15 +249,15 @@ export function createCafeteriaQuarter(
   b.solid(8.98, 77.6, 0.1, 1.2, 3.8); b.solid(10.7, 75.6, 3, 1.2, 0.1);
   guard([8.8, 75.45], [14.5, 75.45], SHELL + 0.05); guard([8.8, 75.45], [8.8, 79.7], SHELL + 0.05); column(9.4, 76, SHELL, 8.4, 0.11, M.white, true); column(9.4, 79.3, SHELL, 8.4, 0.11, M.white, true);
   shrubs(b, 9.35, 75.75, 12, 75.95, 9, 0.5, 0.26); shrubs(b, 9.1, 76.3, 9.25, 79.3, 9, 0.5, 0.26); // plants behind the loggia's rails
-  for (const u of [19.4, 21.6, 25.2, 27.4]) { b.box(u, 67.1, u + 1.3, 67.55, SHELL + 0.1, SHELL + 0.55, M.white); shrubs(b, u + 0.15, 67.25, u + 1.15, 67.4, 6, SHELL + 0.68, 0.24); } // planters on the terrace
+  for (const u of [21.5, 24.6, 26.85]) { b.box(u, 67.1, u + 1.3, 67.55, SHELL + 0.1, SHELL + 0.55, M.white); shrubs(b, u + 0.15, 67.25, u + 1.15, 67.4, 6, SHELL + 0.68, 0.24); } // planters on the terrace
   // Outside stair up to the terrace.
   {
     const [u0, v0, u1, v1] = STAIR, n = 18, H = SHELL + 0.1, run = (u1 - u0) / n;
     for (let i = 0; i < n; i++) b.box(u0 + i * run, v0, u0 + (i + 1) * run + 0.04, v1, Math.max(0, (H * (i + 1)) / n - 0.34), (H * (i + 1)) / n, M.plinth, true);
-    b.box(u1, v0, u1 + 1.5, v1 + 0.3, H - 0.25, H, M.plinth, true); for (const u of [15, 17.2]) b.box(u, v0 + 0.5, u + 0.28, v0 + 0.8, 0, (H * (u - u0)) / (u1 - u0) - 0.3, M.white, true);
+    b.box(u1, v0, u1 + 2.2, v1 + 0.4, H - 0.25, H, M.plinth, true); for (const u of [15, 17.2]) b.box(u, v0 + 0.5, u + 0.28, v0 + 0.8, 0, (H * (u - u0)) / (u1 - u0) - 0.3, M.white, true);
     for (const v of [v0 + 0.05, v1 - 0.05]) for (const h of [0.5, 0.95]) b.add(new BoxGeometry(Math.hypot(u1 - u0, H), 0.05, 0.05).rotateZ(Math.atan2(H, u1 - u0)), M.white, (u0 + u1) / 2, H / 2 + h, v);
     for (const v of [v0 + 0.05, v1 - 0.05]) for (let i = 0; i <= n; i += 3) { const u = u0 + i * run; b.box(u - 0.025, v - 0.025, u + 0.025, v + 0.025, (H * i) / n, (H * i) / n + 1, M.white); }
-    guard([u1, v0 + 0.03], [u1 + 1.5, v0 + 0.03], H); guard([u1 + 1.47, v0], [u1 + 1.47, v1 + 0.2], H);
+    guard([u1, v0 + 0.03], [u1 + 2.2, v0 + 0.03], H); guard([u1 + 2.17, v0], [u1 + 2.17, v1 + 0.2], H);
   }
 
   // ---------------------------------------------------------------- Roofscape (aerial view)

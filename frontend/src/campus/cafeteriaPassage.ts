@@ -1,6 +1,7 @@
 import {
-  BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, OctahedronGeometry, PlaneGeometry, Shape, type MeshStandardMaterial,
+  BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, OctahedronGeometry, PlaneGeometry, type MeshStandardMaterial,
 } from 'three';
+import { RESTAURANTS, paintLogo } from '../buildings/restaurants';
 import { poly, rnd, type P } from './groundMesh';
 import type { quarterParts } from './quarterParts';
 import type { StoneKit } from './stoneKit';
@@ -35,7 +36,7 @@ export function buildPassage(kit: StoneKit, parts: ReturnType<typeof quarterPart
   }, [1 / 2, 1 / 2]) });
   const plaster = std(0xe6e0d5, { emissive: 0xfff2e0, emissiveIntensity: 0.24 }), teak = std(0x56301f, { roughness: 0.7 }), frame = std(0x262b31, { roughness: 0.5 }), rust = std(0x6e3719), timber = std(0x8a5530);
   const frost = std(0xbfcaca, { roughness: 0.35, emissive: 0xbfcaca, emissiveIntensity: 0.12 }), dim = std(0x59656c, { roughness: 0.25, metalness: 0.2 }), lamp = std(0xfff3d6, { emissive: 0xfff0cc, emissiveIntensity: 0.7 });
-  const paper = std(0xf2efe6), lime = std(0x6fae2c), soil = std(0x4f7a2c, { roughness: 1 }), blade = std(0x6fa23a, { side: DoubleSide, roughness: 1 }), bark = std(0x6b4f3c), needle = std(0x4e7d3f, { roughness: 1, flatShading: true }), rock = std(0x85837c, { flatShading: true });
+  const paper = std(0xf2efe6), soil = std(0x4f7a2c, { roughness: 1 }), blade = std(0x6fa23a, { side: DoubleSide, roughness: 1 }), bark = std(0x6b4f3c), needle = std(0x4e7d3f, { roughness: 1, flatShading: true }), rock = std(0x85837c, { flatShading: true });
   const mesh = std(0xffffff, { roughness: 0.6, map: canvas(128, 128, (q) => {
     q.fillStyle = '#2b2b2c'; q.fillRect(0, 0, 128, 128); q.strokeStyle = '#6d675d'; q.lineWidth = 3;
     for (let k = -128; k <= 256; k += 32) { q.beginPath(); q.moveTo(k, 0); q.lineTo(k + 128, 128); q.moveTo(k + 128, 0); q.lineTo(k, 128); q.stroke(); }
@@ -88,45 +89,78 @@ export function buildPassage(kit: StoneKit, parts: ReturnType<typeof quarterPart
   };
   bay(37.5, 75.4, 77.8, 3); bay(37.38, 69.05, 70.1, 2);
   for (const [v, y, w, h, m] of [[75.85, 1.35, 0.26, 0.36, paper], [76.55, 1.5, 0.3, 0.4, M.orange], [76.6, 1.12, 0.42, 0.28, paper], [77.35, 1.3, 0.36, 0.5, paper]] as const) face(37.49, v, y, w, h, m, -1);
-  face(37.37, 69.7, 1.5, 0.3, 0.42, paper, -1);
-  for (const [v, text] of [[74.45, '今日菜單'], [78.5, '營業時間'], [82.9, '公佈欄']] as const) {
+    for (const [v, text] of [[74.45, '今日菜單'], [78.5, '營業時間'], [82.9, '公佈欄']] as const) {
     b.box(E0 - 0.05, v - 0.43, E0, v + 0.43, 0.95, 2.1, timber); face(E0 - 0.056, v, 1.525, 0.72, 1.01, words(0.72, 1.01, [[text, 0.1, 0.12], ['————', 0.05, 0.24], ['11:00 – 13:30', 0.07, 0.42], ['17:00 – 19:00', 0.07, 0.56]], '#50463c', '#f1eee5'), -1);
   }
-  // Pink banners on weighted poles.
-  for (const [u, v] of [[36.85, 75], [36.85, 78.15], [35.95, 67]] as const) {
-    b.add(new CylinderGeometry(0.19, 0.22, 0.09, 14), M.steel, u, F + 0.045, v); b.add(new CylinderGeometry(0.014, 0.014, 1.75, 6), M.white, u, F + 0.9, v);
-    const cloth = words(0.42, 1.25, [...'幸福御弁當'].map((c, i) => [c, 0.15, 0.13 + i * 0.185] as const), '#6b2230', '#eab9c4');
-    for (const out of [1, -1] as const) face(u + out * 0.008, v + 0.24, 1.42, 0.42, 1.25, cloth, out);
+  // 猴子食堂's banners on weighted poles, lettered like the sign over its counter.
+  {
+    const R = RESTAURANTS.monkey, cloth = std(0xffffff, { roughness: 0.8, map: canvas(256, 762, (q) => {
+      q.fillStyle = R.color; q.fillRect(0, 0, 256, 762); q.fillStyle = R.accent; q.fillRect(0, 742, 256, 20); q.fillRect(0, 0, 256, 12);
+      paintLogo(q, 'monkey', 128, 112, 176);
+      q.fillStyle = R.ink; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = "900 118px 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif";
+      [...R.name].forEach((c, i) => q.fillText(c, 128, 272 + i * 126));
+    }) });
+    for (const [u, v] of [[36.85, 75], [36.85, 78.15]] as const) {
+      b.add(new CylinderGeometry(0.19, 0.22, 0.09, 14), M.steel, u, F + 0.045, v); b.add(new CylinderGeometry(0.014, 0.014, 1.75, 6), M.white, u, F + 0.9, v);
+      for (const out of [1, -1] as const) face(u + out * 0.008, v + 0.24, 1.42, 0.42, 1.25, cloth, out);
+    }
   }
-  // Shop sign hung at the south mouth, the lunch-box machine (幸福御弁當) under its green awning at the north one.
+  // Shop sign hung at the south mouth, the i郵箱 parcel lockers at the north one.
   b.box(36.25, 83.86, 37.2, 83.98, 2.05, 2.9, std(0xa32a2c));
   const shops = words(0.95, 0.85, [['猩猩複合式餐飲', 0.13, 0.3], ['猴子食堂', 0.2, 0.62]], '#fff3dc', '#a32a2c');
   b.add(new PlaneGeometry(0.95, 0.85), shops, 36.725, 2.475, 83.985, 0, false); b.add(new PlaneGeometry(0.95, 0.85), shops, 36.725, 2.475, 83.855, Math.PI, false);
   {
-    const u0 = 36.36, v0 = 67.32, v1 = 69, H = 2.2;
-    b.box(u0, v0, 37.22, v1, F + 0.06, H, lime); b.box(u0 + 0.06, v0 + 0.06, 37.2, v1 - 0.06, F, F + 0.06, frame);
-    // White front: pictures of the lunch boxes, a pay screen and the pick-up hatch.
-    const menu = std(0xffffff, { roughness: 0.5, map: canvas(512, 768, (q) => {
-      q.fillStyle = '#fbfaf5'; q.fillRect(0, 0, 512, 768); q.fillStyle = '#6fae2c'; q.fillRect(0, 0, 512, 92);
-      q.fillStyle = '#ffffff'; q.font = "700 62px 'Noto Sans TC','Microsoft JhengHei',sans-serif"; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('幸福御弁當', 256, 50);
-      for (let i = 0; i < 12; i++) {
-        const x = 20 + (i % 3) * 164, y = 112 + Math.floor(i / 3) * 164;
-        q.fillStyle = '#2f2622'; q.fillRect(x, y, 144, 96); q.fillStyle = '#f7f3e6'; q.fillRect(x + 7, y + 7, 70, 82); q.fillStyle = ['#c0562a', '#d98b33', '#8f3d22', '#e0a94a'][i % 4]!; q.fillRect(x + 20, y + 20, 48, 54);
-        q.fillStyle = '#5f9a34'; q.fillRect(x + 83, y + 7, 54, 38); q.fillStyle = i % 2 ? '#e9c347' : '#cc3f2c'; q.fillRect(x + 83, y + 51, 54, 38);
-        q.fillStyle = '#3a3029'; q.font = "700 30px 'Noto Sans TC','Microsoft JhengHei',sans-serif"; q.fillText(`$${[75, 80, 85, 90][i % 4]}`, x + 72, y + 122);
-      }
-    }) });
-    b.box(u0 - 0.05, v0 + 0.08, u0, v1 - 0.08, F + 0.1, H - 0.06, paper); face(u0 - 0.056, v0 + 0.62, 1.4, 0.98, 1.47, menu, -1);
-    b.box(u0 - 0.07, v1 - 0.5, u0 - 0.05, v1 - 0.16, 1.45, 1.95, frame); face(u0 - 0.076, v1 - 0.33, 1.7, 0.28, 0.42, words(0.28, 0.42, [['點餐', 0.28, 0.3], ['付款', 0.28, 0.68]], '#ffffff', '#2f6fb0'), -1);
-    b.box(u0 - 0.07, v1 - 0.46, u0 - 0.05, v1 - 0.2, 1.12, 1.32, M.steel); b.box(u0 - 0.065, v1 - 0.56, u0 - 0.05, v1 - 0.12, 0.66, 0.96, frame);
-    face(u0 - 0.056, v0 + 0.62, 0.57, 0.8, 0.14, words(0.8, 0.14, [['自助便當販賣機', 0.8, 0.5]], '#4b6f1f', '#ffffff'), -1);
-    // Wedge-shaped awning, closed at its sides.
-    const wedge = new Shape(); wedge.moveTo(37.22, 2.42); wedge.lineTo(37.22, 2.95); wedge.lineTo(35.82, 2.36); wedge.lineTo(35.82, 2.3); wedge.closePath();
-    b.add(new ExtrudeGeometry(wedge, { depth: 1.84, bevelEnabled: false }), lime, 0, 0, 67.3);
-    // Round sign on its stand, the red mat before the open door.
-    b.add(new CylinderGeometry(0.17, 0.2, 0.05, 16), frame, 36.55, F + 0.03, 69.55); b.add(new CylinderGeometry(0.02, 0.02, 0.62, 8), frame, 36.55, F + 0.35, 69.55);
-    b.add(new CylinderGeometry(0.28, 0.28, 0.06, 28).rotateZ(Math.PI / 2), frame, 36.55, F + 0.9, 69.55);
-    for (const out of [1, -1] as const) face(36.55 + out * 0.032, 69.55, F + 0.9, 0.36, 0.36, words(0.36, 0.36, [['♥', 0.4, 0.3], ['歡迎光臨', 0.2, 0.7]], '#b3242b', '#f6f4ee'), out);
+    const u0 = 36.42, v0 = 67.3, v1 = 69.02, H = 2.4, W = v1 - v0, sans = "'Noto Sans TC','Microsoft JhengHei',sans-serif";
+    const lit = (w: number, h: number, glow: number, paint: (q: CanvasRenderingContext2D) => void): Mat => { const map = canvas(w, h, paint); return std(0xffffff, { roughness: 0.45, map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: glow }); };
+    const text = (q: CanvasRenderingContext2D, t: string, x: number, y: number, size: number, ink: string, weight = 700, max?: number): void => { q.fillStyle = ink; q.font = `${weight} ${size}px ${sans}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(t, x, y, max); };
+    /** The i郵箱 mark: slanted blue i, green characters with a white edge. */
+    const mark = (q: CanvasRenderingContext2D, x: number, y: number, size: number): void => {
+      q.save(); q.translate(x, y); q.transform(1, 0, -0.14, 1, 0, 0); q.textAlign = 'left'; q.textBaseline = 'middle'; q.lineJoin = 'round'; q.strokeStyle = '#ffffff'; q.lineWidth = size * 0.16;
+      for (const pass of [0, 1]) for (const [t, dx, ink, s] of [['i', 0, '#1f86d8', 1.25], ['郵箱', size * 0.44, '#3fae3a', 1]] as const) { q.font = `900 ${size * s}px ${sans}`; q.fillStyle = ink; if (pass) q.fillText(t, dx, 0); else q.strokeText(t, dx, 0); }
+      q.restore();
+    };
+    b.box(u0, v0, 37.22, v1, F + 0.08, H, paper); b.box(u0 + 0.05, v0 + 0.03, 37.2, v1 - 0.03, F, F + 0.08, frame);
+    // Front: locker doors, control panel with two screens, directions, the green sweep with the mark.
+    const front = lit(1024, 1166, 0.16, (q) => {
+      q.fillStyle = '#eceef0'; q.fillRect(0, 0, 1024, 1166);
+      q.fillStyle = '#7cc142'; q.beginPath(); q.moveTo(1024, 300); q.lineTo(1024, 1166); q.lineTo(742, 1166); q.closePath(); q.fill();
+      q.fillStyle = 'rgba(255,255,255,0.35)'; q.beginPath(); q.moveTo(1024, 300); q.lineTo(1024, 420); q.lineTo(790, 1166); q.lineTo(742, 1166); q.closePath(); q.fill();
+      q.strokeStyle = '#9ba1a6'; q.lineWidth = 3;
+      const doors = (x0: number, x1: number, ys: readonly number[]): void => { ys.slice(1).forEach((y, i) => { q.strokeRect(x0, ys[i]!, x1 - x0, y - ys[i]!); q.fillStyle = '#8b9196'; q.fillRect(x1 - 18, (y + ys[i]!) / 2 - 7, 6, 14); }); };
+      doors(4, 214, [4, 132, 260, 388, 516, 644, 772, 900, 1030, 1162]); doors(786, 1020, [4, 132, 260, 388, 516, 644, 772, 900, 1030, 1162]); doors(540, 786, [772, 900, 1030, 1162]); q.strokeRect(214, 4, 326, 1158); q.strokeRect(540, 4, 246, 768);
+      // Control panel.
+      q.fillStyle = '#2f8f3a'; q.fillRect(232, 18, 290, 52); text(q, '雲林科技大學 i郵箱', 377, 45, 29, '#ffffff', 700, 276);
+      q.fillStyle = '#16202a'; q.fillRect(232, 82, 290, 176); q.fillStyle = '#3aa0e0'; q.fillRect(242, 92, 270, 156);
+      q.fillStyle = '#f0c39a'; q.beginPath(); q.arc(318, 168, 34, 0, 7); q.fill(); q.fillStyle = '#2f8f3a'; q.fillRect(284, 120, 68, 24); q.fillRect(276, 202, 84, 46); text(q, '取件', 436, 146, 46, '#ffffff'); text(q, '寄件', 436, 204, 46, '#fff3a0');
+      q.fillStyle = '#20262c'; q.fillRect(240, 286, 210, 176); q.fillStyle = '#d9f0ff'; q.fillRect(250, 296, 190, 156);
+      for (let i = 0; i < 6; i++) { q.fillStyle = ['#7cc142', '#f6a623', '#4aa3df', '#e8594f', '#7cc142', '#4aa3df'][i]!; q.fillRect(260 + (i % 3) * 60, 310 + (i >> 1 >> 1 || (i > 2 ? 1 : 0)) * 70, 50, 56); }
+      q.fillStyle = '#c9ced2'; q.fillRect(462, 300, 62, 150); q.fillStyle = '#3c4349'; q.fillRect(474, 318, 38, 60);
+      for (const [x, y, w, h] of [[244, 500, 76, 76], [336, 500, 84, 76], [436, 500, 84, 76], [244, 618, 120, 66], [392, 618, 128, 66]] as const) { q.fillStyle = '#b6bcc1'; q.fillRect(x, y, w, h); q.fillStyle = '#272d32'; q.fillRect(x + 12, y + h / 2 - 7, w - 24, 14); q.fillStyle = '#2f8f3a'; q.fillRect(x, y + h, w, 12); }
+      for (const [x, ink, t] of [[240, '#2f8f3a', '寄件'], [384, '#c9302c', '取件']] as const) { q.fillStyle = ink; q.fillRect(x, 772, 136, 250); q.fillStyle = '#ffffff'; q.fillRect(x + 12, 832, 112, 176); text(q, t, x + 68, 802, 40, '#ffffff'); q.fillStyle = ink; for (let i = 0; i < 5; i++) q.fillRect(x + 24, 850 + i * 31, 88 - (i % 2) * 24, 12); }
+      // Notices, directions in green rounds.
+      q.fillStyle = '#1f7a3a'; q.fillRect(566, 22, 90, 112); text(q, '雲科大', 611, 58, 27, '#ffffff'); text(q, 'i郵箱', 611, 98, 27, '#ffffff'); q.fillStyle = '#ffffff'; q.fillRect(668, 22, 106, 112); q.fillStyle = '#3a4046'; for (let i = 0; i < 7; i++) q.fillRect(678, 34 + i * 14, 84 - (i % 3) * 16, 5);
+      for (let i = 0; i < 8; i++) { const x = 592 + (i % 4) * 116, y = 470 + (i >> 2) * 132; q.fillStyle = '#3fae3a'; q.beginPath(); q.arc(x, y, 46, 0, 7); q.fill(); q.fillStyle = '#ffffff'; q.beginPath(); q.arc(x, y, 38, 0, 7); q.fill(); text(q, ['掃碼', '輸入', '開門', '取件', '填單', '付款', '放入', '完成'][i]!, x, y, 29, '#1f7a3a'); }
+      q.fillStyle = '#23292e'; q.fillRect(556, 676, 216, 78); text(q, '各箱門規格', 664, 696, 26, '#f6e27a'); q.fillStyle = '#f6e27a'; for (let i = 0; i < 2; i++) q.fillRect(572, 718 + i * 16, 184, 6);
+      mark(q, 566, 330, 148);
+    });
+    face(u0 - 0.008, (v0 + v1) / 2, (F + 0.08 + H) / 2, W, H - F - 0.08, front, -1);
+    // Hooded upper screen, tilted touch screen with the scanner beside it, door handles of the big drawers.
+    const px = (x: number): number => v0 + (x * W) / 1024, py = (y: number): number => H - (y * (H - F - 0.08)) / 1166;
+    b.box(u0 - 0.07, px(226), u0, px(528), py(80), py(72), M.plinth); b.box(u0 - 0.05, px(458), u0, px(528), py(456), py(296), M.plinth); b.box(u0 - 0.06, px(234), u0, px(456), py(474), py(464), frame);
+    for (const x of [214, 540, 786]) b.box(u0 - 0.014, px(x) - 0.006, u0, px(x) + 0.006, F + 0.08, H, M.steel);
+    // Light box over it.
+    const sign = lit(1024, 256, 0.55, (q) => {
+      q.fillStyle = '#f4f1fb'; q.fillRect(0, 0, 1024, 256); mark(q, 34, 130, 168);
+      q.strokeStyle = '#e8559b'; q.lineWidth = 12; q.beginPath(); q.arc(566, 108, 74, 0.5, 5.9); q.stroke(); text(q, '24', 566, 92, 66, '#e8559b', 900); text(q, '小時', 566, 142, 36, '#e8559b');
+      q.fillStyle = '#e0352f'; q.fillRect(470, 196, 192, 46); text(q, '60~70cm', 566, 220, 36, '#ffffff'); text(q, '全年無休', 842, 84, 84, '#2468c8', 900, 330);
+      q.fillStyle = '#3fae3a'; q.fillRect(680, 150, 66, 66); q.fillRect(756, 150, 66, 66); text(q, '取', 713, 184, 50, '#ffffff'); text(q, '寄', 789, 184, 50, '#ffffff'); text(q, '郵件服務', 918, 184, 46, '#2f8f3a', 700, 180);
+    });
+    b.box(u0 - 0.2, v0 - 0.02, 37.22, v1 + 0.02, H, H + 0.47, M.white); face(u0 - 0.208, (v0 + v1) / 2, H + 0.235, W, 0.43, sign, -1);
+    // Poster on the glass beside it, the red mat before the open door.
+    face(37.3, 69.56, 1.5, 0.66, 0.9, lit(384, 524, 0.1, (q) => {
+      q.fillStyle = '#eef8ff'; q.fillRect(0, 0, 384, 524); text(q, '網路購物', 192, 62, 72, '#e0352f', 900); text(q, '取貨新選擇', 192, 132, 50, '#2468c8'); mark(q, 62, 218, 96);
+      q.fillStyle = '#f0c39a'; q.beginPath(); q.arc(262, 372, 62, 0, 7); q.fill(); q.fillStyle = '#2f8f3a'; q.fillRect(196, 290, 132, 44); q.fillRect(206, 430, 112, 94); q.fillStyle = '#20262c'; for (const x of [240, 284]) { q.beginPath(); q.arc(x, 370, 7, 0, 7); q.fill(); } q.fillStyle = '#c98a4b'; q.fillRect(50, 380, 120, 96); q.fillStyle = '#a86e35'; q.fillRect(104, 380, 12, 96);
+    }), -1);
     flat(36.08, 71.4, 37.12, 73.2, F + 0.014, std(0x7a2b2b, { roughness: 1, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
   }
 
@@ -148,14 +182,42 @@ export function buildPassage(kit: StoneKit, parts: ReturnType<typeof quarterPart
   for (const y of [F, 1.25, 2.12]) b.box(X + 0.1, 77.1, X + 0.165, 79.5, y, y + 0.08, frame);
   for (const v of [78.16, 78.4]) b.box(X + 0.18, v, X + 0.22, v + 0.03, 1.05, 1.5, M.steel);
   // ATM sign, direction board, the closed stair.
-  b.box(W, 80.55, W + 0.75, 80.7, 2.25, 2.85, M.white); { const atm = words(0.75, 0.6, [['自動櫃員機', 0.24, 0.3], ['ATM', 0.34, 0.68]], '#7a2348', '#f3f1ec'); b.add(new PlaneGeometry(0.75, 0.6), atm, W + 0.375, 2.55, 80.706, 0, false); b.add(new PlaneGeometry(0.75, 0.6), atm, W + 0.375, 2.55, 80.544, Math.PI, false); }
+  const berry = '#a8327c', bot = (w: number, h: number, paint: (q: CanvasRenderingContext2D) => void): Mat => { const map = canvas(w, h, paint); return std(0xffffff, { roughness: 0.45, map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3 }); };
+  b.box(W, 80.55, W + 0.75, 80.7, 2.25, 2.85, M.white); { const atm = words(0.75, 0.6, [['臺灣銀行', 0.25, 0.26], ['ATM', 0.4, 0.66]], '#ffffff', berry); b.add(new PlaneGeometry(0.75, 0.6), atm, W + 0.375, 2.55, 80.706, 0, false); b.add(new PlaneGeometry(0.75, 0.6), atm, W + 0.375, 2.55, 80.544, Math.PI, false); }
+  // 臺灣銀行's ATM built into the recess beside the stair: grey surround, magenta light boxes, dark blue machine.
+  {
+    const u = 28.95, v0 = 80.9, v1 = 81.95, c = (v0 + v1) / 2, w = v1 - v0, shellGrey = std(0xaeb2b6, { roughness: 0.45, metalness: 0.35 }), navy = std(0x1b2436, { roughness: 0.4 }), font = "'Noto Sans TC','Microsoft JhengHei',sans-serif";
+    b.box(27.9, v0, u, v1, F, 2.8, shellGrey);
+    b.box(u, v0 + 0.02, u + 0.09, v1 - 0.02, 2.42, 2.76, M.white);
+    face(u + 0.096, c, 2.59, w - 0.08, 0.31, bot(1024, 328, (q) => {
+      q.fillStyle = berry; q.fillRect(0, 0, 1024, 328); q.strokeStyle = '#ffffff'; q.lineWidth = 12; q.beginPath(); q.arc(128, 164, 78, 0, 7); q.stroke(); q.lineWidth = 9; q.beginPath(); q.ellipse(128, 164, 34, 78, 0, 0, 7); q.moveTo(50, 164); q.lineTo(206, 164); q.stroke();
+      q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `900 150px ${font}`; q.fillText('臺灣銀行', 620, 126, 720); q.font = `700 62px ${font}`; q.fillText('BANK OF TAIWAN', 620, 254, 720);
+    }), 1);
+    b.box(u, v0 + 0.1, u + 0.05, v1 - 0.1, 2, 2.36, navy);
+    face(u + 0.056, c, 2.18, w - 0.26, 0.31, bot(1024, 402, (q) => {
+      q.fillStyle = '#c04a95'; q.fillRect(0, 0, 1024, 402); q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `900 104px ${font}`; q.fillText('自動櫃員機 ATM', 512, 76);
+      q.font = `700 46px ${font}`; q.textAlign = 'left'; ['• 提款／存款', '• 轉帳', '• 餘額查詢', '• 繳費／繳稅'].forEach((t, i) => q.fillText(t, 70, 178 + i * 58)); ['Withdrawal / Deposit', 'Transfer', 'Balance Inquiry', 'Bill Payment'].forEach((t, i) => q.fillText(t, 480, 178 + i * 58));
+    }), 1);
+    // Machine: screen and slots upright, the keypad on a shelf under them.
+    b.box(u, v0 + 0.16, u + 0.07, v1 - 0.16, 1.22, 1.94, navy);
+    face(u + 0.076, c, 1.58, w - 0.34, 0.7, bot(710, 700, (q) => {
+      q.fillStyle = '#1b2436'; q.fillRect(0, 0, 710, 700); q.fillStyle = '#0c1018'; q.fillRect(60, 40, 450, 380); q.fillStyle = '#bfe6ff'; q.fillRect(76, 56, 418, 348);
+      q.fillStyle = berry; q.fillRect(76, 56, 418, 76); q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `900 48px ${font}`; q.fillText('臺灣銀行', 285, 96); q.fillStyle = '#1b2a4a'; q.font = `700 46px ${font}`; q.fillText('請插入金融卡', 285, 190);
+      for (let i = 0; i < 4; i++) { q.fillStyle = '#2f6fb0'; q.fillRect(96 + (i % 2) * 200, 240 + (i >> 1) * 76, 176, 58); q.fillStyle = '#ffffff'; q.font = `700 34px ${font}`; q.fillText(['提款', '轉帳', '存款', '查詢'][i]!, 184 + (i % 2) * 200, 270 + (i >> 1) * 76); }
+      q.fillStyle = '#4d596e'; q.fillRect(550, 60, 120, 110); q.fillRect(550, 210, 120, 90); q.fillStyle = '#49e07a'; q.fillRect(566, 92, 88, 14); q.fillStyle = '#05070b'; q.fillRect(566, 122, 88, 16); q.fillRect(566, 250, 88, 14);
+      q.fillStyle = '#8b94a3'; q.fillRect(80, 480, 430, 130); q.fillStyle = '#05070b'; q.fillRect(110, 530, 370, 30); q.fillStyle = '#4d596e'; q.fillRect(550, 480, 120, 130);
+    }), 1);
+    b.box(u, v0 + 0.16, u + 0.22, v1 - 0.16, 1.02, 1.2, navy);
+    { const pad = new PlaneGeometry(0.34, 0.15).rotateX(-Math.PI / 2).rotateY(Math.PI / 2); b.add(pad, bot(340, 150, (q) => { q.fillStyle = '#3a4456'; q.fillRect(0, 0, 340, 150); for (let i = 0; i < 16; i++) { q.fillStyle = i % 4 === 3 ? ['#d6453a', '#e9b93a', '#3fae3a', '#cfd4da'][i >> 2]! : '#cfd4da'; q.fillRect(14 + (i % 4) * 82, 8 + (i >> 2) * 35, 68, 27); } }), u + 0.13, 1.204, c, 0, false); }
+    b.box(u, v0 + 0.1, u + 0.02, v1 - 0.1, F + 0.08, 0.98, std(0x8f959b, { roughness: 0.5, metalness: 0.3 })); b.box(u + 0.02, v1 - 0.24, u + 0.03, v1 - 0.18, 0.7, 0.76, M.dark);
+  }
   b.box(W - 0.05, 83.55, W + 0.1, 84.4, F, 2.55, rust); face(W + 0.106, 83.975, 1.5, 0.8, 2, words(0.8, 2, [['↖ 國際事務處', 0.055, 0.14], ['↑ 活動中心', 0.055, 0.25], ['→ 學生餐廳', 0.055, 0.36], ['← 廁所', 0.055, 0.5]], '#f4efe6', '#6e3719'), 1);
   for (let i = 0; i < 10; i++) b.box(28.55 - i * 0.3, 82, 28.85 - i * 0.3, 83.75, F, F + (i + 1) * 0.18, M.plinth);
   b.box(25.62, 80.65, 25.7, 84, F, C - 0.06, wash); b.box(25.7, 80.65, 29.03, 81.95, C - 0.5, C - 0.06, plaster);
-  for (const h of [0.5, 0.9]) b.add(new BoxGeometry(3.45, 0.045, 0.045).rotateZ(-Math.atan2(1.62, 2.7)), M.steel, 27.3, F + 1 + h, 82.02, 0, false);
+  for (const h of [0.5, 0.9]) b.add(new BoxGeometry(3.45, 0.045, 0.045).rotateZ(-Math.atan2(1.62, 2.7)), M.steel, 27.3, F + 1 + h, 82.06, 0, false);
   for (let i = 0; i < 4; i++) b.box(28.5 - i * 0.9, 82, 28.54 - i * 0.9, 82.04, F + 0.18 + i * 0.54, F + 1.2 + i * 0.54, M.steel);
-  for (const y of [0.55, 0.85]) b.box(29, 80.9, 29.03, 83.78, F + y, F + y + 0.035, M.orange);
-  face(29.05, 82.3, F + 0.72, 0.9, 0.34, words(0.9, 0.34, [['禁止進入', 0.55, 0.5]], '#ffffff', '#b3242b'), 1);
+  for (const y of [0.55, 0.85]) b.box(29, 82.04, 29.03, 83.78, F + y, F + y + 0.035, M.orange);
+  face(29.05, 82.9, F + 0.72, 0.9, 0.34, words(0.9, 0.34, [['禁止進入', 0.55, 0.5]], '#ffffff', '#b3242b'), 1);
 
   // Dark picnic tables; the one in the south half stands the other way round.
   for (const [u, v, long] of [[32.6, 69.3, true], [32.3, 79.2, false]] as const) {
