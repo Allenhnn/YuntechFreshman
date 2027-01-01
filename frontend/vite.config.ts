@@ -81,6 +81,8 @@ export default defineConfig({
       input: ['index.html', 'admin.html'],
       output: { codeSplitting: { groups: [
         { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\//, priority: 1 },
+        // react-markdown and what it is made of: the dashboard's preview needs it too.
+        { name: 'markdown', test: /node_modules\/(react-markdown|remark-|rehype-|micromark|mdast-|hast-|unist-|unified|vfile|property-information|space-separated|comma-separated|html-url|estree-util|style-to|inline-style|decode-named|character-entities|devlop|extend|bail|trough|is-plain-obj|trim-lines|zwitch|ccount|ms\/|debug)/, priority: 1 },
         { name: 'vendor', test: /node_modules/ },
       ] } },
     },

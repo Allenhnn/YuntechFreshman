@@ -69,7 +69,7 @@ function messageOf(status: number, body: unknown): string {
   if (Array.isArray(detail) && detail.length) {
     const d = detail[0] as { loc?: unknown[]; msg?: string };
     const field = String(d.loc?.[d.loc.length - 1] ?? '');
-    const name: Record<string, string> = { username: '使用者名稱', password: '密碼', display_name: '顯示名稱', email: '電子郵件' };
+    const name: Record<string, string> = { username: '使用者名稱', password: '密碼', display_name: '顯示名稱', email: '電子郵件', subject: '主旨', body: '內文', published_on: '日期' };
     if (field === 'username' && /guest_/.test(d.msg ?? '')) return '使用者名稱不能以 guest_ 開頭';
     if (field === 'username') return '使用者名稱需為 3–20 個英文、數字或底線';
     if (field === 'display_name' && /空白/.test(d.msg ?? '')) return '顯示名稱不能空白';
