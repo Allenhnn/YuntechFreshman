@@ -64,6 +64,12 @@ html.touch:not(.ui-portrait) .install-steps { display: grid; grid-template-colum
 .turn-phone h2 { margin: 0; font-size: 40px; font-weight: 400; }
 .turn-phone p { margin: 0; font-size: 20px; line-height: 1.7; color: rgba(255, 255, 255, 0.85); }
 .turn-phone .btn { margin-top: 10px; padding: 20px 34px; font-size: 24px; background: #f2c230; color: #4a3300 !important; }
+.turn-outside { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(560px, 100%); margin-top: 14px; padding: 22px 26px; border-radius: 22px; background: #fff3d6; box-shadow: inset 0 0 0 2px #f2c230; color: #4a3300; }
+.turn-outside b { font-size: 24px; font-weight: 400; }
+.turn-phone .turn-outside p { color: inherit; line-height: 1.6; text-wrap: pretty; }
+.turn-outside em { color: #a4551a; font-style: normal; white-space: nowrap; }
+.turn-outside small { font-size: 17px; opacity: 0.8; }
+.turn-phone .turn-outside .btn { margin-top: 4px; padding: 16px 30px; font-size: 22px; }
 .turn-picture { display: grid; place-items: center; width: 200px; height: 200px; }
 .turn-picture i { width: 96px; height: 170px; border: 7px solid #fff; border-radius: 20px; animation: turn-phone 2.4s ease-in-out infinite; }
 @keyframes turn-phone { 0%, 20% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
