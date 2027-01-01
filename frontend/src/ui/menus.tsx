@@ -1,3 +1,4 @@
+import { BulletinBoard } from './bulletinBoard';
 import { useEffect, useState, type ReactNode } from 'react';
 import { SETTINGS_LIMITS, type Settings } from '../state/settings';
 import { TESTER_AVAILABLE, useGame, actions } from '../state/store';
@@ -222,7 +223,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
           <p className="hint">{hint}</p>
           <p className="start-point"><Rich t={hasSave ? (account === 'signedIn' ? '☁️ 進度已同步到帳號' : '💾 進度已儲存在這個瀏覽器') : '📍 起點：宿舍區道路'} /></p>
         </aside>
-        <PlayerCard />
+        <div className="title-tools"><BulletinBoard tap={api.click} /><PlayerCard /></div>
         <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors</p>
       </div>
     );
