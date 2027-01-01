@@ -33,8 +33,9 @@ const INSTALLED = typeof window !== 'undefined' && (
 export const CAN_INSTALL = TOUCH && !INSTALLED;
 
 const UA = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-/** Pages opened inside a chat or social app: those browsers cannot add to the home screen. */
-const IN_APP = /\bLine\/|FBAN|FBAV|Instagram|Threads|MicroMessenger/i.test(UA);
+/** Pages opened inside a chat or social app: those browsers cannot add to the home screen, and many do not turn sideways. */
+export const IN_APP = /\bLine\/|FBAN|FBAV|Instagram|Threads|Barcelona|MicroMessenger/i.test(UA);
+export const IN_LINE = /\bLine\//i.test(UA);
 
 /** iPhone's share symbol: a box with an arrow up. */
 function ShareGlyph(): ReactNode {
