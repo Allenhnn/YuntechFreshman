@@ -2,8 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, OfflineError } from '../net/authApi';
 
 /** What the dashboard's tabs share: the header, error texts and the slow-server notice. */
-export type Tab = 'reports' | 'players';
-const TABS: [Tab, string][] = [['reports', '問題回報'], ['players', '玩家總覽']];
+export type Tab = 'reports' | 'players' | 'announcements';
+const TABS: [Tab, string][] = [['reports', '問題回報'], ['players', '玩家總覽'], ['announcements', '公告']];
+
+/** Asked before another tab opens; false keeps the one that is there (something in it is not saved). */
+let guard: (() => boolean) | null = null;
+export const setLeaveGuard = (g: (() => boolean) | null): void => { guard = g; };
+export const mayLeaveTab = (): boolean => guard?.() ?? true;
 
 export interface PageProps {
   /** Leaves for the login form, with a reason to show there. */

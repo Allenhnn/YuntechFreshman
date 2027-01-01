@@ -1,0 +1,38 @@
+/* A notice in chalk on the board's dark green. Also used by the dashboard's preview, so nothing here leans on ui.css. */
+.notice-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; line-height: 1.6; }
+.notice-meta b { color: #ffdd91; border: 1px solid; padding: 2px 10px; border-radius: 5px; font-size: 16px; font-weight: 400; }
+.notice-meta b[data-kind="更新"] { color: #97efce; }
+.notice-meta b[data-kind="維修"] { color: #ffb8aa; }
+.notice-meta b[data-kind="活動"] { color: #a9d8ff; }
+.notice-meta b[data-kind="置頂"] { color: #193f36; background: #ffdd91; border-color: #ffdd91; }
+.notice-meta time { color: #c1d6cb; font-size: 14px; }
+
+.notice-page { color: #fffdf0; line-height: 1.7; overflow-wrap: anywhere; }
+.notice-page > h3 { margin: 10px 0 18px; color: inherit; font-size: clamp(22px, 1.8vw, 30px); font-weight: 400; line-height: 1.4; }
+.notice-body { color: #dbece4; font-size: clamp(16px, 1.15vw, 20px); }
+.notice-body > :first-child { margin-top: 0; }
+.notice-body > :last-child { margin-bottom: 0; }
+.notice-body :is(p, ul, ol, blockquote, pre) { margin: 0 0 14px; }
+/* A line break in the text is one on the board: people do not know Markdown wants two spaces for it. */
+.notice-body :is(p, h4, h5, h6) { white-space: pre-line; }
+.notice-body br { display: none; }
+.notice-body :is(h4, h5, h6) { margin: 24px 0 8px; color: #fffdf0; font-weight: 400; line-height: 1.4; }
+.notice-body .nb-1 { font-size: 1.35em; }
+.notice-body .nb-2 { font-size: 1.2em; }
+.notice-body .nb-3 { font-size: 1.08em; }
+/* The game's pixel font has one weight, so bold is told by its colour. */
+.notice-body strong { color: #ffdd91; }
+.notice-body em { font-style: italic; font-synthesis: style; }
+.notice-body :is(ul, ol) { display: block; padding-left: 1.6em; }
+.notice-body ul { list-style: disc; }
+.notice-body ol { list-style: decimal; }
+.notice-body li { margin: 4px 0; }
+.notice-body li > :is(p, ul, ol) { margin-bottom: 4px; }
+.notice-body a { color: #a9d8ff; text-decoration: underline; text-underline-offset: 3px; }
+.notice-body blockquote { padding: 2px 0 2px 16px; border-left: 3px solid #f4eed59c; color: #c1d6cb; }
+.notice-body blockquote > :last-child { margin-bottom: 0; }
+.notice-body hr { margin: 22px 0; border: 0; border-top: 1px dashed #ffffff73; }
+.notice-body code { padding: 1px 6px; border-radius: 4px; background: #0003; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
+.notice-body pre { padding: 10px 14px; border-radius: 6px; background: #0003; white-space: pre-wrap; color: inherit; }
+.notice-body pre code { padding: 0; background: none; }
+.notice-body img { display: block; max-width: 100%; height: auto; border-radius: 6px; }

@@ -1,4 +1,5 @@
 import { request } from '../net/authApi';
+import type { Notice } from '../net/announcementApi';
 
 /** Client for the report dashboard's API (backend/app/api/admin.py). Its login has nothing to do with player accounts. */
 export const KINDS = ['畫面', '操作', '任務', '當機／卡頓', '其他'] as const;
@@ -82,3 +83,13 @@ export function listPlayers(f: PlayerFilter): Promise<PlayerPage> {
   if (f.q) q.set('q', f.q);
   return request('GET', `/admin/players/list?${q.toString()}`, undefined, token);
 }
+
+export type NoticeStatus = 'draft' | 'published';
+export interface AdminNotice extends Notice { status: NoticeStatus; created_at: string; updated_at: string }
+export type NoticeDraft = Omit<AdminNotice, 'id' | 'created_at' | 'updated_at'>;
+/** Drafts too, in the board's order. */
+export const listNotices = (): Promise<AdminNotice[]> => request('GET', '/admin/announcements', undefined, token);
+/** Without an id, a new one. */
+export const saveNotice = (id: number | null, n: NoticeDraft): Promise<AdminNotice> =>
+  (id === null ? request('POST', '/admin/announcements', n, token) : request('PUT', `/admin/announcements/${id}`, n, token));
+export const deleteNotice = (id: number): Promise<void> => request('DELETE', `/admin/announcements/${id}`, undefined, token);

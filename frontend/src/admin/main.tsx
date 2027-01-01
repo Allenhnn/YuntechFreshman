@@ -5,11 +5,12 @@ import {
   KINDS, deleteReport, listReports, login, setToken, signedIn, updateReport,
   type AdminReport, type Filter, type ReportPage, type Show, type Status,
 } from './adminApi';
+import { Announcements } from './announcements';
 import { Players } from './players';
-import { Header, errorText, time, useSlow, type PageProps, type Tab } from './shared';
+import { Header, errorText, mayLeaveTab, time, useSlow, type PageProps, type Tab } from './shared';
 import './admin.css';
 
-/** The team's dashboard (/admin.html), 問題回報 and 玩家總覽: a page of its own, so none of the game is loaded. */
+/** The team's dashboard (/admin.html), 問題回報, 玩家總覽 and 公告: a page of its own, so none of the game is loaded. */
 const STATUS: Record<Status, string> = { open: '未處理', doing: '處理中', done: '已解決' };
 const STATUSES = Object.keys(STATUS) as Status[];
 /** The count cards are the status filter; pressing the chosen one again goes back to 'active' (未處理＋處理中). */
@@ -236,19 +237,24 @@ function Reports({ onSignOut }: PageProps): ReactNode {
   );
 }
 
-const tabNow = (): Tab => (location.hash === '#players' ? 'players' : 'reports');
+const tabNow = (): Tab => (location.hash === '#players' ? 'players' : location.hash === '#announcements' ? 'announcements' : 'reports');
 
 function App(): ReactNode {
   const [inside, setInside] = useState(signedIn);
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState(tabNow);
   useEffect(() => {
-    const go = (): void => setTab(tabNow());
+    const go = (): void => {
+      if (tabNow() === tab) return;
+      if (mayLeaveTab()) setTab(tabNow());
+      else history.replaceState(null, '', `#${tab}`);
+    };
     window.addEventListener('hashchange', go);
     return () => window.removeEventListener('hashchange', go);
-  }, []);
+  }, [tab]);
   const signOut = useCallback((why: string): void => { setToken(null); setNotice(why); setInside(false); }, []);
   if (!inside) return <Login notice={notice} onDone={() => { setNotice(''); setInside(true); }} />;
+  if (tab === 'announcements') return <Announcements onSignOut={signOut} />;
   return tab === 'players' ? <Players onSignOut={signOut} /> : <Reports onSignOut={signOut} />;
 }
 
