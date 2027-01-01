@@ -24,7 +24,7 @@ const FOOT = -4.2;
  */
 export function buildShore(
   kit: StoneKit, parts: ReturnType<typeof quarterParts>, g: Site, f: Frame, physics: RAPIER.World, bank: LakeBank, ixora: (u0: number, v0: number, u1: number, v1: number, h?: number) => void,
-): void {
+): { brick: Mat; float: Mat } {
   const { M, std, canvas, colliders } = kit, { shrubs } = parts;
   const local = (x: number, z: number): P => { const a = x - f.o[0], b = z - f.o[1]; return [a * f.c - b * f.s, a * f.s + b * f.c]; };
   const over = (n: number) => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -2 * n });
@@ -45,9 +45,29 @@ export function buildShore(
       for (let r = r0, j = 0; r < r1 - 4; r += 17, j++) { const n = Math.max(6, Math.round((Math.PI * 2 * (r + 8)) / 19)); for (let i = 0; i < n; i++) { const k = rnd(j * 311 + i) * 34, t = ((i + (j % 2) / 2) * Math.PI * 2) / n, w = (Math.PI / n) * 0.84; q.fillStyle = `rgb(${170 + k},${98 + k},${82 + k})`; q.beginPath(); q.arc(512, 512, Math.min(r + 15, r1), t - w, t + w); q.arc(512, 512, r, t + w, t - w, true); q.fill(); } }
     };
     q.fillStyle = '#e0dacb'; q.fillRect(0, 0, 1024, 1024);
-    tiles(236, 466); disc(234, '#e6e0d2'); disc(222, '#cfd3c2'); // the map inlaid in the middle
-    for (let i = 0; i < 46; i++) { const a = rnd(i) * 6.28, r = Math.sqrt(rnd(i + 60)) * 190; q.fillStyle = ['#a9b797', '#d8cfae', '#bccbd0', '#9aa588'][i % 4]!; q.beginPath(); q.ellipse(512 + Math.cos(a) * r, 512 + Math.sin(a) * r, 12 + rnd(i + 9) * 26, 8 + rnd(i + 19) * 18, a, 0, 7); q.fill(); }
-    q.strokeStyle = '#8f8a7c'; q.lineWidth = 4; for (const r of [222, 120]) { q.beginPath(); q.arc(512, 512, r, 0, 7); q.stroke(); } for (let i = 0; i < 8; i++) { q.beginPath(); q.moveTo(512, 512); q.lineTo(512 + Math.cos(i * 0.785) * 222, 512 + Math.sin(i * 0.785) * 222); q.stroke(); }
+    tiles(236, 466); disc(234, '#e6e0d2'); // the school's seal lies in the middle
+  }) });
+  /** 雲科大校徽: six petals and six chevrons round a white star, the school's name round them. */
+  const seal = std(0xffffff, { roughness: 0.8, ...over(8), map: canvas(1024, 1024, (q) => {
+    const teal = '#00958d', grey = '#77716a';
+    q.fillStyle = '#f4f2ea'; q.fillRect(0, 0, 1024, 1024); q.translate(512, 512);
+    q.strokeStyle = grey; for (const [r, w] of [[500, 7], [484, 3], [330, 4]] as const) { q.lineWidth = w; q.beginPath(); q.arc(0, 0, r, 0, 7); q.stroke(); }
+    q.fillStyle = teal;
+    for (let i = 0; i < 6; i++) {
+      q.save(); q.rotate((i * Math.PI) / 3); q.scale(0.66, 0.66);
+      const line = (pts: readonly P[]): void => { pts.forEach(([x, y], k) => { if (k) q.lineTo(x, y); else q.moveTo(x, y); }); q.closePath(); };
+      q.beginPath(); line([[26, 0], [226, -115], [440, -38], [440, 38], [226, 115]]); line([[98, 0], [224, -77], [432, 0], [224, 77]]); q.fill('evenodd');
+      q.beginPath(); line([[0, -274], [-166, -408], [-131, -430], [0, -319], [131, -430], [166, -408]]); q.fill();
+      q.restore();
+    }
+    q.fillStyle = grey; q.textAlign = 'center'; q.textBaseline = 'middle';
+    const round = (text: string, font: string, r: number, gap: number, top: boolean): void => {
+      q.font = font; const widths = [...text].map((c) => q.measureText(c).width + gap), total = widths.reduce((a, w) => a + w, 0);
+      let s = -total / 2;
+      [...text].forEach((c, i) => { const a = (s + widths[i]! / 2) / r; s += widths[i]!; q.save(); q.rotate(top ? a : -a); q.translate(0, top ? -r : r); q.fillText(c, 0, 0); q.restore(); });
+    };
+    round('國立雲林科技大學', "700 84px 'Noto Serif TC','PMingLiU','Noto Sans TC',serif", 408, 16, true);
+    round('National Yunlin University of Science & Technology', "600 50px Georgia,'Times New Roman',serif", 408, 1.5, false);
   }) });
   /** Exposed-aggregate concrete of the steps, rain-stained; smoother floated concrete by the water. */
   const aggregate = (ground: string, k: number): Mat => std(0xffffff, { roughness: 0.97, map: canvas(512, 512, (q) => {
@@ -158,6 +178,7 @@ export function buildShore(
     const ring = Array.from({ length: 20 }, (_, i): P => [SU + Math.cos((i * Math.PI) / 10) * R, SV + Math.sin((i * Math.PI) / 10) * R]);
     g.add(new CylinderGeometry(R, R, low + 0.03 - FOOT, 48), float, SU, (low + 0.03 + FOOT) / 2, SV); block(ring, low + 0.03);
     g.add(new CircleGeometry(R, 56).rotateX(-Math.PI / 2), mosaic, SU, low + 0.045, SV, 0, false);
+    g.add(new CircleGeometry(1.5, 56).rotateX(-Math.PI / 2), seal, SU, low + 0.049, SV, 1.01, false); // reads from the steps
     for (let i = 0; i < 6; i++) { // white posts round the water side, grooved near the top
       const a = Math.PI * (0.83 + i * 0.165), u = SU + Math.cos(a) * (R - 0.24), v = SV + Math.sin(a) * (R - 0.24);
       g.add(new CylinderGeometry(0.11, 0.11, 2.6, 14), M.white, u, low + 1.3, v); g.add(new CylinderGeometry(0.17, 0.19, 0.06, 14), M.white, u, low + 0.06, v, 0, false); g.solid(u, v, 0.22, 2.6, 0.22, low);
@@ -209,9 +230,9 @@ export function buildShore(
     flight(top, D0 + 0.9, n, tread, NORTH_RISE);
     cheek(line, 0, -0.9, D0, D0 + n * tread, low); cheek(line, line.length - 1, -0.9, D0, D0 + n * tread, low);
     g.add(poly([...shifted(line, fixed(-0.85)), [39.4, 49.5], [64.6, 49.5], [67, 51.4], [69, 51.4]], 0.05, 1), walk, 0, 0, 0, 0, false);
-    g.box(41.2, 49.3, 64.6, 49.48, 0, 0.36, brick, true);
-    for (let i = 0; i < 110; i++) { const u = 41.5 + (i * 22.8) / 110; g.add(new OctahedronGeometry(0.34 + rnd(i) * 0.2, 1).scale(1, 0.95, 0.85), i % 5 ? M.hedge : M.frond, u, 0.28 + rnd(i + 9) * 0.24, 49.9 + (rnd(i + 4) - 0.5) * 0.3, i, false); }
-    g.solid(52.9, 49.95, 23.4, 0.9, 0.8);
+    g.box(45.2, 49.3, 64.6, 49.48, 0, 0.36, brick, true); // west of it: the timber deck (cafeteriaCorner.ts)
+    for (let i = 0; i < 92; i++) { const u = 45.5 + (i * 18.8) / 92; g.add(new OctahedronGeometry(0.34 + rnd(i) * 0.2, 1).scale(1, 0.95, 0.85), i % 5 ? M.hedge : M.frond, u, 0.28 + rnd(i + 9) * 0.24, 49.9 + (rnd(i + 4) - 0.5) * 0.3, i, false); }
+    g.solid(54.9, 49.95, 19.4, 0.9, 0.8);
   }
 
   // ---------------------------------------------------------------- Spider lilies along the water, slab path behind them
@@ -267,4 +288,5 @@ export function buildShore(
   const east = shore.filter(([u]) => u > 69.5), stop = shore.find(([u]) => u < 69.5)!, from = east[east.length - 1]!, t = (from[0] - 69.6) / (from[0] - stop[0]);
   const eastLine: P[] = Array.from({ length: 12 }, (_, i) => { const k = (i / 11) * t; return [from[0] + (stop[0] - from[0]) * k, from[1] + (stop[1] - from[1]) * k]; });
   lilies(eastLine, 7001, -1, 2); boulders(eastLine, 50);
+  return { brick, float };
 }

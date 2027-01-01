@@ -7,6 +7,7 @@ import type { ResourceTracker } from '../core/resources';
 import type { RAPIER } from '../physics/physics';
 import type { CampusData, Ring } from './campusTypes';
 import { buildPassage, pine } from './cafeteriaPassage';
+import { buildCorner, cornerBlocker } from './cafeteriaCorner';
 import { buildShore } from './cafeteriaShore';
 import type { activityLakeBank } from './ponds';
 import { CAFETERIA_ID } from './customFacades';
@@ -39,7 +40,7 @@ export function reshapeCafeteria(campus: CampusData): void {
 /** Routes go round these. */
 export const cafeteriaBlockers = (): Ring[] => [
   [...YARD], [...STAIR], [SHED[0] + 1, 92.6, SHED[2], 93.6], [21.1, 84.7, 27.3, 88], [38.6, 84.5, 43.3, 89.6], [8.7, 75.3, 13, 80], [91.6, 86.4, 103.6, 92.4], [93.8, 84.6, 97.2, 86.1],
-  [6.5, 69.5, 8.7, 71.7], [9.9, 61.9, 12.1, 64.1], [41, 49.2, 64.8, 50.5],
+  [6.5, 69.5, 8.7, 71.7], [9.9, 61.9, 12.1, 64.1], [41, 49.2, 64.8, 50.5], [...cornerBlocker],
 ].map(([u0, v0, u1, v1]) => wingRing(CAF, [u0!, v0!, u1!, v1!, 0]));
 /** No scattered trees or props: planted by hand below. */
 export const cafeteriaClearings = (): Ring[] => [wingRing(CAF, [2, 84, 108, 95, 0]), wingRing(CAF, [67, 52, 108, 90, 0]), wingRing(CAF, [4, 62, 20, 90, 0]), wingRing(CAF, [15, 92, 42, 98, 0]), wingRing(CAF, [-66, 82, 2, 101.6, 0])];
@@ -149,7 +150,17 @@ export function createCafeteriaQuarter(
     }
   }
   face(11, MAIN, wash, [], 0); face(2, MAIN, wash); face(3, MAIN, wash, [...each([4.4], lattice(2.8, 0.9, 3.5, 'tile'))], 0);
-  face(21, MAIN, wash); face(22, MAIN, wash, [], 0);
+  // West side by the bridge: large panels of pale blue square tiles in the walls, the hall's return plastered white.
+  const squares = std(0xffffff, { roughness: 0.6, map: canvas(256, 256, (q) => {
+    q.fillStyle = '#c9ced0'; q.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 64; i++) { const k = Math.round(rnd(i) * 14); q.fillStyle = `rgb(${122 + k},${134 + k},${148 + k})`; q.fillRect((i % 8) * 32 + 1.5, (i >> 3) * 32 + 1.5, 29, 29); }
+  }, [2, 1.7]) });
+  const panels = (i: number, H: number, at: readonly number[], w: number, y0: number, y1: number, ext: number): void => {
+    face(i, H, wash, each(at, lattice(w, y0, y1, 'tile')), ext);
+    for (const s of at) on(corner(i), corner(i + 1), s, w, y0, y1, 0.16, 0.24, squares);
+  };
+  panels(21, MAIN, [4.6], 3.4, 1.05, 3.6, D); face(22, MAIN, painted, [], 0);
+  for (const u of [39.75, 39.95]) b.add(new CylinderGeometry(0.045, 0.045, 4.6, 8), M.steel, u, 2.6, 58.8); // downpipes in the corner
   b.skin([40.5, 59.5], [66, 59.85], MAIN, [], 0, true, 0.3, { mat: wash, cap, base: SHELL }); // above the north wing
   for (const v of [69, 73, 77]) b.box(37.66, v - 0.6, 37.74, v + 0.6, 5.1, 6.5, M.glass); // towards the light well
 
@@ -162,8 +173,12 @@ export function createCafeteriaQuarter(
       for (const k of [-0.5, -0.17, 0.17, 0.5]) on(a, c, s + k * (w - 0.06), 0.06, y0, y1, out + 0.05, out + 0.11, M.frame);
       for (const y of [y0, (y0 + y1) / 2 - 0.03, y1 - 0.07]) on(a, c, s, w, y, y + 0.07, out + 0.05, out + 0.11, M.frame);
     }
+    // The westernmost bay is glazed doors onto the timber deck.
+    for (const k of [-0.25, 0, 0.25]) on(a, c, at[0]! + k * 2.84, 0.09, 0.36, 2.45, out + 0.05, out + 0.13, M.frame);
+    for (const y of [0.36, 2.4]) on(a, c, at[0]!, w, y, y + 0.1, out + 0.05, out + 0.13, M.frame);
+    for (const k of [-0.11, 0.11]) on(a, c, at[0]! + k, 0.035, 1.05, 1.6, out + 0.13, out + 0.18, M.steel);
   }
-  face(1, 4.75, wash, each([4], lattice(2.9, 0.9, 3.5, 'tile'))); face(23, 4.75, wash, each([4], lattice(2.9, 0.9, 3.5, 'tile')), 0); // ends at the corner: any longer and it shows inside the hall
+  face(1, 4.75, wash, each([4], lattice(2.9, 0.9, 3.5, 'tile'))); panels(23, 4.75, [2.1, 5.85], 3.2, 0.95, 3.55, 0); // ends at the corner: any longer and it shows inside the hall
 
   // Kitchen: darker, two rows of small openings, pipes, condensers and a wall fan.
   const KIT = 7.1, small = (y: number, w = 1.15, h = 0.75) => (s: number): Opening => ({ s, w, y0: y, y1: y + h, fill: [[y, y + h, 'glass']] });
@@ -235,6 +250,9 @@ export function createCafeteriaQuarter(
   b.box(14.52, 69, 14.6, 73.6, 5, 7, M.glass); for (let v = 69; v <= 73.7; v += 1.15) b.box(14.47, v - 0.035, 14.55, v + 0.035, 5, 7, black);
   b.box(15, 79.2, 24.2, 79.27, 4.7, 6.9, M.glass); for (let u = 15; u < 24.4; u += 1.15) b.box(u - 0.035, 79.2, u + 0.035, 79.33, 4.7, 6.9, black);
   guard([20.05, 66.53], [29, 66.7], SHELL + 0.1); /* open at the head of the outside stair */ guard([29.1, 66.7], [36, 66.8], SHELL + 0.1);
+  // Dark louvred screen at the terrace's east end.
+  for (let i = 0; i < 14; i++) b.box(32.9, 66.46, 35.45, 66.52, 4.5 + i * 0.15, 4.59 + i * 0.15, black);
+  for (const u of [32.9, 34.15, 35.37]) b.box(u, 66.5, u + 0.08, 66.58, 4.4, 6.65, black);
   // Two lifted roofs with timber ceilings.
   slab([[17, 8.2, 61.6], [23, 9.7, 61.2], [23, 8, 72.4], [17, 7.9, 72.4]], 0.34, seam, timber, M.white);
   slab([[23, 9.7, 61.2], [30.5, 8.7, 61.8], [30.5, 7.8, 72.4], [23, 8, 72.4]], 0.34, seam, timber, M.white);
@@ -410,7 +428,7 @@ export function createCafeteriaQuarter(
       else g.add(new OctahedronGeometry(0.1 + rnd(i) * 0.08, 0).scale(1.2, 0.6, 1.2), leaves, u, y, v, i, false);
     }
   };
-  buildShore(kit, parts, g, CAF, physics, lakeBank, ixora);
+  const shared = buildShore(kit, parts, g, CAF, physics, lakeBank, ixora);
   ixora(2.2, 91.4, 12.6, 92.4); ixora(1, 94, 10.6, 95.1); ixora(6, 88.8, 11.6, 89.7); ixora(19.2, 88.9, 22.6, 89.8); ixora(11.9, 86.4, 13.5, 87.4);
   for (const [u, v, H] of [[4.4, 84.4, 5.4], [7, 82, 4.4], [1.6, 89, 4.8]] as const) { pine(g, std(0x6b4f3c), needles, u, v, H, u); g.solid(u, v, 0.4, 3, 0.4); }
   for (const [u, v, k] of [[5.6, 86.8, 0.6], [8.4, 85.8, 0.4], [3, 87, 0.45]] as const) g.add(new OctahedronGeometry(k, 1).scale(1.3, 0.8, 1), stone, u, k * 0.35, v, u);
@@ -426,6 +444,7 @@ export function createCafeteriaQuarter(
   for (let u = 50.5; u < 104; u += 7.5) { g.add(new CylinderGeometry(0.1, 0.1, 0.9, 10), M.dark, u, 0.45, 95.7); g.add(new CylinderGeometry(0.102, 0.102, 0.1, 10), M.white, u, 0.72, 95.7, 0, false); }
   for (const u of [20.2, 21.4]) { for (const k of [-0.35, 0.35]) g.box(u + k - 0.03, 93.6, u + k + 0.03, 93.66, 0, 1, M.steel); g.box(u - 0.38, 93.6, u + 0.38, 93.66, 0.96, 1.02, M.steel); }
   const shade = [0x6f9a3f, 0x7ea648].map((hex) => { const m = tracker.material(mats.canopy.clone()); m.color.setHex(hex); return m; });
+  buildCorner(kit, parts, g, CAF, lakeBank, shared, { trunk: mats.trunk, canopy: shade[0]! }, tree);
   const trees: readonly (readonly [number, number, number])[] = [
     [16.4, 86.3, 1.35], [19.2, 86.6, 1.4], [46.6, 90.6, 1.45], [48.4, 99.2, 1.3], [24.6, 91.4, 1.15],
     [54, 95.5, 1.35], [61.6, 95.4, 1.45], [69.4, 95.6, 1.3], [77.2, 95.4, 1.4], [85, 95.5, 1.35], [92.6, 94.8, 1.4], [100.6, 94.9, 1.35], [89.2, 88.6, 1.5], [107.6, 94.4, 1.3],
