@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CapsuleGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry,
+  BoxGeometry, BufferAttribute, CapsuleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry, TorusGeometry,
   type BufferGeometry, type Scene,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -7,7 +7,8 @@ import type { ResourceTracker } from '../core/resources';
 import { createPlanTransform } from '../buildings/planTransform';
 
 /**
- * 學生餐廳 at lunch (使用者 2026-12-24): clerks in chef hats behind both counters, always there; and while
+ * 學生餐廳 at lunch (使用者 2026-12-24): clerks behind both counters, always there, dressed up as the
+ * restaurants' animals (gorillas at 猩猩複合式餐飲, monkeys at 猴子食堂); and while
  * the Day 1 lunch is on, students eating at the tables and queueing at the two restaurants, the two
  * roommates, and the queue you have to stand in yourself. A student who has been served carries the
  * tray to a free seat and eats; one who has finished goes to queue again.
@@ -138,8 +139,8 @@ export function createCafeteria(scene: Scene, tracker: ResourceTracker): Cafeter
   const CAP = CLERKS.length + EATERS.length + 2 * (QUEUE_LEN + 5) + 3;
   const plain = tracker.material(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }));
   const meshes: InstancedMesh[] = [];
-  const inst = (geo: BufferGeometry, per = 1, shadow = false): InstancedMesh => {
-    const m = new InstancedMesh(tracker.geometry(geo), plain, CAP * per);
+  const inst = (geo: BufferGeometry, per = 1, shadow = false, mat = plain): InstancedMesh => {
+    const m = new InstancedMesh(tracker.geometry(geo), mat, CAP * per);
     m.frustumCulled = false; // spread over the hall, and only drawn near it
     m.castShadow = shadow;
     m.count = 0;
@@ -155,11 +156,45 @@ export function createCafeteria(scene: Scene, tracker: ResourceTracker): Cafeter
   const thighM = inst(new CapsuleGeometry(0.075, 0.28, 2, 6).translate(0, -0.2, 0), 2);
   const shinM = inst(new CapsuleGeometry(0.065, 0.29, 2, 6).translate(0, -0.2, 0), 2);
   const armM = inst(new CapsuleGeometry(0.05, 0.44, 2, 6).translate(0, -0.25, 0), 2);
-  // Chef hat: a tall band and the puffed top; the apron's bib and skirt.
-  const hatM = inst(merged([
-    new CylinderGeometry(0.125, 0.122, 0.13, 14).translate(0, 0.86, 0),
-    new SphereGeometry(0.165, 14, 9).scale(1, 0.68, 1).translate(0, 0.99, 0),
-  ]));
+  // Animal suits: a hood with the animal's face over the wearer's own, and what goes on the body; the apron's bib and skirt.
+  const suit = tracker.material(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, vertexColors: true, side: DoubleSide }));
+  const painted = (list: readonly (readonly [geo: BufferGeometry, color: number])[]): BufferGeometry => merged(list.map(([geo, color]) => {
+    const c = new Color(color), n = geo.attributes.position!.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+    geo.setAttribute('color', new BufferAttribute(a, 3));
+    return geo;
+  }));
+  const ball = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): BufferGeometry => new SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z);
+  /** Hood open in front for the wearer's face, closed over the forehead. */
+  const hood = (r: number, y: number): BufferGeometry[] => [
+    new SphereGeometry(r, 18, 12, Math.PI / 2 + 0.82, Math.PI * 2 - 1.64, 0, Math.PI * 0.86).translate(0, y, -0.015), new SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.34).translate(0, y, -0.015),
+  ];
+  const both = [-1, 1] as const;
+  const FUR = { gorilla: 0x35302e, monkey: 0x8a5630 }, SKIN = { gorilla: 0xa58a74, monkey: 0xf2c79d }, INK = 0x17130f;
+  const gorillaHeadM = inst(painted([
+    ...hood(0.185, 0.755).map((h) => [h, FUR.gorilla] as const),
+    [ball(0.15, 0, 0.94, -0.03, 1.02, 0.95, 1), FUR.gorilla], [ball(0.07, 0, 1.06, -0.05, 0.8, 1, 1.5), 0x282422], // crest
+    [ball(0.105, 0, 0.935, 0.075, 1.05, 0.72, 0.62), SKIN.gorilla], [ball(0.085, 0, 0.885, 0.125, 1.15, 0.62, 0.75), SKIN.gorilla], // face and muzzle
+    [ball(0.05, 0, 0.985, 0.13, 2.1, 0.5, 0.7), 0x282422], // brow
+    ...both.flatMap((s) => [[ball(0.017, s * 0.045, 0.951, 0.142), INK], [ball(0.013, s * 0.022, 0.905, 0.184, 1.2, 0.8, 0.6), INK], [ball(0.042, s * 0.165, 0.93, -0.02, 0.5, 1, 1), SKIN.gorilla]] as const),
+  ]), 1, false, suit);
+  const monkeyHeadM = inst(painted([
+    ...hood(0.18, 0.755).map((h) => [h, FUR.monkey] as const),
+    [ball(0.145, 0, 0.935, -0.03, 1, 0.95, 1), FUR.monkey], [ball(0.03, 0, 1.085, -0.02, 0.7, 1.5, 0.7), FUR.monkey],
+    ...both.flatMap((s) => [
+      [ball(0.075, s * 0.19, 0.94, -0.02, 0.9, 1, 0.45), FUR.monkey], [ball(0.05, s * 0.195, 0.94, 0.006, 0.9, 1, 0.45), SKIN.monkey],
+      [ball(0.058, s * 0.045, 0.965, 0.068, 1, 1.1, 0.7), SKIN.monkey], [ball(0.018, s * 0.045, 0.968, 0.108), INK], [ball(0.009, s * 0.014, 0.91, 0.16), INK],
+    ] as const),
+    [ball(0.085, 0, 0.895, 0.085, 1.15, 0.72, 0.85), SKIN.monkey], [new TorusGeometry(0.032, 0.006, 5, 12, Math.PI).rotateZ(Math.PI).translate(0, 0.893, 0.156), 0x8f3d22],
+  ]), 1, false, suit);
+  const gorillaBodyM = inst(painted([
+    [ball(0.2, 0, 0.44, -0.01, 1.4, 0.8, 0.85), FUR.gorilla], [ball(0.15, 0, 0.3, -0.07, 1.1, 1.3, 0.7), 0x8d8a88], [ball(0.1, 0, 0.5, 0.125, 1.4, 0.55, 0.35), SKIN.gorilla], // shoulders, silver back, chest
+  ]), 1, true, suit);
+  const monkeyBodyM = inst(painted([
+    [ball(0.14, 0, 0.4, 0.05, 1, 1.1, 0.65), SKIN.monkey], [new TorusGeometry(0.17, 0.026, 7, 20, Math.PI * 1.45).rotateY(Math.PI / 2).translate(0, 0.2, -0.26), FUR.monkey], // belly, curled tail
+  ]), 1, true, suit);
+  const SUITS = [gorillaHeadM, monkeyHeadM, gorillaBodyM, monkeyBodyM];
+  const isGorilla = (p: Person): boolean => p.x > 60; // behind the east counter
   const apronM = inst(merged([new BoxGeometry(0.26, 0.3, 0.03).translate(0, 0.36, 0.125), new BoxGeometry(0.36, 0.34, 0.03).translate(0, 0.04, 0.125)]));
   const trayM = inst(new BoxGeometry(0.4, 0.02, 0.28));
   const bowlM = inst(new CylinderGeometry(0.095, 0.06, 0.07, 14).translate(-0.05, 0.045, 0));
@@ -172,7 +207,7 @@ export function createCafeteria(scene: Scene, tracker: ResourceTracker): Cafeter
     look: { shirt: pick(SHIRTS), pants: pick(PANTS), hair: pick(HAIRS), skin: pick(SKINS), food: pick(FOODS), ...over },
   });
   const clerks = CLERKS.map((c) => {
-    const p = person(c.at[0], c.at[1], c.yaw, 'stand', { shirt: 0xf7f5ee, pants: 0x2b2b30 });
+    const p = person(c.at[0], c.at[1], c.yaw, 'stand', c.at[0] > 60 ? { shirt: FUR.gorilla, pants: FUR.gorilla } : { shirt: FUR.monkey, pants: FUR.monkey });
     p.clerk = true;
     return p;
   });
@@ -201,8 +236,7 @@ export function createCafeteria(scene: Scene, tracker: ResourceTracker): Cafeter
       put(headM, i, p.look.skin);
       put(hairM, i, p.look.hair);
       put(eyesM, i, 0x1b1b1f);
-      put(hatM, i, 0xffffff);
-      put(apronM, i, p.x > 60 ? 0x2f4a3a : 0xb5562b); // each restaurant's colour
+      put(apronM, i, isGorilla(p) ? 0x2f4a3a : 0xb5562b); // each restaurant's colour
       put(trayM, i, 0xc97b3a);
       put(bowlM, i, 0xf4f1ea);
       put(foodM, i, p.look.food);
@@ -378,7 +412,12 @@ export function createCafeteria(scene: Scene, tracker: ResourceTracker): Cafeter
       at(torsoM, i, 0, hip + breathe, 0, lean);
       const hy = hip + breathe, hr = lean + (sit && p.tray ? 0.1 * (1 - chat) : 0), hturn = chat * Math.sin(t * 0.8) * 0.6;
       for (const m of [headM, hairM, eyesM]) at(m, i, 0, hy, 0, hr, 0, hturn);
-      if (p.clerk) { at(hatM, i, 0, hy, 0, hr, 0, hturn); at(apronM, i, 0, hy, 0, lean); } else { hatM.setMatrixAt(i, NONE); apronM.setMatrixAt(i, NONE); }
+      for (const m of SUITS) m.setMatrixAt(i, NONE);
+      if (p.clerk) {
+        at(isGorilla(p) ? gorillaHeadM : monkeyHeadM, i, 0, hy, 0, hr, 0, hturn);
+        at(isGorilla(p) ? gorillaBodyM : monkeyBodyM, i, 0, hy, 0, lean);
+        at(apronM, i, 0, hy - 0.02, isGorilla(p) ? 0.035 : 0.02, lean);
+      } else apronM.setMatrixAt(i, NONE);
       const swing = Math.sin(p.stride) * 0.55 * p.gait;
       for (const s of [-1, 1] as const) {
         const k = i * 2 + (s > 0 ? 1 : 0), a = sit ? -Math.PI / 2 : swing * s;
