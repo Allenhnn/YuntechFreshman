@@ -78,68 +78,124 @@ export function ChalkLayer({ id }: { id: string }) {
   </>;
 }
 
+// Clicking this close to the board's bottom edge (or below it) puts the tool back.
+const TRAY_REACH = 56;
+
+// Click a tool to pick it up, hold the left button to use it, click near the tray to put it back.
 export function ChalkTray() {
   const held = useRef<HTMLDivElement>(null);
-  const active = useRef<{ pointer: number; button: HTMLButtonElement; tool: Tool } | null>(null);
+  const active = useRef<{ button: HTMLButtonElement; tool: Tool } | null>(null);
+  const stroke = useRef<number | null>(null);
+  // The click that ends a tool press must not reach the dialog, where it could dismiss the board.
+  const swallowClick = useRef(false);
   const layers = useRef<ReturnType<typeof surface>[]>([]);
 
-  function release() {
+  function endStroke() {
+    stroke.current = null;
+    layers.current.forEach(layer => layer.end());
+  }
+
+  function putBack() {
+    endStroke();
     active.current?.button.removeAttribute('data-held');
     active.current = null;
-    if (held.current) held.current.hidden = true;
-    layers.current.forEach(layer => layer.end());
+    const cursor = held.current;
+    if (!cursor) return;
+    cursor.hidden = true;
+    const board = cursor.closest('dialog')!;
+    delete board.dataset.holding;
+    delete board.dataset.nearTray;
+  }
+
+  function nearTray(y: number) {
+    return y >= held.current!.closest('dialog')!.getBoundingClientRect().bottom - TRAY_REACH;
+  }
+
+  function follow(point: Point) {
+    const cursor = held.current!;
+    const board = cursor.closest('dialog')!;
+    const { left, top } = board.getBoundingClientRect();
+    cursor.style.transform = 'translate(' + (point.x - left) + 'px,' + (point.y - top) + 'px)';
+    board.dataset.nearTray = String(stroke.current === null && nearTray(point.y));
   }
 
   useEffect(() => {
     const board = held.current!.closest('dialog')!;
+    const listeners = new AbortController();
+    const { signal } = listeners;
     const reset = () => {
-      release();
+      putBack();
       layers.current.forEach(layer => layer.clear());
       layers.current = [];
     };
-    board.addEventListener('close', reset);
-    window.addEventListener('resize', reset);
-    window.addEventListener('blur', release);
-    return () => {
-      board.removeEventListener('close', reset);
-      window.removeEventListener('resize', reset);
-      window.removeEventListener('blur', release);
+    const use = (e: globalThis.PointerEvent) => {
+      if (stroke.current !== e.pointerId) return;
+      const point = { x: e.clientX, y: e.clientY };
+      for (const layer of layers.current) layer.mark(active.current!.tool, point);
     };
-  }, []);
 
-  function move(e: PointerEvent<HTMLButtonElement>, marking = true) {
-    const drag = active.current;
-    if (!drag || e.pointerId !== drag.pointer) return;
-    const cursor = held.current!;
-    const board = cursor.closest('dialog')!.getBoundingClientRect();
-    cursor.style.transform = 'translate(' + (e.clientX - board.left) + 'px,' + (e.clientY - board.top) + 'px)';
-    if (!marking) return;
-    for (const layer of layers.current) layer.mark(drag.tool, { x: e.clientX, y: e.clientY });
-  }
+    // Capture phase: runs before the tray buttons, so putting a tool back cannot pick one up again.
+    board.addEventListener('pointerdown', e => {
+      swallowClick.current = false;
+      if (!active.current || e.button !== 0) return;
+      if ((e.target as Element).closest('.bulletin-close')) return;
+      swallowClick.current = true;
+      e.stopPropagation();
+      if (stroke.current !== null) return;
+      if (nearTray(e.clientY)) {
+        putBack();
+        return;
+      }
+      stroke.current = e.pointerId;
+      board.setPointerCapture(e.pointerId);
+      follow({ x: e.clientX, y: e.clientY });
+      use(e);
+    }, { capture: true, signal });
+    board.addEventListener('pointermove', e => {
+      if (!active.current || (stroke.current !== null && stroke.current !== e.pointerId)) return;
+      follow({ x: e.clientX, y: e.clientY });
+      use(e);
+    }, { signal });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      board.addEventListener(type, e => {
+        if (stroke.current !== e.pointerId) return;
+        endStroke();
+        follow({ x: e.clientX, y: e.clientY });
+      }, { signal });
+    }
+    board.addEventListener('click', e => {
+      // detail 0 is a keyboard click, which never follows a tool press.
+      if (swallowClick.current && e.detail !== 0) e.stopPropagation();
+      swallowClick.current = false;
+    }, { capture: true, signal });
+    board.addEventListener('close', reset, { signal });
+    window.addEventListener('resize', reset, { signal });
+    window.addEventListener('blur', endStroke, { signal });
+    return () => listeners.abort();
+  }, []);
 
   function pick(e: PointerEvent<HTMLButtonElement>, tool: Tool) {
     if (e.button !== 0 || active.current) return;
     e.preventDefault();
+    swallowClick.current = true;
     const button = e.currentTarget;
-    button.setPointerCapture(e.pointerId);
-    active.current = { pointer: e.pointerId, button, tool };
+    active.current = { button, tool };
     button.dataset.held = 'true';
     const cursor = held.current!;
+    const board = cursor.closest('dialog')!;
+    board.dataset.holding = 'true';
     cursor.dataset.tool = tool;
     cursor.hidden = false;
     if (!layers.current.length) {
-      const canvases = cursor.closest('dialog')!.querySelectorAll<HTMLCanvasElement>('.chalk-ink');
-      layers.current = Array.from(canvases, surface);
+      layers.current = Array.from(board.querySelectorAll<HTMLCanvasElement>('.chalk-ink'), surface);
     }
-    move(e, false);
+    follow({ x: e.clientX, y: e.clientY });
   }
 
   return <>
     <div className="chalk-tray" aria-hidden="true">
       {(['white', 'yellow', 'eraser'] as const).map(tool =>
-        <button key={tool} type="button" tabIndex={-1} data-tool={tool}
-          onPointerDown={e => pick(e, tool)} onPointerMove={move}
-          onLostPointerCapture={e => { if (e.pointerId === active.current?.pointer) release(); }} />
+        <button key={tool} type="button" tabIndex={-1} data-tool={tool} onPointerDown={e => pick(e, tool)} />
       )}
     </div>
     <div ref={held} className="chalk-held" aria-hidden="true" hidden />

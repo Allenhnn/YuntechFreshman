@@ -91,10 +91,15 @@
 .chalk-mask polyline { fill: none; stroke: black; stroke-width: 36px; stroke-linecap: round; stroke-linejoin: round; }
 .chalk-tray button {
   position: relative; width: 48px; height: 34px; top: -29px; background: transparent;
-  border: 0; padding: 0; touch-action: none; cursor: grab;
+  border: 0; padding: 0; touch-action: none; cursor: pointer;
 }
 .chalk-tray button[data-tool="eraser"] { width: 82px; }
-.chalk-tray button[data-held] { opacity: 0; cursor: none; }
+.chalk-tray button[data-held] { opacity: 0; }
+/* The held tool replaces the mouse pointer until it is put back. */
+.bulletin[data-holding], .bulletin[data-holding]::backdrop, .bulletin[data-holding] * {
+  cursor: none; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.bulletin[data-near-tray="true"] .chalk-tray { background: #e9b67c; box-shadow: 0 5px #8f5d3c, inset 0 3px #ffdba8, 0 0 14px #ffdd91b3; }
 .chalk-tray button::before, .chalk-held::before {
   content: ''; display: block; position: absolute; left: 0; bottom: 5px;
   width: 44px; height: 8px; border-radius: 2px; background: #fffbe4;
