@@ -1,3 +1,4 @@
+import { BulletinBoard } from './bulletinBoard';
 import { useState, type ReactNode } from 'react';
 import { auth, useAuth } from '../state/auth';
 import { nameStore } from '../state/playerName';
@@ -137,6 +138,7 @@ export function IdLobby({ hasSave, hint, onContinue, onNew, onControls, onSettin
           {tile('question', '操作介紹', onControls)}
           {tile('gear', '設定', onSettings)}
         </div>
+        <BulletinBoard tap={tap} />
         <InstallTip onOpen={onInstall} />
         {hint && <p className="idl-hint" role="status">{hint}</p>}
       </nav>
