@@ -16,7 +16,8 @@
 }
 #ui-root .bulletin-launch:hover { background: var(--green-soft); transform: translateY(-2px); }
 #ui-root .bulletin-launch:active { transform: translateY(1px); }
-.idl-menu .bulletin-launch { flex: none; }
+/* Phones and tablets: as easy to press and read as the lobby's other buttons (sizes are px of the virtual screen). */
+#ui-root .idl-menu .bulletin-launch { flex: none; gap: 12px; height: 70px; border-radius: 20px; background: #fff; font-size: 21px; }
 @media (max-width: 920px) {
   .title-tools { right: 12px; top: 12px; max-width: calc(100% - 24px); gap: 6px; }
   .title-tools .bulletin-launch span { display: none; }
