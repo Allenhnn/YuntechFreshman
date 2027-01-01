@@ -73,8 +73,8 @@ export function buildCorner(
     for (const v of [a - 0.05, c + 0.05]) g.add(new BoxGeometry(long, 0.3, 0.08).rotateZ(slope), red, (foot + u0) / 2, (L + DECK) / 2 - 0.08, v);
     for (const v of [a + 0.05, c - 0.05]) g.box(34.85, v - 0.07, 34.99, v + 0.07, ground(34.9, v) - 0.3, L + 7 * rise, red, true);
     rail([foot, a - 0.05], [u0, a - 0.05], L, DECK); rail([foot, c + 0.05], [u0, c + 0.05], L, DECK);
-    // Open toward the steps along the channel (one riser) and in front of the doors.
-    rail([u0, v0], [u0, a - 0.05]); rail([u0, v0], [40.15, v0]); rail([u0, v1], [40.15, v1]); rail([40.25, n0], [e, n0]); rail([e, n0], [e, n1]);
+    // Closed all round: only the flight leads up (使用者：通往湖邊步道的缺口用圍籬擋住).
+    rail([u0, v0], [u0, a - 0.05]); rail([u0, v0], [40.15, v0]); rail([u0, v1], [40.15, v1]); rail([40.2, v0], [40.2, n0]); rail([40.25, n0], [e, n0]); rail([e, n0], [e, n1]);
   }
 
   // ---------------------------------------------------------------- Beds of white brick against the walls
