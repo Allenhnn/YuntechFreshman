@@ -3,9 +3,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { cachedNotices, fetchNotices, hasUnseen, markSeen, type Notice } from '../net/announcementApi';
 import { Icon } from './icons';
 import { NoticeBody, NoticeMeta } from './noticeBody';
+import { TOUCH } from './touch';
 import './bulletinBoard.css';
 
-export function BulletinBoard({ tap }: { tap: () => void }) {
+/** 進網頁先彈出佈告欄（使用者 2027-01-01）: it comes down by itself once per page load, on the login page or the lobby, whichever is first. */
+let greeted = false;
+
+/** `launcher` false: only the board that comes down by itself, without the button (login page). */
+export function BulletinBoard({ tap, launcher = true }: { tap: () => void; launcher?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
@@ -56,8 +61,28 @@ export function BulletinBoard({ tap }: { tap: () => void }) {
       ?.focus({ preventScroll: true });
   }, [page]);
 
+  // Nothing to show yet: wait for the server, but never drop over someone who has already started typing or pressing.
+  useEffect(() => {
+    if (greeted) return;
+    const started = (): void => { greeted = true; };
+    window.addEventListener('pointerdown', started, true);
+    window.addEventListener('keydown', started, true);
+    return () => {
+      window.removeEventListener('pointerdown', started, true);
+      window.removeEventListener('keydown', started, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (greeted || !notices?.length) return;
+    greeted = true;
+    open();
+  });
+
   function show() {
     tap();
+    open();
+  }
+  function open() {
     dialog.current?.showModal();
     log.current!.scrollTop = 0;
     if (notices) { markSeen(notices); setUnseen(false); }
@@ -77,10 +102,10 @@ export function BulletinBoard({ tap }: { tap: () => void }) {
 
   return (
     <>
-      <button className="bulletin-launch" aria-haspopup="dialog" aria-label={unseen ? '佈告欄，有新公告' : '佈告欄'} onClick={show}>
+      {launcher && <button className="bulletin-launch" aria-haspopup="dialog" aria-label={unseen ? '佈告欄，有新公告' : '佈告欄'} onClick={show}>
         <Icon name="megaphone" size={24} /><span>佈告欄</span>
         {unseen && <i className="bulletin-dot" />}
-      </button>
+      </button>}
       <dialog ref={dialog} className="bulletin" aria-labelledby="bulletin-title" data-closing={closing}
         onCancel={e => { e.preventDefault(); dismiss(); }}
         onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
@@ -130,7 +155,8 @@ export function BulletinBoard({ tap }: { tap: () => void }) {
               <ChalkLayer id="chalk-notices" />
             </div>
           </div>
-          <ChalkTray page={page} />
+          {/* 手機、平板沒有粉筆和板擦（使用者 2027-01-01）: a finger there only reads and scrolls. */}
+          {!TOUCH && <ChalkTray page={page} />}
         </section>
       </dialog>
     </>
