@@ -117,7 +117,7 @@ export function TutorialCard(): ReactNode {
     <div className={`tutorial${tut.done ? ' done' : ''}`} key={tut.i}>
       <div className="tut-head"><b>新手教學</b><span>{tut.i + 1} / {TUTORIAL.length}</span></div>
       <div className="tut-keys">{(TOUCH ? cur.touchKey : cur.key).map((k) => <kbd key={k} className={stripEmoji(k).length > 1 ? 'wide' : ''}><Rich t={k} /></kbd>)}</div>
-      <p>{tut.done ? <><Icon name="check" /> 很好！</> : TOUCH ? <Rich t={cur.touchText} /> : cur.text}</p>
+      <p>{tut.done ? <><Icon name="check" /> 很好！</> : TOUCH ? cur.touchText.match(/[^，]+，?/g)!.map((t) => <span key={t} className="tut-part"><Rich t={t} /></span>) : cur.text}</p>
       <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{!TOUCH && <Rich t={t.key.join(' ')} />}</li>)}</ol>
     </div>
   );

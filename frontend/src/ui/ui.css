@@ -1408,6 +1408,8 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .touch-menu button:active { transform: scale(0.94); }
 .touch .phone-btn { border-radius: 50%; background: rgba(18, 32, 26, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75); --ph: calc(70px * var(--tb-k)); width: var(--ph); height: var(--ph); right: 14px; top: min(50%, calc(100% - 36px - 197px * var(--tb-k) - var(--tb-g))); bottom: auto; margin-top: calc(var(--ph) / -2); } /* the middle of the right edge (使用者 2026-12-22), or just over the other buttons when they are large */
 .touch .phone-btn > svg { width: 43%; height: 43%; }
+/* A very low browser window (iPhone Safari with its tab bar): the phone button comes up to the minimap, so the sign goes under the coins. */
+@media (orientation: landscape) and (max-height: 289px) { .touch .place-sign { top: 72px; right: 214px; width: auto; justify-content: flex-end; } }
 .touch .phone { height: min(640px, calc(100 * var(--vh) - 40px)); }
 .touch .vn-phone { height: min(640px, calc(100 * var(--vh) - 88px)); } /* the opening's messages: well clear of the edges (使用者 2026-12-29：手機爆版) */
 .touch .phone .apps { gap: 8px; padding-top: 10px; } /* four rows of apps, */
@@ -1418,6 +1420,7 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .touch .tut-keys { margin: 5px 0 4px; }
 .touch .tut-keys kbd { height: 36px; font-size: 18px; }
 .touch .tutorial p { text-wrap: balance; }
+.touch .tut-part { display: inline-block; } /* a line ends after a comma, never inside 「手機」 */
 .touch .tutorial ol { gap: 5px; }
 .touch .tutorial li { flex: 1; height: 6px; padding: 0; }
 .touch .interact-prompt { bottom: 120px; }
