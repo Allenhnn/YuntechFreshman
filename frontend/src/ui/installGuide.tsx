@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { IOS } from '../input/touchBridge';
 import { TOUCH } from './touch';
 import { useApi } from './api';
@@ -8,7 +8,7 @@ import { Icon } from './icons';
 /**
  * 加入主畫面（使用者 2026-12-22）: on phones and tablets the game plays best from a home-screen icon — no address
  * bar, the whole screen, and on iPhone the only way to get it (its browsers have no fullscreen for pages).
- * The lobby shows a tip that opens the steps for this phone; Android's own install dialog is used when offered.
+ * A button beside 佈告欄 in the lobby opens the steps for this phone; Android's own install dialog is used when offered.
  */
 
 interface InstallEvent extends Event { prompt(): Promise<unknown>; userChoice: Promise<{ outcome: string }> }
@@ -66,8 +66,17 @@ function steps(): ReactNode[] {
   ];
 }
 
-/** The steps, over whatever menu is open. */
-export function InstallGuide({ onClose }: { onClose: () => void }): ReactNode {
+/** 進入遊戲時先教怎麼加到主畫面（使用者 2027-01-02）: once per page load, until it is installed or 不再提醒. */
+let offered = false;
+export function offerOnEntry(): boolean {
+  if (!CAN_INSTALL || offered || tipHidden()) return false;
+  offered = true;
+  return true;
+}
+
+/** The steps, over whatever menu is open. `entering`: on the way into the game, so closing it goes on. */
+export function InstallGuide({ onClose, entering = false }: { onClose: () => void; entering?: boolean }): ReactNode {
+  const api = useApi();
   const ready = useOffer();
   useEscape(() => { onClose(); return true; });
   const install = async (): Promise<void> => {
@@ -90,26 +99,16 @@ export function InstallGuide({ onClose }: { onClose: () => void }): ReactNode {
           <li><Icon name="check" /> 點一下圖示就能玩</li>
         </ul>
         {ready
-          ? <button className="btn primary" onClick={() => void install()}>安裝到主畫面</button>
+          ? <button className="idb green" onClick={() => void install()}>安裝到主畫面</button>
           : <ol className="install-steps">{steps().map((s, i) => <li key={i}><b>{i + 1}</b><span>{s}</span></li>)}</ol>}
         {IOS && <p className="install-note">從主畫面開啟時要重新登入。訪客進度不會跟過去，請先註冊帳號再加入。</p>}
+        {entering && (
+          <div className="install-go">
+            <button className="idb plain" onClick={() => { api.click(); hideTip(); onClose(); }}>不再提醒</button>
+            <button className={ready ? 'idb plain' : 'idb green'} onClick={() => { api.click(); onClose(); }}>先這樣玩，進入遊戲</button>
+          </div>
+        )}
       </div>
-    </div>
-  );
-}
-
-/** The lobby's tip: opens the guide; ✕ puts it away for good (the guide stays under 操作介紹). */
-export function InstallTip({ onOpen }: { onOpen: () => void }): ReactNode {
-  const api = useApi();
-  const [hidden, setHidden] = useState(tipHidden);
-  if (!CAN_INSTALL || hidden) return null;
-  return (
-    <div className="install-tip">
-      <button type="button" className="install-tip-main" onClick={() => { api.click(); onOpen(); }}>
-        <Icon name="phone" size={26} />
-        <span><b>加到主畫面，體驗更好</b><small>全螢幕、沒有網址列，看怎麼做 ›</small></span>
-      </button>
-      <button type="button" className="install-tip-x" aria-label="不再顯示" onClick={() => { api.click(); hideTip(); setHidden(true); }}><Icon name="close" size={16} /></button>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { TOUCH } from './touch';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { uiScale } from './uiScale';
+import { safeSides, uiScale } from './uiScale';
 import { ItemIcon } from './itemIcon';
 import { HOTBAR_SIZE, ITEMS, KEEP_ITEMS } from '../state/items';
 import { actions, useGame } from '../state/store';
@@ -20,12 +20,12 @@ function Ghost({ icon }: { icon: ReactNode }): ReactNode {
     const move = (e: PointerEvent): void => {
       pointer.x = e.clientX;
       pointer.y = e.clientY;
-      if (ref.current) ref.current.style.transform = `translate(${e.clientX / uiScale()}px, ${e.clientY / uiScale()}px)`;
+      if (ref.current) ref.current.style.transform = `translate(${(e.clientX - safeSides().left) / uiScale()}px, ${e.clientY / uiScale()}px)`;
     };
     window.addEventListener('pointermove', move);
     return () => window.removeEventListener('pointermove', move);
   }, []);
-  return <div ref={ref} className="slot-ghost" style={{ transform: `translate(${pointer.x / uiScale()}px, ${pointer.y / uiScale()}px)` }}>{icon}</div>;
+  return <div ref={ref} className="slot-ghost" style={{ transform: `translate(${(pointer.x - safeSides().left) / uiScale()}px, ${pointer.y / uiScale()}px)` }}>{icon}</div>;
 }
 
 export function InventoryModal(): ReactNode {

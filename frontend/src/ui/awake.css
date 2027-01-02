@@ -26,7 +26,7 @@ body.awake-mode #ui-root > :not(.screen):not(.fade):not(.turn-phone), body.awake
 @keyframes aw-tap { 0%, 100% { transform: translateY(calc(2 * var(--vh))) rotate(3deg); } 45% { transform: scale(0.9); } }
 @keyframes aw-ring { 0%, 20% { opacity: 0; scale: 0.3; } 30% { opacity: 1; } 100% { opacity: 0; scale: 1.15; } }
 
-.aw-exit { position: absolute; left: 24px; bottom: 24px; display: flex; align-items: center; gap: 8px; min-width: 50px; height: 50px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(38, 48, 42, 0.86); color: #fff !important; font: inherit; font-size: 16px; cursor: pointer; }
+.aw-exit { position: absolute; left: calc(var(--el, 0px) + 24px); bottom: 24px; display: flex; align-items: center; gap: 8px; min-width: 50px; height: 50px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(38, 48, 42, 0.86); color: #fff !important; font: inherit; font-size: 16px; cursor: pointer; }
 .aw-exit svg { width: 22px; height: 22px; }
 .aw-exit:hover, .aw-exit.ask { background: #b03030; }
 

@@ -719,6 +719,8 @@ export function createHandBuiltBuilding(
   meshes.portals.forEach((pt, i) => {
     const [x, z] = xf.toWorld(pt.at[0], pt.at[2]);
     interactables.push({ id: `${src.id}:stairs:${i}`, prompt: `按 E ${pt.up ? '上樓' : '下樓'}到 ${pt.level}`, x, y: pt.at[1], z, radius: 1.5 });
+    // The same doorway, also from under the flights (no further: not through the wall beside them).
+    for (const [px, py] of pt.also ?? []) { const [ax, az] = xf.toWorld(px, py); interactables.push({ id: `${src.id}:stairs:${i}`, prompt: `按 E ${pt.up ? '上樓' : '下樓'}到 ${pt.level}`, x: ax, y: pt.at[1], z: az, radius: 1 }); }
   });
 
   for (const [levelId, floor] of Object.entries(src.floors)) {

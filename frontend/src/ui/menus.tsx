@@ -13,7 +13,7 @@ import { NAME_MAX, nameStore, randomName, setPlayerName } from '../state/playerN
 import { setDepartment } from '../state/department';
 import { DeptScreen } from './deptPick';
 import { ReportPanel } from './report';
-import { CAN_INSTALL, InstallGuide } from './installGuide';
+import { CAN_INSTALL, InstallGuide, offerOnEntry } from './installGuide';
 import { IdLobby } from './idCard';
 import './menuCard.css';
 import './lobby.css';
@@ -121,6 +121,11 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   /** What was typed, kept when you come back from the 系所. */
   const [draft, setDraft] = useState<string | null>(null);
   const [guide, setGuide] = useState(false); // 加到主畫面
+  /** Pressed 開始上學 / 繼續上學: what to go on with once the guide is closed. */
+  const [entering, setEntering] = useState<null | (() => void)>(null);
+  const enter = (go: () => void): void => {
+    if (offerOnEntry()) { api.click(); setEntering(() => go); } else go();
+  };
   const account = useAuth((s) => s.status);
   const startNew = (): void => { api.click(); setConfirmingNew(false); setNaming('new'); };
   const continueSave = (): void => {
@@ -188,9 +193,10 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
   if (!paused && TOUCH) {
     return (
       <>
-        <IdLobby hasSave={hasSave} hint={hint} onContinue={continueSave} onNew={startNew}
+        <IdLobby hasSave={hasSave} hint={hint} onContinue={() => enter(continueSave)} onNew={() => enter(startNew)}
           onControls={() => open('controls')} onSettings={() => open('settings')} onInstall={() => { api.click(); setGuide(true); }} />
         {guide && <InstallGuide onClose={() => setGuide(false)} />}
+        {entering && <InstallGuide entering onClose={() => { setEntering(null); entering(); }} />}
       </>
     );
   }

@@ -7,7 +7,7 @@ import { useStory } from '../state/story';
 import { useGame } from '../state/store';
 import { useApi } from './api';
 import { Icon } from './icons';
-import { uiScale } from './uiScale';
+import { safeSides, uiScale } from './uiScale';
 
 /** Stick travel (UI px) from the centre to full deflection. */
 const STICK_R = 62;
@@ -112,6 +112,7 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
   const lookLast = useRef({ x: 0, y: 0 });
   const tap = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
   const origin = useRef({ x: 0, y: 0 });
+  const shift = useRef(0); // where #ui-root starts
   const [stick, setStick] = useState<{ ox: number; oy: number; dx: number; dy: number; run: boolean } | null>(null);
   const running = useRef(false);
   const [crouchLock, setCrouchLock] = useState(false);
@@ -126,7 +127,8 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
     if (leftSide && stickId.current === null) {
       const s = uiScale();
       stickId.current = e.pointerId;
-      origin.current = { x: e.clientX / s, y: e.clientY / s };
+      shift.current = safeSides().left;
+      origin.current = { x: (e.clientX - shift.current) / s, y: e.clientY / s };
       setStick({ ox: origin.current.x, oy: origin.current.y, dx: 0, dy: 0, run: false });
     } else if (lookId.current === null && !stickOnly) {
       lookId.current = e.pointerId;
@@ -138,7 +140,7 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
   const onMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
     if (e.pointerId === stickId.current) {
       const o = origin.current, s = uiScale();
-      let dx = e.clientX / s - o.x, dy = e.clientY / s - o.y;
+      let dx = (e.clientX - shift.current) / s - o.x, dy = e.clientY / s - o.y;
       const len = Math.hypot(dx, dy);
       const edge = Math.min(e.clientX, e.clientY, window.innerWidth - e.clientX, window.innerHeight - e.clientY) < EDGE;
       const run = len > (running.current ? RUN_OFF : RUN_AT) || (edge && len > STICK_R * 0.75);
