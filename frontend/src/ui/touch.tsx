@@ -26,6 +26,12 @@ const LOOK_GAIN = 1.6;
 /** A touch that moves less than this (screen px) and lifts within TAP_MS is a tap (clicks the view). */
 const TAP_MOVE = 10;
 const TAP_MS = 300;
+/** A finger on the view turns it from this far (screen px) on, one that landed on a button from a little further, so that pressing it does not. */
+const LOOK_FROM = 3;
+const LOOK_FROM_BUTTON = 14;
+
+/** A finger that turns the view: where it landed and was last, and what of it is still to be settled. */
+interface LookFinger { x: number; y: number; lastX: number; lastY: number; t: number; looking: boolean; tap: boolean; button: boolean }
 
 /** Whether this device gets the on-screen controls (fixed for the session). */
 export const TOUCH = isTouchDevice();
@@ -108,18 +114,77 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
   const task = useTutTask();
   const stickBits = useRef(0);
   const stickId = useRef<number | null>(null);
-  const lookId = useRef<number | null>(null);
-  const lookLast = useRef({ x: 0, y: 0 });
-  const tap = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
+  // Every finger but the stick's turns the view, each on its own (使用者 2027-01-02：同時移動和轉視角時，視角有時沒反應): with
+  // room for only one, a palm or a second touch on the left took it and the right thumb did nothing.
+  const looks = useRef(new Map<number, LookFinger>());
   const origin = useRef({ x: 0, y: 0 });
   const shift = useRef(0); // where #ui-root starts
   const [stick, setStick] = useState<{ ox: number; oy: number; dx: number; dy: number; run: boolean } | null>(null);
   const running = useRef(false);
   const [crouchLock, setCrouchLock] = useState(false);
+  const crouch = useRef(false);
+  crouch.current = crouchLock;
 
   const push = (): void => touchSetBits(stickBits.current | (crouchLock ? Action.Crouch : 0));
   useEffect(push);
   useEffect(() => () => touchSetBits(0), []);
+
+  const dropStick = (): void => {
+    stickId.current = null;
+    stickBits.current = 0;
+    running.current = false;
+    setStick(null); // drawn again: `push` runs after that
+    touchSetBits(crouch.current ? Action.Crouch : 0);
+  };
+  const startLook = (e: { pointerId: number; clientX: number; clientY: number }, button: boolean): void => {
+    const x = e.clientX, y = e.clientY;
+    looks.current.set(e.pointerId, { x, y, lastX: x, lastY: y, t: performance.now(), looking: false, tap: !button, button });
+  };
+  const moveLook = (e: { pointerId: number; clientX: number; clientY: number }): void => {
+    const f = looks.current.get(e.pointerId);
+    if (!f) return;
+    const far = Math.hypot(e.clientX - f.x, e.clientY - f.y);
+    if (far >= TAP_MOVE) f.tap = false;
+    if (!f.looking) {
+      if (far < (f.button ? LOOK_FROM_BUTTON : LOOK_FROM)) return;
+      f.looking = true;
+      if (f.button) { f.lastX = e.clientX; f.lastY = e.clientY; return; } // no jump by what it took to leave the button's tap
+    }
+    touchLook((e.clientX - f.lastX) * LOOK_GAIN, (e.clientY - f.lastY) * LOOK_GAIN);
+    f.lastX = e.clientX;
+    f.lastY = e.clientY;
+  };
+  // The lower right is mostly buttons: a drag that starts on one (or on anything else of the HUD) turns the view too.
+  useEffect(() => {
+    if (stickOnly) return;
+    const down = (e: PointerEvent): void => {
+      const at = e.target;
+      if (e.pointerType === 'mouse' || !(at instanceof Element) || !at.closest('#ui-root') || at.closest('.touch-pad, input, textarea, [role="dialog"], .screen')) return;
+      startLook(e, true);
+    };
+    const move = (e: PointerEvent): void => { if (looks.current.get(e.pointerId)?.button) moveLook(e); };
+    const up = (e: PointerEvent): void => { if (looks.current.get(e.pointerId)?.button) looks.current.delete(e.pointerId); };
+    // No finger left on the screen: whatever is still noted never told that it was lifted.
+    const none = (e: TouchEvent): void => {
+      if (e.touches.length) return;
+      looks.current.clear();
+      if (stickId.current !== null) dropStick();
+    };
+    window.addEventListener('touchend', none);
+    window.addEventListener('touchcancel', none);
+    window.addEventListener('pointerdown', down, true); // before the button, which keeps the event to itself
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      window.removeEventListener('touchend', none);
+      window.removeEventListener('touchcancel', none);
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+    };
+  }, [stickOnly]);
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -130,11 +195,8 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
       shift.current = safeSides().left;
       origin.current = { x: (e.clientX - shift.current) / s, y: e.clientY / s };
       setStick({ ox: origin.current.x, oy: origin.current.y, dx: 0, dy: 0, run: false });
-    } else if (lookId.current === null && !stickOnly) {
-      lookId.current = e.pointerId;
-      lookLast.current = { x: e.clientX, y: e.clientY };
-      tap.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-    } else return;
+    } else if (!stickOnly) startLook(e, false);
+    else return;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* already released */ }
   };
   const onMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
@@ -159,29 +221,13 @@ export function TouchControls({ stickOnly = false }: { stickOnly?: boolean }): R
       }
       stickBits.current = bits;
       push();
-    } else if (e.pointerId === lookId.current) {
-      const ddx = e.clientX - lookLast.current.x, ddy = e.clientY - lookLast.current.y;
-      lookLast.current = { x: e.clientX, y: e.clientY };
-      const t = tap.current;
-      if (t && !t.moved && Math.hypot(e.clientX - t.x, e.clientY - t.y) < TAP_MOVE) return; // still a tap
-      if (t) t.moved = true;
-      touchLook(ddx * LOOK_GAIN, ddy * LOOK_GAIN);
-    }
+    } else moveLook(e);
   };
   const onUp = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (e.pointerId === stickId.current) {
-      stickId.current = null;
-      stickBits.current = 0;
-      running.current = false;
-      setStick(null);
-      push();
-    }
-    if (e.pointerId === lookId.current) {
-      lookId.current = null;
-      const t = tap.current;
-      tap.current = null;
-      if (e.type === 'pointerup' && t && !t.moved && performance.now() - t.t < TAP_MS) touchTap(e.clientX, e.clientY);
-    }
+    if (e.pointerId === stickId.current) dropStick();
+    const f = looks.current.get(e.pointerId);
+    looks.current.delete(e.pointerId);
+    if (e.type === 'pointerup' && f?.tap && performance.now() - f.t < TAP_MS) touchTap(e.clientX, e.clientY);
   };
   // Jump is a real Space key: the sports games listen for the key itself (charge, swing, serve).
   const jumping = useRef(false);

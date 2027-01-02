@@ -1472,7 +1472,7 @@ html.touch #ui-root:has(.modal-backdrop, .fullmap) .top-cd { top: 6px; }
 .ui-portrait.touch .sneak-meter, .ui-portrait.touch .lecture-sub { bottom: 326px; }
 :where(html.touch *) { touch-action: manipulation; } /* no double-tap zoom anywhere; what sets its own keeps it */
 .touch button, .touch input { touch-action: manipulation; }
-.touch .tb, .touch .touch-key, .touch .slot { touch-action: none; }
+.touch .tb, .touch .touch-key, .touch .slot, .touch .phone-btn, .touch .interact-prompt { touch-action: none; } /* a drag from them turns the view (touch.tsx) */
 /* Ball games: the score card on the left, clear of the touch buttons. */
 .touch .sport-hud { right: auto; left: 14px; top: 200px; }
 /* 聯誼 upright: the two portraits stand on the dialog box, not behind it. */
