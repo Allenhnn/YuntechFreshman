@@ -1507,7 +1507,7 @@ html.touch #ui-root > :is(.idl-sheet, .login-taken), html.touch .idl > :is(.idl-
   left: calc(-1 * var(--el)); right: calc(-1 * var(--er)); border: 0 solid transparent; border-width: 0 var(--er) 0 var(--el); background-origin: border-box;
 }
 /* Only a picture, a colour or something centred: simply wider. */
-html.touch :is(.fade, .phone-focus, .camera-flash, .touch-pad, .vn-shade, .night-haze, .night-dark, .aw, .diploma-scene, .fx-layer, .wind-rush,
+html.touch :is(.fade, .phone-focus, .camera-flash, .touch-pad, .vn-shade, .night-haze, .night-dark, .aw, .diploma-scene, .wind-rush,
   .ex-caught, .ex-scare, .ex-count, .exam3d-endwrap, .cl-back, .cl-crowd, .cl-over, .pk-table, .bx-flash, .bx-hurt) {
   left: calc(-1 * var(--el)); right: auto; width: calc(100% + var(--el) + var(--er)); box-sizing: border-box;
 }

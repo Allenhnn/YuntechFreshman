@@ -6,6 +6,7 @@
  * `#ui-root` gets `--ui-s` (the scale) and is sized to the virtual screen; `--vw` / `--vh` are a hundredth of
  * that virtual screen, used in ui.css in place of vw / vh. `html.ui-portrait` marks an upright screen, `ui-phone` a phone.
  */
+import { IOS } from '../input/touchBridge';
 
 /** Short side (px) of the virtual screen the UI is laid out on: below it, the UI is scaled down. */
 const REF_SHORT = 580;
@@ -36,6 +37,22 @@ const typing = (): boolean => {
   return el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !/^(range|checkbox|radio|button)$/.test(el.type));
 };
 
+/**
+ * iPhone Chrome, held sideways, starts the page past the notch and leaves a bare strip of the page's background beside
+ * it (使用者 2027-01-02：旁邊還是有一條). Once a page that wide is scrolled over the strip it gets the whole width, as in
+ * Safari. Returns how far the page is to stay scrolled. Everything here is `position: fixed`: nothing else moves.
+ */
+let covering = false;
+function coverStrip(notch: number): number {
+  const sideways = IOS && notch > 0 && window.innerWidth > window.innerHeight && Math.min(screen.width, screen.height) < PHONE_BELOW;
+  covering = sideways && (covering || /CriOS/.test(navigator.userAgent) || window.outerWidth - window.innerWidth >= 20);
+  const over = covering ? Math.round(notch) : 0, body = document.body.style;
+  // The page's box moves along, so that shaking it (fx.ts), which ties the fixed things to that box, leaves them in place.
+  body.width = covering ? '100%' : '';
+  body.marginLeft = covering ? `${over}px` : '';
+  return over;
+}
+
 export function installUiScale(root: HTMLElement): void {
   const html = document.documentElement;
   // The screen without the keyboard. While it is up the scale and the orientation stay as they were (使用者
@@ -63,7 +80,8 @@ export function installUiScale(root: HTMLElement): void {
     html.classList.toggle('ui-scaled', scale < 1);
     html.classList.toggle('ui-phone', short < PHONE_BELOW);
     html.classList.toggle('ui-keyboard', keyboard);
-    if (!keyboard && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); // iOS leaves the page slid up
+    const over = coverStrip(sides.left);
+    if (!keyboard && (window.scrollY || Math.abs(window.scrollX - over) > 1)) window.scrollTo(over, 0); // iOS leaves the page slid up
   };
   // Safari does not always honour touch-action: no zooming by a double tap or a pinch (使用者 2026-12-22).
   for (const zoom of ['dblclick', 'gesturestart']) document.addEventListener(zoom, (e) => e.preventDefault(), { passive: false });

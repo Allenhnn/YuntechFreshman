@@ -1,0 +1,24 @@
+/* ---------- Loading: 騎腳踏車去學校（使用者 2027-01-02） ---------- */
+.screen.ride { --rider: 140px; flex-direction: column; padding: 24px; box-sizing: border-box; background-color: var(--green); background-image: none; backdrop-filter: none; animation: none; box-shadow: 0 0 0 4px var(--green); color: #fff; text-align: center; }
+.ride h1 { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 0; font-size: 42px; font-weight: 400; letter-spacing: 2px; }
+.ride .ride-way { position: relative; width: min(860px, 100%); height: calc(var(--rider) * 1.404 + 14px); margin: 26px 0 20px; }
+.ride-road { position: absolute; inset: auto 0 0; height: 30px; border-radius: 15px; background: #55625a; }
+.ride-road::before { content: ''; position: absolute; inset: 13px 20px auto; height: 4px; background: repeating-linear-gradient(90deg, #fff 0 20px, transparent 20px 40px); }
+.ride-home, .ride-school { position: absolute; bottom: 30px; display: block; }
+.ride-home { left: 8px; width: 92px; }
+.ride-school { right: 8px; width: 138px; }
+/* As wide as the way the bike goes, so that the share loaded is the share of it moved. */
+.ride-go { position: absolute; z-index: 1; left: 0; right: var(--rider); bottom: 14px; transition: transform 0.4s ease-out; }
+.ride-rider { display: block; width: var(--rider); overflow: visible; }
+.ride-spin { animation: ride-spin 0.8s linear infinite; }
+.ride-leg { animation: ride-leg 0.4s ease-in-out infinite alternate; }
+.ride-leg.far { animation-direction: alternate-reverse; }
+.ride-body { animation: ride-body 0.4s ease-in-out infinite alternate; }
+@keyframes ride-spin { to { transform: rotate(360deg); } }
+@keyframes ride-leg { from { transform: rotate(-30deg); } to { transform: rotate(14deg); } }
+@keyframes ride-body { to { transform: translateY(-2px); } }
+.ride p { margin: 0; font-size: 24px; }
+.ride .loading-note { min-height: 1.6em; margin-top: 6px; font-size: 18px; line-height: 1.6; animation: fade-in 0.4s ease; }
+.ride .loading-turn { display: none; margin-top: 34px; padding: 16px 26px; border-radius: 20px; background: var(--cream); color: var(--green-dark); font-size: 22px; }
+@media (orientation: portrait) { .ui-phone .ride .loading-turn { display: block; } } /* a media query: follows a turn while the game loads */
+@media (prefers-reduced-motion: reduce) { .ride-spin, .ride-leg, .ride-body { animation: none; } }
