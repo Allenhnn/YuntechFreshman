@@ -42,6 +42,11 @@ export interface DoorSpec {
    * pocket: only what still shows of the leaf is drawn. 管理一館 樓梯 B 前的電動門 (使用者 2026-12-22：會向右開啟).
    */
   slide?: 1 | -1;
+  /**
+   * How the leaves are made, other than in a frame with a pull handle. push: a slim frame with a rail at hand height and a
+   * black box where the leaves meet; glass: no uprights, only a rail along the top and the foot. 管理二館 大廳 (使用者照片 2027-01-02).
+   */
+  leaves?: 'push' | 'glass';
   /** Never opens: only looks like a door. 學生餐廳 南側、正門西邊的門 (使用者 2026-12-29). */
   shut?: boolean;
 }
@@ -69,11 +74,40 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
     new BoxGeometry(0.05, 1, 1).translate(-0.475, 0.5, 0), new BoxGeometry(0.05, 1, 1).translate(0.475, 0.5, 0),
     new BoxGeometry(0.04, 0.12, 1.6).translate(0.36, 0.48, 0), // pull handle
   ])!);
+  const leafGeo = {
+    push: () => mergeGeometries([
+      new BoxGeometry(1, 0.045, 1).translate(0, 0.9775, 0), new BoxGeometry(1, 0.045, 1).translate(0, 0.0225, 0),
+      new BoxGeometry(0.06, 1, 1).translate(-0.47, 0.5, 0), new BoxGeometry(0.06, 1, 1).translate(0.47, 0.5, 0),
+      new BoxGeometry(1, 0.022, 0.8).translate(0, 0.45, 0),
+      new BoxGeometry(0.17, 0.08, 2).translate(0.415, 0.45, 0),
+    ])!,
+    glass: () => mergeGeometries([
+      new BoxGeometry(1, 0.035, 1).translate(0, 0.9825, 0), new BoxGeometry(1, 0.05, 1).translate(0, 0.025, 0),
+      new BoxGeometry(0.012, 1, 0.3).translate(-0.494, 0.5, 0), new BoxGeometry(0.012, 1, 0.3).translate(0.494, 0.5, 0),
+    ])!,
+  };
   const glassGeo = tracker.geometry(new BoxGeometry(0.9, 0.9, 0.4).translate(0, 0.5, 0));
   const frameMat = tracker.material(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.7 }));
   const glassMat = tracker.material(new MeshStandardMaterial({ color: new Color(0xb9d4e2), roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.32, depthWrite: false }));
   const n = specs.length * 2;
   const frames = new InstancedMesh(frameGeo, frameMat, Math.max(1, n));
+  // Leaves of another make: a mesh per kind, and a place in it per leaf. The plain frame's own place is left empty.
+  const special = (['push', 'glass'] as const).flatMap((kind) => {
+    const of = specs.flatMap((d, i) => (d.leaves === kind ? [i * 2, i * 2 + 1] : []));
+    if (!of.length) return [];
+    const mesh = new InstancedMesh(tracker.geometry(leafGeo[kind]()), tracker.material(new MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.35, metalness: 0.7 })), of.length);
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return [{ mesh, slot: new Map(of.map((k, at) => [k, at])) }];
+  });
+  const none = new Matrix4().makeScale(0, 0, 0);
+  const setFrame = (k: number, m: Matrix4): void => {
+    const own = special.find((x) => x.slot.has(k));
+    own?.mesh.setMatrixAt(own.slot.get(k)!, m);
+    if (own) own.mesh.instanceMatrix.needsUpdate = true;
+    frames.setMatrixAt(k, own ? none : m);
+  };
   const glass = new InstancedMesh(glassGeo, glassMat, Math.max(1, n));
   frames.count = glass.count = n;
   frames.castShadow = true;
@@ -125,10 +159,10 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
     if (d.slide) {
       const w = d.width - door.open, along = d.slide * (d.width - w) / 2;
       m4.compose(p.set(d.x + d.ux * along, d.baseY ?? 0, d.z + d.uz * along), q, s.set(w, d.height, DEPTH));
-      frames.setMatrixAt(i * 2, m4);
+      setFrame(i * 2, m4);
       glass.setMatrixAt(i * 2, m4);
       m4.makeScale(0, 0, 0); // the pair's other leaf is not there
-      frames.setMatrixAt(i * 2 + 1, m4);
+      setFrame(i * 2 + 1, m4);
       glass.setMatrixAt(i * 2 + 1, m4);
       return;
     }
@@ -153,7 +187,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
       const k = i * 2 + (side < 0 ? 0 : 1);
       const print=door.prints[side<0?0:1];
       if(print){print.position.set(p.x+d.uz*.018,p.y+d.height/2,p.z-d.ux*.018);print.quaternion.copy(q);}
-      frames.setMatrixAt(k, m4);
+      setFrame(k, m4);
       glass.setMatrixAt(k, m4);
     }
   };
@@ -196,6 +230,7 @@ export function createAutoDoors(scene: Scene, physics: RAPIER.World, tracker: Re
         for(const print of door.prints) print.removeFromParent();
       }
       frames.removeFromParent();
+      for (const { mesh } of special) { mesh.removeFromParent(); mesh.dispose(); }
       glass.removeFromParent();
     },
   };
