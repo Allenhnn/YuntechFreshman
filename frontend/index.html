@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <title>雲寶寶上學趣｜雲科大 3D 校園冒險網頁遊戲</title>
-    <meta name="description" content="雲寶寶上學趣是以國立雲林科技大學（雲科大）校園為場景的 3D 網頁冒險遊戲。扮演大一新生雲寶寶，上課、吃學餐、逛社團，探索雲科校園。免下載，電腦、手機、平板開啟瀏覽器就能玩。" />
+    <meta name="description" content="走進雲科校園，開始你的大學第一天。免下載，開啟瀏覽器就能玩。" />
     <link rel="canonical" href="https://www.yunfreshman.online/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="雲寶寶上學趣" />
@@ -35,6 +35,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="雲寶寶上學趣" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/icons/favicon-96.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" href="/fonts/Cubic_11.woff2" as="font" type="font/woff2" crossorigin />
     <style>
@@ -56,8 +58,9 @@
   <body>
     <canvas id="game" tabindex="0"></canvas>
 
-    <!-- Shown until the game's code is here (React replaces it): on a phone that alone can take a while. -->
-    <div id="ui-root"><div class="boot-note"><h1>雲寶寶上學趣</h1><span>以雲林科技大學校園為場景的 3D 網頁冒險遊戲</span><span>遊戲載入中，第一次開啟會比較久，請稍等一下…</span></div></div>
+    <!-- Shown until the game's code is here (React replaces it): on a phone that alone can take a while.
+         data-nosnippet keeps the loading line out of search results. -->
+    <div id="ui-root"><div class="boot-note"><h1>雲寶寶上學趣</h1><span>走進雲科校園，開始你的大學第一天。免下載，開啟瀏覽器就能玩。</span><span data-nosnippet>遊戲載入中，第一次開啟會比較久，請稍等一下…</span></div></div>
     <div id="debug"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
