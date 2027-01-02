@@ -123,6 +123,7 @@ import { createHilifeStore } from './buildings/hilifeStore';
 import { PONDS, WATER_Y, bridgeGround, activityLakeBank, waterLevel, createPonds, pondAt } from './campus/ponds';
 import { createMaOffice } from './buildings/maOffice';
 import { createMbLobby } from './buildings/mbLobby';
+import { createMbForecourt, mbForecourtRing } from './buildings/mbForecourt';
 import { createGuanyunTower, reshapeGuanyun } from './campus/guanyunTower';
 import { createReviewStand, markReviewStand, reviewStandTreeFree } from './campus/reviewStand';
 import { createSportsArea, fieldEventSites, markSportsArea, sportsAreaClearings } from './campus/sportsArea';
@@ -427,7 +428,7 @@ async function boot(): Promise<void> {
   }
   // 學生宿舍 C / D 之間的下沉中庭: also cut into the ground.
   const dormPit = dormCourtPit();
-  const lowGround = sunkenGrounds(); // 圖書館與雲泰之間的低窪草坪、易習堂下沉通道（使用者 2026-12-27）
+  const lowGround = sunkenGrounds(mbSrc ? [mbForecourtRing(mbSrc)] : []); // 圖書館與雲泰之間的低窪草坪、易習堂下沉通道（使用者 2026-12-27）、管二大廳門口台階前（2027-01-02）
   const gPit = dormGPit(); // 學生宿舍G 南側往地下室的小車道
   for (const src of handBuiltSrcs) {
     for (const b of campus.buildings) if (b.name && src.osmReplaces.includes(b.name)) b.replacedBy = src.id;
@@ -635,6 +636,7 @@ async function boot(): Promise<void> {
   const mgmtCourtyard = mb ? createMgmtCourtyard(scene, physics, sceneResources, mb, ma?.planToWorld(63.25, 46.75 + MA_NORTH_SHIFT), ma ? (x, y) => ma.planToWorld(x, y) : undefined) : null;
   const maOffice = ma ? createMaOffice(scene, physics, sceneResources, ma) : null;
   const mbLobby = mb ? createMbLobby(scene, physics, sceneResources, mb) : null;
+  const mbForecourt = mb ? createMbForecourt(scene, physics, sceneResources, mb, env.materials) : null;
 
   // Sensor sliding doors: plan exits of the hand-built buildings, and the shell entrance of every
   // building with a generated interior (the same entrance the campus chunks leave open).
@@ -645,7 +647,7 @@ async function boot(): Promise<void> {
       const [ax, az] = b.planToWorld(o.a[0], o.a[1]), [bx, bz] = b.planToWorld(o.b[0], o.b[1]);
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.8) continue;
-      doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: o.leafHeight ?? 2.35, lettering: b.source.id === 'activity-centre' ? (o.label === lakesideEntrances.label ? 'lakeside' : o.label === 'A12出口' ? 'activity' : o.label === '員生消費合作社 B131' ? 'cooperative' : undefined) : undefined, ...(level.elevation ? { baseY: level.elevation } : {}), ...(o.frame === 'dark' ? { dark: true } : {}) });
+      doorSpecs.push({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / len, uz: (bz - az) / len, width: len, height: o.leafHeight ?? 2.35, lettering: b.source.id === 'activity-centre' ? (o.label === lakesideEntrances.label ? 'lakeside' : o.label === 'A12出口' ? 'activity' : o.label === '員生消費合作社 B131' ? 'cooperative' : undefined) : undefined, ...(level.elevation ? { baseY: level.elevation } : {}), ...(o.frame === 'dark' ? { dark: true } : {}), ...(o.leaves ? { leaves: o.leaves } : {}), ...(o.leaves === 'push' ? { swing: -1 as const } : {}) });
     }
   }
   for (const b of campus.buildings) {
@@ -784,7 +786,7 @@ async function boot(): Promise<void> {
     ...dormYard.blockers.map((ring) => ({ ring, door: null })), // dorm courtyard walls: through the gates
     ...constructionAreas.map((ring) => ({ ring, door: null })), // 施工圍籬：整區繞開
     { ring: gPit.ring, door: null }, // 學生宿舍G 小車道（下沉）
-    ...lowGround.rings.map((ring) => ({ ring, door: null })), // 低窪草坪、易習堂下沉通道
+    ...sunkenGrounds().rings.map((ring) => ({ ring, door: null })), // 低窪草坪、易習堂下沉通道
   ];
   const navGraph = buildNavGraph(campus, navObstacles);
   const roadGraph = buildNavGraph(campus, navObstacles, { roadsOnly: true }); // the road race keeps to the roads
@@ -2993,6 +2995,7 @@ async function boot(): Promise<void> {
     mgmtCourtyard?.dispose();
     maOffice?.dispose();
     mbLobby?.dispose();
+    mbForecourt?.dispose();
     interiors.dispose();
     frameWork.finish();
     bikes.dispose();

@@ -2,11 +2,13 @@ import {
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
+  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
+  PlaneGeometry,
   Quaternion,
   RepeatWrapping,
   SRGBColorSpace,
@@ -30,7 +32,8 @@ import type { HandBuiltBuilding } from './buildingWorld';
  *  - wooden benches (site photo): a long row against MB106's wall and a free-standing back-to-back
  *    bench in the lobby (placed from the user's plan sketch);
  *  - the two-storey porch (騎樓) in front of the recessed glass entrance: two grey columns, the beam at the
- *    3F floor, the porch roof and a spandrel band across the glass at the 2F floor (entrance photo);
+ *    3F floor, the porch roof (entrance photo);
+ *  - the glass front itself (FRONT below; the plan only gives its collision and the three doorways);
  * (The stair outside 107 is an ordinary black-curtain flight in the plan.)
  * All in 管理二館's plan frame; the 2F floor is at FH.
  */
@@ -86,7 +89,6 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   })();
   const mosaic = tracker.material(new MeshStandardMaterial({ map: mosaicTex, roughness: 0.6, side: DoubleSide }));
   const steel = tracker.material(new MeshStandardMaterial({ color: 0xc3c7cb, roughness: 0.25, metalness: 0.85 }));
-  const glass = tracker.material(new MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.25, depthWrite: false, side: DoubleSide }));
 
   // Glass blocks: pale green-blue squares with light grout, half see-through.
   const blockTex = (() => {
@@ -131,6 +133,64 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   })();
   const wood = tracker.material(new MeshStandardMaterial({ map: woodTex, roughness: 0.7 }));
   const granite = tracker.material(new MeshStandardMaterial({ color: 0x9a9893, roughness: 0.7 }));
+
+  /** Washed stone: fine grit in warm greys. 1.5 m a tile. */
+  const washedTex = (): CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const x = c.getContext('2d');
+    if (x) {
+      x.fillStyle = '#a19a8c';
+      x.fillRect(0, 0, 256, 256);
+      let s = 31;
+      const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const tones = ['#7f786b', '#b9b3a6', '#8f8879', '#c9c4b8', '#6d675c', '#aaa294'];
+      for (let i = 0; i < 9000; i++) {
+        x.fillStyle = tones[Math.floor(r() * tones.length)]!;
+        x.fillRect(r() * 256, r() * 256, 1 + r() * 1.5, 1 + r() * 1.5);
+      }
+    }
+    const t = tracker.texture(new CanvasTexture(c));
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    return t;
+  };
+  /** The green exit sign: a white figure running through a doorway. */
+  const exitTex = (() => {
+    let t: CanvasTexture | null = null;
+    return (): CanvasTexture => {
+      if (t) return t;
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 112;
+      const x = c.getContext('2d');
+      if (x) {
+        x.fillStyle = '#12a558';
+        x.fillRect(0, 0, 256, 112);
+        x.fillStyle = '#f4fff8';
+        x.fillRect(28, 12, 62, 88);
+        x.strokeStyle = '#12a558';
+        x.fillStyle = '#12a558';
+        x.lineCap = x.lineJoin = 'round';
+        x.lineWidth = 9;
+        x.beginPath(); x.arc(66, 26, 7, 0, 7); x.fill();
+        for (const limb of [[[62, 40], [55, 62]], [[62, 42], [78, 50], [84, 42]], [[60, 42], [46, 46], [42, 56]], [[55, 62], [70, 72], [66, 90]], [[55, 62], [50, 78], [34, 82]]]) {
+          x.beginPath();
+          limb.forEach(([px, py], i) => (i ? x.lineTo(px!, py!) : x.moveTo(px!, py!)));
+          x.stroke();
+        }
+        x.fillStyle = '#f4fff8';
+        x.textAlign = 'center';
+        x.font = 'bold 46px sans-serif';
+        x.fillText('出口', 172, 58);
+        x.font = 'bold 30px sans-serif';
+        x.fillText('EXIT', 172, 94);
+      }
+      t = tracker.texture(new CanvasTexture(c));
+      t.colorSpace = SRGBColorSpace;
+      return t;
+    };
+  })();
 
   const boxes = new Map<Material, BufferGeometry[]>();
   const box = (m: Material, w: number, h: number, d: number, x: number, y: number, z: number, ang = 0): void => {
@@ -265,7 +325,7 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   bench('y', 51.45, 47.3, 50.5, 2, [-1, 1]);
 
   // --- Porch (騎樓): two storeys open in front of the recessed glass (使用者 2026-12-09 入口照片) -------------
-  // Two grey concrete columns rise to a deep beam at the 3F floor; a grey spandrel band crosses the glass at the
+  // Two grey concrete columns rise to a deep beam at the 3F floor; the band across the glass at the
   // 2F floor; a slab roofs the porch. Columns ~0.6 wide × 0.8 deep (photo).
   const PORCH = { x0: 41.5, x1: 52.1, top: 2 * FH, beam: 0.7 };
   const concrete = tracker.material(new MeshStandardMaterial({ color: 0x9c9d9a, roughness: 0.9 }));
@@ -278,7 +338,6 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
   const pw = PORCH.x1 - PORCH.x0, pxm = (PORCH.x0 + PORCH.x1) / 2;
   box(concrete, pw, PORCH.beam, 0.8, pxm, PORCH.top - PORCH.beam / 2, SOUTH_Y - 0.4); // beam at the 3F floor
   box(concrete, pw, 0.3, SOUTH_Y - DOOR_Y, pxm, PORCH.top + 0.15, (DOOR_Y + SOUTH_Y) / 2); // porch roof slab
-  box(concrete, pw, 0.6, 0.12, pxm, FH, DOOR_Y + 0.16); // spandrel band across the glass at the 2F floor
   // The porch's two sides are plain walls the full two storeys (使用者：這兩邊都是純牆壁), over the generated
   // glazing of 108 / 209a on the west and the stairwell on the east.
   const SIDE_T = 0.25, sd = SOUTH_Y - DOOR_Y, sym = (DOOR_Y + SOUTH_Y) / 2;
@@ -286,7 +345,91 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
     box(concrete, SIDE_T, PORCH.top, sd, sx, PORCH.top / 2, sym);
     solid(sx, sym, 0, PORCH.top, SIDE_T, sd);
   }
+  // West side (使用者 2027-01-02 截圖：牆沒對齊、窗邊有縫): a corner pier closes the end of the classrooms' wall, out to the face of
+  // the facade, and a strip fills in between the side wall and the tall windows, which start at the 2F room's wall.
+  const FACE_Y = SOUTH_Y + 0.14;
+  box(concrete, SIDE_T + 0.11, PORCH.top, FACE_Y - SOUTH_Y + 0.08, PORCH.x0 + SIDE_T - (SIDE_T + 0.11) / 2, PORCH.top / 2, (FACE_Y + SOUTH_Y - 0.08) / 2);
+  const TALL_X = X0 + 0.12, stripX = PORCH.x0 + SIDE_T - 0.02; // past the face of that wall, which is 0.2 m thick about X0
+  box(concrete, TALL_X - stripX, PORCH.top - FH - 0.3, 0.24, (TALL_X + stripX) / 2, (PORCH.top + FH + 0.3) / 2, DOOR_Y + 0.12);
+  // Towards the room itself (209a) the plan makes a glass rail of both, as the edge of the double-height porch: walls over them.
+  const roomH = 6.9 - FH, roomMid = FH + roomH / 2;
+  box(white, 0.16, roomH, SOUTH_Y - 0.1 - (DOOR_Y - 0.14), PORCH.x0 - 0.06, roomMid, (SOUTH_Y - 0.1 + DOOR_Y - 0.14) / 2);
+  box(white, X0 - 0.06 - (PORCH.x0 - 0.14), roomH, 0.26, (X0 - 0.06 + PORCH.x0 - 0.14) / 2, roomMid, DOOR_Y - 0.01);
+  solid((PORCH.x0 + X0) / 2, DOOR_Y, FH, PORCH.top, X0 - PORCH.x0 + 0.2, 0.26);
 
+  // The east wing's side wall at the 2F, from the porch out to the wing's own face: the plan takes that whole stretch for the
+  // edge of the double-height porch and makes a low rail of it, so you saw through the stair hall to the sky
+  // (使用者 2027-01-02 截圖：破圖). Concrete outside, painted towards the stairs.
+  const WING_Y = 55.7, sideH = PORCH.top - FH + 0.02, sideMid = FH - 0.02 + sideH / 2;
+  box(concrete, 0.1, sideH, WING_Y + 0.1 - SOUTH_Y, PORCH.x1 - 0.05, sideMid, (SOUTH_Y + WING_Y + 0.1) / 2);
+  box(white, 0.1, sideH, WING_Y - DOOR_Y, PORCH.x1 + 0.05, sideMid, (DOOR_Y + WING_Y) / 2);
+  solid(PORCH.x1, (DOOR_Y + WING_Y) / 2, FH, PORCH.top, 0.2, WING_Y - DOOR_Y);
+
+  // --- The glass front (使用者 2027-01-02 室內外照片) ------------------------------------------------------
+  // The same from either end: a narrow light, a pair of push doors, two fixed lights, and a sliding door in the middle
+  // under a long dark housing. Over the doors a row of lights, then a band of washed stone at the 2F floor with an exit
+  // sign above each door, then tall windows up to the ceiling. The leaves are autoDoors.ts's (mb.json's exits on y 52.8).
+  const FRONT = { x0: PORCH.x0, x1: PORCH.x1, head: 2.2, band0: 2.95, band1: 4.1, top: 6.9 };
+  const POSTS = [41.5, 42.05, 44.05, 44.85, 45.65, 47.95, 48.75, 49.55, 51.55, 52.1];
+  const DOORS = [1, 4, 7]; // the bays (from POSTS[i] to POSTS[i + 1]) with a door in them
+  const frame = tracker.material(new MeshStandardMaterial({ color: 0x17181a, roughness: 0.45, metalness: 0.4 }));
+  const fw = FRONT.x1 - FRONT.x0, fx = (FRONT.x0 + FRONT.x1) / 2, B = 0.07, D = 0.12;
+  POSTS.forEach((x, i) => {
+    const jamb = DOORS.includes(i) || DOORS.includes(i - 1); // stouter beside a door, and outside its opening
+    const w = jamb ? 0.1 : 0.06, off = DOORS.includes(i) ? -w / 2 : DOORS.includes(i - 1) ? w / 2 : i ? -w / 2 : w / 2;
+    box(frame, w, FRONT.band0, D, x + off * (jamb || i === 0 || i === POSTS.length - 1 ? 1 : 0), FRONT.band0 / 2, DOOR_Y);
+  });
+  box(frame, fw, 0.09, D, fx, FRONT.head + 0.045, DOOR_Y);
+  box(frame, fw, B, D, fx, FRONT.band0 - B / 2, DOOR_Y);
+  const pane = (x0: number, x1: number, y0: number, y1: number): void => {
+    for (const [m, out] of [[clearPane, -1], [darkPane, 1]] as const) {
+      const geo = new PlaneGeometry(x1 - x0, y1 - y0);
+      if (out < 0) geo.rotateY(Math.PI);
+      geo.translate((x0 + x1) / 2, (y0 + y1) / 2, DOOR_Y + out * 0.01);
+      boxes.set(m, [...(boxes.get(m) ?? []), geo]);
+    }
+  };
+  // Clear from the lobby; from the porch, by day, dark.
+  const clearPane = tracker.material(new MeshStandardMaterial({ color: 0xcfe0e6, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false }));
+  const darkPane = tracker.material(new MeshStandardMaterial({ color: 0x1d2a2c, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.45, depthWrite: false }));
+  const frosted = tracker.material(new MeshStandardMaterial({ color: 0xf2f4f2, roughness: 0.9, transparent: true, opacity: 0.75, depthWrite: false }));
+  for (let i = 0; i < POSTS.length - 1; i++) {
+    const a = POSTS[i]!, b = POSTS[i + 1]!;
+    pane(a, b, FRONT.head + 0.09, FRONT.band0 - B);
+    if (DOORS.includes(i)) continue;
+    pane(a, b, 0.06, FRONT.head);
+    box(frame, b - a, 0.06, D, (a + b) / 2, 0.03, DOOR_Y);
+    box(frosted, b - a - 0.08, 0.1, 0.03, (a + b) / 2, 1.1, DOOR_Y); // the white strip at hand height
+  }
+  // The sliding door's housing, on the lobby side from one pair of push doors to the other, its sensor under the middle.
+  box(frame, POSTS[7]! - POSTS[2]! - 0.1, 0.2, 0.2, fx, FRONT.head + 0.1, DOOR_Y - 0.15);
+  box(white, 0.2, 0.05, 0.08, fx, FRONT.head + 0.02, DOOR_Y - 0.28);
+
+  // The band: washed stone towards the lobby with a pale ledge at its foot, plain concrete towards the porch.
+  const inner0 = X0 + 0.1, iw = FRONT.x1 - inner0, ix = (inner0 + FRONT.x1) / 2, bh = FRONT.band1 - FRONT.band0, by0 = (FRONT.band0 + FRONT.band1) / 2;
+  const washed = tracker.material(new MeshStandardMaterial({ map: washedTex(), color: 0xc3c8cc, roughness: 0.95 }));
+  const face = new PlaneGeometry(iw, bh).rotateY(Math.PI).translate(ix, by0, DOOR_Y - 0.2);
+  const fuv = face.getAttribute('uv');
+  for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) * iw / 1.5, fuv.getY(i) * bh / 1.5);
+  boxes.set(washed, [face]);
+  box(concrete, iw, bh - 0.002, 0.18, ix, by0, DOOR_Y - 0.1 - 0.005);
+  box(concrete, fw, bh, 0.24, fx, by0, DOOR_Y + 0.12);
+  box(white, iw, 0.08, 0.05, ix, FRONT.band0 + 0.04, DOOR_Y - 0.22);
+
+  // The tall windows over it: a light about every 0.85 m, a rail low down and one near the top.
+  const LIGHTS = 12, uw = (FRONT.x1 - TALL_X) / LIGHTS;
+  pane(TALL_X, FRONT.x1, FRONT.band1, FRONT.top);
+  for (let i = 0; i <= LIGHTS; i++) box(frame, 0.06, FRONT.top - FRONT.band1, D, TALL_X + i * uw + (i === 0 ? 0.03 : i === LIGHTS ? -0.03 : 0), (FRONT.band1 + FRONT.top) / 2, DOOR_Y);
+  for (const y of [FRONT.band1 + 0.035, 5.0, 6.25, FRONT.top - 0.035]) box(frame, FRONT.x1 - TALL_X, B, D - 0.01, (TALL_X + FRONT.x1) / 2, y, DOOR_Y);
+
+  // Exit signs over the three doors, a small round lamp above each.
+  const lit = tracker.material(new MeshStandardMaterial({ map: exitTex(), emissive: 0xffffff, emissiveMap: exitTex(), emissiveIntensity: 0.3, color: 0x777777, roughness: 0.6 }));
+  for (const i of DOORS) {
+    const x = (POSTS[i]! + POSTS[i + 1]!) / 2, y = FRONT.band0 + 0.38;
+    box(white, 0.5, 0.24, 0.06, x, y, DOOR_Y - 0.24);
+    boxes.set(lit, [...(boxes.get(lit) ?? []), new PlaneGeometry(0.46, 0.2).rotateY(Math.PI).translate(x, y, DOOR_Y - 0.275)]);
+    boxes.get(white)!.push(new CylinderGeometry(0.06, 0.06, 0.06, 16).rotateX(Math.PI / 2).translate(x, y + 0.22, DOOR_Y - 0.23));
+  }
 
   const ribbon = new BufferGeometry();
   ribbon.setAttribute('position', new Float32BufferAttribute(pos, 3));
@@ -298,9 +441,9 @@ export function createMbLobby(scene: Scene, physics: RAPIER.World, tracker: Reso
 
   for (const [m, list] of boxes) {
     const mesh = new Mesh(tracker.geometry(mergeGeometries(list) ?? list[0]!), m);
-    mesh.castShadow = m !== glass;
+    mesh.castShadow = !m.transparent;
     mesh.receiveShadow = true;
-    if (m === glass) mesh.renderOrder = 1;
+    if (m.transparent) mesh.renderOrder = 1;
     g.add(mesh);
   }
   boxes.clear();

@@ -16,7 +16,6 @@ import {
 } from 'three';
 import { RESTAURANTS, paintLogo, type RestaurantId } from './restaurants';
 import { ITEMS, STALL_MENUS } from '../state/items';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RAPIER } from '../physics/physics';
 import { ResourceTracker } from '../core/resources';
 import type { CampusMaterials } from '../campus/campusMaterials';
@@ -32,6 +31,7 @@ import { boxSolid, markNavPassable, type NavSolid } from '../game/navGrid';
 import { finishSteps, type Steps } from '../core/steps';
 import { frameWork, type FrameJob } from '../core/frameWork';
 import { warmUp } from '../core/gpuWarmup';
+import { WallMirror } from './wallMirror';
 import { createActivityBasementMaterials, createInteriorMaterials, type InteriorMaterials } from './interiorMaterials';
 import { buildPlates, paintDirectory, paintEntranceSign } from './signs';
 import { createFurnitureKit, instanceFurniture, type FurnitureKit } from './furnitureMeshes';
@@ -438,7 +438,7 @@ export function createHandBuiltBuilding(
     colliders: RAPIER.Collider[];
     instanced: InstancedMesh[];
     swings: SwingDoor[];
-    mirrors: { mesh: Reflector; x: number; y: number; base: number }[];
+    mirrors: { mesh: WallMirror; x: number; y: number; base: number }[];
     /** Colliders the camera passes through: furniture, stair ramps, guards and landings (tight shafts). */
     seeThrough: Set<RAPIER.Collider>;
   }
@@ -565,10 +565,7 @@ export function createHandBuiltBuilding(
       for (const f of src.floors[lvl.id]?.fixtures ?? []) {
         if (f.kind !== 'mirror') continue;
         const mh = f.height ?? 2.05;
-        const ratio = f.width / mh;
-        const mirror = new Reflector(new PlaneGeometry(f.width, mh), {
-          textureWidth: Math.round(Math.min(2048, 512 * ratio)), textureHeight: 512, color: 0xc4ccd0, clipBias: 0.003,
-        });
+        const mirror = new WallMirror(f.width, mh, 0xc4ccd0);
         const off = WALL_T / 2 + 0.03;
         mirror.position.set(f.at[0] + f.facing[0] * off, lvl.base + 0.12 + mh / 2, f.at[1] + f.facing[1] * off);
         mirror.rotation.y = Math.atan2(f.facing[0], f.facing[1]);
@@ -614,7 +611,7 @@ export function createHandBuiltBuilding(
       root.add(group);
       it.levels.push({ id: lvl.id, base: lvl.base, group });
     }
-    yield* warmUp(renderer, root, (o) => o instanceof Reflector);
+    yield* warmUp(renderer, root, (o) => o instanceof WallMirror);
     scene.add(root);
     interior = it;
     loading = null;

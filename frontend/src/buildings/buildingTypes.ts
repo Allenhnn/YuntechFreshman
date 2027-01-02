@@ -79,6 +79,8 @@ export interface Opening {
   label?: string;
   /** Exit only: black-framed sliding leaves instead of aluminium. */
   frame?: 'dark';
+  /** Exit only: another make of leaf (autoDoors.ts DoorSpec.leaves); push leaves are hinged and open outward. */
+  leaves?: 'push' | 'glass';
   /** Sensor-operated exit on a raised entrance level. */
   automatic?: boolean;
   /** Room doors: a plain white leaf, or a frameless pane of clear glass with a long steel handle (管一 2F 資管系辦，使用者照片), or a pair of dark metal leaves in a wall clad 10 cm thicker on its lower side (管一 1F MA101 騎樓). */
@@ -136,7 +138,8 @@ export interface FloorPlan {
   plainWalls?: { a: Vec2; b: Vec2 }[];
   /** Wall stretches [a, b] glazed floor to ceiling in black frames (shopfront / entrance screens). */
   /** `top`: glazed only up to this height (m above the floor), plain wall above. */
-  glassWalls?: { a: Vec2; b: Vec2; top?: number }[];
+  /** `handBuilt`: only its collision comes from the plan, what you see is built by hand (管理二館 lobby's front, mbLobby.ts). */
+  glassWalls?: { a: Vec2; b: Vec2; top?: number; handBuilt?: boolean }[];
   /** Exterior walls with two window rows: a waist-high ribbon (0.9–2.1 m) and small high windows (2.65–3.15 m), grey
    * concrete outside (管理一館 2F 小木屋往樓梯的走廊, site photo). */
   twoRowWindows?: { a: Vec2; b: Vec2 }[];
