@@ -224,7 +224,7 @@ export function MenuScreen({ paused }: { paused: boolean }): ReactNode {
           <p className="start-point"><Rich t={hasSave ? (account === 'signedIn' ? '☁️ 進度已同步到帳號' : '💾 進度已儲存在這個瀏覽器') : '📍 起點：宿舍區道路'} /></p>
         </aside>
         <div className="title-tools"><BulletinBoard tap={api.click} /><PlayerCard /></div>
-        <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors</p>
+        <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors · <a href="/about.html" target="_blank" rel="noopener">遊戲介紹</a></p>
       </div>
     );
   }
