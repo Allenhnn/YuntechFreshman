@@ -310,7 +310,7 @@ export function LoginScreen(): ReactNode {
       </section>
       {taken}
       <BulletinBoard tap={ui.click} launcher={false} />
-      <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors</p>
+      <p className="title-credit">核心原型 v0.7 · 國立雲林科技大學校園 · 地圖資料 © OpenStreetMap contributors · <a href="/about.html" target="_blank" rel="noopener">遊戲介紹</a></p>
     </div>
   );
 }
