@@ -12,7 +12,6 @@ export function installSecondFinger(root: HTMLElement): void {
 
   window.addEventListener('pointerdown', (e) => {
     if (!touch(e)) return;
-    if (e.isPrimary) { down.clear(); taps.clear(); } // the first finger: whatever was left over is gone
     down.add(e.pointerId);
     if (down.size > 1) for (const t of taps.values()) t.shared = true;
   }, true);
@@ -30,6 +29,10 @@ export function installSecondFinger(root: HTMLElement): void {
     tap.button.click();
     sent = { button: tap.button, at: performance.now() };
   }, true);
+  // No finger left: whatever is still noted never told that it was lifted.
+  const none = (e: TouchEvent): void => { if (!e.touches.length) { down.clear(); taps.clear(); } };
+  window.addEventListener('touchend', none);
+  window.addEventListener('touchcancel', none);
   window.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); taps.delete(e.pointerId); }, true);
   // Should a browser send its own click after all, it must not count twice.
   window.addEventListener('click', (e) => {
