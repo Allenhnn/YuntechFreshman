@@ -35,8 +35,9 @@ const inside = (r: Ring, x: number, z: number): boolean => {
   return hit;
 };
 
-export function sunkenGrounds(): { rings: Ring[]; contains(x: number, z: number): boolean } {
-  const rings = [lawnRing().flat(), ringOf(LIB, ENTRY)];
+/** `more`: further rings cut open the same way, whose floors are made elsewhere. */
+export function sunkenGrounds(more: readonly Ring[] = []): { rings: Ring[]; contains(x: number, z: number): boolean } {
+  const rings = [lawnRing().flat(), ringOf(LIB, ENTRY), ...more];
   return { rings, contains: (x, z) => rings.some((r) => inside(r, x, z)) };
 }
 

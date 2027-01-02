@@ -295,6 +295,7 @@ function buildModelledFloor(
   /** A glass screen marked with `top` is glazed only up to that height, plain wall above (管一 2F 資管系辦前的玻璃門). */
   const glassTop = (p: Segment, a: number, b: number): number | undefined =>
     (plan.glassWalls ?? []).find((w) => onStretch([w], p, a, b))?.top;
+  const handBuiltGlass = (p: Segment): boolean => onStretch(plan.glassWalls?.filter((w) => w.handBuilt), p, p.from, p.to);
   const plainWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.plainWalls, p, a, b);
   const highWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.highWindows, p, a, b);
   const darkWall = (p: Segment, a: number, b: number): boolean => onStretch(plan.darkWindows, p, a, b);
@@ -397,6 +398,10 @@ function buildModelledFloor(
     // leaf floated in a slot (使用者 2026-12-07 管理二館教室門跟牆不契合). Line both jambs and the head across the full
     // wall thickness so the opening reads as a solid, thick wall with the door set in it.
     // A door in a low glass screen is just more glass doors (no white jambs / head): 管一 2F 資管系辦前（使用者：單純一整面玻璃門）.
+    if (handBuiltGlass(p)) {
+      if (y0 < base + top) part.colliders.push(wallBox(p, from, to, y0, base + top));
+      continue;
+    }
     const glassDoor = kind === 'door' && glassWall(p, p.from, p.to) && glassTop(p, p.from, p.to) !== undefined;
     if ((kind === 'door' || kind === 'exit') && !glassDoor) {
       const t = WALL_T / 2, h1 = base + DOOR_H;
