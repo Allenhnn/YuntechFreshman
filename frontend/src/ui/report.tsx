@@ -142,15 +142,16 @@ export function ReportPanel({ onBack }: { onBack: () => void }): ReactNode {
     );
   }
   return (
-    <div className="screen">
+    <div className="screen report-screen">
       <div className="card wide menu-card">
         <h2>問題回報</h2>
+        <button className="btn primary report-typed" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>完成</button>
         <div className="menu-card-scroll report">
           <div className="segmented">
             {KINDS.map((k) => <button key={k} className={k === kind ? 'on' : ''} onClick={() => { draft.kind = k; setKind(k); }}>{k}</button>)}
           </div>
           <label>
-            發生了什麼事？
+            <span>發生了什麼事？</span>
             <textarea
               className={empty ? 'bad' : ''}
               value={text}

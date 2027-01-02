@@ -79,6 +79,8 @@ export interface StairPortal {
   up: boolean;
   /** Level arrived at. */
   level: string;
+  /** More spots on the same floor it can be used from: under the flights, where one can walk in beside them. */
+  also?: [number, number][];
 }
 
 export interface BuildingPart {
@@ -804,6 +806,19 @@ function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: Pa
     return end.st.axis === 'x' ? [along, lat] : [lat, along];
   };
 
+  /**
+   * On the lowest floor one can walk in beside the first flight, under the next one and the half landing (使用者
+   * 2027-01-02：走到樓梯後方就上不了樓): spots there, close enough together that one is always in reach.
+   */
+  const underStairs = (st: Stair): [number, number][] => {
+    const near = ([x0, y0, x1, y1]: readonly number[]): boolean => x0! < st.rect[2] + 0.4 && x1! > st.rect[0] - 0.4 && y0! < st.rect[3] + 0.4 && y1! > st.rect[1] - 0.4;
+    const over = [st.rect, ...stairs.filter((g) => g !== st && same(g.low, st.high)).map((g) => g.rect), ...(src.landings ?? []).filter((l) => same(l.elevation, st.high)).map((l) => l.rect)];
+    return over.filter(near).flatMap(([x0, y0, x1, y1]) => {
+      const nx = Math.max(1, Math.round((x1 - x0) / 1.4)), ny = Math.max(1, Math.round((y1 - y0) / 1.4)), out: [number, number][] = [];
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) out.push([x0 + ((x1 - x0) * (i + 0.5)) / nx, y0 + ((y1 - y0) * (j + 0.5)) / ny]);
+      return out;
+    });
+  };
   const portals: StairPortal[] = [];
   const walls = new Set<string>();
   for (const st of stairs) drawFlight(part, st);
@@ -835,6 +850,12 @@ function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: Pa
         const mid = (lat0 + lat1) / 2, half = (lat1 - lat0) / 2, cy = (end.e + top) / 2, hy = (top - end.e) / 2, cc = end.c + end.into * 0.12;
         level.part.colliders.push({ c: alongX ? [cc, cy, mid] : [mid, cy, cc], h: alongX ? [0.1, hy, half] : [half, hy, 0.1] });
       }
+      if (!high && end.e === elevations[0]) {
+        // Its sides and its back are solid too: from beside or behind one walked right into the steps.
+        const [x0, y0, x1, y1] = st.rect, cy = (st.low + st.high) / 2, hy = (st.high - st.low) / 2, T = 0.05, back = end.into > 0 ? 1 : 0;
+        for (const x of alongX ? [back ? x1 - T : x0 + T] : [x0 + T, x1 - T]) level.part.colliders.push({ c: [x, cy, (y0 + y1) / 2], h: [T, hy, (y1 - y0) / 2] });
+        for (const y of alongX ? [y0 + T, y1 - T] : [back ? y1 - T : y0 + T]) level.part.colliders.push({ c: [(x0 + x1) / 2, cy, y], h: [(x1 - x0) / 2, hy, T] });
+      }
       const dest = arrive(st, !high);
       const destLevel = dest ? floorAt(dest.e) : undefined;
       if (!dest || !destLevel || same(dest.e, end.e)) continue;
@@ -842,7 +863,7 @@ function buildStairCurtains(src: BuildingSource, levels: LevelMeshes[], part: Pa
       const closed = (x: number, y: number): boolean => (src.hidePortals ?? []).some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d);
       if (closed(ax, ay)) continue;
       const out: [number, number] = dest.st.axis === 'x' ? [-dest.into, 0] : [0, -dest.into];
-      portals.push({ at: [ax, end.e, ay], to: [tx, dest.e, ty], facing: out, up: !high, level: destLevel.id });
+      portals.push({ at: [ax, end.e, ay], to: [tx, dest.e, ty], facing: out, up: !high, level: destLevel.id, ...(!high && end.e === elevations[0] ? { also: underStairs(st) } : {}) });
       // A sign on the curtain over each doorway.
       const [sx, sy] = spot(end, 0.02);
       const n: [number, number] = alongX ? [-end.into, 0] : [0, -end.into];
