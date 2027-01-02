@@ -29,7 +29,7 @@ export function touchLook(dx: number, dy: number): void {
 
 /** Game-side handlers for what a mouse click does on desktop (registered by main.ts). */
 export interface TouchActions {
-  /** The 用 button: use the item in the selected hotbar slot (an empty hand throws a punch), like a left click. */
+  /** The 用 button: what there is to interact with comes first, else the item in the selected hotbar slot (an empty hand throws a punch). */
   use(): void;
   /** A quick tap on the view at client (x, y): clicks what is there (社團博覽會 booths); false when nothing was hit. */
   tap(x: number, y: number): boolean;
