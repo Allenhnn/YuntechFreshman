@@ -31,11 +31,13 @@ function OutsideTip(): ReactNode {
   return (
     <div className="turn-outside">
       <b>{IN_APP ? '這個 App 裡可能轉不了' : '還是轉不過來？'}</b>
-      <p>{IN_APP ? '' : '從 LINE、IG、FB 點進來的話，'}請點畫面角落的選單「⋯」或「⋮」，選<em>「用瀏覽器開啟」</em>，手機就可以轉成橫向了。</p>
-      {url && <button type="button" className="btn" onClick={() => { api.click(); location.href = url; }}>用外部瀏覽器開啟</button>}
-      {IN_APP && !url && <button type="button" className="btn" onClick={() => void copy()}>{copied === 'yes' ? '已複製，貼到 Safari 開啟' : '複製網址'}</button>}
-      {copied === 'failed' && <p>複製失敗，請在 Safari 輸入 {location.host}</p>}
-      {IN_APP && <small>換瀏覽器後要重新登入，訪客進度不會跟過去。</small>}
+      <div>
+        <p>{IN_APP ? '' : '從 LINE、IG、FB 點進來的話，'}請點畫面角落的選單「⋯」或「⋮」，選<em>「用瀏覽器開啟」</em>，手機就可以轉成橫向了。</p>
+        {url && <button type="button" className="btn" onClick={() => { api.click(); location.href = url; }}>用外部瀏覽器開啟</button>}
+        {IN_APP && !url && <button type="button" className="btn" onClick={() => void copy()}>{copied === 'yes' ? '已複製，貼到 Safari 開啟' : '複製網址'}</button>}
+        {copied === 'failed' && <p>複製失敗，請在 Safari 輸入 {location.host}</p>}
+        {IN_APP && <small>換瀏覽器後要重新登入，訪客進度不會跟過去。</small>}
+      </div>
     </div>
   );
 }
