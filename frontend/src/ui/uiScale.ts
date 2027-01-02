@@ -19,6 +19,12 @@ export function uiScale(): number {
   return scale;
 }
 
+/** Screen px at the left and right edges that the notch and the corners take: #ui-root starts after them, the canvas does not. */
+export function safeSides(): { left: number; right: number } {
+  const s = getComputedStyle(document.documentElement);
+  return { left: parseFloat(s.scrollPaddingLeft) || 0, right: parseFloat(s.scrollPaddingRight) || 0 };
+}
+
 /** A screen with a shorter side under this (px) is a phone, else a tablet. */
 const PHONE_BELOW = 600;
 
@@ -44,8 +50,8 @@ export function installUiScale(root: HTMLElement): void {
     const keyboard = typing() && seen < fullH * KEYBOARD_BELOW;
     const h = keyboard ? seen : fullH;
     const portrait = fullH > fullW;
-    const short = Math.min(fullW, fullH), long = Math.max(fullW, fullH);
-    scale = Math.min(1, short / REF_SHORT, portrait ? 1 : long / REF_LONG);
+    const short = Math.min(fullW, fullH), sides = safeSides();
+    scale = Math.min(1, short / REF_SHORT, portrait ? 1 : (fullW - sides.left - sides.right) / REF_LONG);
     scale = Math.max(0.5, Math.round(scale * 1000) / 1000);
     root.style.setProperty('--ui-s', String(scale));
     // The size itself comes from CSS (ui.css), so turning the phone while the game loads, when this can't run for

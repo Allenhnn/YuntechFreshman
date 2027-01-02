@@ -35,3 +35,17 @@
 .report-sent p { margin: 0; font-size: 14px; color: var(--ink-soft); }
 .report-sent.closed { color: #d07a1c; }
 .report-sent.closed p { line-height: 1.6; }
+.report-typed { display: none; }
+/* iPhones zoom the page in on a field whose letters are under 16px, and the layout over the keyboard then goes wrong (使用者 2027-01-02：問題回報爆版). */
+.touch .report label { font-size: 18px; }
+.touch .report textarea { font-size: 20px; }
+.touch .report-row, .touch .report-switch small { font-size: 15px; }
+.touch .report-switch b { font-size: 18px; }
+/* Typing on a phone: over the keyboard there is room for the text and 完成, no more. The rest is back once the keyboard is down. */
+.ui-keyboard .report-screen { align-items: stretch; animation: none; }
+.ui-keyboard .report-screen .menu-card { flex-direction: row-reverse; align-items: stretch; gap: 10px; width: 100%; max-width: 900px; max-height: none; margin: 0; padding: min(8px, calc(6 * var(--vh))) 12px; border-radius: 0 0 18px 18px; animation: none; }
+.ui-keyboard .report-screen :is(h2, .segmented, label > span, .report-row, .report-switch, pre, .report-note, .report-btns) { display: none; }
+.ui-keyboard .report-screen .report-typed { display: block; flex: none; margin: 0; padding: 0 24px; font-size: 20px; }
+.ui-keyboard .report-screen .report { flex: 1; margin: 0; padding: 0; overflow: hidden; }
+.ui-keyboard .report-screen .report label { flex: 1; min-height: 0; }
+.ui-keyboard .report-screen .report textarea { flex: 1; min-height: 0; padding: min(6px, calc(3 * var(--vh))) 12px; line-height: 1.35; resize: none; }

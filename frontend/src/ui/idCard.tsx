@@ -8,7 +8,7 @@ import { DAYS } from '../story/storyData';
 import { useApi } from './api';
 import { useEscape } from './escape';
 import { Icon, type IconName } from './icons';
-import { InstallTip } from './installGuide';
+import { CAN_INSTALL } from './installGuide';
 import './idCard.css';
 
 /**
@@ -139,8 +139,10 @@ export function IdLobby({ hasSave, hint, onContinue, onNew, onControls, onSettin
           {tile('question', '操作介紹', onControls)}
           {tile('gear', '設定', onSettings)}
         </div>
-        <BulletinBoard tap={tap} />
-        <InstallTip onOpen={onInstall} />
+        <div className="idl-tiles">
+          <BulletinBoard tap={tap} />
+          {CAN_INSTALL && <button className="idb install-open" onClick={onInstall}><Icon name="phone" size={24} />加到主畫面</button>}
+        </div>
         {hint && <p className="idl-hint" role="status">{hint}</p>}
       </nav>
 

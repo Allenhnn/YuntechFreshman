@@ -1,5 +1,5 @@
 /* 選系所: a signpost on the left, the college's board on the right (deptPick.tsx). */
-.dp-screen { box-sizing: border-box; overflow: hidden auto; align-items: safe center; padding: 14px max(20px, calc(env(safe-area-inset-right, 0px) / var(--ui-s, 1) + 12px)) 14px max(20px, calc(env(safe-area-inset-left, 0px) / var(--ui-s, 1) + 12px)); }
+.dp-screen { box-sizing: border-box; overflow: hidden auto; align-items: safe center; padding: 14px max(20px, 12px) 14px max(20px, 12px); }
 .dp { display: grid; grid-template-columns: minmax(0, 410px) minmax(0, 640px); gap: 40px; align-items: center; width: 100%; max-width: 1090px; animation: pop-in 0.25s ease; }
 #ui-root .dp button { cursor: pointer; border: 0; font: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
 #ui-root .dp button:disabled { cursor: not-allowed; }

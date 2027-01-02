@@ -2,7 +2,7 @@
 .idl {
   --side: calc((100% - 1126px) / 2); /* never wider than the card and the buttons need */
   position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); align-content: safe center; align-items: center; gap: clamp(34px, calc(4.4 * var(--vw)), 56px);
-  padding: 20px max(var(--side), calc(env(safe-area-inset-right, 0px) / var(--ui-s, 1) + 28px)) 20px max(var(--side), calc(env(safe-area-inset-left, 0px) / var(--ui-s, 1) + 28px));
+  padding: 20px max(var(--side), 28px) 20px max(var(--side), 28px);
   overflow: hidden auto; pointer-events: auto; background: rgba(14, 48, 30, 0.5); animation: fade-in 0.3s ease;
 }
 #ui-root .idl button { -webkit-tap-highlight-color: transparent; }
@@ -59,7 +59,7 @@ button.idc:active { transform: rotate(-1deg) scale(0.98); }
 .idl-menu { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .idl-menu-layout{ display: flex ; justify-content: center; align-items: center; gap: 2rem; margin: 1rem 0;}
 .idl-tiles { display: flex; gap: 14px; }
-.idl-menu .install-tip { min-height: 78px; border-radius: 20px; }
+#ui-root .idl-menu .install-open { flex: 1 1 0; min-width: 0; min-height: 0; height: 70px; padding: 0 6px; gap: 12px; border-radius: 20px; color: var(--green-dark); font-size: 21px; white-space: nowrap; } /* 佈告欄's twin (使用者 2027-01-02) */
 .idl-hint { margin: 0; padding: 10px 16px; border-radius: 14px; background: #fff3d6; color: #a4551a; font-size: 18px; text-align: center; }
 .idl-menu h2 { margin: 0; font-size: 28px; font-weight: 400; color: #fff; }
 .idl-menu > p:not(.idl-hint) { margin: 0; font-size: 18px; line-height: 1.5; text-align: center; color: #fff; }

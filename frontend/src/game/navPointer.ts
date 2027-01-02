@@ -2,7 +2,7 @@ import { viewHeight, viewWidth } from '../core/viewSize';
 import { Vector3, type Camera } from 'three';
 import { isTouchDevice } from '../input/touchBridge';
 import { iconHtml } from '../ui/icons';
-import { uiScale } from '../ui/uiScale';
+import { safeSides, uiScale } from '../ui/uiScale';
 
 /**
  * On-screen guide to the current target (navigation goal, else the main story objective): a tag
@@ -42,8 +42,9 @@ export function createNavPointer(): NavPointer {
   /** Keeps all of the tag on the screen: a long name reaches further than the margin. */
   const within = (x: number, W: number): number => {
     const hw = (el.offsetWidth / 2) * (touch ? uiScale() : 1) + 8;
-    return Math.max(hw, Math.min(W - hw, x));
+    return Math.max(sides.left + hw, Math.min(W - sides.right - hw, x));
   };
+  let lastW = 0, sides = { left: 0, right: 0 };
   let lastName = '', lastColor = '';
   return {
     update(camera, target, px, pz, visible) {
@@ -54,6 +55,7 @@ export function createNavPointer(): NavPointer {
       const d = target.dist ?? Math.hypot(target.x - px, target.z - pz);
       dist.textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       const W = viewWidth(), H = viewHeight();
+      if (W !== lastW) { lastW = W; sides = safeSides(); } // turned over
       const size = touch ? ` scale(${uiScale()})` : ''; // sized like the rest of the UI (this lives outside #ui-root)
       // Touch: the lower part of the screen belongs to the stick, the buttons and (upright) the hotbar.
       const floor = touch ? H - (H > W ? 400 : 310) * uiScale() : H;
