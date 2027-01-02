@@ -28,6 +28,7 @@
 /* --sl / --sr: what the notch or the rounded corners take of the left and right edges (phones held sideways).
    scroll-padding only makes them readable from a script (uiScale.ts safeSides). */
 :root { --vw: 1vw; --vh: 1vh; --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
+html.strip-bare { --sl: 0px; --sr: calc(env(safe-area-inset-right, 0px) + var(--off, 0px)); } /* the page starts after the notch already */
 html.touch { scroll-padding: 0 var(--sr) 0 var(--sl); }
 html.touch, html.touch body { background: #16301e; } /* never a pale strip beside the game (使用者 2027-01-02：白邊) */
 html.touch #ui-root { inset: auto; left: var(--sl); top: 0; width: calc((100% - var(--sl) - var(--sr)) / var(--ui-s, 1)); height: calc(100% / var(--ui-s, 1)); --vw: calc((100vw - var(--sl) - var(--sr)) / 100 / var(--ui-s, 1)); --el: calc(var(--sl) / var(--ui-s, 1)); --er: calc(var(--sr) / var(--ui-s, 1)); --vh: calc(1vh / var(--ui-s, 1)); transform: scale(var(--ui-s, 1)); transform-origin: 0 0; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

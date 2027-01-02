@@ -41,16 +41,32 @@ const typing = (): boolean => {
  * iPhone Chrome, held sideways, starts the page past the notch and leaves a bare strip of the page's background beside
  * it (使用者 2027-01-02：旁邊還是有一條). Once a page that wide is scrolled over the strip it gets the whole width, as in
  * Safari. Returns how far the page is to stay scrolled. Everything here is `position: fixed`: nothing else moves.
+ *
+ * Some hold the page where it was instead. The picture then sits a strip's width to the right of where touches land
+ * (使用者 2027-01-02：按跳沒反應，按蹲下的位置會跳), so once that is seen the page is left alone for good (`refused`).
  */
-let covering = false;
+let covering = false, refused = false;
+
+/** The browser keeps its bare strip beside the notch: the page starts after it. */
+export function stripBare(): boolean {
+  return refused && window.innerWidth > window.innerHeight;
+}
 function coverStrip(notch: number): number {
   const sideways = IOS && notch > 0 && window.innerWidth > window.innerHeight && Math.min(screen.width, screen.height) < PHONE_BELOW;
-  covering = sideways && (covering || /CriOS/.test(navigator.userAgent) || window.outerWidth - window.innerWidth >= 20);
+  covering = sideways && !refused && (covering || /CriOS/.test(navigator.userAgent) || window.outerWidth - window.innerWidth >= 20);
   const over = covering ? Math.round(notch) : 0, body = document.body.style;
   // The page's box moves along, so that shaking it (fx.ts), which ties the fixed things to that box, leaves them in place.
   body.width = covering ? '100%' : '';
   body.marginLeft = covering ? `${over}px` : '';
   return over;
+}
+
+/** Beside a strip the browser keeps, the page can still be laid out as wide as without it, its right end off the screen. */
+function fitBeside(): void {
+  const html = document.documentElement, game = document.getElementById('game');
+  const off = stripBare() ? Math.max(0, html.clientWidth - window.innerWidth) : 0;
+  html.style.setProperty('--off', `${off}px`);
+  if (game) game.style.width = off ? `${window.innerWidth}px` : '';
 }
 
 export function installUiScale(root: HTMLElement): void {
@@ -61,6 +77,7 @@ export function installUiScale(root: HTMLElement): void {
   const apply = (): void => {
     const vv = window.visualViewport;
     const w = window.innerWidth;
+    fitBeside();
     const seen = Math.min(window.innerHeight, vv && vv.scale < 1.01 ? vv.height : Infinity);
     if (!typing() || seen > fullH) { fullW = w; fullH = window.innerHeight; }
     else if (w !== fullW) { [fullW, fullH] = [w, Math.max(seen, fullW)]; } // turned over while typing
@@ -93,6 +110,21 @@ export function installUiScale(root: HTMLElement): void {
     later.forEach((t) => window.clearTimeout(t));
     later = [250, 900].map((ms) => window.setTimeout(apply, ms));
   };
+  // A page held back shows as a shifted visual viewport. Once may be the browser moving its bars (the scroll above puts
+  // that right); several looks in a row, or again and again, is a browser that will not have it.
+  let inRow = 0, inAll = 0;
+  const watch = window.setInterval(() => {
+    const vv = window.visualViewport;
+    if (!covering || !vv || typing()) return;
+    const held = vv.scale < 1.01 && vv.offsetLeft > 1;
+    inRow = held ? inRow + 1 : 0;
+    if (held) inAll++;
+    if (inRow < 3 && inAll < 8) return;
+    window.clearInterval(watch);
+    refused = true;
+    html.classList.add('strip-bare');
+    turned();
+  }, 200);
   window.addEventListener('resize', turned);
   window.addEventListener('orientationchange', turned);
   window.visualViewport?.addEventListener('resize', apply);

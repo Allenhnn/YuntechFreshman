@@ -35,7 +35,7 @@ import { mountUI } from './ui/App';
 import { ResourceTracker } from './core/resources';
 import { RAPIER, initPhysics } from './physics/physics';
 import { Action, createInput } from './input/input';
-import { bindTouchActions, bindTouchInput, isTouchDevice } from './input/touchBridge';
+import { bindTouchActions, bindTouchInput, IOS, isTouchDevice } from './input/touchBridge';
 import { ToonPalette, createOutlineMaterial, createToonRamp } from './render/toon';
 import { campusTreeGeometry, createCampusWorld } from './campus/campusWorld';
 import { facadeStyleOf, type FacadeData } from './campus/facadeTypes';
@@ -59,6 +59,7 @@ import { createSpeedFx } from './ui/speedFx';
 import { leaveOutUnseen, LIGHT_VIEW, VIEW } from './core/phoneView';
 import { createTextureBudget } from './core/textureBudget';
 import { viewHeight, viewWidth, watchView } from './core/viewSize';
+import { createStripColour } from './ui/stripColour';
 import { createCanvasSaver } from './core/canvasSaver';
 import { hideFarInstances } from './core/instanceCulling';
 import { createAutoResolution } from './core/autoResolution';
@@ -296,6 +297,7 @@ async function boot(): Promise<void> {
   const removeHotkeys = installHotkeys(api, lock, fullscreen);
 
   const view = watchView(canvas);
+  const stripColour = IOS ? createStripColour(canvas) : null;
   skipStillMatrices();
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.maxPixelRatio) * gameStore.getState().settings.renderScale);
@@ -2913,6 +2915,7 @@ async function boot(): Promise<void> {
     // Behind the blurred phone or the pause menu a phone draws every third frame: nobody sees the difference.
     const covered = LIGHT_VIEW && (ui.modal === 'phone' || ui.phase === 'paused') && frame % 3 !== 0;
     if (!clubCover.on && !covered) renderer.render(scene, camera); // a club game's stage covers all of it
+    stripColour?.tick(performance.now());
     canvasSaver?.tick(performance.now());
     textureBudget?.tick(performance.now());
 
