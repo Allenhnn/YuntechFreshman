@@ -66,8 +66,17 @@ function steps(): ReactNode[] {
   ];
 }
 
-/** The steps, over whatever menu is open. */
-export function InstallGuide({ onClose }: { onClose: () => void }): ReactNode {
+/** 進入遊戲時先教怎麼加到主畫面（使用者 2027-01-02）: once per page load, until it is installed or 不再提醒. */
+let offered = false;
+export function offerOnEntry(): boolean {
+  if (!CAN_INSTALL || offered || tipHidden()) return false;
+  offered = true;
+  return true;
+}
+
+/** The steps, over whatever menu is open. `entering`: on the way into the game, so closing it goes on. */
+export function InstallGuide({ onClose, entering = false }: { onClose: () => void; entering?: boolean }): ReactNode {
+  const api = useApi();
   const ready = useOffer();
   useEscape(() => { onClose(); return true; });
   const install = async (): Promise<void> => {
@@ -93,6 +102,12 @@ export function InstallGuide({ onClose }: { onClose: () => void }): ReactNode {
           ? <button className="btn primary" onClick={() => void install()}>安裝到主畫面</button>
           : <ol className="install-steps">{steps().map((s, i) => <li key={i}><b>{i + 1}</b><span>{s}</span></li>)}</ol>}
         {IOS && <p className="install-note">從主畫面開啟時要重新登入。訪客進度不會跟過去，請先註冊帳號再加入。</p>}
+        {entering && (
+          <div className="install-go">
+            <button className="btn" onClick={() => { api.click(); hideTip(); onClose(); }}>不再提醒</button>
+            <button className={ready ? 'btn' : 'btn primary'} onClick={() => { api.click(); onClose(); }}>先這樣玩，進入遊戲</button>
+          </div>
+        )}
       </div>
     </div>
   );

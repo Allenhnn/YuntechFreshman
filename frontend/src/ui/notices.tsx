@@ -26,7 +26,7 @@ const NOTE_STALE_MS = 60_000;
 let started: { key: string; at: number } | null = null;
 let noteSeen = 0;
 
-const OBSTACLES = '.top-cd, .race-hud, .lecture-banner, .photo-spot, .tester-badge, .qt .mq, .coins, .title-tag, .minimap-wrap, .sport-hud';
+const OBSTACLES = '.top-cd, .race-hud, .lecture-banner, .photo-spot, .tester-badge, .qt .mq, .coins, .title-tag, .minimap-wrap, .sport-hud, .tutorial';
 
 /** Top (UI px) of the lane: under every HUD piece in the upper part of the screen that it would touch. */
 function laneTop(lane: HTMLElement): number {
@@ -59,7 +59,9 @@ export function Notices({ hud }: { hud: boolean }): ReactNode {
   const toast = hud && !camera ? allToast : null;
   const partyLeft = party ? party.at + PARTY_MS - Date.now() : 0;
   const open = hud && mapMode === 'mini' && (modal === 'none' || camera || (modal === 'chat' && !TOUCH));
-  const free = open && !bigCountdown && partyLeft <= 0;
+  // 手機的新手教學一次只看一件事（使用者 2027-01-02：畫面雜亂）: the cards wait; an old message is left to the unread badge.
+  const learning = useStory((s) => !!s.live.tutorial) && TOUCH;
+  const free = open && !bigCountdown && partyLeft <= 0 && !learning;
   const ready: Record<Card, string | null> = {
     area: area && !camera ? `area${area.id}` : null,
     note: note && !camera && note.at > noteSeen && Date.now() - note.at < NOTE_STALE_MS ? `note${note.at}` : null,

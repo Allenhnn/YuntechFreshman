@@ -41,6 +41,9 @@
 .install-steps span b { color: var(--green-dark); }
 .ig-share { width: 26px; height: 26px; vertical-align: -5px; color: #2c6fd6; }
 .install-note { margin: 0; font-size: 16px; line-height: 1.5; color: #a4551a; }
+.install-go { display: flex; gap: 12px; }
+.install-go .btn { flex: 1; margin: 0; padding: 14px; font-size: 19px; }
+.install-go .btn:last-child { flex: 2; }
 html.touch:not(.ui-portrait) .install-card { width: min(760px, 92%); gap: 10px; padding: 20px 26px; }
 html.touch:not(.ui-portrait) .install-why { flex-direction: row; justify-content: space-between; }
 html.touch:not(.ui-portrait) .install-steps { display: grid; grid-template-columns: 1fr 1fr; }

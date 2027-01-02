@@ -1,3 +1,4 @@
+import { isTouchDevice } from '../input/touchBridge';
 import { createItemModel } from '../items/itemModels';
 import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, SRGBColorSpace, type Object3D, type Scene } from 'three';
 import { playerName, studentId } from '../state/playerName';
@@ -1962,7 +1963,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       } else {
         if (!tut) {
           tut = { i: Math.min(prog().flags.tut ?? 0, TUTORIAL.length - 1), x: f.x, z: f.z, walked: 0, ran: 0, jumps: f.jumps, hold: 0 };
-          toast('📍 先在宿舍門口完成新手教學');
+          if (!isTouchDevice()) toast('📍 先在宿舍門口完成新手教學'); // phones: the quest card says it already
         }
         // Not back in through the lobby door either.
         if (d.dormDoor) {

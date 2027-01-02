@@ -1414,7 +1414,14 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .touch .phone .apps { gap: 8px; padding-top: 10px; } /* four rows of apps, */
 .touch .phone-hand { top: calc(100% * 360 / 600 + 9.5%); } /* and the hand below them */
 .touch .phone-btn kbd, .touch .minimap-wrap kbd, .touch .hotbar .slot .num, .touch .interact-prompt kbd + kbd { display: none; }
-.touch .tutorial { bottom: 300px; }
+/* Phones and tablets: a slim card right under the quest card, so the middle stays clear (使用者 2027-01-02：畫面雜亂). */
+.touch .tutorial { position: static; translate: none; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 14px; box-sizing: border-box; min-width: 0; margin-top: 8px; padding: 10px 16px 12px; text-align: left; }
+.touch .tut-head, .touch .tutorial ol { grid-column: 1 / -1; }
+.touch .tut-keys { margin: 0; }
+.touch .tut-keys kbd, .touch .tut-keys kbd.wide { min-width: 44px; height: 42px; font-size: 18px; box-shadow: none; animation: none; }
+.touch .tutorial p { margin: 0; line-height: 1.4; text-wrap: balance; }
+.touch .tutorial ol { gap: 5px; }
+.touch .tutorial li { flex: 1; height: 5px; padding: 0; }
 .touch .interact-prompt { bottom: 120px; }
 /* Fingers: no hover lift, slots and the map take drags without scrolling the page. */
 .touch .hotbar .slot:hover { transform: none; }
@@ -1425,7 +1432,6 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .ui-portrait .touch-menu { top: 298px; left: auto; right: 14px; }
 .ui-portrait.touch .coins { top: 242px; right: 14px; }
 .ui-portrait.touch .title-tag { top: 242px; right: 160px; }
-.ui-portrait.touch .tutorial { bottom: calc(50% + 64px); /* over the phone button, which it points to */ min-width: 0; width: calc(100% - 140px); }
 .ui-portrait.touch .hotbar { bottom: calc(226px + var(--tb-lift)); }
 .ui-portrait.touch .hotbar-name { bottom: calc(306px + var(--tb-lift)); }
 .ui-portrait.touch .interact-prompt { bottom: calc(326px + var(--tb-lift)); }

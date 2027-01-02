@@ -71,6 +71,7 @@ export function QuestTracker(): ReactNode {
   const p = useStory((s) => s.progress);
   const live = useStory((s) => s.live);
   const nav = useGame((s) => s.nav);
+  const onPhone = useGame((s) => s.modal === 'phone');
   if (!enabled) return null;
   const day = DAYS[p.day - 1];
   const step = day?.steps[p.step];
@@ -104,11 +105,12 @@ export function QuestTracker(): ReactNode {
           )}
         </div>
       </section>
+      {TOUCH && !onPhone && <TutorialCard />}
     </div>
   );
 }
 
-/** 新手教學: the current task with its keys, a checklist of all the tasks, centred low on screen. */
+/** 新手教學: the current task with its keys, a checklist of all the tasks: low in the middle; on phones and tablets under the quest card. */
 export function TutorialCard(): ReactNode {
   const tut = useStory((s) => s.live.tutorial);
   if (!tut) return null;
@@ -119,7 +121,7 @@ export function TutorialCard(): ReactNode {
       <div className="tut-head"><b>新手教學</b><span>{tut.i + 1} / {TUTORIAL.length}</span></div>
       <div className="tut-keys">{(TOUCH ? cur.touchKey : cur.key).map((k) => <kbd key={k} className={stripEmoji(k).length > 1 ? 'wide' : ''}><Rich t={k} /></kbd>)}</div>
       <p>{tut.done ? <><Icon name="check" /> 很好！</> : TOUCH ? <Rich t={cur.touchText} /> : cur.text}</p>
-      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}><Rich t={(TOUCH ? t.touchKey : t.key).join(' ')} /></li>)}</ol>
+      <ol>{TUTORIAL.map((t, i) => <li key={i} className={i < tut.i || (i === tut.i && tut.done) ? 'ok' : i === tut.i ? 'now' : ''}>{!TOUCH && <Rich t={t.key.join(' ')} />}</li>)}</ol>
     </div>
   );
 }
