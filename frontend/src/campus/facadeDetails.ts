@@ -1,6 +1,7 @@
 import { mulberry32 } from '../core/math';
 import type { CampusBuilding, CampusRoad, Ring } from './campusTypes';
 import type { FacadeStyle } from './facadeTypes';
+import { CAFETERIA_ID } from './customFacades';
 import { DOOR_WIDTH, buildingEntrance, type Entrance } from './entrances';
 import type { GeoBuilder } from './chunkBuilder';
 
@@ -130,7 +131,9 @@ export function addFacadeDetails(
   ws.forEach((w, i) => {
     if (w.len < MIN_WALL) return;
     // Parapet runs on every wall, photo or not (it sits above the photo's top edge).
-    if (style.parapet > 0) wallBox(g, w, 0, w.len, -PARAPET_T, 0, b.height, b.height + style.parapet, colors.trim);
+    // 學生餐廳's terrace wall is open where the outside stair arrives (cafeteriaQuarter.ts).
+    const from = b.id === CAFETERIA_ID && i === 20 ? 2.35 : 0;
+    if (style.parapet > 0) wallBox(g, w, from, w.len, -PARAPET_T, 0, b.height, b.height + style.parapet, colors.trim);
     if (skipEdges.has(i)) return;
     const bays = Math.max(1, Math.round(w.len / style.bay));
     const bw = w.len / bays;
@@ -179,7 +182,7 @@ export function addFacadeDetails(
 
   // Canopy over the entrance (or, for buildings without an interior, the wall facing the nearest road).
   const entrance = doors[0] ?? (style.canopy && !b.doorless ? buildingEntrance(b, roads, skipEdges) : null);
-  if (style.canopy && entrance) {
+  if (style.canopy && entrance && b.id !== CAFETERIA_ID) { // 學生餐廳的兩個口是敞開的穿廊，沒有雨遮
     const w = ws[entrance.edge];
     if (w && w.len >= 6) {
       const mid = entrance.along;

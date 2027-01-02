@@ -96,6 +96,11 @@ export const PONDS: readonly Pond[] = [
 
 const STREAM = PONDS[2]!;
 
+/** 雲夢湖's south bank past 學生餐廳, east to west: corners of its ring from (191, 193.4) to (33.5, 249). cafeteriaShore.ts builds on it. */
+const cornerAt = (x: number, z: number): number => { const r = PONDS[0]!.ring; for (let i = 0; i < r.length; i += 2) if (r[i] === x && r[i + 1] === z) return i / 2; throw new Error('雲夢湖 has no such corner'); };
+const SOUTH = [cornerAt(191, 193.4), cornerAt(33.5, 249)] as const;
+export const southShore = (): [number, number][] => Array.from({ length: SOUTH[1] - SOUTH[0] + 1 }, (_, i) => { const r = PONDS[0]!.ring, k = (SOUTH[0] + i) * 2; return [r[k]!, r[k + 1]!]; });
+
 /**
  * Bridges over a pond: centre, unit along the road, length and width (m). The deck is walked on
  * as ground (pondAt is null on it), with stone parapets and railings either side.
@@ -147,6 +152,26 @@ function edgeDist(x: number, z: number, r: Ring): number {
     best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
   }
   return best;
+}
+
+/** Distance to 雲夢湖's south bank. */
+function southGap(x: number, z: number): number {
+  return southShore().reduce((best, [ax, az], i, all) => {
+    const q = all[i + 1];
+    if (!q) return best;
+    const dx = q[0] - ax, dz = q[1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    return Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }, Infinity);
+}
+
+/** Top of the ground on 雲夢湖's south bank: lawn outside, inside the 1 m grid of the lake bed built below (shoreY is 0 there). */
+export function southBed(x: number, z: number, bank: LakeBank): number {
+  const ring = PONDS[0]!.ring;
+  if (!inRing(x, z, ring)) return 0;
+  const bottom = waterLevel(PONDS[0]!, bank, x, z) + 0.3 - MAX_DEPTH;
+  const at = (i: number, k: number): number => inRing(i, k, ring) ? Math.max(bottom, -edgeDist(i, k, ring) * (BANK_SLOPE - (bottom + MAX_DEPTH) * 0.32)) : -0.06;
+  const i = Math.floor(x), k = Math.floor(z), s = x - i, t = z - k, a = at(i, k), c = at(i + 1, k + 1);
+  return s > t ? a + (at(i + 1, k) - a) * (s - t) + (c - a) * t : a + (at(i, k + 1) - a) * (t - s) + (c - a) * s;
 }
 
 /** The pond (by name) containing (x, z), or null. */
@@ -274,7 +299,7 @@ export function activityLakeBank(src: BuildingSource) {
   const pavingEdge=shore.map(([x,z])=>xf.toPlan(x,z-1.45));
   const [stageX,stageZ]=xf.toWorld(17.5,-21.8);
   const gardenRamp={footX:c,crestX:xf.toPlan(...crest)[0],railStart:xf.toPlan(left[0],northZ(left[0])-.65)};
-  return {gardenRamp,bridgeX,bridgeZ,yaw,bridgeLength,deckY,farRing,farPos,farIdx,shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,ramp)||inRing(x,z,grassRing)||inRing(x,z,farRing)};
+  return {landing:[landingX-9,landingX+9] as const,gardenRamp,bridgeX,bridgeZ,yaw,bridgeLength,deckY,farRing,farPos,farIdx,shore,pavingEdge,stageX,stageZ,northZ,hole,grassRing,pos,indices,shoreY,floorY,contains:(x:number,z:number)=>inRing(x,z,ramp)||inRing(x,z,grassRing)||inRing(x,z,farRing)};
 }
 type LakeBank=ReturnType<typeof activityLakeBank>;
 /** 雲夢湖 is sunk to the activity centre's lakeside plaza; east of it the narrow arm climbs in a gentle
@@ -597,6 +622,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
         const across=px*Math.cos(bank.yaw)-pz*Math.sin(bank.yaw);
         const along=px*Math.sin(bank.yaw)+pz*Math.cos(bank.yaw);
         if (onBridge(ax + (dx * t) / len, az + (dz * t) / len, 0.3)) continue;
+        if (pond === PONDS[0] && i >= SOUTH[0] && i < SOUTH[1] && (ax + dx * t / len < bank.landing[0] || ax + dx * t / len > bank.landing[1])) continue; // steps and lilies there (cafeteriaShore.ts)
         if(pond===PONDS[0] && Math.abs(across)<1.95 && along>-2 && along<bank.bridgeLength+1)continue;
         kerb.setMatrixAt(kn++, m4.compose(new Vector3(ax + (dx * t) / len, shore(ax+dx*t/len,az+dz*t/len), az + (dz * t) / len), q.setFromAxisAngle(up, rnd() * 6), s.set(k, 0.8 + rnd() * 0.6, k)));
       }
@@ -613,6 +639,7 @@ export function createPonds(scene: Scene, physics: RAPIER.World, tracker: Resour
       const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
       if (!inRing(x, z, r)) continue;
       const e = edgeDist(x, z, r);
+      if (pond === PONDS[0] && x > 100 && x < 195 && z > 190 && southGap(x, z) < (x < 124 ? 19 : 9.5)) continue; // the steps and the stage reach out there
       const waterY = level(x, z);
       if (bed(x,z)>waterY-.08 || e < (pond.lotus > 20 ? 1 : 1.5) || (pond.lotus < 2 && e > 7)) continue; // the big lake: lotus near its edges only
       const k = 0.5 + rnd() * 0.7;

@@ -1,0 +1,5 @@
+# admin.html is left crawlable on purpose: its noindex tag only works if crawlers can read it.
+User-agent: *
+Allow: /
+
+Sitemap: https://www.yunfreshman.online/sitemap.xml
