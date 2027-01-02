@@ -1,7 +1,7 @@
 /* ---------- Loading: 騎腳踏車去學校（使用者 2027-01-02） ---------- */
-.screen.ride { --rider: 124px; flex-direction: column; padding: 24px; box-sizing: border-box; background-color: var(--green); background-image: none; backdrop-filter: none; box-shadow: 0 0 0 4px var(--green); color: #fff; text-align: center; }
+.screen.ride { --rider: 140px; flex-direction: column; padding: 24px; box-sizing: border-box; background-color: var(--green); background-image: none; backdrop-filter: none; animation: none; box-shadow: 0 0 0 4px var(--green); color: #fff; text-align: center; }
 .ride h1 { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 0; font-size: 42px; font-weight: 400; letter-spacing: 2px; }
-.ride .ride-way { position: relative; width: min(860px, 100%); height: calc(var(--rider) * 1.51 + 14px); margin: 26px 0 20px; }
+.ride .ride-way { position: relative; width: min(860px, 100%); height: calc(var(--rider) * 1.404 + 14px); margin: 26px 0 20px; }
 .ride-road { position: absolute; inset: auto 0 0; height: 30px; border-radius: 15px; background: #55625a; }
 .ride-road::before { content: ''; position: absolute; inset: 13px 20px auto; height: 4px; background: repeating-linear-gradient(90deg, #fff 0 20px, transparent 20px 40px); }
 .ride-home, .ride-school { position: absolute; bottom: 30px; display: block; }

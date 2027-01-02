@@ -15,40 +15,41 @@ function Wheel({ x }: { x: number }): ReactNode {
   );
 }
 
-/** One leg, swinging from the hip with the pedals. */
+/** One short leg, swinging from the hip with the pedals. */
 function Leg({ far }: { far?: boolean }): ReactNode {
   return (
-    <g transform={`translate(${far ? 1 : -3} -31)`}>
-      <g className={far ? 'ride-leg far' : 'ride-leg'}><path d="M-5 -2H6V17H10Q12 23 7 24H-5Z" fill={SKIN} /></g>
+    <g transform={`translate(${far ? 3 : -3} -25)`}>
+      <g className={far ? 'ride-leg far' : 'ride-leg'}><path d="M-6 -2Q0 -7 6 -2V10H9Q16 12 13 18Q12 20 8 20H-1Q-7 20 -7 13Z" fill={SKIN} /></g>
     </g>
   );
 }
 
+/** Mostly head, on a short round body（使用者：身體短一點、圓潤可愛一點）. */
 function Rider(): ReactNode {
   return (
-    <svg className="ride-rider" viewBox="-52 -148 110 166" aria-hidden="true">
-      <Wheel x={-28} /><Wheel x={32} />
+    <svg className="ride-rider" viewBox="-54 -142 114 160" aria-hidden="true">
+      <Wheel x={-30} /><Wheel x={34} />
       <g stroke={INK} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
         <Leg far />
-        <path d="M-28 0L-13 -24H21L3 1H-28M3 1L-14 -29M32 0L20 -33H29" fill="none" stroke="#f2c230" strokeWidth="4.5" />
-        <path d="M-21 -30H-7" stroke="#26282c" strokeWidth="6" />
+        <path d="M-30 0L-14 -18H23L3 1H-30M3 1L-15 -22M34 0L23 -27H31" fill="none" stroke="#f2c230" strokeWidth="4.5" />
+        <path d="M-23 -22H-8" stroke="#26282c" strokeWidth="6" />
         <g className="ride-body">
-          <path d="M-16 -45H9L11 -30H-18Z" fill="#26282c" />
-          <path d="M-14 -64H8L10 -43H-17Z" fill="#22a556" />
-          <path d="M-16 -44H9.500" stroke="#f08a24" />
-          <path d="M5 -123C-13 -131 -13 -146 -8 -150C1 -148 7 -136 8 -124Z" fill="#2e9e3e" transform="translate(-4 2) scale(1 .97)" />
-          <path d="M6 -121C9 -134 15 -142 22 -143C26 -136 21 -126 10 -119Z" fill="#f2c230" />
-          <path d="M-5 -121C-9 -136 -5 -146 1 -147C8 -146 9 -136 5 -121Z" fill="#2c6fd6" />
-          <circle cy="-93" r="31" fill={SKIN} />
+          <path d="M-18 -35Q-23 -20 -12 -20H8Q17 -20 14 -35Z" fill="#26282c" />
+          <path d="M-14 -50H10Q17 -40 15 -32Q-2 -27 -19 -32Q-20 -42 -14 -50Z" fill="#22a556" />
+          <path d="M-18 -33Q-2 -28 14 -33" fill="none" stroke="#f08a24" />
+          <path d="M-3 -107C-20 -112 -24 -124 -18 -130C-8 -130 2 -120 4 -108Z" fill="#2e9e3e" />
+          <path d="M4 -107C8 -120 16 -128 25 -127C29 -119 22 -109 9 -104Z" fill="#f2c230" />
+          <path d="M-6 -107C-12 -122 -7 -136 1 -137C9 -136 13 -122 7 -107Z" fill="#2c6fd6" />
+          <ellipse cy="-76" rx="39" ry="35" fill={SKIN} />
         </g>
         <Leg />
-        <g className="ride-body"><path d="M0 -56L26 -36" strokeWidth="13" /><path d="M0 -56L26 -36" stroke={SKIN} strokeWidth="7.500" /></g>
+        <g className="ride-body"><path d="M3 -35Q13 -27 27 -29" fill="none" strokeWidth="13" /><path d="M3 -35Q13 -27 27 -29" fill="none" stroke={SKIN} strokeWidth="7.500" /></g>
       </g>
       <g className="ride-body">
-        <ellipse cx="6" cy="-94" rx="4.500" ry="7" fill="#2a120c" /><ellipse cx="22" cy="-94" rx="4" ry="7" fill="#2a120c" />
-        <circle cx="7.500" cy="-97" r="2" fill="#fff" /><circle cx="23" cy="-97" r="1.800" fill="#fff" />
-        <ellipse cx="-3" cy="-82" rx="5" ry="3" fill="#f4a9a9" />
-        <path d="M12 -81Q16 -76 20 -81" fill="none" stroke={INK} strokeWidth="2.200" strokeLinecap="round" />
+        <ellipse cx="6" cy="-74" rx="5.500" ry="8" fill="#2a120c" /><ellipse cx="27" cy="-74" rx="4.800" ry="8" fill="#2a120c" />
+        <circle cx="8" cy="-77.500" r="2.400" fill="#fff" /><circle cx="28.500" cy="-77.500" r="2.100" fill="#fff" />
+        <ellipse cx="-6" cy="-61" rx="6.500" ry="3.800" fill="#f4a9a9" /><ellipse cx="29.500" cy="-61" rx="3.400" ry="3.400" fill="#f4a9a9" />
+        <path d="M13 -61Q17 -56 21 -61" fill="none" stroke={INK} strokeWidth="2.400" strokeLinecap="round" />
       </g>
     </svg>
   );
