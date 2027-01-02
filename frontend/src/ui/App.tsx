@@ -19,6 +19,7 @@ import { SneakMeter, BigCountdown, Celebration, QuestLog, QuestTracker, StoryMod
 import { TOUCH, TouchControls, useTouchLayout } from './touch';
 import { WindHud } from './wind';
 import { installUiScale } from './uiScale';
+import { installSecondFinger } from '../input/secondFinger';
 import { TurnPhone } from './turnPhone';
 import './ui.css';
 import './stickerHud.css';
@@ -70,7 +71,7 @@ function App(): ReactNode {
 /** Mounts the DOM UI layer above the canvas. The UI only talks to the game through `api` and the store. */
 export function mountUI(container: HTMLElement, api: GameApi): Root {
   void auth.init();
-  if (TOUCH) installUiScale(container);
+  if (TOUCH) { installUiScale(container); installSecondFinger(container); }
   const root = createRoot(container);
   root.render(
     <StrictMode>

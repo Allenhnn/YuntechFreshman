@@ -2324,7 +2324,14 @@ async function boot(): Promise<void> {
   canvas.addEventListener('mousedown', onCanvasDown);
   canvas.addEventListener('mouseup', onCanvasUp);
   // Phones and tablets: the 用 button and a tap on the view stand in for the left click.
-  const unbindTouchActions = bindTouchActions({ use: useHeld, tap: (x, y) => clickBooth({ clientX: x, clientY: y }) });
+  // With a door, a stair or someone to talk to in front of you, 用 does that first (使用者 2027-01-02：先互動，不是先用手上的物品);
+  // not while seated or riding, where there is always a prompt (to get up / off).
+  const useTouch = (): void => {
+    const st = gameStore.getState();
+    if (st.interactPrompt && !st.sport && !seat && bikes.ridden < 0 && !storyStore.getState().live.race) api.interact();
+    else useHeld();
+  };
+  const unbindTouchActions = bindTouchActions({ use: useTouch, tap: (x, y) => clickBooth({ clientX: x, clientY: y }) });
 
   actions.setLoadProgress(1);
   actions.setPhase('menu');
