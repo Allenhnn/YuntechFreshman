@@ -15,6 +15,7 @@ import { DeptScreen } from './deptPick';
 import { ReportPanel } from './report';
 import { CAN_INSTALL, InstallGuide, offerOnEntry } from './installGuide';
 import { IdLobby } from './idCard';
+import { Ride } from './loadingRide';
 import './menuCard.css';
 import './lobby.css';
 
@@ -50,16 +51,12 @@ export function LoadingScreen(): ReactNode {
     return () => window.clearInterval(t);
   }, []);
   return (
-    <div className="screen">
-      <div className="card loading-card">
-        <Brand />
-        <div className="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
-          <div style={{ width: `${Math.max(4, progress * 100)}%` }} />
-        </div>
-        <p className="footer">{progress < 1 ? `正在載入校園… ${Math.round(progress * 100)}%` : '正在連線到伺服器…'}</p>
-        <p className="loading-note" key={note} role="status">{progress < 1 ? LOADING_NOTES[note % LOADING_NOTES.length] : '伺服器剛醒來時會慢一點，請再等一下'}</p>
-        {TOUCH && <p className="loading-turn"><Icon name="phone" /> 請把手機轉成橫向，才能進行遊戲</p>}
-      </div>
+    <div className="screen ride">
+      <h1><span className="idc-leaves" aria-hidden="true"><i /><i /><i /></span>雲寶寶上學趣</h1>
+      <Ride progress={progress} />
+      <p>{progress < 1 ? `上學路上… ${Math.round(progress * 100)}%` : '正在連線到伺服器…'}</p>
+      <p className="loading-note" key={note} role="status">{progress < 1 ? LOADING_NOTES[note % LOADING_NOTES.length] : '伺服器剛醒來時會慢一點，請再等一下'}</p>
+      {TOUCH && <p className="loading-turn"><Icon name="phone" /> 請把手機轉成橫向，才能進行遊戲</p>}
     </div>
   );
 }
