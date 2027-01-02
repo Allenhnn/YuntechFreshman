@@ -48,6 +48,7 @@
       .boot-note { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: #1d3326; }
       .boot-note h1 { margin: 0; font-size: 28px; font-weight: 400; }
       .boot-note span { font-size: 16px; line-height: 1.6; }
+      .boot-note a { color: inherit; font-size: 16px; }
       #debug {
         position: fixed; bottom: 64px; left: 14px; padding: 6px 10px; border-radius: 8px;
         background: rgba(0, 0, 0, 0.55); color: #d8ffe4; font: 12px/1.5 ui-monospace, monospace;
@@ -60,7 +61,7 @@
 
     <!-- Shown until the game's code is here (React replaces it): on a phone that alone can take a while.
          data-nosnippet keeps the loading line out of search results. -->
-    <div id="ui-root"><div class="boot-note"><h1>雲寶寶上學趣</h1><span>走進雲科校園，開始你的大學第一天。免下載，開啟瀏覽器就能玩。</span><span data-nosnippet>遊戲載入中，第一次開啟會比較久，請稍等一下…</span></div></div>
+    <div id="ui-root"><div class="boot-note"><h1>雲寶寶上學趣</h1><span>走進雲科校園，開始你的大學第一天。免下載，開啟瀏覽器就能玩。</span><span data-nosnippet>遊戲載入中，第一次開啟會比較久，請稍等一下…</span><a href="/about.html">遊戲介紹與玩法</a></div></div>
     <div id="debug"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
