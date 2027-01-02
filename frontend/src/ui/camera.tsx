@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { listPhotos } from '../state/album';
 import { CAMERA_ZOOMS, useGame } from '../state/store';
-import { useStory } from '../state/story';
 import { useApi } from './api';
 import { Icon } from './icons';
 import { TOUCH } from './touch';
@@ -15,7 +14,6 @@ export function CameraOverlay(): ReactNode {
   const selfie = useGame((s) => s.cameraSelfie);
   const zoom = useGame((s) => s.cameraZoom);
   const albumVersion = useGame((s) => s.albumVersion);
-  const photoSpot = useStory((s) => s.live.photoSpot);
   const [flash, setFlash] = useState(0);
   const [thumb, setThumb] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -83,7 +81,6 @@ export function CameraOverlay(): ReactNode {
         stepZoom(e.deltaY < 0 ? 1 : -1);
       }}
     >
-      {photoSpot && <div className="photo-spot"><Icon name="camera" /> 打卡點：{photoSpot}　按快門打卡！</div>}
       {flash > 0 && <div key={flash} className="camera-flash" />}
       <div className="camera-top">
         <span className="camera-mode-name">{selfie ? <><Icon name="selfie" /> 自拍</> : <><Icon name="camera" /> 拍照</>}</span>

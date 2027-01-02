@@ -25,8 +25,12 @@
 #ui-root { position: fixed; inset: 0; pointer-events: none; user-select: none; }
 /* Phones and tablets: uiScale.ts lays the UI out on a larger virtual screen and scales it down to fit (--ui-s);
    --vw / --vh are a hundredth of the screen the UI is laid out on (plain vw / vh on desktop). */
-:root { --vw: 1vw; --vh: 1vh; }
-html.touch #ui-root { inset: auto; left: 0; top: 0; width: calc(100% / var(--ui-s, 1)); height: calc(100% / var(--ui-s, 1)); --vw: calc(1vw / var(--ui-s, 1)); --vh: calc(1vh / var(--ui-s, 1)); transform: scale(var(--ui-s, 1)); transform-origin: 0 0; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* --sl / --sr: what the notch or the rounded corners take of the left and right edges (phones held sideways).
+   scroll-padding only makes them readable from a script (uiScale.ts safeSides). */
+:root { --vw: 1vw; --vh: 1vh; --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
+html.touch { scroll-padding: 0 var(--sr) 0 var(--sl); }
+html.touch, html.touch body { background: #16301e; } /* never a pale strip beside the game (使用者 2027-01-02：白邊) */
+html.touch #ui-root { inset: auto; left: var(--sl); top: 0; width: calc((100% - var(--sl) - var(--sr)) / var(--ui-s, 1)); height: calc(100% / var(--ui-s, 1)); --vw: calc((100vw - var(--sl) - var(--sr)) / 100 / var(--ui-s, 1)); --el: calc(var(--sl) / var(--ui-s, 1)); --er: calc(var(--sr) / var(--ui-s, 1)); --vh: calc(1vh / var(--ui-s, 1)); transform: scale(var(--ui-s, 1)); transform-origin: 0 0; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 @supports (height: 1dvh) { html.touch #ui-root { --vh: calc(1dvh / var(--ui-s, 1)); } } /* without the browser's bars */
 html.touch, html.touch body { overscroll-behavior: none; touch-action: none; }
 #ui-root button, #ui-root input { font-family: inherit; color: inherit; }
@@ -371,7 +375,7 @@ kbd {
 .phone-focus { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: rgba(16, 48, 30, 0.28); backdrop-filter: blur(6px); animation: fade-in 0.2s ease; }
 .phone, .phone-x { z-index: 2; }
 #ui-root:has(.phone) .notices.under { z-index: 2; }
-.phone-x { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 24px); top: calc(env(safe-area-inset-top, 0px) + 24px); width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; animation: fade-in 0.2s ease; }
+.phone-x { position: absolute; right: 24px; top: calc(env(safe-area-inset-top, 0px) + 24px); width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; animation: fade-in 0.2s ease; }
 .phone-x:hover { background: #fff; }
 .phone-x > svg { width: 28px; height: 28px; }
 /* As large as the whole arm (its viewBox in the phone's 292 × 600), not the phone with the arm running out of it: Safari cut it off at the edge. */
@@ -737,11 +741,6 @@ kbd {
 .stamps { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .stamp { padding: 3px 8px; border-radius: 8px; border: 1.5px dashed #c9d6cc; font-size: 11px; color: #a9b8ad; }
 .stamp.got { border: 1.5px solid #d8553a; color: #d8553a; background: #fff3ef; transform: rotate(-3deg); font-weight: 700; }
-.photo-spot {
-  position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 999px; pointer-events: none;
-  background: rgba(44, 111, 214, 0.92); color: #fff; font-size: 15px; box-shadow: var(--shadow); animation: pulse 1.2s ease-in-out infinite;
-}
-@keyframes pulse { 50% { transform: translateX(-50%) scale(1.06); } }
 .admin-label { font-size: 13px; color: var(--ink-soft); margin-right: 4px; }
 
 /* ---------- On-screen navigation pointer ---------- */
@@ -1125,7 +1124,7 @@ svg.ico-line { vertical-align: -0.2em; flex: none; }
 }
 /* Phones and tablets (使用者 2026-12-23：手機版衣櫥爆版): laid out by how the screen is held, never by its real width.
    The clothes take the height left over and scroll; the parts and the button always stay in view. */
-.touch .wd-shell { gap: 16px; padding: 16px calc(env(safe-area-inset-right, 0px) + 16px) 16px calc(env(safe-area-inset-left, 0px) + 16px); }
+.touch .wd-shell { gap: 16px; padding: 16px 16px 16px 16px; }
 .touch .wd-shell > .wd-preview { flex: 1; min-width: 0; width: auto; height: 100%; }
 .touch .wd-shell > .wardrobe { flex: none; width: 460px; height: auto; max-height: 100%; overflow: hidden; }
 .touch .wardrobe > * { flex: none; }
@@ -1342,13 +1341,13 @@ body.fx-shake-big { animation: fx-shake-big 0.52s ease; }
    Sizes are in UI px: on phones the whole UI is scaled by --ui-s (about 0.67), so a 92px button is ~62px on the glass. */
 .touch-pad { position: absolute; inset: 0; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .touch-stick { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: rgba(18, 32, 26, 0.2); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7); pointer-events: none; }
-.touch-stick.idle { left: calc(env(safe-area-inset-left, 0px) + 120px); top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); margin: 0 0 -75px -75px; opacity: 0.7; }
+.touch-stick.idle { left: 120px; top: auto; bottom: 120px; margin: 0 0 -75px -75px; opacity: 0.7; }
 .touch-stick i { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); }
 /* Drag out to the dashed ring to run: it and the knob turn yellow. */
 .touch-stick .run-ring { position: absolute; left: 50%; top: 50%; box-sizing: border-box; transform: translate(-50%, -50%); border: 3px dashed rgba(255, 255, 255, 0.55); border-radius: 50%; }
 .touch-stick.running .run-ring { border-color: #ffd54f; }
 .touch-stick.running i { display: grid; place-items: center; background: #ffd54f; color: #4a3300; }
-.touch-buttons { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: 22px; /* level with the hotbar */ width: 240px; height: 176px; pointer-events: none; }
+.touch-buttons { position: absolute; right: 14px; bottom: 22px; /* level with the hotbar */ width: 240px; height: 176px; pointer-events: none; }
 .tb {
   position: absolute; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; touch-action: none;
   color: #fff !important; background: rgba(18, 32, 26, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75);
@@ -1407,21 +1406,20 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
   font: inherit; font-size: 13px; color: var(--ink) !important; background: rgba(255, 255, 255, 0.9); box-shadow: 0 3px 8px rgba(10, 30, 25, 0.28); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .touch-menu button:active { transform: scale(0.94); }
-.touch .phone-btn { border-radius: 50%; background: rgba(18, 32, 26, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75); --ph: calc(70px * var(--tb-k)); width: var(--ph); height: var(--ph); right: calc(env(safe-area-inset-right, 0px) + 14px); top: min(50%, calc(100% - 36px - 197px * var(--tb-k) - var(--tb-g))); bottom: auto; margin-top: calc(var(--ph) / -2); } /* the middle of the right edge (使用者 2026-12-22), or just over the other buttons when they are large */
+.touch .phone-btn { border-radius: 50%; background: rgba(18, 32, 26, 0.38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75); --ph: calc(70px * var(--tb-k)); width: var(--ph); height: var(--ph); right: 14px; top: min(50%, calc(100% - 36px - 197px * var(--tb-k) - var(--tb-g))); bottom: auto; margin-top: calc(var(--ph) / -2); } /* the middle of the right edge (使用者 2026-12-22), or just over the other buttons when they are large */
 .touch .phone-btn > svg { width: 43%; height: 43%; }
 .touch .phone { height: min(640px, calc(100 * var(--vh) - 40px)); }
 .touch .vn-phone { height: min(640px, calc(100 * var(--vh) - 88px)); } /* the opening's messages: well clear of the edges (使用者 2026-12-29：手機爆版) */
 .touch .phone .apps { gap: 8px; padding-top: 10px; } /* four rows of apps, */
 .touch .phone-hand { top: calc(100% * 360 / 600 + 9.5%); } /* and the hand below them */
 .touch .phone-btn kbd, .touch .minimap-wrap kbd, .touch .hotbar .slot .num, .touch .interact-prompt kbd + kbd { display: none; }
-/* Phones and tablets: a slim card right under the quest card, so the middle stays clear (使用者 2027-01-02：畫面雜亂). */
-.touch .tutorial { position: static; translate: none; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 14px; box-sizing: border-box; min-width: 0; margin-top: 8px; padding: 10px 16px 12px; text-align: left; }
-.touch .tut-head, .touch .tutorial ol { grid-column: 1 / -1; }
-.touch .tut-keys { margin: 0; }
-.touch .tut-keys kbd, .touch .tut-keys kbd.wide { min-width: 44px; height: 42px; font-size: 18px; box-shadow: none; animation: none; }
-.touch .tutorial p { margin: 0; line-height: 1.4; text-wrap: balance; }
+/* Phones and tablets: in the middle, over the character's head (使用者 2027-01-02：放正中間); messages wait and toasts go under it (notices.tsx). */
+.touch .tutorial { bottom: 300px; box-sizing: border-box; width: 420px; padding: 9px 20px 10px; }
+.touch .tut-keys { margin: 5px 0 4px; }
+.touch .tut-keys kbd { height: 36px; font-size: 18px; }
+.touch .tutorial p { text-wrap: balance; }
 .touch .tutorial ol { gap: 5px; }
-.touch .tutorial li { flex: 1; height: 5px; padding: 0; }
+.touch .tutorial li { flex: 1; height: 6px; padding: 0; }
 .touch .interact-prompt { bottom: 120px; }
 /* Fingers: no hover lift, slots and the map take drags without scrolling the page. */
 .touch .hotbar .slot:hover { transform: none; }
@@ -1432,6 +1430,7 @@ html.touch { --tb-k: 1.2; --tb-g: 24px; --tb-lift: max(0px, calc(162px * var(--t
 .ui-portrait .touch-menu { top: 298px; left: auto; right: 14px; }
 .ui-portrait.touch .coins { top: 242px; right: 14px; }
 .ui-portrait.touch .title-tag { top: 242px; right: 160px; }
+.ui-portrait.touch .tutorial { bottom: calc(50% + 64px); /* over the phone button, which it points to */ min-width: 0; width: min(420px, calc(100% - 140px)); }
 .ui-portrait.touch .hotbar { bottom: calc(226px + var(--tb-lift)); }
 .ui-portrait.touch .hotbar-name { bottom: calc(306px + var(--tb-lift)); }
 .ui-portrait.touch .interact-prompt { bottom: calc(326px + var(--tb-lift)); }
@@ -1495,3 +1494,18 @@ html.touch #ui-root:has(.fullmap) :is(.qt, .top-cd, .interact-prompt, .touch-men
 /* 衝刺／減速 (speedFx.ts): over the 3D view, under the HUD. */
 .speed-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .speed-fx[hidden] { display: none; }
+
+/* ---------- Up to the real edges (使用者 2027-01-02：手機瀏覽器旁邊有白邊) ----------
+   On phones #ui-root leaves out the strips beside the notch (--el / --er, in its own px), so nothing to read or press is
+   under it; the game's canvas fills them. What covers the whole screen has to reach over them too. */
+/* With things in it: the strips are see-through borders, which the background is painted under and the contents keep out of. */
+html.touch :is(.screen, .title-screen, .login-screen, .fullmap, .modal-backdrop, .idl, .turn-phone, .wind-intro, .club-stage, .camera-mode),
+html.touch #ui-root > :is(.idl-sheet, .login-taken), html.touch .idl > :is(.idl-sheet, .login-taken) {
+  left: calc(-1 * var(--el)); right: calc(-1 * var(--er)); border: 0 solid transparent; border-width: 0 var(--er) 0 var(--el); background-origin: border-box;
+}
+/* Only a picture, a colour or something centred: simply wider. */
+html.touch :is(.fade, .phone-focus, .camera-flash, .touch-pad, .vn-shade, .night-haze, .night-dark, .aw, .diploma-scene, .fx-layer, .wind-rush,
+  .ex-caught, .ex-scare, .ex-count, .exam3d-endwrap, .cl-back, .cl-crowd, .cl-over, .pk-table, .bx-flash, .bx-hurt) {
+  left: calc(-1 * var(--el)); right: auto; width: calc(100% + var(--el) + var(--er)); box-sizing: border-box;
+}
+html.touch :is(.night, .mx-scene, .club-stage) { overflow: visible; } /* the page's own edge cuts them off */

@@ -51,7 +51,7 @@ function App(): ReactNode {
       {phase === 'playing' && <Celebration />}
       {phase === 'playing' && <BigCountdown />}
       {phase === 'playing' && modal !== 'camera' && modal !== 'phone' && <TopCountdown hud={hud} />}
-      {hud && modal !== 'camera' && modal !== 'phone' && !TOUCH && <TutorialCard />}
+      {hud && modal !== 'camera' && modal !== 'phone' && <TutorialCard />}
       {hud && modal !== 'camera' && <LectureOverlay />}
       {hud && <SneakMeter />}
       {hud && <WindHud />}

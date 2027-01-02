@@ -137,7 +137,7 @@
   background: linear-gradient(#edc78a, #bf844b); box-shadow: inset 0 -9px #202d2c, inset 0 3px #ffdb9b;
 }
 @media (max-width: 1020px), (max-height: 480px), (pointer: coarse) {
-  .bulletin { inset: 5vh 5vw; }
+  .bulletin { inset: 5vh max(5vw, var(--sr) + 10px) 5vh max(5vw, var(--sl) + 10px); }
 }
 @media (max-width: 1200px) {
   .bulletin-list button { grid-template-columns: 1fr auto; }

@@ -10,7 +10,7 @@ import { actions, gameStore } from '../state/store';
 import { achievementById, sideById, storyActions, storyStore, type StoryProgress, type StoryScene } from '../state/story';
 import {
   EXPLORER_NEED,
-  ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, PHOTO_SPOTS, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
+  ACTIVITY, LATE_VN, MAKEUP_VN, GATE_FOUNTAIN, LECTURE, RACE_ROUTE, TUTORIAL, CAFETERIA, DAYS, DIALOGS, DORM, FRIEND, ROOMMATE, STALL_IDS, TOUR_FACTS, TOUR_STOPS,
   STRONG_TITLE, allAchieved, type SceneId, type SportKind, type Step, CLUB_BOOTHS, type ClubId, CLASS_LIMIT, EXAM_PASS, WAKE_VN, TUTORIAL_DONE_VN, BIKE_VN, type VnLine, MY_BED, MY_ROOM, PROFESSOR, COURSE, ROOMMATE2, LUNCH_ALLOWANCE, DAY_END, LUNCH_EACH, MYSTERY, PROMO_LINES, MIXER, MIXER_TALKS, WIND_VN, MIXER_GOAL, type Line } from './storyData';
 import { createCritters, type CritterSpec } from './critters';
 import { CONTACTS, TOPICS, resolveAnswer, type ChatCtx, type ChatOption } from './chatData';
@@ -227,7 +227,7 @@ export const storyEvents = {
   buy: (_menu: string | undefined, _item?: ItemId): void => undefined,
   eat: (_item: ItemId): void => undefined,
   steal: (_item: ItemId): void => undefined,
-  photo: (_area: string | null, _selfie?: boolean): void => undefined,
+  photo: (_selfie?: boolean): void => undefined,
   bikeHit: (): void => undefined,
   /** Took a cyclist's bike. */
   robBike: (): void => undefined,
@@ -1202,8 +1202,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     if (cardAt) add('card', cardAt, '✨', 0x4fc3f7);
     const tour = side('tour');
     if (tour?.state === 'active') { const next = TOUR_STOPS.find((n) => !tour.done.includes(n)); if (next) add('tour', d.placeOf(next), '🚩', 0x1f8f4a); }
-    const photo = side('photo');
-    if (photo?.state === 'active') for (const n of PHOTO_SPOTS) if (!photo.done.includes(n)) add(`photo:${n}`, d.placeOf(n), '📸', 0x2c6fd6);
     if (side('lostFound')?.state === 'active' && actions.hasItem('lostCard')) {
       add('lost1', d.placeOf('行政大樓'), '🪪', 0x4fc3f7);
       GUARD_SPOTS.forEach((p, i) => add(`lost${i + 2}`, p, '🪪', 0x4fc3f7));
@@ -1616,7 +1614,7 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
     toast(`🫣 偷偷拿走了 ${ITEMS[item].name}…店員：「同學！你還沒結帳！」`);
     d.sound('close');
   };
-  storyEvents.photo = (area, selfie) => {
+  storyEvents.photo = (selfie) => {
     if (selfie) unlock('selfie');
     // 街宣打卡: a photo in front of the promo stand.
     const stand = d.placeOf('街宣');
@@ -1625,9 +1623,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       if (actions.giveItem('keychain')) toast('📣 街宣學長：「打卡成功！這個鑰匙圈送你～」');
       sideProgress('promo', 'photo');
     }
-    if (!area) return;
-    startSide('photo');
-    if (PHOTO_SPOTS.includes(area)) sideProgress('photo', area);
   };
   storyEvents.bikeHit = () => {
     unlock('bikeHit');
@@ -1839,10 +1834,6 @@ export function createStoryRuntime(d: StoryDeps): StoryRuntime {
       npcs.set(lastNpcs);
       lastCritters = critterSpecs();
       critters.set(lastCritters);
-      const ph = side('photo');
-      // A closed building counts from outside, at its walls (or the 施工圍籬 round them).
-      const spot = f.area && PHOTO_SPOTS.includes(f.area) ? f.area : PHOTO_SPOTS.find((n) => sealed.has(n) && nearWalls(f, n, 14));
-      storyActions.setLive({ photoSpot: spot && !(ph?.done.includes(spot)) && ph?.state !== 'done' ? spot : null });
     }
     // 換天轉場: into bed behind closed eyes (they open once you lie there; no bed in time: see below).
     if (st().scene?.kind === 'night' && wakeFor > 0) wakeFor = d.putInBed(DORM) ? 0 : Math.max(0.01, wakeFor - dt);

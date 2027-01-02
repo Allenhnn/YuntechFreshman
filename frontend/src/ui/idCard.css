@@ -2,7 +2,7 @@
 .idl {
   --side: calc((100% - 1126px) / 2); /* never wider than the card and the buttons need */
   position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); align-content: safe center; align-items: center; gap: clamp(34px, calc(4.4 * var(--vw)), 56px);
-  padding: 20px max(var(--side), calc(env(safe-area-inset-right, 0px) / var(--ui-s, 1) + 28px)) 20px max(var(--side), calc(env(safe-area-inset-left, 0px) / var(--ui-s, 1) + 28px));
+  padding: 20px max(var(--side), 28px) 20px max(var(--side), 28px);
   overflow: hidden auto; pointer-events: auto; background: rgba(14, 48, 30, 0.5); animation: fade-in 0.3s ease;
 }
 #ui-root .idl button { -webkit-tap-highlight-color: transparent; }

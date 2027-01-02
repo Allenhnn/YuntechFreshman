@@ -26,7 +26,7 @@ const NOTE_STALE_MS = 60_000;
 let started: { key: string; at: number } | null = null;
 let noteSeen = 0;
 
-const OBSTACLES = '.top-cd, .race-hud, .lecture-banner, .photo-spot, .tester-badge, .qt .mq, .coins, .title-tag, .minimap-wrap, .sport-hud, .tutorial';
+const OBSTACLES = '.top-cd, .race-hud, .lecture-banner, .tester-badge, .qt .mq, .coins, .title-tag, .minimap-wrap, .sport-hud, .tutorial';
 
 /** Top (UI px) of the lane: under every HUD piece in the upper part of the screen that it would touch. */
 function laneTop(lane: HTMLElement): number {

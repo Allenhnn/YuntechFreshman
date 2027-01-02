@@ -5,7 +5,7 @@ import { randomName, usePlayerName } from '../state/playerName';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGame } from '../state/store';
 import { storyActions, useStory, type StoryProgress } from '../state/story';
-import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, PHOTO_SPOTS, TOUR_STOPS, PROFESSOR, FRIEND, ROOMMATE, ROOMMATE2, type VnLine } from '../story/storyData';
+import { COURSE, LECTURE, TUTORIAL, ACHIEVEMENTS, CLUBS, DAYS, MIXER, MIXER_GOAL, MIXER_START, type MixerOpt, type MixerPerson, QUIZ, SIDE_QUESTS, TOUR_STOPS, PROFESSOR, FRIEND, ROOMMATE, ROOMMATE2, type VnLine } from '../story/storyData';
 import { HEAD_ACCESSORY, OUTFIT_ITEMS, OUTFIT_PARTS, wornOn } from '../character/outfit';
 import { storyEvents } from '../story/storyRuntime';
 import { dispatch } from '../state/commands';
@@ -37,7 +37,6 @@ import { useTopTimer, useTopTimerState } from './topTimer';
 const SIDE_HINTS: Record<string, string> = {
   lostFound: '走在人行道上，留意地上發亮的東西',
   tour: '從大學路的校門口開始',
-  photo: '用手機相機（P → 相機）拍一張照片',
   athlete: '先到籃球場玩一次投籃挑戰',
   foodie: '到學生餐廳的攤位買點東西',
   promo: '人科一館和龍潭路的轉角好像有人在發東西',
@@ -58,7 +57,7 @@ const PROF = PROFESSOR;
 function sideText(id: string, p: StoryProgress): string {
   const q = SIDE_QUESTS.find((s) => s.id === id)!;
   const s = p.side[id]!;
-  const list = id === 'tour' ? TOUR_STOPS : id === 'photo' ? PHOTO_SPOTS : null;
+  const list = id === 'tour' ? TOUR_STOPS : null;
   const next = list?.find((x) => !s.done.includes(x)) ?? '';
   return q.text.replace('{n}', String(s.done.length)).replace('{total}', String(q.total)).replace('{target}', next);
 }
@@ -71,7 +70,6 @@ export function QuestTracker(): ReactNode {
   const p = useStory((s) => s.progress);
   const live = useStory((s) => s.live);
   const nav = useGame((s) => s.nav);
-  const onPhone = useGame((s) => s.modal === 'phone');
   if (!enabled) return null;
   const day = DAYS[p.day - 1];
   const step = day?.steps[p.step];
@@ -105,12 +103,11 @@ export function QuestTracker(): ReactNode {
           )}
         </div>
       </section>
-      {TOUCH && !onPhone && <TutorialCard />}
     </div>
   );
 }
 
-/** 新手教學: the current task with its keys, a checklist of all the tasks: low in the middle; on phones and tablets under the quest card. */
+/** 新手教學: the current task with its keys, a checklist of all the tasks, centred low on screen (phones and tablets: in the middle). */
 export function TutorialCard(): ReactNode {
   const tut = useStory((s) => s.live.tutorial);
   if (!tut) return null;
@@ -253,19 +250,18 @@ export function Celebration(): ReactNode {
   );
 }
 
-/** Stamp card for list-type side quests (tour stops, photo spots, stalls, sports). */
+/** Stamp card for list-type side quests (tour stops, stalls, sports). */
 function Stamps({ id, p }: { id: string; p: StoryProgress }): ReactNode {
   const s = p.side[id];
   const list: [string, string][] | null =
     id === 'tour' ? TOUR_STOPS.map((n) => [n, '🚩'])
-      : id === 'photo' ? PHOTO_SPOTS.map((n) => [n, '📸'])
         : id === 'foodie' ? [['buffet', '🍛 自助餐'], ['noodles', '🍜 麵食'], ['bento', '🍱 便當'], ['drinks', '🧋 飲料']]
           : id === 'athlete' ? [['volleyball', '🏐 墊球 10 下'], ['soccer', '⚽ PK 進 3 球'], ['track', '🏃 田徑計時賽']] : null;
   if (!s || !list) return null;
   return (
     <div className="stamps">
       {list.map(([k, label]) => (
-        <span key={k} className={`stamp${s.done.includes(k) ? ' got' : ''}`}><Rich t={id === 'tour' || id === 'photo' ? `${label} ${k}` : label} /></span>
+        <span key={k} className={`stamp${s.done.includes(k) ? ' got' : ''}`}><Rich t={id === 'tour' ? `${label} ${k}` : label} /></span>
       ))}
     </div>
   );
